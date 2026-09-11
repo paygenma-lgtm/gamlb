@@ -375,6 +375,16 @@ app.post('/api/auth/reset-password', async (req, res, next) => {
   }
 });
 
+// Причина отказа при входе через Google раньше терялась: обработчик превращал
+// ошибку в код INVALID_GOOGLE_TOKEN и наружу, и в лог ничего не попадало.
+// Пишем в лог тип, текст и вложенную причину (для «fetch failed» именно в ней
+// лежит ETIMEDOUT/ECONNREFUSED). Сам токен в сообщениях библиотеки не бывает,
+// но тело запроса сюда намеренно не передаём.
+function logGoogleAuthFailure(route, error) {
+  const cause = error && error.cause ? `; причина: ${error.cause.code || ''} ${error.cause.message || ''}`.trim() : '';
+  console.error(`[auth/${route}] отказ Google: ${error.name || 'Error'}: ${error.message}${cause}`);
+}
+
 app.post('/api/auth/google', async (req, res, next) => {
   try {
     const data = googleSchema.parse(req.body);
@@ -402,7 +412,10 @@ app.post('/api/auth/google', async (req, res, next) => {
     });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
-    if (/Google|Token|Wrong number|Invalid/i.test(error.message)) return res.status(401).json({ error: 'INVALID_GOOGLE_TOKEN' });
+    if (/Google|Token|Wrong number|Invalid/i.test(error.message)) {
+      logGoogleAuthFailure('google', error);
+      return res.status(401).json({ error: 'INVALID_GOOGLE_TOKEN' });
+    }
     next(error);
   }
 });
@@ -434,7 +447,10 @@ app.post('/api/auth/google/code', async (req, res, next) => {
     });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
-    if (/Google|Token|Wrong number|Invalid/i.test(error.message)) return res.status(401).json({ error: 'INVALID_GOOGLE_CODE' });
+    if (/Google|Token|Wrong number|Invalid/i.test(error.message)) {
+      logGoogleAuthFailure('google/code', error);
+      return res.status(401).json({ error: 'INVALID_GOOGLE_CODE' });
+    }
     next(error);
   }
 });
