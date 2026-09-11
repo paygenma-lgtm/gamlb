@@ -1,0 +1,535 @@
+import 'dotenv/config';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import {
+  hashPassword,
+  verifyPassword,
+  issueSession,
+  verifySession,
+  verifyGoogleCredential,
+  exchangeGoogleCode,
+  generateNumericCode,
+  hashCode,
+  verifyCode
+} from './auth.js';
+import {
+  findUserByEmail,
+  findUserByGoogleId,
+  findUserById,
+  createUser,
+  updateUser,
+  publicUser,
+  getUserPlan,
+  assignPlanToUser,
+  getPlanByName,
+  createPasswordReset,
+  findActivePasswordResets,
+  markPasswordResetUsed
+} from './store.js';
+import { sendVerificationEmail, sendPasswordResetEmail } from './mailer.js';
+import { getDb } from './db.js';
+import { getDeletionPreview, deleteAccount } from './account.js';
+import genealogyRouter from './genealogy.js';
+import messagesRouter from './messages.js';
+import sourcesRouter from './sources.js';
+import backupRouter from './backup.js';
+import timelineRouter from './timeline.js';
+import archiveCatalogRouter from './archive-catalog.js';
+import communityRouter from './community.js';
+import placeCatalogRouter from './place-catalog.js';
+import userAvatarRouter from './user-avatar.js';
+import dnaRouter from './dna.js';
+import plansRouter from './plans.js';
+import adminRouter, { requireAdmin } from './admin.js';
+import searchRouter from './search.js';
+import homeRouter from './home.js';
+import treeToolsRouter from './treeTools.js';
+import ydnaRouter from './ydna.js';
+import { enqueueAllShared } from './dnaQueue.js';
+import { status as migrationStatus } from './migrator.js';
+import { csrfProtection, csrfTokenHandler } from './csrf.js';
+
+const app = express();
+app.set('trust proxy', 1);
+const port = Number(process.env.PORT || 3000);
+const isProduction = process.env.NODE_ENV === 'production';
+const cookieName = process.env.COOKIE_NAME || 'gamlb_session';
+const allowedOrigin = process.env.FRONTEND_ORIGIN || `http://localhost:${port}`;
+
+const EMAIL_VERIFY_TTL_MS = 30 * 60 * 1000;   // 30 минут
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 минут
+
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  throw new Error('JWT_SECRET must be set and contain at least 32 characters');
+}
+if (!process.env.GOOGLE_CLIENT_ID) {
+  throw new Error('GOOGLE_CLIENT_ID must be set');
+}
+if (isProduction && !String(process.env.ADMIN_EMAIL || '').trim()) {
+  console.warn('ADMIN_EMAIL is not configured; admin access requires a user with role=admin');
+}
+
+app.use(helmet());
+app.use(cors({ origin: allowedOrigin, credentials: true }));
+// Ответы API не кэшируются: почти каждый из них содержит данные конкретного
+// человека — профиль, древо, документы, ДНК. Без этого заголовка браузер
+// вправе оставить их у себя и показать после выхода, а промежуточный прокси —
+// отдать следующему запросившему.
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+app.use(express.json({ limit: '100kb' }));
+app.use(cookieParser());
+// CSRF: проверка идёт до маршрутов, после cookieParser (нужны куки) и после
+// express.json (нужно тело). GET/HEAD/OPTIONS пропускаются, включая выдачу
+// самого токена. Ограничитель частоты стоит после — незачем тратить его квоту
+// на запросы, отбитые по происхождению.
+app.get('/api/csrf-token', csrfTokenHandler({ secure: isProduction }));
+app.use(csrfProtection({ allowedOrigins: [allowedOrigin], secure: isProduction }));
+
+app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 60 }));
+// Коды подтверждения/сброса — доп. лимит поверх общего, короткие коды перебираемы.
+app.use(['/api/auth/verify-email', '/api/auth/reset-password'], rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }));
+
+// Отправка писем ограничена жёстче остального: каждый такой запрос порождает
+// письмо на чужой ящик. Без ограничителя любой человек, зная адрес, мог бы
+// завалить его письмами, а SendGrid счёл бы это рассылкой спама и закрыл
+// отправку для всего сайта.
+app.use(
+  ['/api/auth/resend-verification', '/api/auth/forgot-password'],
+  rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'TOO_MANY_EMAIL_REQUESTS' }
+  })
+);
+
+const nameField = z.string().trim().min(1).max(100);
+
+// Отчество из регистрации аккаунта убрано: у владельца учётной записи
+// достаточно фамилии и имени. К отчествам персон в древе (person_names)
+// это отношения не имеет — там оно остаётся как было.
+// Тариф здесь тоже не принимается: все новые аккаунты получают единый
+// базовый уровень доступа, подписка выбирается позже в кабинете.
+const registerSchema = z.object({
+  lastName: nameField,
+  firstName: nameField,
+  // Адрес больше не обязателен: в регистрации его не спрашивают, а для
+  // подписки он запрашивается отдельно.
+  address: z.string().trim().max(300).optional(),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(8).max(128)
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().email().max(254),
+  password: z.string().min(1).max(128)
+});
+const googleSchema = z.object({ credential: z.string().min(20) });
+const googleCodeSchema = z.object({ code: z.string().min(20) });
+const verifyEmailSchema = z.object({
+  email: z.string().trim().email().max(254),
+  code: z.string().trim().length(6)
+});
+const resendVerificationSchema = z.object({ email: z.string().trim().email().max(254) });
+const forgotPasswordSchema = z.object({ email: z.string().trim().email().max(254) });
+const resetPasswordSchema = z.object({
+  email: z.string().trim().email().max(254),
+  code: z.string().trim().length(6),
+  newPassword: z.string().min(8).max(128)
+});
+
+function setSession(res, user) {
+  res.cookie(cookieName, issueSession(user), {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: '/'
+  });
+}
+
+function clearSession(res) {
+  res.clearCookie(cookieName, { httpOnly: true, secure: isProduction, sameSite: 'lax', path: '/' });
+}
+
+async function issueEmailVerification(user) {
+  const code = generateNumericCode(6);
+  const codeHash = await hashCode(code);
+  await updateUser(user.id, {
+    emailVerifyCodeHash: codeHash,
+    emailVerifyExpires: new Date(Date.now() + EMAIL_VERIFY_TTL_MS)
+  });
+  await sendVerificationEmail(user.email, code);
+}
+
+async function requireUser(req, res, next) {
+  try {
+    const token = req.cookies[cookieName];
+    if (!token) return res.status(401).json({ error: 'UNAUTHENTICATED' });
+    const claims = verifySession(token);
+    const user = await findUserById(claims.sub);
+    if (!user) return res.status(401).json({ error: 'SESSION_USER_NOT_FOUND' });
+    if ((user.status || 'active') === 'blocked') return res.status(403).json({ error: 'ACCOUNT_BLOCKED' });
+    req.user = user;
+    next();
+  } catch {
+    return res.status(401).json({ error: 'INVALID_SESSION' });
+  }
+}
+
+app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+app.post('/api/auth/register', async (req, res, next) => {
+  try {
+    const data = registerSchema.parse(req.body);
+    const email = data.email.toLowerCase();
+    if (await findUserByEmail(email)) {
+      return res.status(409).json({ error: 'EMAIL_ALREADY_EXISTS' });
+    }
+    const displayName = [data.lastName, data.firstName].filter(Boolean).join(' ');
+    const user = await createUser({
+      name: displayName,
+      lastName: data.lastName,
+      firstName: data.firstName,
+      address: data.address || null,
+      email,
+      passwordHash: await hashPassword(data.password),
+      provider: 'password',
+      avatar: null,
+      emailVerified: false
+    });
+
+    // Единый уровень доступа для всех новых аккаунтов. Выбор тарифа на этом
+    // шаге больше не предлагается и с клиента не принимается.
+    let assignedPlan = null;
+    try {
+      const freePlan = await getPlanByName('Free');
+      if (freePlan) assignedPlan = await assignPlanToUser(user.id, freePlan.id);
+    } catch (planError) {
+      console.error('Failed to assign plan:', planError.message);
+    }
+
+    // Сессию не выдаём, пока email не подтверждён.
+    await issueEmailVerification(user);
+
+    return res.status(201).json({
+      verificationRequired: true,
+      email: user.email,
+      plan: assignedPlan || null
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
+    next(error);
+  }
+});
+
+app.post('/api/auth/verify-email', async (req, res, next) => {
+  try {
+    const data = verifyEmailSchema.parse(req.body);
+    const user = await findUserByEmail(data.email.toLowerCase());
+    if (!user) return res.status(400).json({ error: 'INVALID_CODE' });
+    if (user.emailVerified) {
+      const userPlan = await getUserPlan(user.id);
+      setSession(res, user);
+      return res.json({ user: publicUser(user), plan: userPlan || null });
+    }
+    const notExpired = user.emailVerifyExpires && new Date(user.emailVerifyExpires) > new Date();
+    const codeOk = notExpired && await verifyCode(data.code, user.emailVerifyCodeHash);
+    if (!codeOk) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
+
+    const updated = await updateUser(user.id, {
+      emailVerified: true,
+      emailVerifyCodeHash: null,
+      emailVerifyExpires: null
+    });
+    const userPlan = await getUserPlan(updated.id);
+    setSession(res, updated);
+    return res.json({ user: publicUser(updated), plan: userPlan || null });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
+app.post('/api/auth/resend-verification', async (req, res, next) => {
+  try {
+    const data = resendVerificationSchema.parse(req.body);
+    const user = await findUserByEmail(data.email.toLowerCase());
+    // Не раскрываем, существует ли аккаунт — единый ответ в любом случае.
+    if (user && !user.emailVerified) {
+      await issueEmailVerification(user);
+    }
+    return res.json({ ok: true });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
+// Удаление аккаунта. Два шага: сперва человек видит, что именно будет
+// стёрто, и лишь отдельный запрос с паролем выполняет удаление.
+app.get('/api/account/deletion-preview', requireUser, async (req, res, next) => {
+  try {
+    const preview = await getDeletionPreview(getDb(), req.user.id);
+    res.json(preview);
+  } catch (error) {
+    next(error);
+  }
+});
+
+const deleteAccountSchema = z.object({ password: z.string().min(1).max(128) });
+app.delete('/api/account', requireUser, async (req, res, next) => {
+  try {
+    const data = deleteAccountSchema.parse(req.body);
+
+    // Пароль обязателен: иначе чужой человек за открытым ноутбуком
+    // сотрёт весь архив одним нажатием.
+    if (!req.user.passwordHash) {
+      return res.status(400).json({ error: 'PASSWORD_NOT_SET' });
+    }
+    if (!(await verifyPassword(data.password, req.user.passwordHash))) {
+      return res.status(401).json({ error: 'INVALID_PASSWORD' });
+    }
+
+    const result = await deleteAccount(getDb(), req.user.id);
+    if (!result) return res.status(404).json({ error: 'USER_NOT_FOUND' });
+
+    clearSession(res);
+    res.json({ deleted: true, removed: result });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
+app.post('/api/auth/login', async (req, res, next) => {
+  try {
+    const data = loginSchema.parse(req.body);
+    const user = await findUserByEmail(data.email.toLowerCase());
+    if (!user?.passwordHash || !(await verifyPassword(data.password, user.passwordHash))) {
+      return res.status(401).json({ error: 'INVALID_CREDENTIALS' });
+    }
+    if (!user.emailVerified) {
+      return res.status(403).json({ error: 'EMAIL_NOT_VERIFIED', email: user.email });
+    }
+
+    const userPlan = await getUserPlan(user.id);
+
+    setSession(res, user);
+    return res.json({
+      user: publicUser(user),
+      plan: userPlan || null
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
+app.post('/api/auth/forgot-password', async (req, res, next) => {
+  try {
+    const data = forgotPasswordSchema.parse(req.body);
+    const user = await findUserByEmail(data.email.toLowerCase());
+    // Единый ответ независимо от того, найден ли пользователь — иначе
+    // эндпоинт превращается в способ проверить, какие email зарегистрированы.
+    if (user && user.passwordHash) {
+      const code = generateNumericCode(6);
+      const codeHash = await hashCode(code);
+      await createPasswordReset(user.id, codeHash, new Date(Date.now() + PASSWORD_RESET_TTL_MS));
+      await sendPasswordResetEmail(user.email, code);
+    }
+    return res.json({ ok: true });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
+app.post('/api/auth/reset-password', async (req, res, next) => {
+  try {
+    const data = resetPasswordSchema.parse(req.body);
+    const user = await findUserByEmail(data.email.toLowerCase());
+    if (!user) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
+
+    const candidates = await findActivePasswordResets(user.id);
+    let matched = null;
+    for (const candidate of candidates) {
+      if (await verifyCode(data.code, candidate.codeHash)) { matched = candidate; break; }
+    }
+    if (!matched) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
+
+    await updateUser(user.id, { passwordHash: await hashPassword(data.newPassword) });
+    await markPasswordResetUsed(matched.id);
+    return res.json({ ok: true });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
+app.post('/api/auth/google', async (req, res, next) => {
+  try {
+    const data = googleSchema.parse(req.body);
+    const googleUser = await verifyGoogleCredential(data.credential);
+    let user = await findUserByGoogleId(googleUser.providerId);
+    if (!user) user = await findUserByEmail(googleUser.email);
+    if (user) {
+      user = await updateUser(user.id, { ...googleUser, emailVerified: true });
+    } else {
+      user = await createUser({ ...googleUser, emailVerified: true });
+      try {
+        const freePlan = await getPlanByName('Free');
+        if (freePlan) await assignPlanToUser(user.id, freePlan.id);
+      } catch (planError) {
+        console.error('Failed to assign plan to Google user:', planError.message);
+      }
+    }
+
+    const userPlan = await getUserPlan(user.id);
+
+    setSession(res, user);
+    return res.json({
+      user: publicUser(user),
+      plan: userPlan || null
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    if (/Google|Token|Wrong number|Invalid/i.test(error.message)) return res.status(401).json({ error: 'INVALID_GOOGLE_TOKEN' });
+    next(error);
+  }
+});
+
+app.post('/api/auth/google/code', async (req, res, next) => {
+  try {
+    const data = googleCodeSchema.parse(req.body);
+    const googleUser = await exchangeGoogleCode(data.code);
+    let user = await findUserByGoogleId(googleUser.providerId);
+    if (!user) user = await findUserByEmail(googleUser.email);
+    if (user) {
+      user = await updateUser(user.id, { ...googleUser, emailVerified: true });
+    } else {
+      user = await createUser({ ...googleUser, emailVerified: true });
+      try {
+        const freePlan = await getPlanByName('Free');
+        if (freePlan) await assignPlanToUser(user.id, freePlan.id);
+      } catch (planError) {
+        console.error('Failed to assign plan to Google user:', planError.message);
+      }
+    }
+
+    const userPlan = await getUserPlan(user.id);
+
+    setSession(res, user);
+    return res.json({
+      user: publicUser(user),
+      plan: userPlan || null
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    if (/Google|Token|Wrong number|Invalid/i.test(error.message)) return res.status(401).json({ error: 'INVALID_GOOGLE_CODE' });
+    next(error);
+  }
+});
+
+app.get('/api/auth/me', requireUser, async (req, res, next) => {
+  try {
+    const userPlan = await getUserPlan(req.user.id);
+    res.json({
+      user: publicUser(req.user),
+      plan: userPlan || null
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const profileUpdateSchema = z.object({
+  lastName: z.string().trim().min(1).max(100).optional(),
+  firstName: z.string().trim().min(1).max(100).optional(),
+  patronymic: z.string().trim().max(100).optional(),
+  address: z.string().trim().min(3).max(300).optional()
+});
+
+app.patch('/api/auth/profile', requireUser, async (req, res, next) => {
+  try {
+    const data = profileUpdateSchema.parse(req.body);
+    const lastName = data.lastName ?? req.user.lastName;
+    const firstName = data.firstName ?? req.user.firstName;
+    const patronymic = data.patronymic ?? req.user.patronymic;
+    const name = [lastName, firstName, patronymic].filter(Boolean).join(' ') || req.user.name;
+    const updated = await updateUser(req.user.id, { ...data, name });
+    res.json({ user: publicUser(updated) });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
+app.use('/api', plansRouter);
+app.use('/api', searchRouter);   // public + optional-auth search
+
+app.use('/api/admin', requireUser, requireAdmin, adminRouter);
+
+app.post('/api/auth/logout', (req, res) => {
+  clearSession(res);
+  res.status(204).end();
+});
+
+app.use('/api', requireUser, genealogyRouter);
+app.use('/api', requireUser, messagesRouter);
+app.use('/api', requireUser, homeRouter);
+app.use('/api', requireUser, treeToolsRouter);
+app.use('/api', requireUser, ydnaRouter);
+app.use('/api', requireUser, sourcesRouter);
+app.use('/api', requireUser, backupRouter);
+app.use('/api', requireUser, timelineRouter);
+app.use('/api', requireUser, archiveCatalogRouter);
+app.use('/api', requireUser, communityRouter);
+app.use('/api', requireUser, placeCatalogRouter);
+app.use('/api', requireUser, userAvatarRouter);
+app.use('/api', requireUser, dnaRouter);
+
+app.use(express.static(new URL('../public', import.meta.url).pathname));
+app.use((error, _req, res, _next) => {
+  if (error.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'FILE_TOO_LARGE' });
+  if (error.message === 'UNSUPPORTED_FILE_TYPE') return res.status(400).json({ error: 'UNSUPPORTED_FILE_TYPE' });
+  console.error(error);
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
+  res.status(status).json({ error: status === 500 ? 'INTERNAL_SERVER_ERROR' : error.message || 'REQUEST_FAILED' });
+});
+
+const start = async () => {
+  // Миграции при старте не применяются: они запускаются отдельной командой
+  // (node scripts/migrate.js up). Сервер только сообщает о неприменённых —
+  // так неожиданное изменение схемы не происходит во время обычного рестарта.
+  try {
+    const state = await migrationStatus();
+    if (state.pending.length > 0) {
+      console.warn(`Неприменённые миграции (${state.pending.length}): ${state.pending.map(m => m.version).join(', ')}`);
+      console.warn('Примените их командой: node scripts/migrate.js up');
+    }
+    if (state.changed.length > 0) {
+      console.error(`Изменены уже применённые миграции: ${state.changed.map(m => m.version).join(', ')}`);
+    }
+  } catch (error) {
+    console.warn('Не удалось прочитать состояние миграций:', error.message);
+  }
+  app.listen(port, () => console.log(`GAMLB API listening on http://localhost:${port}`));
+
+  // Тесты, загруженные до появления автоматического сравнения, ставим в очередь
+  // после старта. Задержка — чтобы не соревноваться за процессор с запуском.
+  setTimeout(() => {
+    enqueueAllShared()
+      .then(n => { if (n) console.log('[dna] в очередь сравнения поставлено наборов: ' + n); })
+      .catch(err => console.error('[dna] очередь при старте не заполнена:', err.message));
+  }, 8000);
+};
+start().catch(error => { console.error(error); process.exit(1); });

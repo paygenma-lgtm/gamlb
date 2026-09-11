@@ -1,0 +1,92 @@
+slug,parent_slug,place_type,historical_section,catalog_status,name_ru,name_de,name_en,modern_country,year_from,year_to,date_precision,historical_status,confidence_level,sort_order
+russia-soviet-space,,region,imperial-russia-soviet,active,Российская империя и СССР,Russisches Reich und UdSSR,Russian Empire and USSR,,,,unknown,unknown,hypothesis,10
+volga-region,russia-soviet-space,region,imperial-russia-soviet,active,Россия (Поволжье),Russland (Wolgagebiet),Russia (Volga Region),,,,unknown,unknown,hypothesis,100
+colony-saratow,volga-region,settlement,imperial-russia-soviet,candidate,Саратов (регион),Saratow,Saratov,,1764,,exact,unknown,hypothesis,110
+colony-katharinenstadt,volga-region,settlement,imperial-russia-soviet,candidate,Екатериненштадт,Katharinenstadt,Katharinenstadt,,1766,,exact,unknown,hypothesis,120
+colony-balzer,volga-region,settlement,imperial-russia-soviet,candidate,Бальцер,Balzer,Balzer,,1765,,exact,unknown,hypothesis,130
+colony-frank,volga-region,settlement,imperial-russia-soviet,candidate,Франк,Frank,Frank,,1767,,exact,unknown,hypothesis,140
+colony-kolb,volga-region,settlement,imperial-russia-soviet,candidate,Колб,Kolb,Kolb,,1767,,exact,unknown,hypothesis,150
+colony-dehler,volga-region,settlement,imperial-russia-soviet,candidate,Дэлер,Dehler,Dehler,,1767,,exact,unknown,hypothesis,160
+colony-dobrinka,volga-region,settlement,imperial-russia-soviet,candidate,Добринка,Dobrinka,Dobrinka,,1764,,exact,unknown,hypothesis,170
+colony-grimm,volga-region,settlement,imperial-russia-soviet,candidate,Грим,Grimm,Grimm,,1767,,exact,unknown,hypothesis,180
+colony-herzog,volga-region,settlement,imperial-russia-soviet,candidate,Герцог,Herzog,Herzog,,1767,,exact,unknown,hypothesis,190
+colony-husaren,volga-region,settlement,imperial-russia-soviet,candidate,Гусары,Husaren,Husaren,,1767,,exact,unknown,hypothesis,200
+colony-kamenka,volga-region,settlement,imperial-russia-soviet,candidate,Каменка,Kamenka,Kamenka,,1766,,exact,unknown,hypothesis,210
+colony-koehler,volga-region,settlement,imperial-russia-soviet,candidate,Кёлер,Köhler,Köhler,,1767,,exact,unknown,hypothesis,220
+colony-kraft,volga-region,settlement,imperial-russia-soviet,candidate,Крафт,Kraft,Kraft,,1767,,exact,unknown,hypothesis,230
+colony-kratzke,volga-region,settlement,imperial-russia-soviet,candidate,Крацке,Kratzke,Kratzke,,1767,,exact,unknown,hypothesis,240
+colony-kukkus,volga-region,settlement,imperial-russia-soviet,candidate,Куккус,Kukkus,Kukkus,,1767,,exact,unknown,hypothesis,250
+colony-laub,volga-region,settlement,imperial-russia-soviet,candidate,Лауб,Laub,Laub,,1767,,exact,unknown,hypothesis,260
+colony-luzern,volga-region,settlement,imperial-russia-soviet,candidate,Люцерн,Luzern,Luzern,,1767,,exact,unknown,hypothesis,270
+colony-merkel,volga-region,settlement,imperial-russia-soviet,candidate,Меркель,Merkel,Merkel,,1767,,exact,unknown,hypothesis,280
+colony-norka,volga-region,settlement,imperial-russia-soviet,candidate,Норка,Norka,Norka,,1767,,exact,unknown,hypothesis,290
+colony-orlovskoje,volga-region,settlement,imperial-russia-soviet,candidate,Орловское,Orlovskoje,Orlovskoje,,1767,,exact,unknown,hypothesis,300
+colony-pfeiffer,volga-region,settlement,imperial-russia-soviet,candidate,Пфейффер,Pfeiffer,Pfeiffer,,1767,,exact,unknown,hypothesis,310
+colony-reinhard,volga-region,settlement,imperial-russia-soviet,candidate,Рейнгардт,Reinhard,Reinhard,,1767,,exact,unknown,hypothesis,320
+colony-schuck,volga-region,settlement,imperial-russia-soviet,candidate,Шук,Schuck,Schuck,,1767,,exact,unknown,hypothesis,330
+colony-seelmann,volga-region,settlement,imperial-russia-soviet,candidate,Зельман,Seelmann,Seelmann,,1767,,exact,unknown,hypothesis,340
+colony-stahl-am-karaman,volga-region,settlement,imperial-russia-soviet,candidate,Сталь на Карамане,Stahl am Karaman,Stahl on Karaman,,1767,,exact,unknown,hypothesis,350
+colony-susannental,volga-region,settlement,imperial-russia-soviet,candidate,Сусанненталь,Susannental,Susannental,,1767,,exact,unknown,hypothesis,360
+colony-warenburg,volga-region,settlement,imperial-russia-soviet,candidate,Варенбург,Warenburg,Warenburg,,1767,,exact,unknown,hypothesis,370
+colony-wiesenmueller,volga-region,settlement,imperial-russia-soviet,candidate,Визенмюллер,Wiesenmüller,Wiesenmüller,,1767,,exact,unknown,hypothesis,380
+colony-yagodnaja-poljana,volga-region,settlement,imperial-russia-soviet,candidate,Ягодная Поляна,Yagodnaja Poljana,Yagodnaya Polyana,,1766,,exact,unknown,hypothesis,390
+south-russia-ukraine,russia-soviet-space,region,imperial-russia-soviet,active,Южная Россия / Украина,Südrussland / Ukraine,South Russia / Ukraine,,,,unknown,unknown,hypothesis,400
+colony-chortitza,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Хортица,Chortitza,Chortitza,,1789,,exact,unknown,hypothesis,410
+colony-rosenthal,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Розенталь,Rosenthal,Rosenthal,,1790,,exact,unknown,hypothesis,420
+colony-einlage,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Айнлаге,Einlage,Einlage,,1790,,exact,unknown,hypothesis,430
+colony-kronsgarten,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Кронсгартен,Kronsgarten,Kronsgarten,,1790,,exact,unknown,hypothesis,440
+colony-neuenburg,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Нойенбург,Neuenburg,Neuenburg,,1790,,exact,unknown,hypothesis,450
+colony-schoenhorst,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Шёнгорст,Schönhorst,Schönhorst,,1790,,exact,unknown,hypothesis,460
+colony-alexanderwohl,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Александервол,Alexanderwohl,Alexanderwohl,,1821,,exact,unknown,hypothesis,470
+colony-molotschna,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Молочная,Molotschna,Molotschna,,1804,,exact,unknown,hypothesis,480
+colony-prischib,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Прищиб,Prischib,Prischib,,1804,,exact,unknown,hypothesis,490
+colony-halbstadt,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Хальбштадт,Halbstadt,Halbstadt,,1804,,exact,unknown,hypothesis,500
+colony-gnadenfeld,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Гнаденфельд,Gnadenfeld,Gnadenfeld,,1835,,exact,unknown,hypothesis,510
+colony-ohrloff,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Орлов,Ohrloff,Ohrloff,,1804,,exact,unknown,hypothesis,520
+colony-liebenau,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Либенау,Liebenau,Liebenau,,1812,,exact,unknown,hypothesis,530
+colony-kronau,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Кронау,Kronau,Kronau,,1810,,exact,unknown,hypothesis,540
+colony-nikolaifeld,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Николайфельд,Nikolaifeld,Nikolaifeld,,1810,,exact,unknown,hypothesis,550
+colony-heidelberg,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Гейдельберг,Heidelberg,Heidelberg,,1808,,exact,unknown,hypothesis,560
+colony-jamburg,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Ямбург,Jamburg,Jamburg,,1810,,exact,unknown,hypothesis,570
+colony-kostheim,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Костгейм,Kostheim,Kostheim,,1810,,exact,unknown,hypothesis,580
+colony-worms,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Вормс,Worms,Worms,,1809,,exact,unknown,hypothesis,590
+colony-bergdorf,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Бергдорф,Bergdorf,Bergdorf,,1810,,exact,unknown,hypothesis,600
+colony-hoffnungstal,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Гофнунгсталь,Hoffnungstal,Hoffnungstal,,1821,,exact,unknown,hypothesis,610
+colony-mariupol,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Мариуполь,Mariupol,Mariupol,,1823,,exact,unknown,hypothesis,620
+colony-muenchner,south-russia-ukraine,settlement,imperial-russia-soviet,candidate,Мюнхнер,Münchner,Münchner,,1810,,exact,unknown,hypothesis,630
+kazakhstan,russia-soviet-space,region,imperial-russia-soviet,active,Казахстан,Kasachstan,Kazakhstan,,,,unknown,unknown,hypothesis,640
+colony-alexandertal,kazakhstan,settlement,imperial-russia-soviet,candidate,Александерталь,Alexandertal,Alexandertal,,1907,,exact,unknown,hypothesis,650
+colony-neu-samara,kazakhstan,settlement,imperial-russia-soviet,candidate,Ново-Самара,Neu-Samara,New Samara,,1890,,exact,unknown,hypothesis,660
+colony-orloff,kazakhstan,settlement,imperial-russia-soviet,candidate,Орлов,Orloff,Orloff,,1906,,exact,unknown,hypothesis,670
+colony-friedensfeld,kazakhstan,settlement,imperial-russia-soviet,candidate,Фриденсфельд,Friedensfeld,Friedensfeld,,1907,,exact,unknown,hypothesis,680
+colony-konstantinowka,kazakhstan,settlement,imperial-russia-soviet,candidate,Константиновка,Konstantinowka,Konstantinovka,,1900,,exact,unknown,hypothesis,690
+colony-rosenberg,kazakhstan,settlement,imperial-russia-soviet,candidate,Розенберг,Rosenberg,Rosenberg,,1908,,exact,unknown,hypothesis,700
+colony-mariental,kazakhstan,settlement,imperial-russia-soviet,candidate,Мариенталь,Mariental,Mariental,,1910,,exact,unknown,hypothesis,710
+colony-koeppental,kazakhstan,settlement,imperial-russia-soviet,candidate,Кёппенталь,Köppental,Köppental,,1908,,exact,unknown,hypothesis,720
+colony-tiege,kazakhstan,settlement,imperial-russia-soviet,candidate,Тиге,Tiege,Tiege,,1909,,exact,unknown,hypothesis,730
+colony-neu-hoffnung,kazakhstan,settlement,imperial-russia-soviet,candidate,Ново-Надежда,Neu-Hoffnung,New Hope,,1906,,exact,unknown,hypothesis,740
+colony-gnadenheim,kazakhstan,settlement,imperial-russia-soviet,candidate,Гнаденгейм,Gnadenheim,Gnadenheim,,1907,,exact,unknown,hypothesis,750
+colony-steinfeld,kazakhstan,settlement,imperial-russia-soviet,candidate,Штейнфельд,Steinfeld,Steinfeld,,1909,,exact,unknown,hypothesis,760
+uzbekistan,russia-soviet-space,region,imperial-russia-soviet,active,Узбекистан,Usbekistan,Uzbekistan,,,,unknown,unknown,hypothesis,770
+colony-romanovka,uzbekistan,settlement,imperial-russia-soviet,candidate,Романовка,Romanovka,Romanovka,,1882,,exact,unknown,hypothesis,780
+colony-lausan,uzbekistan,settlement,imperial-russia-soviet,candidate,Лаузан,Lausan,Lausan,,1884,,exact,unknown,hypothesis,790
+colony-nikolaipol,uzbekistan,settlement,imperial-russia-soviet,candidate,Николайполь,Nikolaipol,Nikolaipol,,1882,,exact,unknown,hypothesis,800
+colony-tashkent-kolonie,uzbekistan,settlement,imperial-russia-soviet,candidate,Ташкентская колония,Tashkent-Kolonie,Tashkent Colony,,1880,,exact,unknown,hypothesis,810
+colony-samarkand-kolonie,uzbekistan,settlement,imperial-russia-soviet,candidate,Самаркандская колония,Samarkand-Kolonie,Samarkand Colony,,1885,,exact,unknown,hypothesis,820
+colony-ak-mechet,uzbekistan,settlement,imperial-russia-soviet,candidate,Ак-Мечеть,Ak-Mechet,Ak-Mechet,,1883,,exact,unknown,hypothesis,830
+colony-fergana-kolonie,uzbekistan,settlement,imperial-russia-soviet,candidate,Ферганская колония,Fergana-Kolonie,Fergana Colony,,1888,,exact,unknown,hypothesis,840
+tajikistan,russia-soviet-space,region,imperial-russia-soviet,active,Таджикистан,Tadschikistan,Tajikistan,,,,unknown,unknown,hypothesis,850
+colony-duschanbe-kolonie,tajikistan,settlement,imperial-russia-soviet,candidate,Душанбинская колония,Duschanbe-Kolonie,Dushanbe Colony,,1924,,exact,unknown,hypothesis,860
+colony-leninabad-kolonie,tajikistan,settlement,imperial-russia-soviet,candidate,Ленинабадская колония,Leninabad-Kolonie,Leninabad Colony,,1926,,exact,unknown,hypothesis,870
+colony-chodschent-kolonie,tajikistan,settlement,imperial-russia-soviet,candidate,Ходжентская колония,Chodschent-Kolonie,Khujand Colony,,1925,,exact,unknown,hypothesis,880
+turkmenistan,russia-soviet-space,region,imperial-russia-soviet,active,Туркменистан,Turkmenistan,Turkmenistan,,,,unknown,unknown,hypothesis,890
+colony-aschgabat-kolonie,turkmenistan,settlement,imperial-russia-soviet,candidate,Ашхабадская колония,Aschgabat-Kolonie,Ashgabat Colony,,1882,,exact,unknown,hypothesis,900
+colony-merw-kolonie,turkmenistan,settlement,imperial-russia-soviet,candidate,Мервская колония,Merw-Kolonie,Merv Colony,,1885,,exact,unknown,hypothesis,910
+colony-tschardschou-kolonie,turkmenistan,settlement,imperial-russia-soviet,candidate,Чарджоуская колония,Tschardschou-Kolonie,Chardzou Colony,,1888,,exact,unknown,hypothesis,920
+colony-krasnowodsk-kolonie,turkmenistan,settlement,imperial-russia-soviet,candidate,Красноводская колония,Krasnowodsk-Kolonie,Krasnovodsk Colony,,1890,,exact,unknown,hypothesis,930
+kyrgyzstan,russia-soviet-space,region,imperial-russia-soviet,active,Кыргызстан,Kirgisistan,Kyrgyzstan,,,,unknown,unknown,hypothesis,940
+colony-tokmak-kolonie,kyrgyzstan,settlement,imperial-russia-soviet,candidate,Токмакская колония,Tokmak-Kolonie,Tokmak Colony,,1882,,exact,unknown,hypothesis,950
+colony-pischpek-kolonie,kyrgyzstan,settlement,imperial-russia-soviet,candidate,Пишпекская колония,Pischpek-Kolonie,Pishpek Colony,,1880,,exact,unknown,hypothesis,960
+colony-karakol-kolonie,kyrgyzstan,settlement,imperial-russia-soviet,candidate,Каракольская колония,Karakol-Kolonie,Karakol Colony,,1885,,exact,unknown,hypothesis,970
+colony-talas-kolonie,kyrgyzstan,settlement,imperial-russia-soviet,candidate,Таласская колония,Talas-Kolonie,Talas Colony,,1888,,exact,unknown,hypothesis,980
+colony-bischkek-kolonie,kyrgyzstan,settlement,imperial-russia-soviet,candidate,Бишкекская колония,Bischkek-Kolonie,Bishkek Colony,,1924,,exact,unknown,hypothesis,990

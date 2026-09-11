@@ -1,0 +1,389 @@
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import multer from 'multer';
+import { z } from 'zod';
+import { getDb, withTransaction } from './db.js';
+import { geocodeAndUpsertPlace } from './geocode.js';
+import { sendMail } from './mailer.js';
+import { logActivity } from './home.js';
+import { projectRelationship, unprojectRelationship, syncMarriageEvent, importGedcomFamily } from './familyProjection.js';
+import { readAncestry, readDescendancy, clampGenerations } from './pedigree.js';
+import { readPeopleList, readRelatives, buildPageLinks, clampCount, clampOffset } from './peopleList.js';
+import { parseFields, isLiving, visibilityCondition } from './privacy.js';
+import { makeThumbnail } from './utils/thumbnail.js';
+
+const router = Router();
+const uploadDir = path.resolve(process.env.UPLOAD_DIR || './data/uploads');
+await fs.mkdir(uploadDir, { recursive: true });
+const ALLOWED_DOCUMENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'application/pdf']);
+const upload = multer({
+  dest: uploadDir,
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_DOCUMENT_TYPES.has(file.mimetype)) return cb(null, true);
+    cb(new Error('UNSUPPORTED_FILE_TYPE'));
+  }
+});
+const gedcomUpload = multer({ dest: uploadDir, limits: { fileSize: 25 * 1024 * 1024 } });
+const personSchema = z.object({ givenName: z.string().trim().min(1).max(100), surname: z.string().trim().max(100).optional().default(''), patronymic: z.string().trim().max(100).optional(), birthDate: z.string().max(40).optional(), birthDatePrecision: z.enum(['exact','approx']).optional(), birthPlace: z.string().max(200).optional(), deathDate: z.string().max(40).optional(), deathPlace: z.string().max(200).optional(), sex: z.enum(['male','female']).nullable().optional(), livingStatus: z.enum(['living','deceased','unknown']).optional(), privacyStatus: z.enum(['private','tree_members','public']).optional() });
+const relationSchema = z.object({ fromPersonId: z.string().uuid(), toPersonId: z.string().uuid(), relationType: z.enum(['parent','spouse','child','sibling']) });
+const relationshipUpdateSchema = z.object({ marriageDate: z.string().max(60).optional(), marriagePlace: z.string().max(200).optional(), status: z.enum(['married','divorced','widowed']).nullable().optional() });
+const treeSchema = z.object({ name: z.string().trim().min(1).max(120), description: z.string().max(500).optional() });
+function treeId(req) { return req.params.treeId; }
+async function assertTree(ownerId, id) { const { rows } = await getDb().query('select * from trees where id=$1 and owner_id=$2', [id, ownerId]); if (!rows[0]) { const e = new Error('TREE_NOT_FOUND'); e.status = 404; throw e; } return rows[0]; }
+// Для чтения (только GET людей/связей) — пускает и владельца, и того, кому выдан просмотр через tree_access.
+// Ни один write-маршрут эту функцию не использует — там везде осталась строгая assertTree.
+async function assertTreeRead(userId, id) {
+  const { rows } = await getDb().query(
+    `select t.*, (t.owner_id = $2) as is_owner
+     from trees t
+     left join tree_access a on a.tree_id = t.id and a.user_id = $2
+     where t.id = $1 and (t.owner_id = $2 or a.user_id is not null)`,
+    [id, userId]
+  );
+  if (!rows[0]) { const e = new Error('TREE_NOT_FOUND'); e.status = 404; throw e; }
+  return rows[0];
+}
+
+router.get('/trees', async (req,res,next) => { try { const { rows } = await getDb().query(
+  `select t.*, 'owner' as role from trees t where t.owner_id=$1
+   union all
+   select t.*, 'viewer' as role from trees t join tree_access a on a.tree_id=t.id where a.user_id=$1
+   order by created_at desc`, [req.user.id]); res.json({ trees: rows }); } catch(e){next(e);} });
+router.post('/trees', async (req,res,next) => { try { const data=treeSchema.parse(req.body); const { rows }=await getDb().query('insert into trees(owner_id,name,description) values($1,$2,$3) returning *',[req.user.id,data.name,data.description||null]); res.status(201).json({tree:rows[0]}); } catch(e){ if(e instanceof z.ZodError)return res.status(400).json({error:'INVALID_INPUT',details:e.flatten()}); next(e); } });
+router.delete('/trees/:treeId', async (req,res,next) => { try { const { rowCount } = await getDb().query('delete from trees where id=$1 and owner_id=$2',[treeId(req),req.user.id]); if(!rowCount) return res.status(404).json({error:'TREE_NOT_FOUND'}); res.status(204).end(); } catch(e){next(e);} });
+router.patch('/trees/:treeId', async (req,res,next) => { try { await assertTree(req.user.id,treeId(req)); const data=treeSchema.partial().extend({visibility:z.enum(['private','tree_members','public']).optional(),rootPersonId:z.string().uuid().nullable().optional()}).parse(req.body); if(data.rootPersonId){const own=(await getDb().query('select id from persons where id=$1 and tree_id=$2',[data.rootPersonId,treeId(req)])).rows[0]; if(!own)return res.status(400).json({error:'PERSON_NOT_IN_TREE'});} const { rows }=await getDb().query('update trees set name=coalesce($1,name),description=coalesce($2,description),visibility=coalesce($3,visibility),root_person_id=case when $6::boolean then $4::uuid else root_person_id end where id=$5 and owner_id=$7 returning *',[data.name,data.description,data.visibility,data.rootPersonId||null,treeId(req),data.rootPersonId!==undefined,req.user.id]); res.json({tree:rows[0]}); } catch(e){ if(e instanceof z.ZodError)return res.status(400).json({error:'INVALID_INPUT',details:e.flatten()}); next(e); } });
+
+// Доступ на просмотр (выдаёт только владелец, только зарегистрированному на сайте пользователю по email).
+router.get('/trees/:treeId/access', async (req,res,next) => {
+  try {
+    await assertTree(req.user.id, treeId(req));
+    const { rows } = await getDb().query(
+      `select a.user_id, u.email, u.name, a.created_at
+       from tree_access a join users u on u.id = a.user_id
+       where a.tree_id = $1 order by a.created_at`,
+      [treeId(req)]
+    );
+    res.json({ access: rows });
+  } catch (e) { next(e); }
+});
+router.post('/trees/:treeId/access', async (req,res,next) => {
+  try {
+    const tree = await assertTree(req.user.id, treeId(req));
+    const data = z.object({ email: z.string().trim().toLowerCase().email() }).parse(req.body);
+    const { rows: userRows } = await getDb().query('select id,email,name from users where email=$1', [data.email]);
+    const target = userRows[0];
+    if (!target) return res.status(404).json({ error: 'USER_NOT_FOUND' });
+    if (target.id === req.user.id) return res.status(400).json({ error: 'CANNOT_GRANT_SELF' });
+    await getDb().query(
+      'insert into tree_access(tree_id,user_id,granted_by) values($1,$2,$3) on conflict (tree_id,user_id) do nothing',
+      [treeId(req), target.id, req.user.id]
+    );
+    await getDb().query(
+      'insert into messages(recipient_id,sender_id,title,body) values($1,$2,$3,$4)',
+      [target.id, req.user.id,
+       'Вам открыли доступ к дереву',
+       (req.user.name || 'Пользователь GAMLB') + ' открыл(а) вам доступ на просмотр дерева «' + tree.name + '».']
+    ).catch(() => { /* сообщение в ящике — не критично для самой выдачи доступа */ });
+    sendMail({
+      to: target.email,
+      subject: 'Вам открыли доступ к семейному древу на GAMLB',
+      text: (req.user.name || 'Пользователь GAMLB') + ' открыл(а) вам доступ на просмотр дерева «' + tree.name + '». Зайдите на gamlb.org, чтобы посмотреть.'
+    }).catch(() => { /* уведомление необязательно — доступ уже выдан, ошибка почты не должна ломать запрос */ });
+    res.status(201).json({ ok: true });
+  } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
+});
+router.delete('/trees/:treeId/access/:userId', async (req,res,next) => {
+  try {
+    await assertTree(req.user.id, treeId(req));
+    await getDb().query('delete from tree_access where tree_id=$1 and user_id=$2', [treeId(req), req.params.userId]);
+    res.status(204).end();
+  } catch (e) { next(e); }
+});
+
+// Список персон древа. Приватность здесь такая же, как в новых маршрутах:
+// персона со статусом private не выдаётся тому, кто не владеет древом, а у
+// живых людей скрываются даты и места. Владелец видит своё полностью.
+//
+// Прежде маршрут отдавал всех подряд со всеми датами, и правила приватности
+// в новых маршрутах обходились простым обращением сюда.
+router.get('/trees/:treeId/people', async (req, res, next) => {
+  try {
+    const tree = await assertTreeRead(req.user.id, treeId(req));
+    const isOwner = !!tree.is_owner;
+
+    const { rows } = await getDb().query(
+      `select p.id,p.tree_id,p.living_status,p.privacy_status,p.sex,
+              p.avatar_document_id,p.avatar_offset_x,p.avatar_offset_y,p.avatar_scale,p.created_at,
+              n.given_name,n.surname,n.patronymic,n.maiden_name,
+              b.date_original as birth_date, b.date_precision as birth_date_precision,
+              b.description as birth_place,
+              d.date_original as death_date, d.description as death_place
+         from persons p
+         left join person_names n on n.person_id=p.id and n.is_primary=true
+         left join lateral (
+              select date_original, date_precision, description from events
+               where person_id=p.id and event_type='birth' order by id limit 1
+         ) b on true
+         left join lateral (
+              select date_original, description from events
+               where person_id=p.id and event_type='death' order by id limit 1
+         ) d on true
+        where p.tree_id=$1 and ` + visibilityCondition('p', 2) + `
+        order by n.surname,n.given_name`,
+      [treeId(req), isOwner]
+    );
+
+    const people = rows.map(row => {
+      if (isOwner || !isLiving(row)) return row;
+      // У живого человека остаются имя, пол и признак «жив»; даты и места
+      // не показываются. Пометка privacyMasked говорит клиенту, что данные
+      // скрыты намеренно, а не отсутствуют.
+      return {
+        id: row.id,
+        tree_id: row.tree_id,
+        living_status: row.living_status,
+        privacy_status: row.privacy_status,
+        sex: row.sex,
+        avatar_document_id: row.avatar_document_id,
+        avatar_offset_x: row.avatar_offset_x,
+        avatar_offset_y: row.avatar_offset_y,
+        avatar_scale: row.avatar_scale,
+        created_at: row.created_at,
+        given_name: row.given_name,
+        surname: row.surname,
+        patronymic: row.patronymic,
+        maiden_name: row.maiden_name,
+        privacyMasked: true
+      };
+    });
+
+    res.json({ people });
+  } catch (e) { next(e); }
+});
+router.patch('/trees/:treeId/people/:personId', async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const d=personSchema.partial().parse(req.body);const birthPlace=d.birthPlace?await geocodeAndUpsertPlace(d.birthPlace):null;const deathPlace=d.deathPlace?await geocodeAndUpsertPlace(d.deathPlace):null;await withTransaction(async c=>{const owns=(await c.query('select id from persons where id=$1 and tree_id=$2',[req.params.personId,treeId(req)])).rows[0];if(!owns){const e=new Error('PERSON_NOT_FOUND');e.status=404;throw e;}if(d.givenName!==undefined||d.surname!==undefined||d.patronymic!==undefined){await c.query('update person_names set given_name=coalesce($1,given_name), surname=coalesce($2,surname), patronymic=coalesce($3,patronymic) where person_id=$4 and is_primary=true',[d.givenName,d.surname,d.patronymic,req.params.personId]);}if(d.sex!==undefined){await c.query('update persons set sex=$1 where id=$2',[d.sex,req.params.personId]);}if(d.livingStatus!==undefined){await c.query('update persons set living_status=$1 where id=$2',[d.livingStatus,req.params.personId]);}if(d.birthDate!==undefined||d.birthPlace!==undefined||d.birthDatePrecision!==undefined){const exists=(await c.query("select id from events where person_id=$1 and event_type='birth'",[req.params.personId])).rows[0];if(exists)await c.query('update events set date_original=coalesce($1,date_original),date_from=coalesce($2,date_from),description=coalesce($3,description),place_id=coalesce($4,place_id),date_precision=coalesce($5,date_precision) where id=$6',[d.birthDate,d.birthDate?parseDate(d.birthDate):null,d.birthPlace,birthPlace?birthPlace.id:null,d.birthDatePrecision,exists.id]);else await c.query("insert into events(tree_id,person_id,event_type,date_original,date_from,description,place_id,date_precision) values($1,$2,'birth',$3,$4,$5,$6,$7)",[treeId(req),req.params.personId,d.birthDate||null,d.birthDate?parseDate(d.birthDate):null,d.birthPlace||null,birthPlace?birthPlace.id:null,d.birthDatePrecision||'exact']);}if(d.deathDate!==undefined||d.deathPlace!==undefined){const exists=(await c.query("select id from events where person_id=$1 and event_type='death'",[req.params.personId])).rows[0];if(exists)await c.query('update events set date_original=coalesce($1,date_original),date_from=coalesce($2,date_from),description=coalesce($3,description),place_id=coalesce($4,place_id) where id=$5',[d.deathDate,d.deathDate?parseDate(d.deathDate):null,d.deathPlace,deathPlace?deathPlace.id:null,exists.id]);else await c.query("insert into events(tree_id,person_id,event_type,date_original,date_from,description,place_id) values($1,$2,'death',$3,$4,$5,$6)",[treeId(req),req.params.personId,d.deathDate||null,d.deathDate?parseDate(d.deathDate):null,d.deathPlace||null,deathPlace?deathPlace.id:null]);}});await logActivity({treeId:treeId(req),userId:req.user.id,action:'update',entityType:'person',entityId:req.params.personId});res.json({ok:true});}catch(e){if(e instanceof z.ZodError)return res.status(400).json({error:'INVALID_INPUT',details:e.flatten()});next(e);}});
+// Детали брака на связи: дата/место свадьбы, статус (женаты/разведены/вдовец).
+router.patch('/trees/:treeId/relationships/:relationshipId', async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const d=relationshipUpdateSchema.parse(req.body);const relationship=await withTransaction(async c=>{const {rows}=await c.query('update relationships set marriage_date=coalesce($1,marriage_date),marriage_place=coalesce($2,marriage_place),status=coalesce($3,status) where id=$4 and tree_id=$5 returning *',[d.marriageDate??null,d.marriagePlace??null,d.status===undefined?null:d.status,req.params.relationshipId,treeId(req)]);if(!rows[0])return null;await syncMarriageEvent(c,rows[0]);return rows[0];});if(!relationship)return res.status(404).json({error:'RELATIONSHIP_NOT_FOUND'});res.json({relationship});}catch(e){if(e instanceof z.ZodError)return res.status(400).json({error:'INVALID_INPUT',details:e.flatten()});next(e);}});
+// Аватар персоны: привязка к документу-фото + сохранённое кадрирование (панорама/зум).
+// documentId: null явно снимает аватар; undefined (поле не передано) — не трогает текущую привязку.
+const avatarSchema = z.object({ documentId: z.string().uuid().nullable().optional(), offsetX: z.number().min(0).max(100).optional(), offsetY: z.number().min(0).max(100).optional(), scale: z.number().min(50).max(300).optional() });
+router.patch('/trees/:treeId/people/:personId/avatar', async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const d=avatarSchema.parse(req.body);const owns=(await getDb().query('select id from persons where id=$1 and tree_id=$2',[req.params.personId,treeId(req)])).rows[0];if(!owns){const e=new Error('PERSON_NOT_FOUND');e.status=404;throw e;}if(d.documentId){const doc=(await getDb().query('select id from documents where id=$1 and tree_id=$2',[d.documentId,treeId(req)])).rows[0];if(!doc){const e=new Error('DOCUMENT_NOT_FOUND');e.status=404;throw e;}}const sets=[];const vals=[];let i=1;if(d.documentId!==undefined){sets.push('avatar_document_id=$'+(i++));vals.push(d.documentId);}if(d.offsetX!==undefined){sets.push('avatar_offset_x=$'+(i++));vals.push(d.offsetX);}if(d.offsetY!==undefined){sets.push('avatar_offset_y=$'+(i++));vals.push(d.offsetY);}if(d.scale!==undefined){sets.push('avatar_scale=$'+(i++));vals.push(d.scale);}if(sets.length){vals.push(req.params.personId);await getDb().query('update persons set '+sets.join(',')+' where id=$'+i,vals);}const {rows}=await getDb().query('select id,avatar_document_id,avatar_offset_x,avatar_offset_y,avatar_scale from persons where id=$1',[req.params.personId]);res.json({person:rows[0]});}catch(e){if(e instanceof z.ZodError)return res.status(400).json({error:'INVALID_INPUT',details:e.flatten()});next(e);}});
+router.delete('/trees/:treeId/people/:personId', async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const {rowCount}=await getDb().query('delete from persons where id=$1 and tree_id=$2',[req.params.personId,treeId(req)]);if(!rowCount)return res.status(404).json({error:'PERSON_NOT_FOUND'});await logActivity({treeId:treeId(req),userId:req.user.id,action:'delete',entityType:'person',entityId:req.params.personId});res.status(204).end();}catch(e){next(e);}});
+router.post('/trees/:treeId/people', async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const d=personSchema.parse(req.body);const birthPlace=d.birthPlace?await geocodeAndUpsertPlace(d.birthPlace):null;const deathPlace=d.deathPlace?await geocodeAndUpsertPlace(d.deathPlace):null;const person=await withTransaction(async c=>{const p=(await c.query('insert into persons(tree_id,privacy_status,sex,living_status) values($1,$2,$3,$4) returning *',[treeId(req),d.privacyStatus||'tree_members',d.sex||null,d.livingStatus||'unknown'])).rows[0];await c.query('insert into person_names(person_id,given_name,surname,patronymic) values($1,$2,$3,$4)',[p.id,d.givenName,d.surname||'',d.patronymic||null]);if(d.birthDate||d.birthPlace||d.birthDatePrecision)await c.query("insert into events(tree_id,person_id,event_type,date_original,date_from,description,place_id,date_precision) values($1,$2,'birth',$3,$4,$5,$6,$7)",[treeId(req),p.id,d.birthDate||null,d.birthDate?parseDate(d.birthDate):null,d.birthPlace||null,birthPlace?birthPlace.id:null,d.birthDatePrecision||'exact']);if(d.deathDate||d.deathPlace)await c.query("insert into events(tree_id,person_id,event_type,date_original,date_from,description,place_id) values($1,$2,'death',$3,$4,$5,$6)",[treeId(req),p.id,d.deathDate||null,d.deathDate?parseDate(d.deathDate):null,d.deathPlace||null,deathPlace?deathPlace.id:null]);return p;});await getDb().query('update trees set root_person_id=$1 where id=$2 and root_person_id is null',[person.id,treeId(req)]);await logActivity({treeId:treeId(req),userId:req.user.id,action:'create',entityType:'person',entityId:person.id,summary:[d.givenName,d.surname].filter(Boolean).join(' ')});res.status(201).json({person});}catch(e){if(e instanceof z.ZodError)return res.status(400).json({error:'INVALID_INPUT',details:e.flatten()});next(e);}});
+// Догрузка одного поколения: родители либо дети вместе с супругами.
+// Вызывается кликом по стрелке на крайней карточке, чтобы подтянуть
+// следующий уровень без перезагрузки всего древа.
+const relativesSchema = z.object({
+  person: z.string().uuid(),
+  direction: z.enum(['up', 'down']),
+  fields: z.string().max(300).optional()
+});
+router.get('/trees/:treeId/relatives', async (req, res, next) => {
+  try {
+    const tree = await assertTreeRead(req.user.id, treeId(req));
+    const q = relativesSchema.parse({
+      person: req.query.person,
+      direction: req.query.direction,
+      fields: req.query.fields
+    });
+    const data = await readRelatives(getDb(), treeId(req), !!tree.is_owner,
+      q.person, q.direction, parseFields(q.fields));
+    if (!data) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
+    res.set('Cache-Control', 'private, max-age=30');
+    res.json(data);
+  } catch (e) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() });
+    next(e);
+  }
+});
+
+// Список персон древа: поиск, фильтры, постраничная выдача.
+// Пространство q. — поиск, по умолчанию нечёткий; f. — строгие фильтры;
+// count и offset без пространства имён.
+const peopleListSchema = z.object({
+  surname: z.string().max(120).optional(),
+  givenName: z.string().max(120).optional(),
+  surnameExact: z.boolean().optional(),
+  givenNameExact: z.boolean().optional(),
+  birthFrom: z.number().int().min(1).max(2999).nullable().optional(),
+  birthTo: z.number().int().min(1).max(2999).nullable().optional(),
+  sex: z.enum(['male', 'female']).optional(),
+  livingStatus: z.enum(['living', 'deceased', 'unknown']).optional(),
+  sort: z.enum(['surname', 'givenName', 'birth', 'created']).optional(),
+  order: z.enum(['asc', 'desc']).optional()
+});
+router.get('/trees/:treeId/people-list', async (req, res, next) => {
+  try {
+    const tree = await assertTreeRead(req.user.id, treeId(req));
+    const toYear = v => (v === undefined || v === '' ? undefined : Number(v));
+    const parsed = peopleListSchema.parse({
+      surname: req.query['q.surname'] || undefined,
+      givenName: req.query['q.givenName'] || undefined,
+      surnameExact: req.query['q.surname.exact'] === 'on' ? true : undefined,
+      givenNameExact: req.query['q.givenName.exact'] === 'on' ? true : undefined,
+      birthFrom: toYear(req.query['q.birthDate.from']),
+      birthTo: toYear(req.query['q.birthDate.to']),
+      sex: req.query['f.sex'] || undefined,
+      livingStatus: req.query['f.livingStatus'] || undefined,
+      sort: req.query.sort || undefined,
+      order: req.query.order || undefined
+    });
+    const count = clampCount(req.query.count);
+    const offset = clampOffset(req.query.offset);
+    const query = Object.assign({}, parsed, {
+      count: count,
+      offset: offset,
+      fields: parseFields(req.query.fields)
+    });
+    const data = await readPeopleList(getDb(), treeId(req), !!tree.is_owner, query);
+    res.set('Cache-Control', 'private, max-age=30');
+    res.json({
+      people: data.people,
+      total: data.total,
+      count: count,
+      offset: offset,
+      links: buildPageLinks(req.baseUrl + req.path, req.query, count, offset, data.total)
+    });
+  } catch (e) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() });
+    next(e);
+  }
+});
+
+// Восходящая родословная: корень и его прямые предки. Боковые линии
+// не входят. Потолок глубины — 9 поколений, задан в pedigree.js.
+router.get('/trees/:treeId/ancestry',async(req,res,next)=>{try{const tree=await assertTreeRead(req.user.id,treeId(req));const personId=String(req.query.person||'');if(!/^[0-9a-fA-F-]{36}$/.test(personId))return res.status(400).json({error:'INVALID_PERSON'});const data=await readAncestry(getDb(),treeId(req),personId,req.query.generations,{spouses:req.query.spouse==='true',personDetail:req.query.personDetail==='true',isOwner:!!tree.is_owner,fields:parseFields(req.query.fields)});if(!data)return res.status(404).json({error:'PERSON_NOT_FOUND'});res.set('Cache-Control','private, max-age=60');res.json(data);}catch(e){next(e);}});
+
+// Нисходящая родословная. Супруги подключаются параметром spouses и
+// получают суффикс -S к номеру партнёра.
+router.get('/trees/:treeId/descendancy',async(req,res,next)=>{try{const tree=await assertTreeRead(req.user.id,treeId(req));const personId=String(req.query.person||'');if(!/^[0-9a-fA-F-]{36}$/.test(personId))return res.status(400).json({error:'INVALID_PERSON'});const data=await readDescendancy(getDb(),treeId(req),personId,req.query.generations,{spouses:req.query.spouses==='true',personDetail:req.query.personDetail==='true',isOwner:!!tree.is_owner,fields:parseFields(req.query.fields)});if(!data)return res.status(404).json({error:'PERSON_NOT_FOUND'});res.set('Cache-Control','private, max-age=60');res.json(data);}catch(e){next(e);}});
+
+// Связи. Если один из участников связи скрыт от этого пользователя, сама
+// связь тоже не выдаётся: иначе по ней можно было бы восстановить факт
+// существования скрытой персоны и её место в древе.
+router.get('/trees/:treeId/relationships', async (req, res, next) => {
+  try {
+    const tree = await assertTreeRead(req.user.id, treeId(req));
+    const { rows } = await getDb().query(
+      `select r.* from relationships r
+         join persons a on a.id = r.from_person_id
+         join persons b on b.id = r.to_person_id
+        where r.tree_id = $1
+          and ` + visibilityCondition('a', 2) + `
+          and ` + visibilityCondition('b', 2) + `
+        order by r.created_at`,
+      [treeId(req), !!tree.is_owner]
+    );
+    res.json({ relationships: rows });
+  } catch (e) { next(e); }
+});
+router.post('/trees/:treeId/relationships',async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const d=relationSchema.parse(req.body);const relationship=await withTransaction(async c=>{const {rows}=await c.query('insert into relationships(tree_id,from_person_id,to_person_id,relation_type) values($1,$2,$3,$4) returning *',[treeId(req),d.fromPersonId,d.toPersonId,d.relationType]);await projectRelationship(c,{treeId:treeId(req),fromPersonId:d.fromPersonId,toPersonId:d.toPersonId,relationType:d.relationType});return rows[0];});await logActivity({treeId:treeId(req),userId:req.user.id,action:'create',entityType:'relationship',entityId:relationship.id,summary:d.relationType});res.status(201).json({relationship});}catch(e){if(e instanceof z.ZodError)return res.status(400).json({error:'INVALID_INPUT',details:e.flatten()});next(e);}});
+router.delete('/trees/:treeId/relationships/:relationshipId',async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const removed=await withTransaction(async c=>{const {rows}=await c.query('delete from relationships where id=$1 and tree_id=$2 returning *',[req.params.relationshipId,treeId(req)]);if(!rows[0])return null;await unprojectRelationship(c,rows[0]);return rows[0];});if(!removed)return res.status(404).json({error:'RELATIONSHIP_NOT_FOUND'});await logActivity({treeId:treeId(req),userId:req.user.id,action:'delete',entityType:'relationship',entityId:req.params.relationshipId});res.status(204).end();}catch(e){next(e);}});
+router.post('/trees/:treeId/import/gedcom',gedcomUpload.single('file'),async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));if(!req.file)return res.status(400).json({error:'FILE_REQUIRED'});const parsed=parseGedcom(await fs.readFile(req.file.path));const result=await withTransaction(async c=>{const ids=new Map();for(const p of parsed.people){const [given,...rest]=(p.name||'Unknown').split('/');const name=given.trim();const surname=(rest[0]||'').trim();const person=(await c.query('insert into persons(tree_id) values($1) returning id',[treeId(req)])).rows[0];await c.query('insert into person_names(person_id,given_name,surname) values($1,$2,$3)',[person.id,name,surname]);ids.set(p.gedcomId,person.id);
+      // Даты и места рождения и смерти из файла. Прежде разбор их извлекал,
+      // а импорт записывал только имена, и всё остальное терялось молча.
+      for(const ev of (p.events||[])){
+        if(ev.type!=='birth'&&ev.type!=='death')continue;
+        if(!ev.date&&!ev.place)continue;
+        await c.query("insert into events(tree_id,person_id,event_type,date_original,date_from,description) values($1,$2,$3,$4,$5,$6)",[treeId(req),person.id,ev.type,ev.date||null,ev.date?parseDate(ev.date):null,ev.place||null]);
+      }}let relations=0;let familyCount=0;for(const f of parsed.families){const parentIds=[f.husband?ids.get(f.husband):null,f.wife?ids.get(f.wife):null].filter(Boolean);const childIds=f.children.map(ch=>ids.get(ch)).filter(Boolean);const familyId=await importGedcomFamily(c,treeId(req),parentIds,childIds);if(!familyId)continue;familyCount++;
+      const marriage=(f.events||[]).find(ev=>ev.type==='marriage');
+      if(marriage&&(marriage.date||marriage.place)){
+        await c.query("insert into events(tree_id,family_id,event_type,date_original,date_from,description) values($1,$2,'marriage',$3,$4,$5)",[treeId(req),familyId,marriage.date||null,marriage.date?parseDate(marriage.date):null,marriage.place||null]);
+      }if(parentIds.length===2){await c.query('insert into relationships(tree_id,from_person_id,to_person_id,relation_type) values($1,$2,$3,$4) on conflict do nothing',[treeId(req),parentIds[0],parentIds[1],'spouse']);relations++;}for(const childId of childIds){for(const parentId of parentIds){await c.query('insert into relationships(tree_id,from_person_id,to_person_id,relation_type) values($1,$2,$3,$4) on conflict do nothing',[treeId(req),parentId,childId,'parent']);relations++;}}}return {people:ids.size,families:familyCount,relationships:relations};});await fs.rm(req.file.path,{force:true});await getDb().query('update trees set root_person_id=(select id from persons where tree_id=$1 order by created_at limit 1) where id=$1 and root_person_id is null',[treeId(req)]);res.status(201).json({imported:result});}catch(e){if(req.file)await fs.rm(req.file.path,{force:true}).catch(()=>{});next(e);}});
+router.get('/trees/:treeId/export/gedcom',async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const people=(await getDb().query('select p.id,n.given_name,n.surname,e.date_original as birth_date,e.description as birth_place from persons p left join person_names n on n.person_id=p.id and n.is_primary=true left join events e on e.person_id=p.id and e.event_type=\'birth\' where p.tree_id=$1',[treeId(req)])).rows;const families=(await getDb().query(`select f.id,
+        array_remove(array_agg(distinct case when fm.role='partner' then fm.person_id end),null) as partners,
+        array_remove(array_agg(distinct case when fm.role='child' then fm.person_id end),null) as children,
+        m.date_original as marriage_date, m.description as marriage_place
+      from families f
+      join family_members fm on fm.family_id=f.id
+      left join lateral (select date_original,description from events where family_id=f.id and event_type='marriage' order by id limit 1) m on true
+      where f.tree_id=$1
+      group by f.id, m.date_original, m.description`,[treeId(req)])).rows;res.type('text/plain').attachment('gamlb-tree.ged').send(exportGedcom({people,families}));}catch(e){next(e);}});
+router.post('/trees/:treeId/documents', upload.single('file'), async (req, res, next) => {
+  let thumbnailPath = null;
+  try {
+    await assertTree(req.user.id, treeId(req));
+    if (!req.file) return res.status(400).json({ error: 'FILE_REQUIRED' });
+    const { personId, description, takenDate } = req.body;
+    // Миниатюра делается тем же запросом: отдельный фоновый обработчик здесь
+    // избыточен, а карточка персоны должна получить чёткое фото сразу.
+    thumbnailPath = await makeThumbnail(req.file.path, req.file.mimetype, 'documents');
+    const { rows } = await getDb().query(
+      `insert into documents
+         (tree_id, person_id, original_name, stored_name, mime_type, size_bytes,
+          storage_path, thumbnail_path, description, taken_date)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       returning id, tree_id, person_id, original_name, mime_type, size_bytes,
+                 description, taken_date, created_at`,
+      [treeId(req), personId || null, req.file.originalname, req.file.filename,
+        req.file.mimetype, req.file.size, req.file.path, thumbnailPath,
+        description || null, takenDate || null]);
+    res.status(201).json({ document: rows[0] });
+  } catch (e) {
+    if (req.file) await fs.rm(req.file.path, { force: true }).catch(() => {});
+    if (thumbnailPath) await fs.rm(thumbnailPath, { force: true }).catch(() => {});
+    if (e.message === 'UNSUPPORTED_FILE_TYPE') return res.status(400).json({ error: 'UNSUPPORTED_FILE_TYPE' });
+    next(e);
+  }
+});
+
+// Отдача миниатюры для кружка в карточке. Если миниатюры нет — например,
+// документ загружен до появления этой возможности — отдаётся оригинал,
+// чтобы фотография не пропала.
+router.get('/trees/:treeId/documents/:documentId/thumbnail', async (req, res, next) => {
+  try {
+    await assertTree(req.user.id, treeId(req));
+    const { rows } = await getDb().query('select * from documents where id=$1 and tree_id=$2',
+      [req.params.documentId, treeId(req)]);
+    if (!rows[0]) return res.status(404).json({ error: 'DOCUMENT_NOT_FOUND' });
+    const doc = rows[0];
+    const useThumb = Boolean(doc.thumbnail_path);
+    const filePath = path.resolve(useThumb ? doc.thumbnail_path : doc.storage_path);
+    res.type(useThumb ? 'image/webp' : doc.mime_type);
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.sendFile(filePath);
+  } catch (e) { next(e); }
+});
+router.get('/trees/:treeId/documents',async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const {rows}=await getDb().query('select d.id,d.tree_id,d.person_id,d.original_name,d.mime_type,d.size_bytes,d.description,d.taken_date,d.ocr_status,d.ocr_text,d.created_at, n.given_name,n.surname from documents d left join persons p on p.id=d.person_id left join person_names n on n.person_id=p.id and n.is_primary=true where d.tree_id=$1 order by d.created_at desc',[treeId(req)]);res.json({documents:rows});}catch(e){next(e);}});
+router.get('/trees/:treeId/documents/:documentId/file',async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const {rows}=await getDb().query('select * from documents where id=$1 and tree_id=$2',[req.params.documentId,treeId(req)]);if(!rows[0])return res.status(404).json({error:'DOCUMENT_NOT_FOUND'});const doc=rows[0];res.type(doc.mime_type);res.setHeader('Content-Disposition','inline; filename="'+encodeURIComponent(doc.original_name)+'"');res.setHeader('Cache-Control','private, max-age=3600');res.sendFile(path.resolve(doc.storage_path));}catch(e){next(e);}});
+router.patch('/trees/:treeId/documents/:documentId',async(req,res,next)=>{try{await assertTree(req.user.id,treeId(req));const d=z.object({description:z.string().max(500).optional(),takenDate:z.string().max(60).optional(),personId:z.string().uuid().nullable().optional()}).parse(req.body);const {rows}=await getDb().query('update documents set description=coalesce($1,description),taken_date=coalesce($2,taken_date),person_id=coalesce($3,person_id) where id=$4 and tree_id=$5 returning id,tree_id,person_id,original_name,mime_type,size_bytes,description,taken_date,created_at',[d.description,d.takenDate,d.personId,req.params.documentId,treeId(req)]);if(!rows[0])return res.status(404).json({error:'DOCUMENT_NOT_FOUND'});res.json({document:rows[0]});}catch(e){if(e instanceof z.ZodError)return res.status(400).json({error:'INVALID_INPUT',details:e.flatten()});next(e);}});
+router.delete('/trees/:treeId/documents/:documentId', async (req, res, next) => {
+  try {
+    await assertTree(req.user.id, treeId(req));
+    const { rows } = await getDb().query(
+      'delete from documents where id=$1 and tree_id=$2 returning storage_path, thumbnail_path',
+      [req.params.documentId, treeId(req)]);
+    if (!rows[0]) return res.status(404).json({ error: 'DOCUMENT_NOT_FOUND' });
+    await fs.rm(rows[0].storage_path, { force: true }).catch(() => {});
+    if (rows[0].thumbnail_path) await fs.rm(rows[0].thumbnail_path, { force: true }).catch(() => {});
+    res.status(204).end();
+  } catch (e) { next(e); }
+});
+// OCR: бесплатное распознавание текста (Tesseract, без внешнего API-ключа).
+// Только для изображений — PDF потребовал бы предварительного рендеринга страниц в картинки.
+router.post('/trees/:treeId/documents/:documentId/ocr', async (req, res, next) => {
+  try {
+    await assertTree(req.user.id, treeId(req));
+    const doc = (await getDb().query('select * from documents where id=$1 and tree_id=$2', [req.params.documentId, treeId(req)])).rows[0];
+    if (!doc) return res.status(404).json({ error: 'DOCUMENT_NOT_FOUND' });
+    if (!doc.mime_type.startsWith('image/')) return res.status(400).json({ error: 'OCR_ONLY_FOR_IMAGES' });
+    await getDb().query("update documents set ocr_status='processing' where id=$1", [doc.id]);
+    const { createWorker } = await import('tesseract.js');
+    const worker = await createWorker(['rus', 'deu', 'eng']);
+    try {
+      const { data } = await worker.recognize(doc.storage_path);
+      await getDb().query("update documents set ocr_text=$1, ocr_status='done' where id=$2", [data.text, doc.id]);
+      res.json({ ocrText: data.text });
+    } finally {
+      await worker.terminate();
+    }
+  } catch (e) {
+    await getDb().query("update documents set ocr_status='failed' where id=$1", [req.params.documentId]).catch(() => {});
+    next(e);
+  }
+});
+export default router;
+function parseDate(v){const m=String(v||'').match(/(\d{4})/);return m?`${m[1]}-01-01`:null;}

@@ -1,0 +1,289 @@
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { createPerson, personKeys } from '@/entities/person/api/personApi';
+import { createRelationship, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
+import type { Person, PersonInput } from '@/entities/person/model/types';
+import { personFormSchema, type PersonFormOutput, type PersonFormValues } from '../model/schema';
+
+interface Props {
+  treeId: string;
+  /** Список людей дерева — источник для выпадающих списков «мать», «отец», «супруг». */
+  people: Person[];
+  /** Человек, от карточки которого открыли добавление; подставляется в связь по умолчанию. */
+  anchorId?: string | null;
+  onClose: () => void;
+  onCreated?: (personId: string) => void;
+}
+
+/** Пустая строка означает «поле не заполнено» — на сервер её слать не нужно. */
+function omitEmpty(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/**
+ * Модальное окно создания человека с валидацией и связями.
+ *
+ * Порядок действий важен: сервер не умеет создавать человека вместе со связями
+ * одним запросом, поэтому сначала создаётся карточка, а затем по её идентификатору
+ * добавляются отношения. Если часть связей не создастся, человек всё равно
+ * останется в дереве — это лучше, чем откатывать уже введённые данные.
+ *
+ * Доступность: диалог помечен `role="dialog"` с `aria-modal`, фокус уводится
+ * на первое поле, Escape закрывает окно, фокус зациклен внутри окна.
+ */
+export function AddPersonModal({ treeId, people, anchorId = null, onClose, onCreated }: Props) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+
+  const {
+    register,
+    handleSubmit,
+    setFocus,
+    formState: { errors, isSubmitting }
+  } = useForm<PersonFormValues>({
+    resolver: zodResolver(personFormSchema),
+    defaultValues: { sex: 'unknown', livingStatus: 'unknown', childIds: [] }
+  });
+
+  useEffect(() => setFocus('givenName'), [setFocus]);
+
+  /** Escape закрывает окно; Tab не выпускает фокус за пределы диалога. */
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable || focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    },
+    [onClose]
+  );
+
+  const mutation = useMutation({
+    mutationFn: async (values: PersonFormOutput) => {
+      const input: PersonInput = {
+        givenName: values.givenName.trim(),
+        ...(omitEmpty(values.surname) ? { surname: omitEmpty(values.surname) as string } : {}),
+        sex: values.sex,
+        livingStatus: values.livingStatus,
+        ...(omitEmpty(values.birthDate) ? { birthDate: omitEmpty(values.birthDate) as string } : {}),
+        ...(omitEmpty(values.birthPlace) ? { birthPlace: omitEmpty(values.birthPlace) as string } : {}),
+        ...(omitEmpty(values.deathDate) ? { deathDate: omitEmpty(values.deathDate) as string } : {}),
+        ...(omitEmpty(values.deathPlace) ? { deathPlace: omitEmpty(values.deathPlace) as string } : {})
+      };
+
+      const personId = await createPerson(treeId, input);
+
+      // Связи: родители указывают на нового человека, дети — от него.
+      const links: Array<Promise<void>> = [];
+      if (values.motherId) links.push(createRelationship(treeId, { fromPersonId: values.motherId, toPersonId: personId, relationType: 'parent' }));
+      if (values.fatherId) links.push(createRelationship(treeId, { fromPersonId: values.fatherId, toPersonId: personId, relationType: 'parent' }));
+      if (values.spouseId) links.push(createRelationship(treeId, { fromPersonId: personId, toPersonId: values.spouseId, relationType: 'spouse' }));
+      values.childIds.forEach((childId) =>
+        links.push(createRelationship(treeId, { fromPersonId: personId, toPersonId: childId, relationType: 'parent' }))
+      );
+      await Promise.all(links);
+
+      return personId;
+    },
+    onSuccess: async (personId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: personKeys.all(treeId) }),
+        queryClient.invalidateQueries({ queryKey: relationshipKeys.all(treeId) })
+      ]);
+      onCreated?.(personId);
+      onClose();
+    }
+  });
+
+  const options = useMemo(
+    () => people.map((p) => ({ id: p.id, label: p.fullName || 'Без имени' })),
+    [people]
+  );
+
+  const submit = handleSubmit((values) => mutation.mutate(values as PersonFormOutput));
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onKeyDown={handleKeyDown}
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-5 text-white sm:max-w-lg sm:rounded-2xl"
+      >
+        <h2 id={titleId} className="mb-4 text-lg font-semibold">
+          Новый человек
+        </h2>
+
+        {mutation.isError ? (
+          <p role="alert" className="mb-3 rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-100">
+            Не удалось сохранить: {(mutation.error as Error).message}
+          </p>
+        ) : null}
+
+        <form onSubmit={submit} noValidate className="space-y-3">
+          <Field label="Имя" error={errors.givenName?.message} required>
+            <input {...register('givenName')} className={inputClass} autoComplete="off" />
+          </Field>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Фамилия" error={errors.surname?.message}>
+              <input {...register('surname')} className={inputClass} autoComplete="off" />
+            </Field>
+            <Field label="Девичья фамилия" error={errors.maidenName?.message}>
+              <input {...register('maidenName')} className={inputClass} autoComplete="off" />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Пол">
+              <select {...register('sex')} className={inputClass}>
+                <option value="unknown">Не указан</option>
+                <option value="male">Мужской</option>
+                <option value="female">Женский</option>
+              </select>
+            </Field>
+            <Field label="Статус">
+              <select {...register('livingStatus')} className={inputClass}>
+                <option value="unknown">Неизвестно</option>
+                <option value="living">Жив</option>
+                <option value="deceased">Умер</option>
+              </select>
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Дата рождения" error={errors.birthDate?.message} hint="Можно неточно: 1890, ок. 1912">
+              <input {...register('birthDate')} className={inputClass} autoComplete="off" />
+            </Field>
+            <Field label="Место рождения" error={errors.birthPlace?.message}>
+              <input {...register('birthPlace')} className={inputClass} autoComplete="off" />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Дата смерти" error={errors.deathDate?.message}>
+              <input {...register('deathDate')} className={inputClass} autoComplete="off" />
+            </Field>
+            <Field label="Место смерти" error={errors.deathPlace?.message}>
+              <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
+            </Field>
+          </div>
+
+          <fieldset className="space-y-3 rounded-lg border border-white/10 p-3">
+            <legend className="px-1 text-sm text-white/70">Связи</legend>
+            <Field label="Мать" error={errors.motherId?.message}>
+              <select {...register('motherId')} className={inputClass} defaultValue="">
+                <option value="">— не указана —</option>
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Отец" error={errors.fatherId?.message}>
+              <select {...register('fatherId')} className={inputClass} defaultValue="">
+                <option value="">— не указан —</option>
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Супруг(а)" error={errors.spouseId?.message}>
+              <select {...register('spouseId')} className={inputClass} defaultValue={anchorId ?? ''}>
+                <option value="">— не указан —</option>
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Дети" hint="Удерживайте Ctrl или Cmd для выбора нескольких">
+              <select {...register('childIds')} multiple size={4} className={`${inputClass} h-auto`}>
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+            </Field>
+          </fieldset>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="rounded-lg border border-white/20 px-4 py-2">
+              Отмена
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting || mutation.isPending}
+              className="rounded-lg bg-accent px-4 py-2 font-semibold text-ink disabled:opacity-60"
+            >
+              {mutation.isPending ? 'Сохраняем…' : 'Добавить'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+const inputClass =
+  'w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent';
+
+/** Обёртка поля: подпись, подсказка и сообщение об ошибке, связанные через aria. */
+function Field({
+  label,
+  error,
+  hint,
+  required,
+  children
+}: {
+  label: string;
+  error?: string | undefined;
+  hint?: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
+  const id = useId();
+  return (
+    <label className="block text-sm" htmlFor={id}>
+      <span className="mb-1 block text-white/70">
+        {label}
+        {required ? <span aria-hidden="true"> *</span> : null}
+      </span>
+      <div aria-describedby={hint ? `${id}-hint` : undefined} aria-invalid={error ? true : undefined}>
+        {children}
+      </div>
+      {hint ? (
+        <span id={`${id}-hint`} className="mt-1 block text-xs text-white/45">
+          {hint}
+        </span>
+      ) : null}
+      {error ? (
+        <span role="alert" className="mt-1 block text-xs text-red-300">
+          {error}
+        </span>
+      ) : null}
+    </label>
+  );
+}

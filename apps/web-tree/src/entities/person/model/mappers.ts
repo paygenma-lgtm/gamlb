@@ -1,0 +1,51 @@
+import type { LivingStatus, Person, PersonDto, PrivacyStatus, Sex } from './types';
+
+const SEXES: readonly Sex[] = ['male', 'female', 'unknown'];
+const LIVING: readonly LivingStatus[] = ['living', 'deceased', 'unknown'];
+const PRIVACY: readonly PrivacyStatus[] = ['private', 'tree_members', 'public'];
+
+/**
+ * Сужает произвольную строку из базы до значения объединённого типа.
+ * В таблицах эти колонки — обычный text без ограничения, поэтому доверять им нельзя:
+ * старые строки и импорт GEDCOM могли записать что угодно.
+ */
+function oneOf<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
+}
+
+/** Строка для показа. Пустая, если у человека нет ни имени, ни фамилии. */
+function toFullName(given: string | null, surname: string | null): string {
+  return [given, surname].filter(Boolean).join(' ').trim();
+}
+
+/** Преобразует строку API в доменную модель. */
+export function toPerson(dto: PersonDto): Person {
+  return {
+    id: dto.id,
+    treeId: dto.tree_id,
+    givenName: dto.given_name ?? '',
+    surname: dto.surname ?? '',
+    ...(dto.maiden_name ? { maidenName: dto.maiden_name } : {}),
+    fullName: toFullName(dto.given_name, dto.surname),
+    sex: oneOf(dto.sex, SEXES, 'unknown'),
+    livingStatus: oneOf(dto.living_status, LIVING, 'unknown'),
+    privacyStatus: oneOf(dto.privacy_status, PRIVACY, 'tree_members'),
+    ...(dto.birth_date ? { birthDate: dto.birth_date } : {}),
+    ...(dto.birth_date_precision ? { birthDatePrecision: dto.birth_date_precision } : {}),
+    ...(dto.birth_place ? { birthPlace: dto.birth_place } : {}),
+    ...(dto.death_date ? { deathDate: dto.death_date } : {}),
+    ...(dto.death_place ? { deathPlace: dto.death_place } : {}),
+    ...(dto.avatar_document_id ? { avatarDocumentId: dto.avatar_document_id } : {}),
+    avatar: {
+      offsetX: dto.avatar_offset_x ?? 0,
+      offsetY: dto.avatar_offset_y ?? 0,
+      scale: dto.avatar_scale ?? 1
+    },
+    createdAt: dto.created_at
+  };
+}
+
+/** Годы жизни одной строкой: «1939 – 2024», «1966», либо пусто. */
+export function lifeSpan(person: Person): string {
+  return [person.birthDate, person.deathDate].filter(Boolean).join(' – ');
+}

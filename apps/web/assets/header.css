@@ -1,0 +1,440 @@
+/**
+ * Общие метрики и палитра верхней шапки.
+ *
+ * Файл читают обе страницы: статическая index.html подключает его тегом link,
+ * кабинет — импортом из styles.css. Значение меняется здесь один раз и
+ * применяется в обоих местах; раньше цвета и размеры были записаны в двух
+ * файлах и разъезжались.
+ *
+ * Это первый шаг сведения шапок: разметка пока остаётся своя у каждой
+ * страницы, общими становятся только величины. Дальше разметка переедет
+ * в общий компонент header.js.
+ *
+ * За основу взят вид кабинета — тёмно-синяя полоса; колокольчик и аватар
+ * с главной появятся в кабинете вместе с общим компонентом.
+ */
+
+:root {
+  /* Полоса */
+  --hdr-height: 52px;
+  --hdr-bg: #0d1f31;
+  --hdr-padding-x: 26px;
+  --hdr-border: none;
+
+  /* Логотип */
+  --hdr-logo-size: 24px;
+  --hdr-logo-gap: 10px;
+  --hdr-logo-color: #d6af6c;
+  --hdr-logo-font-size: 20px;
+  --hdr-logo-tracking: 6px;
+
+  /* Пункты меню */
+  --hdr-item-color: #cfe0ec;
+  --hdr-item-color-hover: #ffffff;
+  --hdr-item-size: 13px;
+  --hdr-item-padding: 8px 11px;
+  --hdr-item-radius: 7px;
+  --hdr-item-hover-bg: rgba(255, 255, 255, 0.09);
+  --hdr-item-active-bg: rgba(255, 255, 255, 0.12);
+  --hdr-accent: #d1a762;
+
+  /* Выпадающее меню */
+  --hdr-drop-bg: #12263a;
+  --hdr-drop-border: rgba(255, 255, 255, 0.13);
+  --hdr-drop-radius: 10px;
+  --hdr-drop-min-width: 220px;
+  --hdr-drop-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+
+  /* Правая часть: языки, колокольчик, профиль */
+  --hdr-right-gap: 18px;
+  --hdr-icon-size: 34px;
+  --hdr-avatar-size: 26px;
+  --hdr-lang-size: 12px;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --hdr-padding-x: 16px;
+    --hdr-right-gap: 12px;
+  }
+}
+
+
+/* ------------------------------------------------------------------
+   Оформление шапки.
+
+   Правила перенесены из index.html вместе с их медиазапросами: при первом
+   переносе вложенность потерялась, и мобильное `display: none` для меню
+   стало постоянным — в кабинете разделы пропадали.
+
+   Значения не менялись, изменилось только место, где они лежат.
+   ------------------------------------------------------------------ */
+
+.site-header {
+  position: relative;
+  z-index: 1000;
+  /* Высота резервируется заранее: разметку строит скрипт, и без резерва
+     полоса появлялась рывком, сдвигая содержимое под ней. */
+  min-height: var(--hdr-height);
+}
+
+/* Подписи разделов не переносятся: перенос при наведении толкал соседние
+   пункты и создавал впечатление дрожания меню. */
+.nav-links > li > a { white-space: nowrap; }
+
+.nav-top {
+      height: var(--hdr-height);
+      background: var(--hdr-bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 var(--hdr-padding-x);
+      border-bottom: var(--hdr-border); }
+.logo {
+      /* Классический serif с широкой разрядкой — как в утверждённом
+         бренд-концепте. Готическое начертание рядом с эмблемой спорило
+         с её собственной типографикой. */
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: var(--hdr-logo-font-size);
+      font-weight: 400;
+      color: var(--hdr-logo-color);
+      letter-spacing: var(--hdr-logo-tracking);
+      text-decoration: none;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px; }
+.logo img { width: var(--hdr-logo-size); height: var(--hdr-logo-size); object-fit: contain; flex-shrink: 0; }
+.logo span { color: #aaa; font-size: 0.7rem; display: block; letter-spacing: 1px; font-weight: normal; margin-top: -3px; }
+.nav-top-right {
+      display: flex;
+      align-items: center;
+      /* Крупный шаг между смысловыми группами: сообщения, языки, профиль.
+         На узких экранах ужимается медиазапросом ниже. */
+      gap: var(--hdr-right-gap);
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      margin-left: 28px;
+      flex-shrink: 0; }
+.lang-switcher {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0; }
+.nav-icon-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px; border-radius: 6px; flex-shrink: 0;
+      background: transparent; border: 1px solid #555; color: #aaa;
+      text-decoration: none; transition: all 0.2s; position: relative; cursor: pointer; }
+.nav-icon-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.nav-popover-wrap { position: relative; }
+.nav-badge {
+      position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 3px;
+      border-radius: 8px; background: #d9534f; color: #fff; font-size: 0.62rem; font-weight: bold;
+      display: flex; align-items: center; justify-content: center; font-family: Arial, sans-serif; }
+.nav-popover {
+      position: absolute; top: calc(100% + 10px); right: 0; z-index: 1200;
+      width: 300px; max-height: 380px; overflow-y: auto;
+      background: #16324a; border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 28px rgba(0,0,0,.4);
+      font-family: 'Arial', sans-serif; }
+.nav-popover-title { color: #e8c778; font-size: 0.8rem; font-weight: bold; margin-bottom: 8px; }
+.nav-msg-item { padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.nav-msg-item:last-child { border-bottom: none; }
+.nav-msg-item.unread .nav-msg-title { color: #e8c778; }
+.nav-msg-title { display: block; color: #e8eef4; font-size: 0.8rem; font-weight: bold; }
+.nav-msg-body { display: block; color: #a9bccd; font-size: 0.75rem; margin-top: 2px; }
+.nav-msg-meta { display: block; color: #6a8098; font-size: 0.68rem; margin-top: 3px; }
+.nav-msg-empty { color: #8fa8bd; font-size: 0.78rem; text-align: center; padding: 10px 0; }
+@media (max-width: 1500px) {
+  .nav-top { padding: 0 20px; }
+  .nav-top-right { gap: 14px; margin-left: 12px; }
+  .nav-links a { padding: 0 9px; font-size: 0.78rem; }
+  .logo span { display: none; }
+}
+@media (max-width: 1250px) {
+  .nav-links a { padding: 0 7px; font-size: 0.75rem; }
+  .user-name { max-width: 90px; }
+}
+@media (max-width: 1050px) {
+  .nav-links { display: none; }
+}
+@media (max-width: 900px) {
+  .nav-top-right {
+        justify-content: center; }
+}
+.lang-btn {
+      background: transparent;
+      border: 1px solid #555;
+      color: #aaa;
+      padding: 3px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.72rem;
+      font-family: 'Arial', sans-serif;
+      transition: all 0.2s; }
+.lang-btn.active, .lang-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff; }
+.btn-login {
+      background: transparent;
+      border: 1px solid rgba(200,169,110,0.6);
+      color: var(--accent);
+      padding: 6px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: 'Arial', sans-serif;
+      font-size: 0.78rem;
+      letter-spacing: 0.5px;
+      transition: all 0.2s; }
+.btn-login:hover { background: var(--accent); color: #fff; }
+.btn-register {
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      padding: 6px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: 'Arial', sans-serif;
+      font-size: 0.78rem;
+      letter-spacing: 0.5px;
+      transition: all 0.2s; }
+.btn-register:hover { background: #b8955a; }
+.nav-links {
+      display: flex;
+      gap: 0;
+      list-style: none;
+      align-items: center;
+      height: 100%;
+      min-width: 0;
+      flex-shrink: 1; }
+.nav-links li { height: 100%; display: flex; align-items: center; }
+.nav-links a {
+      color: var(--hdr-item-color);
+      text-decoration: none;
+      font-family: 'Arial', sans-serif;
+      font-size: var(--hdr-item-size);
+      letter-spacing: 0.5px;
+      padding: 0 13px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      border-bottom: 3px solid transparent;
+      transition: all 0.2s; }
+.nav-links a:hover,
+    .nav-links a.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgba(255,255,255,0.04); }
+.nav-links li.has-dropdown { position: relative; }
+.nav-dropdown {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      min-width: 240px;
+      background: #0f2236;
+      border: 1px solid rgba(200,169,110,0.25);
+      border-top: 3px solid var(--accent);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      z-index: 999;
+      padding: 8px 0;
+      border-radius: 0 0 6px 6px; }
+.nav-links li.has-dropdown { position: relative; }
+.nav-drop {
+      position: absolute;
+      top: calc(100% - 6px);
+      left: 0;
+      min-width: var(--hdr-drop-min-width);
+      width: max-content;
+      max-width: min(92vw, 420px);
+      background: var(--hdr-drop-bg);
+      border: 1px solid var(--hdr-drop-border);
+      border-radius: var(--hdr-drop-radius);
+      padding: 7px;
+      z-index: 120;
+      box-shadow: var(--hdr-drop-shadow);
+      display: none; }
+.nav-drop.open { display: block; }
+.nav-drop a {
+      display: block;
+      color: var(--hdr-item-color);
+      text-decoration: none;
+      font-size: 0.82rem;
+      line-height: 20px;
+      padding: 9px 12px;
+      border-radius: 7px;
+      white-space: nowrap; }
+.nav-drop a:hover, .nav-drop a:focus-visible { background: rgba(255,255,255,0.1); color: #fff; }
+.nav-caret { font-size: 0.62em; margin-left: 5px; opacity: 0.75; display: inline-block; }
+.nav-links a.open .nav-caret { transform: rotate(180deg); }
+@media (max-width: 700px) {
+  .nav-links li.has-dropdown { position: static; }
+  .nav-drop {
+        position: fixed;
+        top: var(--nav-h, 64px);
+        left: 8px;
+        right: 8px;
+        width: auto;
+        max-width: none;
+        max-height: 70vh;
+        overflow-y: auto; }
+  .nav-drop a { white-space: normal; font-size: 0.92rem; padding: 12px; }
+}
+.nav-links li.has-dropdown > a.open { color: #d9a441; }
+.nav-dropdown a {
+      display: block;
+      height: auto;
+      padding: 10px 20px;
+      font-size: 0.83rem;
+      color: #c5d3e0;
+      border-bottom: none;
+      border-left: 3px solid transparent;
+      letter-spacing: 0.3px;
+      transition: all 0.18s; }
+.nav-dropdown a:hover {
+      color: var(--accent);
+      background: rgba(255,255,255,0.06);
+      border-left-color: var(--accent);
+      border-bottom: none; }
+.nav-dropdown .dropdown-title {
+      font-size: 0.7rem;
+      color: #7a9ab5;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 6px 20px 4px;
+      pointer-events: none; }
+.nav-dropdown hr {
+      border: none;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      margin: 4px 0; }
+.user-profile {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0; }
+.user-profile.visible { display: flex; }
+.user-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-family: 'Arial', sans-serif;
+      font-size: 0.85rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 2px solid rgba(255,255,255,0.25); }
+.user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.user-name {
+      color: #fff;
+      font-family: 'Arial', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 500;
+      white-space: nowrap;
+      max-width: 130px;
+      overflow: hidden;
+      text-overflow: ellipsis; }
+.user-caret {
+      color: #aaa;
+      font-size: 0.6rem;
+      margin-left: -4px; }
+.user-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 12px);
+      right: 0;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+      min-width: 300px;
+      max-height: 480px;
+      overflow-y: auto;
+      z-index: 3000;
+      animation: slideUp 0.2s ease; }
+.user-profile:hover .user-dropdown,
+    .user-dropdown:hover { display: block; }
+.user-profile { position: relative; }
+.user-profile:hover,
+    .user-profile:has(.user-dropdown:hover) { }
+.dropdown-section { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.dropdown-section:last-of-type { border-bottom: none; }
+.dropdown-section-title {
+      font-family: 'Arial', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #9aa7b3;
+      padding: 4px 18px 8px; }
+.dropdown-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 18px;
+      font-family: 'Arial', sans-serif;
+      color: var(--text);
+      text-decoration: none;
+      transition: background 0.15s; }
+.dropdown-item:hover { background: var(--bg); }
+.dropdown-item-icon { color: var(--primary); flex-shrink: 0; margin-top: 2px; }
+.dropdown-item-text { display: flex; flex-direction: column; gap: 2px; }
+.dropdown-item-text strong { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+.dropdown-item-text small { font-size: 0.74rem; color: var(--text2); }
+.user-dropdown a.logout {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      font-family: 'Arial', sans-serif;
+      font-size: 0.83rem;
+      color: #c0392b;
+      text-decoration: none;
+      border-top: 1px solid var(--border);
+      transition: background 0.15s; }
+.user-dropdown a.logout:hover { background: var(--bg); }
+@media (max-width: 768px) {
+  .nav-links { display: none; }
+  .nav-top { padding: 0 16px; }
+}
+
+/* ------------------------------------------------------------------
+   Переходы между страницами и разделами.
+
+   Главная и кабинет — разные документы, поэтому при переходе браузер
+   показывает пустую страницу: отсюда вспышка. Переход вида сглаживает
+   смену документа плавным растворением. Браузеры без поддержки правило
+   игнорируют, поведение у них остаётся прежним.
+   ------------------------------------------------------------------ */
+@view-transition { navigation: auto; }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: ease;
+}
+
+/* Шапка одинакова на обеих страницах, поэтому она не растворяется вместе
+   с содержимым, а остаётся на месте: так переход выглядит как смена
+   раздела, а не как перезагрузка сайта. */
+.site-header { view-transition-name: gamlb-header; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none; }
+}
+
+/* Кнопки входа скрыты, пока состояние входа неизвестно. visibility, а не
+   display: место остаётся занятым, и появление кнопок ничего не сдвигает. */
+.site-header.auth-pending .btn-login,
+.site-header.auth-pending .btn-register,
+.site-header.auth-known-user .btn-login,
+.site-header.auth-known-user .btn-register { visibility: hidden; }

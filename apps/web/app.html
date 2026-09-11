@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <!-- Тот же приём для кабинета: он светлый, но пустой документ до загрузки
+       стилей всё равно белее его фона и заметно вспыхивает. -->
+  <style>html{background:#f6f8f9}</style>
+  <meta name="theme-color" content="#0d1f31">
+  <title>GAMLB — Приложение</title>
+  <!-- Значки берутся из того же набора фирменных файлов, что и логотип
+       в шапке (/assets/brand/gamlb-mark.svg): раньше кабинет шёл без них
+       и браузер показывал для него значок по умолчанию. -->
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/gamlb-mark-small.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/gamlb-favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/gamlb-favicon-16.png">
+  <link rel="apple-touch-icon" href="/assets/brand/gamlb-icon-192.png">
+  <link rel="manifest" href="/assets/brand/site.webmanifest">
+  <link rel="stylesheet" href="/assets/header.css?v=20260904b">
+  <script src="/menu.js?v=20260904b"></script>
+  <script src="/session-guard.js?v=20260905a"></script>
+  <script src="/header.js?v=20260904b"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

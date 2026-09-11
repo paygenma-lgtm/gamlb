@@ -1,0 +1,6 @@
+/* Стили самого React Flow должны идти первыми: @import обязан предшествовать правилам. */
+@import 'reactflow/dist/style.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

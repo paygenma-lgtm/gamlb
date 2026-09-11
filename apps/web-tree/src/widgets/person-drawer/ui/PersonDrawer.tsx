@@ -1,0 +1,189 @@
+import { useCallback, useId, useMemo, useState } from 'react';
+import type { Person } from '@/entities/person/model/types';
+import type { Relationship } from '@/entities/relationship/model/types';
+import { lifeSpan } from '@/entities/person/model/mappers';
+import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
+import { childrenOf, parentsOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
+
+type TabId = 'overview' | 'events' | 'relations';
+
+const TABS: Array<{ id: TabId; label: string }> = [
+  { id: 'overview', label: 'Обзор' },
+  { id: 'events', label: 'События' },
+  { id: 'relations', label: 'Связи' }
+];
+
+interface Props {
+  person: Person;
+  people: Person[];
+  relationships: Relationship[];
+  onClose: () => void;
+  onSelectPerson: (id: string) => void;
+  onEdit: (id: string) => void;
+}
+
+/**
+ * Боковая панель человека с вкладками.
+ *
+ * Вкладки реализованы по шаблону WAI-ARIA Tabs: контейнер `tablist`, кнопки
+ * `tab` с `aria-selected` и `aria-controls`, панели `tabpanel`. Между вкладками
+ * ходят стрелками влево/вправо, Home и End прыгают на первую и последнюю —
+ * табом при этом фокус уходит сразу в содержимое, как и предписывает шаблон.
+ */
+export function PersonDrawer({ person, people, relationships, onClose, onSelectPerson, onEdit }: Props) {
+  const [active, setActive] = useState<TabId>('overview');
+  const baseId = useId();
+  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+
+  const relatives = useMemo(
+    () => ({
+      parents: parentsOf(person.id, relationships),
+      children: childrenOf(person.id, relationships),
+      spouses: spousesOf(person.id, relationships)
+    }),
+    [person.id, relationships]
+  );
+
+  const handleTabKeys = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const index = TABS.findIndex((t) => t.id === (event.target as HTMLElement).dataset['tabId']);
+    if (index < 0) return;
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = TABS.length - 1;
+    else return;
+    event.preventDefault();
+    const target = TABS[next];
+    if (!target) return;
+    setActive(target.id);
+    document.getElementById(`${baseId}-tab-${target.id}`)?.focus();
+  }, [baseId]);
+
+  const avatarUrl = documentFileUrl(person.treeId, person.avatarDocumentId);
+  const name = person.fullName || 'Без имени';
+
+  return (
+    <aside
+      role="complementary"
+      aria-label={`Карточка: ${name}`}
+      className="fixed inset-x-0 bottom-0 z-40 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-panel text-white md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-96 md:rounded-none md:border-l md:border-t-0"
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    >
+      <header className="flex items-start gap-3 border-b border-white/10 p-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10">
+          {avatarUrl ? (
+            <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span aria-hidden="true">{initialsOf(name)}</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-semibold">{name}</h2>
+          <p className="text-sm text-white/60">{lifeSpan(person) || 'Годы жизни не указаны'}</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Закрыть карточку" className="rounded-md p-1 text-white/70 hover:text-white">
+          ✕
+        </button>
+      </header>
+
+      <div role="tablist" aria-label="Разделы карточки" className="flex border-b border-white/10" onKeyDown={handleTabKeys}>
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            id={`${baseId}-tab-${tab.id}`}
+            data-tab-id={tab.id}
+            role="tab"
+            type="button"
+            aria-selected={active === tab.id}
+            aria-controls={`${baseId}-panel-${tab.id}`}
+            tabIndex={active === tab.id ? 0 : -1}
+            onClick={() => setActive(tab.id)}
+            className={`flex-1 px-3 py-2 text-sm ${active === tab.id ? 'border-b-2 border-accent font-semibold' : 'text-white/60'}`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div id={`${baseId}-panel-${active}`} role="tabpanel" aria-labelledby={`${baseId}-tab-${active}`} tabIndex={0} className="p-4">
+        {active === 'overview' ? (
+          <dl className="space-y-2 text-sm">
+            <Row label="Пол" value={{ male: 'Мужской', female: 'Женский', unknown: 'Не указан' }[person.sex]} />
+            <Row label="Статус" value={{ living: 'Жив', deceased: 'Умер', unknown: 'Неизвестно' }[person.livingStatus]} />
+            {person.maidenName ? <Row label="Девичья фамилия" value={person.maidenName} /> : null}
+            <Row label="Приватность" value={person.privacyStatus} />
+          </dl>
+        ) : null}
+
+        {active === 'events' ? (
+          <dl className="space-y-2 text-sm">
+            <Row label="Рождение" value={[person.birthDate, person.birthPlace].filter(Boolean).join(', ') || '—'} />
+            <Row label="Смерть" value={[person.deathDate, person.deathPlace].filter(Boolean).join(', ') || '—'} />
+          </dl>
+        ) : null}
+
+        {active === 'relations' ? (
+          <div className="space-y-4 text-sm">
+            <RelativeList title="Родители" ids={relatives.parents} byId={byId} onSelect={onSelectPerson} />
+            <RelativeList title="Супруги" ids={relatives.spouses} byId={byId} onSelect={onSelectPerson} />
+            <RelativeList title="Дети" ids={relatives.children} byId={byId} onSelect={onSelectPerson} />
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => onEdit(person.id)}
+          className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm"
+        >
+          Редактировать
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="w-36 shrink-0 text-white/55">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words">{value}</dd>
+    </div>
+  );
+}
+
+/** Список родственников; каждый — кнопка перехода к его карточке. */
+function RelativeList({
+  title,
+  ids,
+  byId,
+  onSelect
+}: {
+  title: string;
+  ids: string[];
+  byId: Map<string, Person>;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <section>
+      <h3 className="mb-1 text-white/55">{title}</h3>
+      {ids.length === 0 ? (
+        <p className="text-white/40">Не указаны</p>
+      ) : (
+        <ul className="space-y-1">
+          {ids.map((id) => {
+            const relative = byId.get(id);
+            if (!relative) return null;
+            return (
+              <li key={id}>
+                <button type="button" onClick={() => onSelect(id)} className="w-full rounded-md px-2 py-1 text-left hover:bg-white/5">
+                  {relative.fullName || 'Без имени'}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

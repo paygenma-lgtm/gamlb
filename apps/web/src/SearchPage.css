@@ -1,0 +1,839 @@
+/* ═══════════════════════════════════════════════════════════════
+   SearchPage — BEM stylesheet
+   Namespace: .sp- (search page)
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Layout ─────────────────────────────────────────────────── */
+/* Height is driven entirely by content — no forced min-height/1fr
+   rows, so there is never a stretched empty navy area below a
+   short page (e.g. the idle/no-query state). */
+.sp {
+  display: block;
+}
+
+.sp__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Visible keyboard focus across every interactive element on the page */
+.sp button:focus-visible,
+.sp input:focus-visible,
+.sp select:focus-visible,
+.sp a:focus-visible {
+  outline: 2px solid #c8a96e;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Hero (compact — just the search bar, no marketing copy) ─── */
+/* Fixed 24px horizontal padding at every width — matches the single
+   24px gutter used by .sp__content below, so the hero and the content
+   column read as one consistent system rather than two different
+   spacing rules. */
+.sp__hero {
+  background: linear-gradient(135deg, #102a43 0%, #1a3a5c 60%, #0f2d1e 100%);
+  padding: 18px 24px;
+  display: flex;
+  justify-content: center;
+}
+
+/* ── Global search bar ───────────────────────────────────────── */
+/* .sp__hero already insets 24px on each side via its own padding, so
+   the search bar only needs to cap at 640px within that already-
+   padded box — not subtract 48px a second time (that double-counted
+   the gutter and broke alignment with .sp__content on narrow phones,
+   where .sp__hero has no such padding to rely on). At every width
+   this resolves to the exact same box as .sp__content's
+   `min(640px, 100% - 48px)` below. */
+.sp__searchbar {
+  display: flex;
+  width: min(640px, 100%);
+  min-height: 46px;
+  background: #efe0c0;
+  border-radius: 50px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28);
+}
+
+.sp__searchbar__input {
+  flex: 1;
+  border: none;
+  outline: none;
+  padding: 0 22px;
+  font-size: 0.92rem;
+  font-family: 'Arial', sans-serif;
+  color: #1a1a1a;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.sp__searchbar__btn {
+  background: #c8a96e;
+  border: none;
+  color: #fff;
+  padding: 0 26px;
+  font-size: 0.8rem;
+  font-family: 'Arial', sans-serif;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.sp__searchbar__btn:hover {
+  background: #b8955a;
+}
+
+/* ── Category tabs ───────────────────────────────────────────── */
+/* No longer a full-bleed strip — lives inside .sp__content, so it
+   shares the exact same max-width/centering as everything below it. */
+.sp__tabs {
+  background: #efe0c0;
+  border: 1px solid #ddd3c0;
+  border-radius: 10px;
+  padding: 0 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-sizing: border-box;
+  /* Hug the tabs' own content width instead of stretching to fill
+     .sp__content's full cross-axis (the flex column's default
+     align-items:stretch) — that stretch is exactly what left a big
+     empty cream strip after the last tab. Still capped at 100% so on
+     narrow viewports, where the tabs overflow, the box spans the full
+     container width and the internal overflow-x:auto scroll works
+     the same as before. */
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+}
+
+.sp__tabs::-webkit-scrollbar { display: none; }
+
+.sp__tabs__list {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.sp__tabs__item {
+  flex-shrink: 0;
+}
+
+.sp__tabs__btn {
+  display: block;
+  padding: 11px 16px;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.78rem;
+  color: #6a7f8c;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.18s;
+  letter-spacing: 0.3px;
+}
+
+.sp__tabs__btn:hover {
+  color: #1a3a5c;
+}
+
+.sp__tabs__btn--active {
+  color: #1a3a5c;
+  border-bottom-color: #c8a96e;
+  font-weight: 700;
+}
+
+.sp__tabs__count {
+  font-size: 0.65rem;
+  color: #b3aca0;
+  margin-left: 4px;
+}
+
+/* ── Content column ──────────────────────────────────────────── */
+/* Single shared container for every working element below the hero:
+   categories, filters toolbar, collections/filters panels and the
+   results area all inherit this exact box. Width matches
+   .sp__searchbar above (same `min(640px, 100% - 48px)` formula) so
+   the search bar is the visual anchor and everything under it lines
+   up with it on the same left/right edges, not just with itself. */
+.sp__content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: min(1240px, 100% - 48px);
+  margin-inline: auto;
+  padding-block: 20px 60px;
+  box-sizing: border-box;
+}
+
+/* ── Filters toolbar ─────────────────────────────────────────── */
+/* Centered as its own compact block — like the search bar above it —
+   rather than stretching to the full content-column width and
+   sitting flush left. */
+.sp__toolbar-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.sp__filters-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 16px;
+  margin: 0;
+  background: #efe0c0;
+  border: 1px solid #ddd3c0;
+  border-radius: 10px;
+  color: #1a3a5c;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+  box-sizing: border-box;
+}
+
+.sp__filters-toggle:hover {
+  border-color: #c8a96e;
+}
+
+.sp__filters-toggle[aria-expanded='true'] {
+  background: #1a3a5c;
+  border-color: #1a3a5c;
+  color: #fff;
+}
+
+.sp__filters-toggle__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 20px;
+  background: #c8a96e;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.sp__quick-field {
+  display: inline-flex;
+  height: 44px;
+}
+
+/* Native <select> has browser-specific intrinsic padding/line-height
+   that `height` alone doesn't fully normalize — reset appearance and
+   draw our own chevron so it matches the other 44px controls exactly,
+   with the same zero vertical padding as the toggle/checkbox chips. */
+.sp__quick-select {
+  height: 44px;
+  margin: 0;
+  border: 1px solid #ddd3c0;
+  border-radius: 10px;
+  padding: 0 28px 0 12px;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.78rem;
+  line-height: 44px;
+  color: #1a3a5c;
+  background-color: #efe0c0;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%231a3a5c' stroke-width='1.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 10px;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  outline: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.sp__quick-select:hover {
+  border-color: #c8a96e;
+}
+
+.sp__quick-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 12px;
+  margin: 0;
+  border: 1px solid #ddd3c0;
+  border-radius: 10px;
+  background: #efe0c0;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.76rem;
+  line-height: 1;
+  color: #555;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.sp__quick-check:hover {
+  border-color: #c8a96e;
+}
+
+.sp__quick-check input[type='checkbox'] {
+  accent-color: #c8a96e;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sp__toolbar-clear {
+  height: 44px;
+  padding: 0 14px;
+  background: none;
+  border: none;
+  color: #a5722f;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sp__toolbar-clear:hover { text-decoration: underline; }
+
+/* ── Full filters accordion ──────────────────────────────────── */
+.sp__accordion {
+  background: #efe0c0;
+  border: 1px solid #ddd3c0;
+  border-radius: 12px;
+  padding: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.sp__accordion__group {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.sp__accordion__submit {
+  display: flex;
+  align-items: flex-end;
+}
+
+.sp__fg__label {
+  display: block;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #c8a96e;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.sp__fg__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sp__input {
+  width: 100%;
+  border: 1px solid #ddd3c0;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.78rem;
+  color: #1a1a1a;
+  background: #e6d4ac;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.sp__input:focus {
+  border-color: #c8a96e;
+}
+
+.sp__input::placeholder { color: #bbb; }
+
+/* Tag pills (Пол / Период inside the accordion) */
+.sp__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sp__tag {
+  background: #e6d4ac;
+  border: 1px solid #ddd3c0;
+  border-radius: 20px;
+  padding: 4px 11px;
+  font-size: 0.72rem;
+  font-family: 'Arial', sans-serif;
+  color: #555;
+  cursor: pointer;
+  transition: all 0.16s;
+  user-select: none;
+}
+
+.sp__tag:hover { border-color: #c8a96e; color: #1a3a5c; }
+
+.sp__tag--active {
+  background: #c8a96e;
+  border-color: #c8a96e;
+  color: #fff;
+}
+
+/* Checkbox (inside "Дополнительно" group) */
+.sp__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.78rem;
+  color: #555;
+  cursor: pointer;
+  margin-bottom: 8px;
+  user-select: none;
+}
+
+.sp__check:last-child { margin-bottom: 0; }
+
+.sp__check input[type='checkbox'] {
+  accent-color: #c8a96e;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Accordion "Искать" button */
+.sp__filters__submit {
+  width: 100%;
+  background: #c8a96e;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 11px;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.sp__filters__submit:hover { background: #b8955a; }
+
+/* ── Results toolbar (count + sort) ──────────────────────────── */
+.sp__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sp__toolbar__count {
+  font-family: 'Arial', sans-serif;
+  font-size: 0.82rem;
+  color: #666;
+  margin: 0;
+}
+
+.sp__toolbar__count strong {
+  color: #1a3a5c;
+  font-size: 1rem;
+}
+
+.sp__toolbar__sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.78rem;
+  color: #666;
+}
+
+.sp__toolbar__sort select {
+  border: 1px solid #ddd3c0;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-family: 'Arial', sans-serif;
+  color: #1a1a1a;
+  background: #efe0c0;
+  outline: none;
+  cursor: pointer;
+}
+
+/* ── Result card ─────────────────────────────────────────────── */
+.sp__card {
+  background: #efe0c0;
+  border: 1px solid #ddd3c0;
+  border-radius: 11px;
+  padding: 18px 20px;
+  margin-bottom: 12px;
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  gap: 16px;
+  align-items: start;
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.18s, box-shadow 0.18s, transform 0.15s;
+  overflow: hidden;
+}
+
+.sp__card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: #c8a96e;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+
+.sp__card:hover {
+  border-color: #c8a96e;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.07);
+  transform: translateX(2px);
+}
+
+.sp__card:hover::before { opacity: 1; }
+
+.sp__card__icon {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, #1a3a5c, #2e7d5b);
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+  color: #fff;
+}
+
+.sp__card__name {
+  font-family: Georgia, serif;
+  font-size: 1rem;
+  color: #1a3a5c;
+  margin: 0 0 6px;
+  font-weight: bold;
+}
+
+.sp__card__name mark {
+  background: rgba(200, 169, 110, 0.25);
+  color: #1a3a5c;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+.sp__card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.76rem;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.sp__card__meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp__card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sp__card__tag {
+  background: rgba(26, 58, 92, 0.07);
+  border: 1px solid rgba(26, 58, 92, 0.18);
+  border-radius: 20px;
+  padding: 2px 9px;
+  font-size: 0.68rem;
+  font-family: 'Arial', sans-serif;
+  color: #1a3a5c;
+}
+
+.sp__card__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.sp__card__btn {
+  border: none;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.74rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s;
+}
+
+.sp__card__btn--primary {
+  background: #1a3a5c;
+  color: #fff;
+}
+
+.sp__card__btn--primary:hover { background: #c8a96e; }
+
+.sp__card__btn--secondary {
+  background: #e6d4ac;
+  color: #666;
+  border: 1px solid #ddd3c0;
+}
+
+.sp__card__btn--secondary:hover { border-color: #c8a96e; color: #c8a96e; }
+
+/* ── Popular collections panel (toggled via its own "Коллекции"
+   button in the toolbar — same treatment as .sp__accordion) ────── */
+.sp__collections-panel {
+  background: #efe0c0;
+  border: 1px solid #ddd3c0;
+  border-radius: 12px;
+  padding: 18px;
+  box-sizing: border-box;
+}
+
+.sp__collections__title {
+  font-family: 'Arial', sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #c8a96e;
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+
+/* Fixed 4 columns — with exactly 8 collection cards this always
+   resolves to a clean, even 4×2 block (2×4 on mobile below), never a
+   lopsided trailing row. */
+.sp__collections__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+/* Predictable internal grid so icon / title / count always land on the
+   same three rows regardless of a title being one or two lines — cards
+   stay visually aligned with each other across the whole grid. */
+.sp__coll-card {
+  display: grid;
+  grid-template-rows: 22px 1fr auto;
+  row-gap: 4px;
+  justify-items: center;
+  align-content: center;
+  min-height: 92px;
+  background: #efe0c0;
+  border: 1px solid #ddd3c0;
+  border-radius: 11px;
+  padding: 11px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.18s;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.sp__coll-card:hover {
+  border-color: #c8a96e;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+  transform: translateY(-2px);
+}
+
+.sp__coll-card__icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.sp__coll-card__name {
+  font-family: 'Arial', sans-serif;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #1a3a5c;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  align-self: center;
+}
+
+.sp__coll-card__count {
+  font-family: 'Arial', sans-serif;
+  font-size: 0.66rem;
+  color: #aaa;
+}
+
+/* ── Working area / states ───────────────────────────────────── */
+/* No fixed/min-height anywhere in this section beyond the one explicit
+   140px floor on .sp__state below (the deliberately compact idle/
+   no-results/error placeholder) — .sp__results-area itself and its
+   loading/results branches are all auto-height, so there is never a
+   stretched, unused navy area under short content. */
+.sp__results-area:empty { display: none; }
+
+.sp__state {
+  text-align: center;
+  padding: 28px 20px;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #888;
+  font-family: 'Arial', sans-serif;
+  box-sizing: border-box;
+}
+
+.sp__state__icon {
+  font-size: 2.2rem;
+  margin-bottom: 10px;
+  opacity: 0.4;
+}
+
+.sp__state h3 {
+  font-family: Georgia, serif;
+  color: #1a3a5c;
+  font-size: 1.05rem;
+  margin: 0 0 6px;
+}
+
+.sp__state p {
+  font-size: 0.83rem;
+  line-height: 1.6;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+/* Loading skeleton */
+.sp__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sp__skeleton__row {
+  height: 88px;
+  background: linear-gradient(90deg, #e6d4ac 25%, #efe0c0 50%, #e6d4ac 75%);
+  background-size: 200% 100%;
+  border-radius: 11px;
+  animation: sp-shimmer 1.4s infinite;
+}
+
+@keyframes sp-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ── Pagination ──────────────────────────────────────────────── */
+.sp__pagination {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 32px;
+  flex-wrap: wrap;
+}
+
+.sp__page-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #ddd3c0;
+  border-radius: 7px;
+  background: #efe0c0;
+  color: #555;
+  font-family: 'Arial', sans-serif;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.16s;
+}
+
+.sp__page-btn:hover:not(.sp__page-btn--dots) {
+  border-color: #c8a96e;
+  color: #c8a96e;
+}
+
+.sp__page-btn--active {
+  background: #c8a96e;
+  border-color: #c8a96e;
+  color: #fff;
+}
+
+.sp__page-btn--dots {
+  border: none;
+  background: none;
+  cursor: default;
+  color: #aaa;
+}
+
+/* ── Responsive ──────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .sp__accordion {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  .sp__accordion {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .sp__content {
+    padding-block: 16px 48px;
+    gap: 16px;
+  }
+
+  .sp__accordion {
+    grid-template-columns: 1fr;
+  }
+
+  .sp__collections__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .sp__card { grid-template-columns: 40px 1fr; }
+  .sp__card__actions { flex-direction: row; grid-column: 1 / -1; }
+}

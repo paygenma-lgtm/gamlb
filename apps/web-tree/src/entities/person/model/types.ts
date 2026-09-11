@@ -1,0 +1,81 @@
+/**
+ * Типы человека. Разделены на два слоя:
+ *  - `PersonDto` — ровно то, что отдаёт Express API (snake_case, поля из SQL-джойна
+ *    persons + person_names + events birth/death);
+ *  - `Person` — доменная модель приложения (camelCase, без null в необязательных полях).
+ * Смешивать их нельзя: изменится SQL — правится только маппер, а не всё приложение.
+ */
+
+/** Пол в базе хранится строкой; API допускает отсутствие значения. */
+export type Sex = 'male' | 'female' | 'unknown';
+
+/** Статус «жив/умер» — колонка persons.living_status. */
+export type LivingStatus = 'living' | 'deceased' | 'unknown';
+
+/** Уровень приватности карточки — колонка persons.privacy_status. */
+export type PrivacyStatus = 'private' | 'tree_members' | 'public';
+
+/** Ответ GET /api/trees/:treeId/people (одна строка). */
+export interface PersonDto {
+  id: string;
+  tree_id: string;
+  living_status: string | null;
+  privacy_status: string | null;
+  sex: string | null;
+  avatar_document_id: string | null;
+  avatar_offset_x: number | null;
+  avatar_offset_y: number | null;
+  avatar_scale: number | null;
+  created_at: string;
+  given_name: string | null;
+  surname: string | null;
+  maiden_name: string | null;
+  birth_date: string | null;
+  birth_date_precision: string | null;
+  birth_place: string | null;
+  death_date: string | null;
+  death_place: string | null;
+}
+
+/** Настройки кадрирования аватара, хранимые вместе с человеком. */
+export interface AvatarTransform {
+  offsetX: number;
+  offsetY: number;
+  scale: number;
+}
+
+/** Человек в терминах приложения. */
+export interface Person {
+  id: string;
+  treeId: string;
+  givenName: string;
+  surname: string;
+  maidenName?: string;
+  /** Готовая для показа строка «Имя Фамилия»; пустая, если имени нет вовсе. */
+  fullName: string;
+  sex: Sex;
+  livingStatus: LivingStatus;
+  privacyStatus: PrivacyStatus;
+  birthDate?: string;
+  birthDatePrecision?: string;
+  birthPlace?: string;
+  deathDate?: string;
+  deathPlace?: string;
+  avatarDocumentId?: string;
+  avatar: AvatarTransform;
+  createdAt: string;
+}
+
+/** Тело POST/PATCH /api/trees/:treeId/people — camelCase, как ждёт zod-схема на сервере. */
+export interface PersonInput {
+  givenName: string;
+  surname?: string;
+  sex?: Sex;
+  livingStatus?: LivingStatus;
+  privacyStatus?: PrivacyStatus;
+  birthDate?: string;
+  birthDatePrecision?: string;
+  birthPlace?: string;
+  deathDate?: string;
+  deathPlace?: string;
+}
