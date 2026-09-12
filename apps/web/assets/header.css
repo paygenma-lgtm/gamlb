@@ -37,6 +37,10 @@
   --hdr-item-hover-bg: rgba(255, 255, 255, 0.09);
   --hdr-item-active-bg: rgba(255, 255, 255, 0.12);
   --hdr-accent: #d1a762;
+  /* Запасное значение: правила ниже ссылаются на --accent, а объявлена она
+     только на главной (index.html). В кабинете без запасного значения
+     подсветка пунктов при наведении и кнопки «Кабинет» пропадала. */
+  --accent: var(--hdr-accent);
 
   /* Выпадающее меню */
   --hdr-drop-bg: #12263a;
@@ -355,10 +359,12 @@
       cursor: pointer;
       white-space: nowrap;
       transition: all 0.2s; }
+/* --hdr-accent, а не --accent: вторая объявлена только на главной, в кабинете
+   её нет, и текст кнопки в состоянии current пропадал. */
 .user-cabinet-btn:hover,
     .user-cabinet-btn.current {
-      color: var(--accent);
-      border-color: var(--accent);
+      color: var(--hdr-accent);
+      border-color: var(--hdr-accent);
       background: rgba(255,255,255,0.06); }
 @media (max-width: 768px) {
   .nav-links { display: none; }
