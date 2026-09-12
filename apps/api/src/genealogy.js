@@ -13,6 +13,7 @@ import { readAncestry, readDescendancy, clampGenerations } from './pedigree.js';
 import { readPeopleList, readRelatives, buildPageLinks, clampCount, clampOffset } from './peopleList.js';
 import { parseFields, isLiving, visibilityCondition } from './privacy.js';
 import { makeThumbnail } from './utils/thumbnail.js';
+import { parseGedcom, exportGedcom } from './gedcom.js';
 
 const router = Router();
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || './data/uploads');
