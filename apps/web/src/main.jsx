@@ -9,7 +9,7 @@ import {
   Archive, BookOpen, CalendarDays, ChevronDown, FileText, GitBranch,
   Globe2, LayoutDashboard, Menu, Plus, Search, Settings, ShieldCheck,
   Sparkles, Upload, Users, X, Download, Map as MapIcon, Settings2, CheckSquare,
-  Clock, MapPin, Link2, FileJson, Dna, MessageCircle, Bell, LogOut,
+  Clock, MapPin, Link2, FileJson, Dna, MessageCircle, LogOut,
   User, Lock, RefreshCw, Image, FolderOpen, Layers, Share2, Activity,
   ChevronRight, Eye, EyeOff, Trash2, Pencil, AlertCircle,
   UserPlus, Heart, Baby, Mail, Keyboard, Check, Move, ZoomIn, ZoomOut, Minus, Scissors,
@@ -138,7 +138,7 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
 // Разделы, доступные по адресу /app?section=…&tab=… (ссылки из верхнего меню сайта).
 const ROUTABLE_SECTIONS = new Set([
   ...ALL_SECTIONS,
-  'access', 'activity', 'profile', 'privacy', 'notifications'
+  'access', 'activity', 'profile', 'privacy'
 ]);
 function readRoute() {
   try {
@@ -351,11 +351,6 @@ function CreateTreeScreen({ onCreated }) {
 function PageTitle({ eyebrow, title, description, action }) { return <div className="page-title"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>{action}</div>; }
 function Button({ children, secondary, onClick, disabled }) { return <button className={secondary ? 'button secondary' : 'button'} onClick={onClick} disabled={disabled}>{children}</button>; }
 function EmptyState({ icon: Icon, title, text, action }) { return <div className="empty-state-large"><Icon size={48}/><h3>{title}</h3><p>{text}</p>{action}</div>; }
-function ComingSoon({ icon: Icon, title, text }) {
-  const { t } = useLang();
-  return <section className="panel"><EmptyState icon={Icon} title={title} text={text || t('o-wip')} /></section>;
-}
-
 function App({ user, plan, onLogout }) {
   const { t, lang } = useLang();
   const route = useMemo(() => readRoute(), []);
@@ -558,7 +553,6 @@ function App({ user, plan, onLogout }) {
         {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
         {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
         {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
-        {active === 'notifications' && <ComingSoon icon={Bell} title={t('cs-notif')} text={t('cs-notif-t')} />}
       </div>
     </main>
     {showAdd && <AddPersonModal treeId={currentTreeId} onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); loadTreeData(currentTreeId); }}/>}

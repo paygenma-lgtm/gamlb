@@ -76,8 +76,10 @@
       titleText: 'Настройки и профиль',
       items: [
         { id: 'profile', iconName: 'profile', key: 'dd-i-profile', text: 'Личные данные', descKey: 'dd-i-profile-desc', desc: 'Имя, контакты, подписка' },
-        { id: 'privacy', iconName: 'privacy', key: 'dd-i-privacy', text: 'Приватность', descKey: 'dd-i-privacy-desc', desc: 'Видимость родственников' },
-        { id: 'notifications', iconName: 'bell', key: 'dd-i-notifications', text: 'Уведомления', descKey: 'dd-i-notifications-desc', desc: 'Дни рождения и совпадения' }
+        { id: 'privacy', iconName: 'privacy', key: 'dd-i-privacy', text: 'Приватность', descKey: 'dd-i-privacy-desc', desc: 'Видимость родственников' }
+        // «Уведомления» убраны 12.09.2026: за пунктом стояла заглушка «Скоро».
+        // Замысел — уведомления о приглашениях в просмотр дерева — входит
+        // в задачу «Доступ к древу» (план, 5.14); пункт вернётся вместе с ней.
       ]
     },
     {
