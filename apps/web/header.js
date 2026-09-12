@@ -370,45 +370,55 @@
     profile.appendChild(el('span', 'user-caret', '▼'));
 
     var userDrop = el('div', 'user-dropdown');
-    PROFILE_SECTIONS.forEach(function (section) {
-      var block = el('div', 'dropdown-section');
-      var title = el('div', 'dropdown-section-title', text(section.titleKey, section.titleText));
-      title.setAttribute('data-i18n', section.titleKey);
-      block.appendChild(title);
+    // Разделы меню профиля строятся функцией, а не один раз при монтировании:
+    // кабинет монтирует шапку до ответа /api/auth/me, и пункты, зависящие от
+    // роли (например «Администрирование»), при первом построении не знают
+    // пользователя. update({ user }) перестраивает их заново.
+    var sections = el('div', 'user-dropdown-sections');
+    function renderProfileSections() {
+      sections.innerHTML = '';
+      PROFILE_SECTIONS.forEach(function (section) {
+        var block = el('div', 'dropdown-section');
+        var title = el('div', 'dropdown-section-title', text(section.titleKey, section.titleText));
+        title.setAttribute('data-i18n', section.titleKey);
+        block.appendChild(title);
 
-      section.items.forEach(function (item) {
-        // Пункты с ограничением по роли не рисуются вовсе, если роль не подходит:
-        // отобрать права — и пункт исчезает при следующей загрузке страницы.
-        if (item.roles && !(state.user && item.roles.indexOf(state.user.role) !== -1)) return;
-        var row = el('a', 'dropdown-item');
-        row.href = item.href || ('/app?section=' + item.id);
-        var itemIcon = icon(ICONS[item.iconName], 16);
-        itemIcon.setAttribute('class', 'dropdown-item-icon');
-        row.appendChild(itemIcon);
+        section.items.forEach(function (item) {
+          // Пункты с ограничением по роли не рисуются вовсе, если роль не подходит:
+          // отобрать права — и пункт исчезает при следующей загрузке страницы.
+          if (item.roles && !(state.user && item.roles.indexOf(state.user.role) !== -1)) return;
+          var row = el('a', 'dropdown-item');
+          row.href = item.href || ('/app?section=' + item.id);
+          var itemIcon = icon(ICONS[item.iconName], 16);
+          itemIcon.setAttribute('class', 'dropdown-item-icon');
+          row.appendChild(itemIcon);
 
-        var wrap = el('span', 'dropdown-item-text');
-        var strong = el('strong', null, text(item.key, item.text));
-        strong.setAttribute('data-i18n', item.key);
-        var small = el('small', null, text(item.descKey, item.desc));
-        small.setAttribute('data-i18n', item.descKey);
-        wrap.appendChild(strong);
-        wrap.appendChild(small);
-        row.appendChild(wrap);
+          var wrap = el('span', 'dropdown-item-text');
+          var strong = el('strong', null, text(item.key, item.text));
+          strong.setAttribute('data-i18n', item.key);
+          var small = el('small', null, text(item.descKey, item.desc));
+          small.setAttribute('data-i18n', item.descKey);
+          wrap.appendChild(strong);
+          wrap.appendChild(small);
+          row.appendChild(wrap);
 
-        row.addEventListener('click', function (e) {
-          // Пункт с собственным адресом (например /admin) — это переход на
-          // другую страницу, его не перехватываем.
-          if (item.href) return;
-          if (typeof opts.onNavigate === 'function') {
-            e.preventDefault();
-            opts.onNavigate(item.id);
-          }
+          row.addEventListener('click', function (e) {
+            // Пункт с собственным адресом (например /admin) — это переход на
+            // другую страницу, его не перехватываем.
+            if (item.href) return;
+            if (typeof opts.onNavigate === 'function') {
+              e.preventDefault();
+              opts.onNavigate(item.id);
+            }
+          });
+          block.appendChild(row);
         });
-        block.appendChild(row);
-      });
 
-      userDrop.appendChild(block);
-    });
+        sections.appendChild(block);
+      });
+    }
+    renderProfileSections();
+    userDrop.appendChild(sections);
 
     var logout = el('a', 'logout');
     logout.href = '#';
@@ -488,6 +498,7 @@
         var name = (state.user && (state.user.name || state.user.email)) || '';
         userName.textContent = name;
         renderAvatar(avatar, state.user);
+        renderProfileSections();
         profile.classList.toggle('visible', Boolean(state.user));
         if (loginBtn) loginBtn.style.display = state.user ? 'none' : '';
         if (registerBtn) registerBtn.style.display = state.user ? 'none' : '';
