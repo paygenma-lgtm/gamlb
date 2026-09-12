@@ -25,6 +25,22 @@ const rebuild = await fs.readFile(new URL('../scripts/rebuild-thumbnails.js', im
 // документов и аватаров); проверки параметров смотрят туда.
 const thumbnailUtil = await fs.readFile(new URL('../src/utils/thumbnail.js', import.meta.url), 'utf8');
 
+// На Windows sharp (libvips) отпускает файл миниатюры не сразу, и удаление
+// временной папки в finally падает с EBUSY. Это не ошибка кода миниатюр,
+// а особенность платформы: пробуем несколько раз с паузой и не роняем тест
+// из-за уборки — проверки к этому моменту уже выполнены.
+async function removeTempDir(dir) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      await fs.rm(dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (error.code !== 'EBUSY' && error.code !== 'EPERM') throw error;
+      await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
+    }
+  }
+}
+
 test('sharp объявлен зависимостью API', async () => {
   const pkg = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.ok(pkg.dependencies.sharp, 'sharp не записан в package.json');
@@ -55,7 +71,7 @@ test('миниатюра уменьшает снимок целиком, сох�
     const thumbSize = (await fs.stat(target)).size;
     assert.ok(thumbSize < originalSize, 'миниатюра должна весить меньше оригинала');
   } finally {
-    await fs.rm(dir, { recursive: true, force: true });
+    await removeTempDir(dir);
   }
 });
 
@@ -73,7 +89,7 @@ test('маленький снимок не растягивается до 400',
     assert.equal(meta.width, 120, 'мелкий снимок не должен увеличиваться');
     assert.equal(meta.height, 90);
   } finally {
-    await fs.rm(dir, { recursive: true, force: true });
+    await removeTempDir(dir);
   }
 });
 
