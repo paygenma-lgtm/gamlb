@@ -8,8 +8,8 @@ export function parseGedcom(input) {
     const match = line.match(/^(\d+)\s+(@[^@]+@\s+)?([A-Z0-9_]+)(?:\s+(.*))?$/);
     if (!match) continue;
     const [, level, pointer, tag, raw] = match; const value = (raw || '').trim();
-    if (level === '0' && pointer && tag === 'INDI') { current = { gedcomId: pointer.replaceAll('@',''), name: '', events: [] }; people.push(current); lastTag = null; continue; }
-    if (level === '0' && pointer && tag === 'FAM') { current = { gedcomId: pointer.replaceAll('@',''), husband: null, wife: null, children: [], events: [] }; families.push(current); lastTag = null; continue; }
+    if (level === '0' && pointer && tag === 'INDI') { current = { gedcomId: pointer.replaceAll('@','').trim(), name: '', events: [] }; people.push(current); lastTag = null; continue; }
+    if (level === '0' && pointer && tag === 'FAM') { current = { gedcomId: pointer.replaceAll('@','').trim(), husband: null, wife: null, children: [], events: [] }; families.push(current); lastTag = null; continue; }
     if (tag === 'NAME' && current?.name !== undefined) current.name = clean(value);
     else if ((tag === 'BIRT' || tag === 'DEAT' || tag === 'MARR') && current?.events) { current.events.push({ type: tag === 'BIRT' ? 'birth' : tag === 'DEAT' ? 'death' : 'marriage', date: null, place: null }); lastTag = tag; }
     else if (tag === 'DATE' && current?.events?.length) current.events.at(-1).date = value;

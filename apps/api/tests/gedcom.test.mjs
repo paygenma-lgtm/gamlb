@@ -66,3 +66,15 @@ test('parseGedcom читает то, что выдал exportGedcom', () => {
   assert.ok(asText.includes('Пётр'), 'имя потеряно при разборе');
   assert.ok(asText.includes('Тестов'), 'фамилия потеряна при разборе');
 });
+
+test('parseGedcom: идентификаторы записей без хвостовых пробелов, семья находит своих людей', () => {
+  const text = ['0 HEAD', '0 @I1@ INDI', '1 NAME Пётр /Тестов/', '0 @I2@ INDI', '1 NAME Анна /Тестова/',
+    '0 @F1@ FAM', '1 HUSB @I1@', '1 WIFE @I2@', '0 TRLR'].join('\r\n');
+  const parsed = parseGedcom(text);
+  assert.deepEqual(parsed.people.map((p) => p.gedcomId), ['I1', 'I2']);
+  assert.equal(parsed.families.length, 1);
+  assert.equal(parsed.families[0].husband, 'I1');
+  assert.equal(parsed.families[0].wife, 'I2');
+  const ids = new Set(parsed.people.map((p) => p.gedcomId));
+  assert.ok(ids.has(parsed.families[0].husband) && ids.has(parsed.families[0].wife), 'HUSB/WIFE должны совпадать с gedcomId людей');
+});
