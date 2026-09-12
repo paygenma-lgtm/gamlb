@@ -1,29 +1,13 @@
 import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from './db.js';
 import { listUsers, publicUser, updateUser } from './store.js';
+import { readAuditEntries, writeAuditEntry } from './auditLog.js';
 
 const router = express.Router();
-const auditFile = path.resolve(process.env.ADMIN_AUDIT_FILE || './data/admin-audit.json');
 const reportsFile = path.resolve(process.env.ADMIN_REPORTS_FILE || './data/moderation-reports.json');
-
-async function readAudit() {
-  try { return JSON.parse(await fs.readFile(auditFile, 'utf8')); }
-  catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    return [];
-  }
-}
-
-async function writeAudit(entry) {
-  const entries = await readAudit();
-  entries.unshift({ id: crypto.randomUUID(), createdAt: new Date().toISOString(), ...entry });
-  await fs.mkdir(path.dirname(auditFile), { recursive: true });
-  await fs.writeFile(auditFile, JSON.stringify(entries.slice(0, 500), null, 2));
-}
 
 function adminEmail() {
   return String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
@@ -100,7 +84,7 @@ router.patch('/users/:id', async (req, res, next) => {
       return res.status(400).json({ error: 'CANNOT_REMOVE_OWN_ADMIN_ACCESS' });
     }
     const updated = await updateUser(current.id, patch);
-    await writeAudit({ actorId: req.user.id, action: 'USER_UPDATED', targetId: current.id, details: patch });
+    await writeAuditEntry({ actorId: req.user.id, action: 'USER_UPDATED', targetType: 'user', targetId: current.id, details: patch });
     res.json({ user: publicUser(updated) });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
@@ -139,7 +123,7 @@ router.patch('/trees/:id', async (req, res, next) => {
     const db = getDb();
     const { rows } = await db.query('update trees set visibility=$1 where id=$2 returning id, owner_id as "ownerId", name, description, visibility, created_at as "createdAt"', [patch.visibility, req.params.id]);
     if (!rows[0]) return res.status(404).json({ error: 'TREE_NOT_FOUND' });
-    await writeAudit({ actorId: req.user.id, action: 'TREE_VISIBILITY_UPDATED', targetId: req.params.id, details: patch });
+    await writeAuditEntry({ actorId: req.user.id, action: 'TREE_VISIBILITY_UPDATED', targetType: 'tree', targetId: req.params.id, treeId: req.params.id, details: patch });
     res.json({ tree: rows[0] });
   } catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(error); }
 });
@@ -155,13 +139,13 @@ router.patch('/moderation/reports/:id', async (req, res, next) => {
     if (index < 0) return res.status(404).json({ error: 'REPORT_NOT_FOUND' });
     reports[index] = { ...reports[index], status: patch.status, updatedAt: new Date().toISOString() };
     await writeReports(reports);
-    await writeAudit({ actorId: req.user.id, action: 'MODERATION_REPORT_UPDATED', targetId: req.params.id, details: patch });
+    await writeAuditEntry({ actorId: req.user.id, action: 'MODERATION_REPORT_UPDATED', targetType: 'report', targetId: req.params.id, details: patch });
     res.json({ report: reports[index] });
   } catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(error); }
 });
 
 router.get('/audit', async (_req, res, next) => {
-  try { res.json({ entries: (await readAudit()).slice(0, 100) }); }
+  try { res.json({ entries: await readAuditEntries(100) }); }
   catch (error) { next(error); }
 });
 
@@ -197,7 +181,7 @@ router.post('/messages/broadcast', async (req, res, next) => {
     for (const id of recipientIds) {
       await db.query('insert into messages(recipient_id,sender_id,title,body) values($1,null,$2,$3)', [id, data.title, data.body || null]);
     }
-    await writeAudit({ actorId: req.user.id, action: 'SYSTEM_MESSAGE_SENT', details: { email: data.email || 'ALL', title: data.title, recipients: recipientIds.length } });
+    await writeAuditEntry({ actorId: req.user.id, action: 'SYSTEM_MESSAGE_SENT', targetType: 'user', targetId: data.email || 'ALL', details: { email: data.email || 'ALL', title: data.title, recipients: recipientIds.length } });
     res.status(201).json({ ok: true, recipients: recipientIds.length });
   } catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() }); next(error); }
 });
