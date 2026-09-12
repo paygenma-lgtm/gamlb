@@ -1,0 +1,12 @@
+# Контекст сборки Docker — корень репозитория (Dockerfile в apps/*).
+# Всё лишнее отсекается здесь, иначе в контекст уезжают .git и node_modules.
+.git
+**/node_modules
+**/dist
+*.zip
+*.bak*
+*.backup-*
+.env
+apps/web-tree
+C:GAMLBbackups
+docker

@@ -16,7 +16,9 @@ services:
       retries: 20
 
   api:
-    build: ./apps/api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
     container_name: gamlb-api
     restart: unless-stopped
     environment:
@@ -46,7 +48,9 @@ services:
       - gamlb_uploads:/app/data/uploads
 
   web:
-    build: ./apps/web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
     container_name: gamlb-web
     restart: unless-stopped
     ports:

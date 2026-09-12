@@ -40,7 +40,9 @@ services:
       retries: 20
 
   api:
-    build: ./apps/api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
     container_name: gamlb-test-api
     restart: unless-stopped
     environment:
@@ -73,7 +75,9 @@ services:
       - ./apps/api/scripts:/app/scripts:ro
 
   web:
-    build: ./apps/web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
     container_name: gamlb-test-web
     restart: unless-stopped
     ports:
