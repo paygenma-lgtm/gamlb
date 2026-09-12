@@ -20,10 +20,7 @@ window.GAMLB_MENU = [
       { id: 'forum',         labels: { ru: 'Форум сообщества', de: 'Forum',            en: 'Community forum' } },
       { id: 'history',       labels: { ru: 'История меннонитов', de: 'Geschichte der Mennoniten', en: 'Mennonite History' } },
       { id: 'blog',          labels: { ru: 'Блог',             de: 'Blog',             en: 'Blog' } },
-      { id: 'events',        labels: { ru: 'События',          de: 'Veranstaltungen',  en: 'Events' } },
-      { id: 'activity',      labels: { ru: 'Лента обновлений', de: 'Aktivität',        en: 'Activity' } },
-      { id: 'access',        labels: { ru: 'Участники',        de: 'Mitglieder',       en: 'Members' } },
-      { id: 'anniversaries', labels: { ru: 'Дни рождения',     de: 'Geburtstage',      en: 'Birthdays' } }
+      { id: 'events',        labels: { ru: 'События',          de: 'Veranstaltungen',  en: 'Events' } }
     ]
   },
   {
@@ -44,11 +41,16 @@ window.GAMLB_MENU = [
       { id: 'backup',       labels: { ru: 'Резервная копия',          de: 'Datensicherung',       en: 'Backup' } },
       { id: 'manage',       labels: { ru: 'Управление деревом',       de: 'Verwaltung',           en: 'Management' } },
       { id: 'messages',     labels: { ru: 'Сообщения',                de: 'Nachrichten',          en: 'Messages' } },
-      { id: 'consistency',  labels: { ru: 'Проверка согласованности', de: 'Konsistenzprüfung',    en: 'Consistency' } },
-      { id: 'duplicates',   labels: { ru: 'Дубликаты',                de: 'Duplikate',            en: 'Duplicates' } },
-      { id: 'kinship',      labels: { ru: 'Кто кому кем приходится',  de: 'Verwandtschaftsgrad',  en: 'Relationship' } },
-      { id: 'tree-stats',   labels: { ru: 'Статистика древа',         de: 'Statistik',            en: 'Statistics' } },
-      { id: 'tree-matches', labels: { ru: 'Совпадения деревьев',      de: 'Übereinstimmungen',    en: 'Tree matches' } }
+      // Перенесены из «Главного» 12.09.2026: это сведения о своём дереве,
+      // а не общие разделы сайта. «Участники» переименованы в «Доступ к древу» —
+      // раздел про то, кому дерево открыто, а не список людей.
+      { id: 'activity',      labels: { ru: 'Лента обновлений',        de: 'Aktivität',            en: 'Activity' } },
+      { id: 'access',        labels: { ru: 'Доступ к древу',          de: 'Zugriff auf den Stammbaum', en: 'Tree access' } },
+      { id: 'anniversaries', labels: { ru: 'Дни рождения',            de: 'Geburtstage',          en: 'Birthdays' } }
+      // Инструменты древа (согласованность, дубликаты, родство, статистика,
+      // совпадения) убраны из меню 12.09.2026: их место — кнопки внутри экрана
+      // древа, это отдельная задача. Разделы работают по прямому адресу
+      // /app?section=consistency|duplicates|kinship|tree-stats|tree-matches.
     ]
   },
   {
