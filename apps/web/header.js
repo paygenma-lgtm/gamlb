@@ -51,6 +51,11 @@
       { tag: 'path', attrs: { d: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9' } },
       { tag: 'path', attrs: { d: 'M13.73 21a2 2 0 0 1-3.46 0' } }
     ],
+    admin: [
+      { tag: 'rect', attrs: { x: '3', y: '3', width: '18', height: '18', rx: '2' } },
+      { tag: 'line', attrs: { x1: '3', y1: '9', x2: '21', y2: '9' } },
+      { tag: 'line', attrs: { x1: '9', y1: '21', x2: '9', y2: '9' } }
+    ],
     access: [
       { tag: 'circle', attrs: { cx: '18', cy: '5', r: '3' } },
       { tag: 'circle', attrs: { cx: '6', cy: '12', r: '3' } },
@@ -76,7 +81,13 @@
       titleText: 'Настройки и профиль',
       items: [
         { id: 'profile', iconName: 'profile', key: 'dd-i-profile', text: 'Личные данные', descKey: 'dd-i-profile-desc', desc: 'Имя, контакты, подписка' },
-        { id: 'privacy', iconName: 'privacy', key: 'dd-i-privacy', text: 'Приватность', descKey: 'dd-i-privacy-desc', desc: 'Видимость родственников' }
+        { id: 'privacy', iconName: 'privacy', key: 'dd-i-privacy', text: 'Приватность', descKey: 'dd-i-privacy-desc', desc: 'Видимость родственников' },
+        // Пункт виден только роли admin (решение владельца 12.09.2026): вход в
+        // панель — из меню под аватаром, а не через отдельный экран с кнопкой
+        // Google. Роль приходит из /api/auth/me. Пока сервер пускает в /api/admin
+        // только admin; когда у moderator/support/content появятся права
+        // (план 4.1), список ролей здесь расширяется.
+        { id: 'admin', href: '/admin', roles: ['admin'], iconName: 'admin', key: 'dd-i-admin', text: 'Администрирование', descKey: 'dd-i-admin-desc', desc: 'Пользователи, деревья, модерация' }
         // «Уведомления» убраны 12.09.2026: за пунктом стояла заглушка «Скоро».
         // Замысел — уведомления о приглашениях в просмотр дерева — входит
         // в задачу «Доступ к древу» (план, 5.14); пункт вернётся вместе с ней.
@@ -366,8 +377,11 @@
       block.appendChild(title);
 
       section.items.forEach(function (item) {
+        // Пункты с ограничением по роли не рисуются вовсе, если роль не подходит:
+        // отобрать права — и пункт исчезает при следующей загрузке страницы.
+        if (item.roles && !(state.user && item.roles.indexOf(state.user.role) !== -1)) return;
         var row = el('a', 'dropdown-item');
-        row.href = '/app?section=' + item.id;
+        row.href = item.href || ('/app?section=' + item.id);
         var itemIcon = icon(ICONS[item.iconName], 16);
         itemIcon.setAttribute('class', 'dropdown-item-icon');
         row.appendChild(itemIcon);
@@ -382,6 +396,9 @@
         row.appendChild(wrap);
 
         row.addEventListener('click', function (e) {
+          // Пункт с собственным адресом (например /admin) — это переход на
+          // другую страницу, его не перехватываем.
+          if (item.href) return;
           if (typeof opts.onNavigate === 'function') {
             e.preventDefault();
             opts.onNavigate(item.id);
