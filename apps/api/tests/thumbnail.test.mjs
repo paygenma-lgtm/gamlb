@@ -17,6 +17,16 @@ const THUMBNAIL_SIZE = 400;
 const THUMBNAIL_QUALITY = 80;
 
 const genealogy = await fs.readFile(new URL('../src/genealogy.js', import.meta.url), 'utf8');
+
+// Тело одного маршрута genealogy.js: от строки с его адресом до следующего
+// объявления маршрута. Раньше отрезалось фиксированное число символов —
+// это ломалось при любом переформатировании файла.
+function routeBody(marker) {
+  const start = genealogy.indexOf(marker);
+  assert.ok(start >= 0, `маршрут не найден: ${marker}`);
+  const next = genealogy.indexOf('\nrouter.', start + marker.length);
+  return genealogy.slice(start, next === -1 ? undefined : next);
+}
 const cabinet = await fs.readFile(new URL('../../web/src/main.jsx', import.meta.url), 'utf8');
 const guest = await fs.readFile(new URL('../../web/index.html', import.meta.url), 'utf8');
 const cabinetCss = await fs.readFile(new URL('../../web/src/styles.css', import.meta.url), 'utf8');
@@ -107,19 +117,19 @@ test('оригинал не изменяется и хранится отдел�
     'миниатюра должна быть отдельным файлом');
   assert.ok(!/storage_path\s*=\s*thumbnail/.test(genealogy), 'путь к оригиналу перезаписывается');
   // Просмотр документа целиком по-прежнему отдаёт оригинал.
-  const fileRoute = genealogy.slice(genealogy.indexOf("documents/:documentId/file"));
-  assert.match(fileRoute.slice(0, 600), /doc\.storage_path/, 'просмотр документа больше не отдаёт оригинал');
+  const fileRoute = routeBody("documents/:documentId/file'");
+  assert.match(fileRoute, /doc\.storage_path/, 'просмотр документа больше не отдаёт оригинал');
 });
 
 test('удаление документа убирает и миниатюру', () => {
-  const deleteRoute = genealogy.slice(genealogy.indexOf("router.delete('/trees/:treeId/documents/:documentId'"));
-  assert.match(deleteRoute.slice(0, 800), /returning storage_path, thumbnail_path/);
-  assert.match(deleteRoute.slice(0, 800), /rows\[0\]\.thumbnail_path/);
+  const deleteRoute = routeBody("router.delete('/trees/:treeId/documents/:documentId'");
+  assert.match(deleteRoute, /returning storage_path, thumbnail_path/);
+  assert.match(deleteRoute, /rows\[0\]\.thumbnail_path/);
 });
 
 test('старые документы без миниатюры отдают оригинал', () => {
-  const thumbRoute = genealogy.slice(genealogy.indexOf("documents/:documentId/thumbnail"));
-  assert.match(thumbRoute.slice(0, 900), /useThumb \? doc\.thumbnail_path : doc\.storage_path/);
+  const thumbRoute = routeBody("documents/:documentId/thumbnail'");
+  assert.match(thumbRoute, /useThumb \? doc\.thumbnail_path : doc\.storage_path/);
 });
 
 test('кружок карточки берёт миниатюру, а не оригинал', () => {
