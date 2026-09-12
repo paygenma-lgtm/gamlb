@@ -69,9 +69,26 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64');
 
+// Пользователи с фиксированными uuid, от имени которых идут запросы теста.
+// on conflict do nothing — повторный запуск и ручной посев не конфликтуют.
+async function seedTestUsers() {
+  const rows = [
+    [AUTHOR.id, 'a@example.com', 'Автор', 'user'],
+    [ADMIN.id,  'b@example.com', 'Админ', 'admin'],
+    [OTHER.id,  'c@example.com', 'Чужой', 'user']
+  ];
+  for (const [id, email, name, role] of rows) {
+    await getDb().query(
+      'insert into users (id, email, name, password_hash, role) values ($1,$2,$3,$4,$5) on conflict do nothing',
+      [id, email, name, 'x', role]);
+  }
+}
+
 async function main() {
-  await getDb().query('insert into users (id, email, name, password_hash, role) values ($1,$2,$3,$4,$5) on conflict do nothing',
-    [OTHER.id, 'c@example.com', 'Чужой', 'x', 'user']);
+  // Тестовые учётные записи заводятся здесь же, чтобы скрипт не зависел от
+  // содержимого базы: на копии, наполненной дампом продакшна, этих uuid нет,
+  // и создание темы падало на внешнем ключе forum_topics.created_by.
+  await seedTestUsers();
   await getDb().query('delete from forum_topics');
 
   console.log('Разделы и создание тем');

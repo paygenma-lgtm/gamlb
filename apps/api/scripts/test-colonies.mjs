@@ -42,7 +42,16 @@ async function json(method, url, body) {
   return { status: res.status, body: parsed };
 }
 
+// Тестовый автор заводится здесь же: на копии с дампом продакшна этого uuid
+// нет, и предложения по селениям падали бы на внешнем ключе created_by.
+async function seedTestUsers() {
+  await getDb().query(
+    'insert into users (id, email, name, password_hash, role) values ($1,$2,$3,$4,$5) on conflict do nothing',
+    [AUTHOR.id, 'a@example.com', 'Автор', 'x', 'user']);
+}
+
 async function main() {
+  await seedTestUsers();
   console.log('Целостность загруженных данных (прямой SQL, без API)');
   const headings = (await getDb().query('select id from forum_colony_headings')).rows.map(r => r.id);
   const mothers = (await getDb().query('select id, heading_id from forum_mother_colonies')).rows;
