@@ -44,7 +44,7 @@ import placeCatalogRouter from './place-catalog.js';
 import userAvatarRouter from './user-avatar.js';
 import dnaRouter from './dna.js';
 import plansRouter from './plans.js';
-import adminRouter, { requireAdmin } from './admin.js';
+import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
 import searchRouter from './search.js';
 import homeRouter from './home.js';
 import treeToolsRouter from './treeTools.js';
@@ -459,7 +459,8 @@ app.get('/api/auth/me', requireUser, async (req, res, next) => {
   try {
     const userPlan = await getUserPlan(req.user.id);
     res.json({
-      user: publicUser(req.user),
+      // isAdmin считается тем же правилом, что requireAdmin: роль или ADMIN_EMAIL.
+      user: { ...publicUser(req.user), isAdmin: isAdminUser(req.user) },
       plan: userPlan || null
     });
   } catch (error) {

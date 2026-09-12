@@ -38,71 +38,16 @@
   }
 
   var ICONS = {
-    messages: [{ tag: 'path', attrs: { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' } }],
-    profile: [
-      { tag: 'path', attrs: { d: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2' } },
-      { tag: 'circle', attrs: { cx: '12', cy: '7', r: '4' } }
-    ],
-    privacy: [
-      { tag: 'rect', attrs: { x: '3', y: '11', width: '18', height: '11', rx: '2' } },
-      { tag: 'path', attrs: { d: 'M7 11V7a5 5 0 0 1 10 0v4' } }
-    ],
-    bell: [
-      { tag: 'path', attrs: { d: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9' } },
-      { tag: 'path', attrs: { d: 'M13.73 21a2 2 0 0 1-3.46 0' } }
-    ],
-    admin: [
-      { tag: 'rect', attrs: { x: '3', y: '3', width: '18', height: '18', rx: '2' } },
-      { tag: 'line', attrs: { x1: '3', y1: '9', x2: '21', y2: '9' } },
-      { tag: 'line', attrs: { x1: '9', y1: '21', x2: '9', y2: '9' } }
-    ],
-    access: [
-      { tag: 'circle', attrs: { cx: '18', cy: '5', r: '3' } },
-      { tag: 'circle', attrs: { cx: '6', cy: '12', r: '3' } },
-      { tag: 'circle', attrs: { cx: '18', cy: '19', r: '3' } },
-      { tag: 'line', attrs: { x1: '8.6', y1: '13.5', x2: '15.4', y2: '17.5' } },
-      { tag: 'line', attrs: { x1: '15.4', y1: '6.5', x2: '8.6', y2: '10.5' } }
-    ],
-    activity: [{ tag: 'polyline', attrs: { points: '22 12 18 12 15 21 9 3 6 12 2 12' } }],
-    logout: [
-      { tag: 'path', attrs: { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' } },
-      { tag: 'polyline', attrs: { points: '16 17 21 12 16 7' } },
-      { tag: 'line', attrs: { x1: '21', y1: '12', x2: '9', y2: '12' } }
-    ]
+    messages: [{ tag: 'path', attrs: { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' } }]
   };
 
   /**
    * Состав меню профиля. Совпадает с тем, что было на обеих страницах;
    * теперь список один, и синхронизировать его вручную больше не нужно.
    */
-  var PROFILE_SECTIONS = [
-    {
-      titleKey: 'dd-sec-settings',
-      titleText: 'Настройки и профиль',
-      items: [
-        { id: 'profile', iconName: 'profile', key: 'dd-i-profile', text: 'Личные данные', descKey: 'dd-i-profile-desc', desc: 'Имя, контакты, подписка' },
-        { id: 'privacy', iconName: 'privacy', key: 'dd-i-privacy', text: 'Приватность', descKey: 'dd-i-privacy-desc', desc: 'Видимость родственников' },
-        // Пункт виден только роли admin (решение владельца 12.09.2026): вход в
-        // панель — из меню под аватаром, а не через отдельный экран с кнопкой
-        // Google. Роль приходит из /api/auth/me. Пока сервер пускает в /api/admin
-        // только admin; когда у moderator/support/content появятся права
-        // (план 4.1), список ролей здесь расширяется.
-        { id: 'admin', href: '/admin', roles: ['admin'], iconName: 'admin', key: 'dd-i-admin', text: 'Администрирование', descKey: 'dd-i-admin-desc', desc: 'Пользователи, деревья, модерация' }
-        // «Уведомления» убраны 12.09.2026: за пунктом стояла заглушка «Скоро».
-        // Замысел — уведомления о приглашениях в просмотр дерева — входит
-        // в задачу «Доступ к древу» (план, 5.14); пункт вернётся вместе с ней.
-      ]
-    },
-    {
-      titleKey: 'dd-sec-collab',
-      titleText: 'Совместная работа',
-      items: [
-        { id: 'messages', iconName: 'messages', key: 'dd-i-messages', text: 'Сообщения', descKey: 'dd-i-messages-desc', desc: 'Чат с исследователями' },
-        { id: 'access', iconName: 'access', key: 'dd-i-access', text: 'Доступ к древу', descKey: 'dd-i-access-desc', desc: 'Приглашение родственников' },
-        { id: 'activity', iconName: 'activity', key: 'dd-i-activity', text: 'Лента обновлений', descKey: 'dd-i-activity-desc', desc: 'История изменений' }
-      ]
-    }
-  ];
+  // Списка разделов под аватаром больше нет (решение владельца 12.09.2026):
+  // «Кабинет» — ссылка на страницу /app?section=cabinet, где личные разделы
+  // и панель администрирования собраны с переключателем Пользователь/Админ.
 
   var LANGS = ['de', 'en', 'ru'];
 
@@ -369,101 +314,25 @@
     renderAvatar(avatar, state.user);
     profile.appendChild(avatar);
 
-    // «Кабинет» — кнопка справа от инициалов; под ней тот список разделов,
-    // что раньше висел под аватаром.
+    // «Кабинет» — ссылка справа от инициалов на страницу кабинета. В кабинете
+    // переход перехватывает страница (onNavigate), на главной срабатывает
+    // обычная ссылка.
     var cabinet = el('div', 'user-cabinet');
     cabinet.id = 'userCabinet';
-    var cabinetBtn = el('button', 'user-cabinet-btn');
-    cabinetBtn.type = 'button';
-    cabinetBtn.setAttribute('aria-haspopup', 'true');
-    cabinetBtn.setAttribute('aria-expanded', 'false');
+    var cabinetLink = el('a', 'user-cabinet-btn');
+    cabinetLink.href = '/app?section=cabinet';
     var cabinetLabel = el('span', null, text('nav-cabinet', 'Кабинет'));
     cabinetLabel.setAttribute('data-i18n', 'nav-cabinet');
-    cabinetBtn.appendChild(cabinetLabel);
-    var cabinetCaret = el('span', 'nav-caret', '▾');
-    cabinetCaret.setAttribute('aria-hidden', 'true');
-    cabinetBtn.appendChild(cabinetCaret);
-    cabinet.appendChild(cabinetBtn);
-
-    var userDrop = el('div', 'user-dropdown');
-    // Разделы меню профиля строятся функцией, а не один раз при монтировании:
-    // кабинет монтирует шапку до ответа /api/auth/me, и пункты, зависящие от
-    // роли (например «Администрирование»), при первом построении не знают
-    // пользователя. update({ user }) перестраивает их заново.
-    var sections = el('div', 'user-dropdown-sections');
-    function renderProfileSections() {
-      sections.innerHTML = '';
-      PROFILE_SECTIONS.forEach(function (section) {
-        var block = el('div', 'dropdown-section');
-        var title = el('div', 'dropdown-section-title', text(section.titleKey, section.titleText));
-        title.setAttribute('data-i18n', section.titleKey);
-        block.appendChild(title);
-
-        section.items.forEach(function (item) {
-          // Пункты с ограничением по роли не рисуются вовсе, если роль не подходит:
-          // отобрать права — и пункт исчезает при следующей загрузке страницы.
-          if (item.roles && !(state.user && item.roles.indexOf(state.user.role) !== -1)) return;
-          var row = el('a', 'dropdown-item');
-          row.href = item.href || ('/app?section=' + item.id);
-          var itemIcon = icon(ICONS[item.iconName], 16);
-          itemIcon.setAttribute('class', 'dropdown-item-icon');
-          row.appendChild(itemIcon);
-
-          var wrap = el('span', 'dropdown-item-text');
-          var strong = el('strong', null, text(item.key, item.text));
-          strong.setAttribute('data-i18n', item.key);
-          var small = el('small', null, text(item.descKey, item.desc));
-          small.setAttribute('data-i18n', item.descKey);
-          wrap.appendChild(strong);
-          wrap.appendChild(small);
-          row.appendChild(wrap);
-
-          row.addEventListener('click', function (e) {
-            // Пункт с собственным адресом (например /admin) — это переход на
-            // другую страницу, его не перехватываем.
-            if (item.href) return;
-            if (typeof opts.onNavigate === 'function') {
-              e.preventDefault();
-              opts.onNavigate(item.id);
-            }
-          });
-          block.appendChild(row);
-        });
-
-        sections.appendChild(block);
-      });
-    }
-    renderProfileSections();
-    userDrop.appendChild(sections);
-
-    var logout = el('a', 'logout');
-    logout.href = '#';
-    logout.appendChild(icon(ICONS.logout, 15));
-    var logoutText = el('span', null, text('profile-logout', 'Abmelden'));
-    logoutText.setAttribute('data-i18n', 'profile-logout');
-    logout.appendChild(logoutText);
-    logout.addEventListener('click', function (e) {
-      e.preventDefault();
-      if (typeof opts.onLogout === 'function') opts.onLogout();
-      else if (typeof window.logoutUser === 'function') window.logoutUser();
+    cabinetLink.appendChild(cabinetLabel);
+    cabinetLink.addEventListener('click', function (e) {
+      if (typeof opts.onNavigate === 'function') {
+        e.preventDefault();
+        opts.onNavigate('cabinet');
+      }
     });
-    userDrop.appendChild(logout);
-    cabinet.appendChild(userDrop);
+    cabinet.appendChild(cabinetLink);
     right.appendChild(profile);
     right.appendChild(cabinet);
-
-    // Список открывается кликом по кнопке и закрывается кликом вне, по Esc
-    // или при выборе пункта — как выпадающие разделы слева.
-    function setCabinetOpen(open) {
-      cabinet.classList.toggle('open', open);
-      cabinetBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-    cabinetBtn.addEventListener('click', function () {
-      setCabinetOpen(!cabinet.classList.contains('open'));
-    });
-    userDrop.addEventListener('click', function (e) {
-      if (e.target.closest('a')) setCabinetOpen(false);
-    });
 
     // Кнопки входа: нужны только незалогиненному посетителю главной.
     var loginBtn = null;
@@ -486,14 +355,9 @@
     }
 
     /* ── Общее поведение ── */
-    function onDocumentKeyDown(e) {
-      if (e.key !== 'Escape') return;
-      closeMenu();
-      setCabinetOpen(false);
-    }
+    function onDocumentKeyDown(e) { if (e.key === 'Escape') closeMenu(); }
     function onDocumentPointerDown(e) {
       if (openItem && !openItem.li.contains(e.target)) closeMenu();
-      if (!cabinet.contains(e.target)) setCabinetOpen(false);
     }
     document.addEventListener('keydown', onDocumentKeyDown);
     document.addEventListener('mousedown', onDocumentPointerDown);
@@ -532,10 +396,8 @@
           else localStorage.removeItem('gamlb_had_session');
         } catch (e) { /* приватный режим — подсказка просто не сохранится */ }
         renderAvatar(avatar, state.user);
-        renderProfileSections();
         profile.classList.toggle('visible', Boolean(state.user));
         cabinet.classList.toggle('visible', Boolean(state.user));
-        if (!state.user) setCabinetOpen(false);
         if (loginBtn) loginBtn.style.display = state.user ? 'none' : '';
         if (registerBtn) registerBtn.style.display = state.user ? 'none' : '';
       }
@@ -545,6 +407,7 @@
         badge.hidden = state.unreadCount <= 0;
       }
       if ('activeSection' in patch) {
+        cabinetLink.classList.toggle('current', patch.activeSection === 'cabinet');
         state.activeSection = patch.activeSection;
         dropdowns.forEach(function (entry) {
           var hasActive = false;

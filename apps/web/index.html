@@ -2425,7 +2425,9 @@ function applySession(user) {
   // Сессия есть — включаем автовыход по бездействию и проверку возврата
   // из кэша браузера (кнопка «назад» после выхода).
   if (window.gamlbSessionGuard) window.gamlbSessionGuard.start();
-  loginUser({ name: user.name || user.email || 'Nutzer', avatar: user.avatar || null });
+  // Шапке нужны роль и признак администратора, а не только имя с аватаром:
+  // иначе на главной она не знает, показывать ли вход в панель.
+  loginUser({ name: user.name || user.email || 'Nutzer', email: user.email || '', avatar: user.avatar || null, role: user.role || 'user', isAdmin: Boolean(user.isAdmin) });
   loadHomeTree();
   navInitMessages();
 }

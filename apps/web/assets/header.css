@@ -342,9 +342,9 @@
 .user-cabinet-btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
       height: 34px;
-      padding: 0 14px;
+      padding: 0 16px;
+      text-decoration: none;
       border: 1px solid rgba(255,255,255,0.28);
       border-radius: 17px;
       background: transparent;
@@ -356,61 +356,10 @@
       white-space: nowrap;
       transition: all 0.2s; }
 .user-cabinet-btn:hover,
-    .user-cabinet.open .user-cabinet-btn {
+    .user-cabinet-btn.current {
       color: var(--accent);
       border-color: var(--accent);
       background: rgba(255,255,255,0.06); }
-.user-cabinet.open .user-cabinet-btn .nav-caret { transform: rotate(180deg); }
-.user-cabinet.open .user-dropdown { display: block; }
-.user-dropdown {
-      display: none;
-      position: absolute;
-      top: calc(100% + 12px);
-      right: 0;
-      background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
-      min-width: 300px;
-      max-height: 480px;
-      overflow-y: auto;
-      z-index: 3000;
-      animation: slideUp 0.2s ease; }
-.dropdown-section { padding: 10px 0; border-bottom: 1px solid var(--border); }
-.dropdown-section:last-of-type { border-bottom: none; }
-.dropdown-section-title {
-      font-family: 'Arial', sans-serif;
-      font-size: 0.68rem;
-      font-weight: 700;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      color: #9aa7b3;
-      padding: 4px 18px 8px; }
-.dropdown-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      padding: 9px 18px;
-      font-family: 'Arial', sans-serif;
-      color: var(--text);
-      text-decoration: none;
-      transition: background 0.15s; }
-.dropdown-item:hover { background: var(--bg); }
-.dropdown-item-icon { color: var(--primary); flex-shrink: 0; margin-top: 2px; }
-.dropdown-item-text { display: flex; flex-direction: column; gap: 2px; }
-.dropdown-item-text strong { font-size: 0.85rem; font-weight: 700; color: var(--text); }
-.dropdown-item-text small { font-size: 0.74rem; color: var(--text2); }
-.user-dropdown a.logout {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 18px;
-      font-family: 'Arial', sans-serif;
-      font-size: 0.83rem;
-      color: #c0392b;
-      text-decoration: none;
-      border-top: 1px solid var(--border);
-      transition: background 0.15s; }
-.user-dropdown a.logout:hover { background: var(--bg); }
 @media (max-width: 768px) {
   .nav-links { display: none; }
   .nav-top { padding: 0 16px; }

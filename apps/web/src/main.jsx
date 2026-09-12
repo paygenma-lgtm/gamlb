@@ -44,6 +44,9 @@ const navDefs = [
   ['backup',    'nav-backup',     Archive],
   ['manage',    'nav-manage',     Settings2],
   ['experts',   'nav-experts',    User],
+  // Страница «Кабинет»: личные разделы и панель администрирования под
+  // переключателем. В меню её нет — вход по кнопке «Кабинет» в шапке.
+  ['cabinet',   'nav-cabinet',    User],
 ];
 
 // Верхнее меню читается из общего файла menu.js — того же, что подключает
@@ -138,7 +141,7 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
 // Разделы, доступные по адресу /app?section=…&tab=… (ссылки из верхнего меню сайта).
 const ROUTABLE_SECTIONS = new Set([
   ...ALL_SECTIONS,
-  'access', 'activity', 'profile', 'privacy'
+  'access', 'activity', 'profile', 'privacy', 'cabinet'
 ]);
 function readRoute() {
   try {
@@ -553,11 +556,64 @@ function App({ user, plan, onLogout }) {
         {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
         {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
         {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
+        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} onTreeChanged={loadTrees} onLogout={onLogout}/>}
       </div>
     </main>
     {showAdd && <AddPersonModal treeId={currentTreeId} onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); loadTreeData(currentTreeId); }}/>}
     {colonySuggestFor && <SuggestSettlementModal motherColonyId={colonySuggestFor.id} motherColonyName={colonySuggestFor.name}
       onClose={() => setColonySuggestFor(null)}/>}
+  </div>;
+}
+
+/**
+ * Страница «Кабинет» (решение владельца 12.09.2026).
+ *
+ * Наверху — переключатель Пользователь/Админ; второй режим виден только тому,
+ * кого сервер пустит в панель (user.isAdmin считается тем же правилом, что
+ * requireAdmin на сервере). При входе всегда режим «Пользователь».
+ *
+ * Режим «Пользователь»: вкладки с личными разделами — те же экраны, что
+ * раньше открывались из списка под аватаром, — и кнопка выхода.
+ * Режим «Админ»: на той же странице панель администрирования целиком
+ * (компонент AdminApp с собственным меню); её тема — светлая, это её стиль.
+ */
+const CABINET_TABS = ['profile', 'privacy', 'messages', 'access', 'activity'];
+
+function CabinetView({ user, plan, tree, treeId, onTreeChanged, onLogout }) {
+  const { t } = useLang();
+  const [mode, setMode] = useState('user');
+  const [tab, setTab] = useState('profile');
+  const isAdmin = Boolean(user && (user.isAdmin || user.role === 'admin'));
+
+  return <div className="cabinet-view">
+    <div className="cabinet-head">
+      {isAdmin
+        ? <div className="cabinet-switch" role="tablist" aria-label={t('nav-cabinet')}>
+            <button type="button" role="tab" aria-selected={mode === 'user'}
+              className={mode === 'user' ? 'active' : ''} onClick={() => setMode('user')}>{t('cabinet-mode-user')}</button>
+            <button type="button" role="tab" aria-selected={mode === 'admin'}
+              className={mode === 'admin' ? 'active' : ''} onClick={() => setMode('admin')}>{t('cabinet-mode-admin')}</button>
+          </div>
+        : <span/>}
+      {mode === 'user' && <button type="button" className="text-button" onClick={onLogout}><LogOut size={16}/> {t('logout')}</button>}
+    </div>
+
+    {mode === 'user' && <>
+      <div className="dna-tabs cabinet-tabs" role="tablist">
+        {CABINET_TABS.map(id => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id}
+            className={tab === id ? 'dna-tab active' : 'dna-tab'}
+            onClick={() => setTab(id)}>{t('um-' + id)}</button>
+        ))}
+      </div>
+      {tab === 'profile'  && <ProfileView user={user} plan={plan}/>}
+      {tab === 'privacy'  && <PrivacyView tree={tree} user={user} onChanged={onTreeChanged}/>}
+      {tab === 'messages' && <MessagesView user={user}/>}
+      {tab === 'access'   && <MembersView treeId={treeId}/>}
+      {tab === 'activity' && <ActivityView treeId={treeId}/>}
+    </>}
+
+    {mode === 'admin' && <div className="cabinet-admin-embed"><AdminApp/></div>}
   </div>;
 }
 

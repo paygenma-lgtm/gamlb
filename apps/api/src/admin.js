@@ -29,10 +29,18 @@ function adminEmail() {
   return String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 }
 
-export function requireAdmin(req, res, next) {
+// Единственное правило «кто админ»: роль admin либо адрес из ADMIN_EMAIL
+// (страховка владельца, если роль случайно снимут). Им же пользуется
+// /api/auth/me, чтобы интерфейс показывал вход в панель ровно тем, кого
+// сервер туда пустит.
+export function isAdminUser(user) {
+  if (!user) return false;
   const configuredEmail = adminEmail();
-  const allowed = req.user?.role === 'admin' || (configuredEmail && req.user?.email === configuredEmail);
-  if (!allowed) return res.status(403).json({ error: 'ADMIN_ACCESS_REQUIRED' });
+  return user.role === 'admin' || (Boolean(configuredEmail) && String(user.email || '').toLowerCase() === configuredEmail);
+}
+
+export function requireAdmin(req, res, next) {
+  if (!isAdminUser(req.user)) return res.status(403).json({ error: 'ADMIN_ACCESS_REQUIRED' });
   next();
 }
 
