@@ -68,6 +68,9 @@ services:
     volumes:
       - gamlb_test_uploads:/app/data/uploads
       - ./apps/api/tests:/app/tests:ro
+      # scripts копируются в образ при сборке; здесь подключаются с диска,
+      # чтобы правка тестового скрипта не требовала пересборки копии.
+      - ./apps/api/scripts:/app/scripts:ro
 
   web:
     build: ./apps/web
