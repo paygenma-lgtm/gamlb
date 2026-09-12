@@ -61,7 +61,7 @@ const ALL_SECTIONS = [
   // Разделы из общего меню плюс те, что открываются не из него:
   // «Обзор» — начальный экран, остальные — из меню пользователя.
   ...sharedMenu.flatMap(section => section.items.map(item => item.id)),
-  'overview', 'import', 'backup', 'manage', 'experts', 'research'
+  'overview', 'import', 'backup', 'manage', 'experts'
 ];
 
 // Подпись раздела для хлебных крошек: разделы есть и в подменю, и в верхнем меню.
@@ -138,7 +138,7 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
 // Разделы, доступные по адресу /app?section=…&tab=… (ссылки из верхнего меню сайта).
 const ROUTABLE_SECTIONS = new Set([
   ...ALL_SECTIONS,
-  'matches', 'access', 'activity', 'profile', 'privacy', 'notifications'
+  'access', 'activity', 'profile', 'privacy', 'notifications'
 ]);
 function readRoute() {
   try {
@@ -532,8 +532,6 @@ function App({ user, plan, onLogout }) {
         {active === 'sources'   && <SourcesView treeId={currentTreeId} people={people}/>}
         {active === 'history'   && <MennoniteHistoryPage/>}
         {active === 'archive'   && <ArchiveCatalogView user={user} initialQuery={archiveQuery}/>}
-        {active === 'research'  && <ComingSoon icon={Search} title={t('cs-research')} text={t('cs-research-t')} />}
-        {active === 'matches'   && <ComingSoon icon={Layers} title={t('cs-matches')} text={t('cs-matches-t')} />}
         {active === 'dna'       && <DnaView treeId={currentTreeId} people={people} initialTab={route.section === 'dna' ? route.tab : null} onNavigate={(section, personId) => { setActive(section); if (personId) setSelectedPersonId(personId); }}/>}
         {active === 'messages'  && <MessagesView user={user}/>}
         {active === 'forum'     && <ForumView user={user}

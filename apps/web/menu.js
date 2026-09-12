@@ -30,11 +30,19 @@ window.GAMLB_MENU = [
     id: 'tree',
     labels: { ru: 'Древо', de: 'Stammbaum', en: 'Tree' },
     items: [
+      // «Обзор» — начальный экран кабинета. Раньше он и три пункта ниже
+      // (экспорт/импорт, резервная копия, управление) жили в боковом подменю
+      // navDefs, которое давно не рисуется, и попасть в них можно было только
+      // по прямому адресу. Возвращены в меню 12.09.2026.
+      { id: 'overview',     labels: { ru: 'Обзор',                    de: 'Übersicht',            en: 'Overview' } },
       // Единственный пункт с собственным адресом: древо живёт на главной
       // странице, а не разделом кабинета. Остальные строятся как /app?section=<id>.
       { id: 'my-tree', href: '/', labels: { ru: 'Моё древо', de: 'Mein Stammbaum', en: 'My tree' } },
       { id: 'persons',      labels: { ru: 'Список персон',            de: 'Personenliste',        en: 'People' } },
       { id: 'photos',       labels: { ru: 'Мои фото',                 de: 'Meine Fotos',          en: 'My photos' } },
+      { id: 'import',       labels: { ru: 'Экспорт и импорт',         de: 'Export/Import',        en: 'Export/Import' } },
+      { id: 'backup',       labels: { ru: 'Резервная копия',          de: 'Datensicherung',       en: 'Backup' } },
+      { id: 'manage',       labels: { ru: 'Управление деревом',       de: 'Verwaltung',           en: 'Management' } },
       { id: 'messages',     labels: { ru: 'Сообщения',                de: 'Nachrichten',          en: 'Messages' } },
       { id: 'consistency',  labels: { ru: 'Проверка согласованности', de: 'Konsistenzprüfung',    en: 'Consistency' } },
       { id: 'duplicates',   labels: { ru: 'Дубликаты',                de: 'Duplikate',            en: 'Duplicates' } },
