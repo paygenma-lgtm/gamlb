@@ -212,7 +212,8 @@
     /* ── Разделы ── */
     var list = el('ul', 'nav-links');
     list.id = 'navLinks';
-    list.style.marginLeft = 'auto';
+    // Разделы стоят по центру между логотипом и правым блоком (решение 12.09).
+    list.style.margin = '0 auto';
     bar.appendChild(list);
 
     var dropdowns = [];
@@ -358,16 +359,31 @@
     right.appendChild(langWrap);
 
     // Профиль.
+    // Профиль: только кружок с инициалами, без имени и без меню (решение
+    // владельца 12.09.2026). Кружок — индикатор «вошёл», по нему ничего не
+    // открывается.
     var profile = el('div', 'user-profile');
     profile.id = 'userProfile';
     var avatar = el('div', 'user-avatar', '');
     avatar.id = 'userAvatar';
     renderAvatar(avatar, state.user);
     profile.appendChild(avatar);
-    var userName = el('span', 'user-name', (state.user && (state.user.name || state.user.email)) || '');
-    userName.id = 'userName';
-    profile.appendChild(userName);
-    profile.appendChild(el('span', 'user-caret', '▼'));
+
+    // «Кабинет» — кнопка справа от инициалов; под ней тот список разделов,
+    // что раньше висел под аватаром.
+    var cabinet = el('div', 'user-cabinet');
+    cabinet.id = 'userCabinet';
+    var cabinetBtn = el('button', 'user-cabinet-btn');
+    cabinetBtn.type = 'button';
+    cabinetBtn.setAttribute('aria-haspopup', 'true');
+    cabinetBtn.setAttribute('aria-expanded', 'false');
+    var cabinetLabel = el('span', null, text('nav-cabinet', 'Кабинет'));
+    cabinetLabel.setAttribute('data-i18n', 'nav-cabinet');
+    cabinetBtn.appendChild(cabinetLabel);
+    var cabinetCaret = el('span', 'nav-caret', '▾');
+    cabinetCaret.setAttribute('aria-hidden', 'true');
+    cabinetBtn.appendChild(cabinetCaret);
+    cabinet.appendChild(cabinetBtn);
 
     var userDrop = el('div', 'user-dropdown');
     // Разделы меню профиля строятся функцией, а не один раз при монтировании:
@@ -432,8 +448,22 @@
       else if (typeof window.logoutUser === 'function') window.logoutUser();
     });
     userDrop.appendChild(logout);
-    profile.appendChild(userDrop);
+    cabinet.appendChild(userDrop);
     right.appendChild(profile);
+    right.appendChild(cabinet);
+
+    // Список открывается кликом по кнопке и закрывается кликом вне, по Esc
+    // или при выборе пункта — как выпадающие разделы слева.
+    function setCabinetOpen(open) {
+      cabinet.classList.toggle('open', open);
+      cabinetBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    cabinetBtn.addEventListener('click', function () {
+      setCabinetOpen(!cabinet.classList.contains('open'));
+    });
+    userDrop.addEventListener('click', function (e) {
+      if (e.target.closest('a')) setCabinetOpen(false);
+    });
 
     // Кнопки входа: нужны только незалогиненному посетителю главной.
     var loginBtn = null;
@@ -456,9 +486,14 @@
     }
 
     /* ── Общее поведение ── */
-    function onDocumentKeyDown(e) { if (e.key === 'Escape') closeMenu(); }
+    function onDocumentKeyDown(e) {
+      if (e.key !== 'Escape') return;
+      closeMenu();
+      setCabinetOpen(false);
+    }
     function onDocumentPointerDown(e) {
       if (openItem && !openItem.li.contains(e.target)) closeMenu();
+      if (!cabinet.contains(e.target)) setCabinetOpen(false);
     }
     document.addEventListener('keydown', onDocumentKeyDown);
     document.addEventListener('mousedown', onDocumentPointerDown);
@@ -477,6 +512,7 @@
         var section = menu.find(function (s) { return s.id === link.dataset.menuSection; });
         if (section) link.textContent = label(section);
       });
+      cabinetLabel.textContent = text('nav-cabinet', 'Кабинет');
     }
 
     function update(next) {
@@ -495,11 +531,11 @@
           if (state.user) localStorage.setItem('gamlb_had_session', '1');
           else localStorage.removeItem('gamlb_had_session');
         } catch (e) { /* приватный режим — подсказка просто не сохранится */ }
-        var name = (state.user && (state.user.name || state.user.email)) || '';
-        userName.textContent = name;
         renderAvatar(avatar, state.user);
         renderProfileSections();
         profile.classList.toggle('visible', Boolean(state.user));
+        cabinet.classList.toggle('visible', Boolean(state.user));
+        if (!state.user) setCabinetOpen(false);
         if (loginBtn) loginBtn.style.display = state.user ? 'none' : '';
         if (registerBtn) registerBtn.style.display = state.user ? 'none' : '';
       }

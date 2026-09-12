@@ -173,6 +173,7 @@ const dict = {
     'main-nav': 'Hauptnavigation',
     'loading': 'Wird geladen…',
     'logout': 'Abmelden',
+    'nav-cabinet': 'Konto',
     'error': 'Fehler: ',
     // Навигация
     'nav-overview': 'Übersicht',
@@ -957,6 +958,7 @@ const dict = {
     'main-nav': 'Main navigation',
     'loading': 'Loading…',
     'logout': 'Sign out',
+    'nav-cabinet': 'Account',
     'error': 'Error: ',
     'nav-overview': 'Overview',
     'nav-my-tree': 'My tree',
@@ -1737,6 +1739,7 @@ const dict = {
     'main-nav': 'Основная навигация',
     'loading': 'Загрузка…',
     'logout': 'Выйти',
+    'nav-cabinet': 'Кабинет',
     'error': 'Ошибка: ',
     'nav-overview': 'Обзор',
     'nav-my-tree': 'Мое древо',

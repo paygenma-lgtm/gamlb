@@ -31,7 +31,7 @@
   /* Пункты меню */
   --hdr-item-color: #cfe0ec;
   --hdr-item-color-hover: #ffffff;
-  --hdr-item-size: 13px;
+  --hdr-item-size: 15px; /* было 13px; крупнее для читаемости (решение 12.09) */
   --hdr-item-padding: 8px 11px;
   --hdr-item-radius: 7px;
   --hdr-item-hover-bg: rgba(255, 255, 255, 0.09);
@@ -154,7 +154,6 @@
 }
 @media (max-width: 1250px) {
   .nav-links a { padding: 0 7px; font-size: 0.75rem; }
-  .user-name { max-width: 90px; }
 }
 @media (max-width: 1050px) {
   .nav-links { display: none; }
@@ -313,8 +312,6 @@
 .user-profile {
       display: none;
       align-items: center;
-      gap: 10px;
-      cursor: pointer;
       position: relative;
       flex-shrink: 0; }
 .user-profile.visible { display: flex; }
@@ -334,19 +331,37 @@
       flex-shrink: 0;
       border: 2px solid rgba(255,255,255,0.25); }
 .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.user-name {
-      color: #fff;
+/* Кнопка «Кабинет» справа от инициалов; список разделов открывается под ней.
+   Имя пользователя и стрелка рядом с аватаром убраны 12.09.2026. */
+.user-cabinet {
+      display: none;
+      position: relative;
+      margin-left: 6px;
+      flex-shrink: 0; }
+.user-cabinet.visible { display: block; }
+.user-cabinet-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 14px;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 17px;
+      background: transparent;
+      color: var(--hdr-item-color);
       font-family: 'Arial', sans-serif;
-      font-size: 0.82rem;
-      font-weight: 500;
+      font-size: var(--hdr-item-size);
+      letter-spacing: 0.5px;
+      cursor: pointer;
       white-space: nowrap;
-      max-width: 130px;
-      overflow: hidden;
-      text-overflow: ellipsis; }
-.user-caret {
-      color: #aaa;
-      font-size: 0.6rem;
-      margin-left: -4px; }
+      transition: all 0.2s; }
+.user-cabinet-btn:hover,
+    .user-cabinet.open .user-cabinet-btn {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: rgba(255,255,255,0.06); }
+.user-cabinet.open .user-cabinet-btn .nav-caret { transform: rotate(180deg); }
+.user-cabinet.open .user-dropdown { display: block; }
 .user-dropdown {
       display: none;
       position: absolute;
@@ -360,11 +375,6 @@
       overflow-y: auto;
       z-index: 3000;
       animation: slideUp 0.2s ease; }
-.user-profile:hover .user-dropdown,
-    .user-dropdown:hover { display: block; }
-.user-profile { position: relative; }
-.user-profile:hover,
-    .user-profile:has(.user-dropdown:hover) { }
 .dropdown-section { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .dropdown-section:last-of-type { border-bottom: none; }
 .dropdown-section-title {
