@@ -40,13 +40,10 @@ window.GAMLB_MENU = [
       { id: 'import',       labels: { ru: 'Экспорт и импорт',         de: 'Export/Import',        en: 'Export/Import' } },
       { id: 'backup',       labels: { ru: 'Резервная копия',          de: 'Datensicherung',       en: 'Backup' } },
       { id: 'manage',       labels: { ru: 'Управление деревом',       de: 'Verwaltung',           en: 'Management' } },
-      { id: 'messages',     labels: { ru: 'Сообщения',                de: 'Nachrichten',          en: 'Messages' } },
-      // Перенесены из «Главного» 12.09.2026: это сведения о своём дереве,
-      // а не общие разделы сайта. «Участники» переименованы в «Доступ к древу» —
-      // раздел про то, кому дерево открыто, а не список людей.
-      { id: 'activity',      labels: { ru: 'Лента обновлений',        de: 'Aktivität',            en: 'Activity' } },
-      { id: 'access',        labels: { ru: 'Доступ к древу',          de: 'Zugriff auf den Stammbaum', en: 'Tree access' } },
       { id: 'anniversaries', labels: { ru: 'Дни рождения',            de: 'Geburtstage',          en: 'Birthdays' } }
+      // «Сообщения», «Лента обновлений» и «Доступ к древу» здесь не значатся
+      // намеренно: они личные, а не про содержимое дерева, и живут в меню
+      // под аватаром (header.js, PROFILE_SECTIONS). Раньше дублировались.
       // Инструменты древа (согласованность, дубликаты, родство, статистика,
       // совпадения) убраны из меню 12.09.2026: их место — кнопки внутри экрана
       // древа, это отдельная задача. Разделы работают по прямому адресу

@@ -85,7 +85,7 @@
       titleText: 'Совместная работа',
       items: [
         { id: 'messages', iconName: 'messages', key: 'dd-i-messages', text: 'Сообщения', descKey: 'dd-i-messages-desc', desc: 'Чат с исследователями' },
-        { id: 'access', iconName: 'access', key: 'dd-i-access', text: 'Доступ', descKey: 'dd-i-access-desc', desc: 'Приглашение родственников' },
+        { id: 'access', iconName: 'access', key: 'dd-i-access', text: 'Доступ к древу', descKey: 'dd-i-access-desc', desc: 'Приглашение родственников' },
         { id: 'activity', iconName: 'activity', key: 'dd-i-activity', text: 'Лента обновлений', descKey: 'dd-i-activity-desc', desc: 'История изменений' }
       ]
     }
