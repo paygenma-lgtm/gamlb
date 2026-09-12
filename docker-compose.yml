@@ -22,7 +22,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      JWT_SECRET: ${JWT_SECRET:-change-this-secret-to-a-long-random-value}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET не задан в .env — контейнер api не запускается без него}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local-development-client}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost/auth/callback}
