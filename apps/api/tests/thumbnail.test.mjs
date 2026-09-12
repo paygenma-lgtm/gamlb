@@ -21,6 +21,9 @@ const cabinet = await fs.readFile(new URL('../../web/src/main.jsx', import.meta.
 const guest = await fs.readFile(new URL('../../web/index.html', import.meta.url), 'utf8');
 const cabinetCss = await fs.readFile(new URL('../../web/src/styles.css', import.meta.url), 'utf8');
 const rebuild = await fs.readFile(new URL('../scripts/rebuild-thumbnails.js', import.meta.url), 'utf8');
+// Логика миниатюр вынесена из genealogy.js в utils/thumbnail.js (общая для
+// документов и аватаров); проверки параметров смотрят туда.
+const thumbnailUtil = await fs.readFile(new URL('../src/utils/thumbnail.js', import.meta.url), 'utf8');
 
 test('sharp объявлен зависимостью API', async () => {
   const pkg = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -78,13 +81,13 @@ test('миниатюра создаётся тем же запросом заг�
   const uploadStart = genealogy.indexOf("router.post('/trees/:treeId/documents'");
   assert.ok(uploadStart > -1, 'маршрут загрузки не найден');
   const uploadBody = genealogy.slice(uploadStart, genealogy.indexOf('router.get', uploadStart));
-  assert.match(uploadBody, /makeThumbnail\(req\.file\.path, req\.file\.mimetype\)/,
+  assert.match(uploadBody, /makeThumbnail\(req\.file\.path, req\.file\.mimetype(, '[a-z]+')?\)/,
     'миниатюра не создаётся при загрузке');
   assert.match(uploadBody, /thumbnail_path/, 'путь миниатюры не сохраняется');
 });
 
 test('оригинал не изменяется и хранится отдельным полем', () => {
-  assert.match(genealogy, /const target = filePath \+ '-thumb\.webp'/,
+  assert.match(thumbnailUtil, /const target = filePath \+ '-thumb\.webp'/,
     'миниатюра должна быть отдельным файлом');
   assert.ok(!/storage_path\s*=\s*thumbnail/.test(genealogy), 'путь к оригиналу перезаписывается');
   // Просмотр документа целиком по-прежнему отдаёт оригинал.
@@ -148,12 +151,12 @@ test('ремонтный скрипт использует те же парам�
   assert.match(rebuild, /fit: 'inside', withoutEnlargement: true/);
   // Обрезка в миниатюре запрещена: она ломает кадрирование по avatar_offset_x/y.
   assert.ok(!/position: 'attention'/.test(rebuild), 'ремонтный скрипт обрезает снимок');
-  assert.ok(!/position: 'attention'/.test(genealogy), 'загрузка обрезает снимок');
-  assert.match(genealogy, /fit: 'inside', withoutEnlargement: true/);
+  assert.ok(!/position: 'attention'/.test(thumbnailUtil), 'загрузка обрезает снимок');
+  assert.match(thumbnailUtil, /fit: 'inside', withoutEnlargement: true/);
   assert.match(rebuild, /\.webp\(\{ quality: THUMBNAIL_QUALITY \}\)/);
   // Параметры должны совпадать с обычной загрузкой.
-  assert.match(genealogy, /const THUMBNAIL_SIZE = 400;/);
-  assert.match(genealogy, /const THUMBNAIL_QUALITY = 80;/);
+  assert.match(thumbnailUtil, /export const THUMBNAIL_SIZE = 400;/);
+  assert.match(thumbnailUtil, /export const THUMBNAIL_QUALITY = 80;/);
 });
 
 test('ремонтный скрипт запускается только вручную', async () => {
