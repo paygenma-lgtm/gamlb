@@ -1,0 +1,83 @@
+# Тестовая копия GAMLB для домашнего компьютера (Этап 2А плана).
+#
+# Выведена из боевого docker-compose.yml и отличается от него только тем,
+# что нужно, чтобы две копии не мешали друг другу и чтобы копия ничего
+# не делала наружу:
+#   - имя проекта gamlb-test и свои имена контейнеров и томов;
+#   - порт 127.0.0.1:8081 вместо 8080;
+#   - база gamlb_test — интеграционные тесты (scripts/test-*.mjs) отказываются
+#     запускаться, если в имени базы нет «test»; это защита от продакшна;
+#   - своя кука gamlb_test_session — сессии копии и сайта не пересекаются;
+#   - SMTP не задан: письма не отправляются, а пишутся в лог api;
+#   - Google-вход не настроен: он привязан к адресу gamlb.org, на копии
+#     входим по паролю;
+#   - каталог apps/api/tests примонтирован в контейнер, чтобы тесты с базой
+#     запускались там, где есть DATABASE_URL (в боевой образ они не копируются).
+#
+# Запуск:    docker compose -f docker-compose.test.yml up -d --build
+# Данные:    ops\test-refresh.ps1   (PowerShell; тянет свежий дамп с сервера)
+# Тесты:     npm test
+# Остановка: docker compose -f docker-compose.test.yml down
+# Сброс:     docker compose -f docker-compose.test.yml down -v   (удаляет базу и загрузки копии)
+
+name: gamlb-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gamlb-test-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gamlb
+      POSTGRES_PASSWORD: gamlb
+      POSTGRES_DB: gamlb_test
+    volumes:
+      - gamlb_test_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gamlb -d gamlb_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ./apps/api
+    container_name: gamlb-test-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      JWT_SECRET: gamlb-test-only-secret-not-for-production-0123456789abcdef
+      GOOGLE_CLIENT_ID: test-client-not-configured
+      GOOGLE_CLIENT_SECRET: ""
+      GOOGLE_REDIRECT_URI: http://localhost:8081/auth/callback
+      COOKIE_NAME: gamlb_test_session
+      FRONTEND_ORIGIN: http://localhost:8081
+      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
+      DATABASE_SSL: "false"
+      UPLOAD_DIR: /app/data/uploads
+      ADMIN_EMAIL: ""
+      SMTP_HOST: ""
+      SMTP_PORT: 587
+      SMTP_SECURE: "false"
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_FROM: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - gamlb_test_uploads:/app/data/uploads
+      - ./apps/api/tests:/app/tests:ro
+
+  web:
+    build: ./apps/web
+    container_name: gamlb-test-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - api
+
+volumes:
+  gamlb_test_postgres_data:
+  gamlb_test_uploads:

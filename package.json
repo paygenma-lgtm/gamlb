@@ -1,10 +1,18 @@
 {
   "name": "gamlb-platform",
   "private": true,
-  "workspaces": ["apps/web", "apps/api"],
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
   "scripts": {
     "dev:web": "npm --workspace apps/web run dev",
     "build:web": "npm --workspace apps/web run build",
-    "dev:api": "npm --workspace apps/api run dev"
+    "dev:api": "npm --workspace apps/api run dev",
+    "test": "npm run test:host && npm run test:copy",
+    "test:host": "node --test apps/web/tests/tree-logic.test.mjs apps/web/tests/session-guard.test.mjs apps/api/tests/pure.test.mjs apps/api/tests/csrf.test.mjs apps/api/tests/place-catalog.test.mjs apps/api/tests/schema-frozen.test.mjs",
+    "test:copy": "docker compose -f docker-compose.test.yml exec -T api sh -c \"node --test tests/ && node scripts/test-forum.mjs && node scripts/test-colonies.mjs\"",
+    "test:up": "docker compose -f docker-compose.test.yml up -d --build",
+    "test:down": "docker compose -f docker-compose.test.yml down"
   }
 }

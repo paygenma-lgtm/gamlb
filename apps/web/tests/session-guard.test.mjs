@@ -221,11 +221,11 @@ test('на странице без сессии возврат из кэша н�
   assert.deepEqual(env.state.replaced, []);
 });
 
-test('значение по умолчанию — 60 секунд', async () => {
+test('значение по умолчанию — 1 час (3600 секунд, с 12.09.2026)', async () => {
   const env = createEnvironment({ timeoutSeconds: undefined });
   env.guard.start();
 
-  env.advance(59 * 1000);
+  env.advance(3599 * 1000);
   env.tick();
   assert.deepEqual(env.state.replaced, []);
 
