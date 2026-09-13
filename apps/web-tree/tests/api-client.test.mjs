@@ -1,0 +1,69 @@
+// Защита двух правил экрана древа, которые легко потерять при правке.
+//
+//   1. Изменяющие запросы обязаны нести заголовок X-CSRF-Token. Без него
+//      сервер отвечает 403, то есть «добавить персону» физически не работает.
+//      Ошибка тихая: чтение продолжает работать, ломается только запись.
+//   2. Запрос без действующей сессии уводит на форму входа. Гостевого
+//      доступа в проекте нет (решение владельца 13.09.2026).
+//
+// Тест читает исходный текст: TypeScript без сборки в node не исполняется,
+// а ставить ради двух проверок отдельный прогон незачем. Тот же приём, что
+// в thumbnail.test.mjs и mount-auth.test.mjs.
+//
+// Запуск: node --test apps/web-tree/tests/api-client.test.mjs
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+function read(relativePath) {
+  return readFileSync(new URL(relativePath, import.meta.url), 'utf8');
+}
+
+const client = read('../src/shared/api/client.ts');
+const csrf = read('../src/shared/api/csrf.ts');
+const session = read('../src/shared/api/session.ts');
+const entry = read('../src/main.tsx');
+
+test('клиент шлёт заголовок CSRF для изменяющих запросов', () => {
+  assert.match(client, /X-CSRF-Token/, 'в client.ts нет заголовка X-CSRF-Token');
+  assert.match(client, /ensureCsrfToken/, 'client.ts не запрашивает токен');
+  assert.match(
+    client,
+    /SAFE_METHODS[^\n]*'GET'/,
+    'безопасным считается не только GET — тогда токен уйдёт не везде, где нужно'
+  );
+});
+
+test('токен берётся из куки gamlb_csrf и обновляется при отказе', () => {
+  assert.match(csrf, /gamlb_csrf/, 'имя куки не совпадает с тем, что ставит сервер');
+  assert.match(csrf, /\/api\/csrf-token/, 'нет запроса за новым токеном');
+  for (const code of ['CSRF_TOKEN_MISSING', 'CSRF_TOKEN_MISMATCH', 'CSRF_TOKEN_INVALID']) {
+    assert.ok(csrf.includes(code), `не распознаётся код отказа ${code}`);
+  }
+  assert.match(client, /isCsrfRejection/, 'client.ts не повторяет запрос с новым токеном');
+});
+
+test('без сессии экран уводит на форму входа', () => {
+  assert.match(session, /window\.location\.replace\('\/'\)/, 'нет перехода на форму входа');
+  assert.match(session, /401|403/, 'коды отказа не распознаются');
+  assert.match(entry, /goToLogin/, 'точка входа не обрабатывает отсутствие сессии');
+});
+
+test('дерево выбирается из адреса или из собственных деревьев', () => {
+  assert.match(session, /\/auth\/me/, 'сессия не проверяется');
+  assert.match(session, /'\/trees'/, 'список деревьев не запрашивается');
+  assert.match(session, /'owner'/, 'собственное дерево не имеет приоритета при выборе');
+});
+
+test('в коде нет any и подавления проверок типов', () => {
+  for (const [name, source] of [
+    ['client.ts', client],
+    ['csrf.ts', csrf],
+    ['session.ts', session],
+    ['main.tsx', entry]
+  ]) {
+    assert.ok(!/@ts-ignore|@ts-expect-error/.test(source), `${name}: подавление проверок типов`);
+    assert.ok(!/[^\w]any[^\w]/.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')), `${name}: тип any`);
+  }
+});
