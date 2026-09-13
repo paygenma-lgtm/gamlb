@@ -4721,14 +4721,16 @@ function AddPersonModal({ treeId, onClose, onCreated }) {
  */
 function SiteFooter() {
   const { t } = useLang();
+  // Порядок тот же, что на главной: строка прав справа, ссылки под ней
+  // по центру — иначе подвалы двух частей сайта выглядели бы по-разному.
   return <footer className="site-footer">
+    <p>© 2026 GAMLB — {t('foot-rights')}</p>
     <nav className="site-footer-links" aria-label={t('foot-legal')}>
       <a href="/legal/datenschutz.html">{t('foot-privacy')}</a>
       <a href="/legal/nutzungsbedingungen.html">{t('foot-terms')}</a>
       <a href="/legal/impressum.html">{t('foot-imprint')}</a>
       <a href="/legal/kontakt.html">{t('foot-contact')}</a>
     </nav>
-    <p>© 2026 GAMLB — {t('foot-rights')}</p>
   </footer>;
 }
 
