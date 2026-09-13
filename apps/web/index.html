@@ -1517,12 +1517,12 @@
       <div class="oauth-divider"><span data-i18n="oauth-or">oder</span></div>
       <div class="form-row">
         <div class="form-group">
-          <label data-i18n="form-lastname">Фамилия</label>
-          <input id="reg-lastname" type="text" placeholder="Иванов" autocomplete="family-name"/>
+          <label data-i18n="form-lastname">Nachname</label>
+          <input id="reg-lastname" type="text" placeholder="Mustermann" data-i18n-placeholder="ph-lastname" autocomplete="family-name"/>
         </div>
         <div class="form-group">
-          <label data-i18n="form-firstname">Имя</label>
-          <input id="reg-firstname" type="text" placeholder="Иван" autocomplete="given-name"/>
+          <label data-i18n="form-firstname">Vorname</label>
+          <input id="reg-firstname" type="text" placeholder="Max" data-i18n-placeholder="ph-firstname" autocomplete="given-name"/>
         </div>
       </div>
       <div class="form-group">
@@ -1656,6 +1656,7 @@ const translations = {
     "oauth-google": "Mit Google registrieren", "oauth-or": "oder",
     "reg-subscription-title": "Abonnement", "reg-subscription-note": "Wählen Sie einen Tarif, um die Registrierung fortzusetzen.",
     "reg-choose-plan": "Kein Tarif gewählt — zum Auswählen klicken", "form-register-continue-with": "Weiter mit",
+    "ph-lastname": "Mustermann", "ph-firstname": "Max",
     "form-lastname": "Nachname", "form-firstname": "Vorname", "form-patronymic": "Vatersname", "form-address": "Wohnadresse", "form-optional": "optional",
     "form-forgot-link": "Passwort vergessen?", "back-to-login-link": "Zurück zur Anmeldung",
     "form-code": "Bestätigungscode", "form-new-password": "Neues Passwort (min. 8 Zeichen)",
@@ -1776,6 +1777,7 @@ const translations = {
     "oauth-google": "Регистрация через Google", "oauth-or": "или",
     "reg-subscription-title": "Подписка", "reg-subscription-note": "Выберите тариф, чтобы продолжить регистрацию.",
     "reg-choose-plan": "Тариф не выбран — нажмите, чтобы выбрать", "form-register-continue-with": "Продолжить с",
+    "ph-lastname": "Иванов", "ph-firstname": "Иван",
     "form-lastname": "Фамилия", "form-firstname": "Имя", "form-patronymic": "Отчество", "form-address": "Адрес проживания", "form-optional": "необязательно",
     "form-forgot-link": "Забыли пароль?", "back-to-login-link": "Назад ко входу",
     "form-code": "Код подтверждения", "form-new-password": "Новый пароль (мин. 8 символов)",
@@ -1896,6 +1898,7 @@ const translations = {
     "oauth-google": "Continue with Google", "oauth-or": "or",
     "reg-subscription-title": "Subscription", "reg-subscription-note": "Choose a plan to continue registration.",
     "reg-choose-plan": "No plan selected — click to choose", "form-register-continue-with": "Continue with",
+    "ph-lastname": "Smith", "ph-firstname": "John",
     "form-lastname": "Last name", "form-firstname": "First name", "form-patronymic": "Patronymic", "form-address": "Home address", "form-optional": "optional",
     "form-forgot-link": "Forgot password?", "back-to-login-link": "Back to sign in",
     "form-code": "Confirmation code", "form-new-password": "New password (min. 8 characters)",
