@@ -15,6 +15,13 @@ export function readStoredLang() {
 
 const dict = {
   de: {
+    // Подвал: правовые страницы, доступные с любой страницы сайта
+    'foot-legal': 'Rechtliches',
+    'foot-privacy': 'Datenschutz',
+    'foot-terms': 'Nutzungsbedingungen',
+    'foot-imprint': 'Impressum',
+    'foot-contact': 'Kontakt',
+    'foot-rights': 'Alle Rechte vorbehalten',
     // Оболочка
     'top-community': 'Hauptseite',
     'top-tree': 'Stammbaum',
@@ -802,6 +809,12 @@ const dict = {
     'st-tree': 'Stammbaum',
   },
   en: {
+    'foot-legal': 'Legal',
+    'foot-privacy': 'Privacy Policy',
+    'foot-terms': 'Terms of Use',
+    'foot-imprint': 'Imprint',
+    'foot-contact': 'Contact',
+    'foot-rights': 'All rights reserved',
     'top-community': 'Main',
     'top-tree': 'Tree',
     'top-analysis': 'Analysis',
@@ -1584,6 +1597,12 @@ const dict = {
     'st-tree': 'Tree',
   },
   ru: {
+    'foot-legal': 'Юридическое',
+    'foot-privacy': 'Защита данных',
+    'foot-terms': 'Условия пользования',
+    'foot-imprint': 'Выходные данные',
+    'foot-contact': 'Контакты',
+    'foot-rights': 'Все права защищены',
     'top-community': 'Главное',
     'top-tree': 'Древо',
     'top-analysis': 'Анализ',

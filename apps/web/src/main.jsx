@@ -558,6 +558,7 @@ function App({ user, plan, onLogout }) {
         {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
         {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} onTreeChanged={loadTrees} onLogout={onLogout}/>}
       </div>
+      <SiteFooter/>
     </main>
     {showAdd && <AddPersonModal treeId={currentTreeId} onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); loadTreeData(currentTreeId); }}/>}
     {colonySuggestFor && <SuggestSettlementModal motherColonyId={colonySuggestFor.id} motherColonyName={colonySuggestFor.name}
@@ -4714,6 +4715,24 @@ function AddPersonModal({ treeId, onClose, onCreated }) {
 }
 
 /**
+ * Подвал с правовыми ссылками. Impressum и Datenschutz должны быть доступны
+ * с любой страницы, а не только с главной; заодно он закрывает низ страницы,
+ * который до этого обрывался пустотой.
+ */
+function SiteFooter() {
+  const { t } = useLang();
+  return <footer className="site-footer">
+    <nav className="site-footer-links" aria-label={t('foot-legal')}>
+      <a href="/legal/datenschutz.html">{t('foot-privacy')}</a>
+      <a href="/legal/nutzungsbedingungen.html">{t('foot-terms')}</a>
+      <a href="/legal/impressum.html">{t('foot-imprint')}</a>
+      <a href="/legal/kontakt.html">{t('foot-contact')}</a>
+    </nav>
+    <p>© 2026 GAMLB — {t('foot-rights')}</p>
+  </footer>;
+}
+
+/**
  * Уводит на форму входа. Она живёт на главной и открывается сама, если
  * сессии нет, поэтому отдельного адреса у неё нет.
  */
@@ -4781,6 +4800,7 @@ function AppShellSearch() {
         <div className="content" style={{ padding: 0, maxWidth: '100%' }}>
           <SearchPage />
         </div>
+        <SiteFooter/>
       </main>
     </div>
   );
