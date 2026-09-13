@@ -4713,6 +4713,14 @@ function AddPersonModal({ treeId, onClose, onCreated }) {
   </div>;
 }
 
+/**
+ * Уводит на форму входа. Она живёт на главной и открывается сама, если
+ * сессии нет, поэтому отдельного адреса у неё нет.
+ */
+function goToLogin() {
+  window.location.replace('/');
+}
+
 function AuthenticatedApp() {
   const { t } = useLang();
   const [state, setState] = useState('loading');
@@ -4722,7 +4730,7 @@ function AuthenticatedApp() {
   useEffect(() => {
     apiFetch('/auth/me')
       .then(body => { setUser(body.user); setPlan(body.plan); setState('ready'); })
-      .catch(() => { setState('error'); });
+      .catch(() => { goToLogin(); });
   }, []);
 
   async function handleLogout() {
@@ -4731,6 +4739,9 @@ function AuthenticatedApp() {
   }
 
   if (state === 'loading') return <div className="app-shell"><main className="main" style={{ width: '100%' }}><div className="content" style={{ textAlign: 'center', marginTop: 100, color: 'var(--text-muted)' }}>{t('b-loading')}</div></main></div>;
+  // Состояние 'error' больше не наступает: при отказе мы уже ушли на форму
+  // входа. Пустой экран оставлен на случай мгновения между вызовом replace
+  // и сменой адреса.
   if (state === 'error') return null;
   return <App user={user} plan={plan} onLogout={handleLogout} />;
 }
@@ -4756,7 +4767,7 @@ function Root() {
 function AppShellSearch() {
   const [user, setUser] = useState(null);
   const { t } = useLang();
-  useEffect(() => { apiFetch('/auth/me').then(b => setUser(b.user)).catch(() => {}); }, []);
+  useEffect(() => { apiFetch('/auth/me').then(b => setUser(b.user)).catch(() => { goToLogin(); }); }, []);
   return (
     <div className="app-shell no-sidebar">
       {/* Та же шапка, что на главной и в кабинете: полосы подменю больше нет,
