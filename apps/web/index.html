@@ -9,7 +9,7 @@
   <style>html{background:#0a1c2c}</style>
   <title>GAMLB — Genealogische Gemeinschaft</title>
   <!-- Google Identity Services -->
-  <link rel="stylesheet" href="/assets/header.css?v=20260904b">
+  <link rel="stylesheet" href="/assets/header.css?v=20260913">
   <!-- Перехватчик CSRF ставится до любых других скриптов: он оборачивает fetch. -->
   <script src="/csrf.js?v=20260904c"></script>
   <script src="/session-guard.js?v=20260905a"></script>
@@ -885,17 +885,13 @@
     }
 
     .footer-grid {
-      display: grid;
-      grid-template-columns: 2fr 1fr;
-      gap: 12px;
+      display: flex;
+      justify-content: center;
       max-width: 1200px;
       margin: 0 auto 10px;
     }
 
-    .footer-brand .logo { display: block; margin-bottom: 3px; color: var(--accent); font-size: 0.75rem; letter-spacing: 1.5px; }
-    .footer-brand p { font-size: 0.85rem; line-height: 1.8; font-family: 'Arial', sans-serif; }
-
-    .footer-col { position: relative; }
+    .footer-col { position: relative; text-align: center; }
 
     .footer-col h4 {
       color: #fff;
@@ -921,7 +917,8 @@
       list-style: none;
       position: absolute;
       bottom: calc(100% + 8px);
-      left: 0;
+      left: 50%;
+      margin-left: -80px;
       min-width: 160px;
       background: #0f1d2b;
       border: 1px solid rgba(255,255,255,0.12);
@@ -954,11 +951,18 @@
     .footer-col ul li a:hover { color: var(--accent); }
 
     .footer-bottom {
-      border-top: 1px solid rgba(255,255,255,0.5);
-      padding-top: 8px;
       text-align: center;
       font-family: 'Arial', sans-serif;
       font-size: 0.62rem;
+    }
+
+    /* Линия отделяет «Rechtliches» от копирайта и повторяет ширину самой
+       надписи: рамка висит на строке, а не на блоке во всю ширину страницы. */
+    .footer-bottom p {
+      display: inline-block;
+      margin: 0;
+      border-top: 1px solid rgba(255,255,255,0.5);
+      padding-top: 8px;
     }
 
     /* ── MODAL ── */
@@ -1339,7 +1343,6 @@
 
     @media (max-width: 768px) {
       .nav-search-mini { display: none; }
-      .footer-grid { grid-template-columns: 1fr 1fr; }
       .tech-grid { grid-template-columns: 1fr; }
       .steps { flex-direction: column; }
       .steps::before { display: none; }
@@ -1460,9 +1463,6 @@
 <!-- FOOTER -->
 <footer>
   <div class="footer-grid">
-    <div class="footer-brand">
-      <span class="logo">GAMLB</span>
-    </div>
     <div class="footer-col">
       <h4 data-i18n="footer-legal">Rechtliches</h4>
       <ul>
