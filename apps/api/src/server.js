@@ -490,8 +490,14 @@ app.patch('/api/auth/profile', requireUser, async (req, res, next) => {
   }
 });
 
-app.use('/api', plansRouter);
-app.use('/api', searchRouter);   // public + optional-auth search
+// Гостевого доступа в проекте нет: сайт целиком за регистрацией (решение
+// владельца 13.09.2026). Поэтому оба роутера смонтированы за requireUser
+// наравне с остальными. Побочные следствия, ради которых это и делалось:
+// поиск наконец видит req.user и показывает вошедшему его собственные
+// непубличные деревья, а POST /api/search/refresh (перестройка поискового
+// индекса) перестаёт быть доступным кому угодно из интернета.
+app.use('/api', requireUser, plansRouter);
+app.use('/api', requireUser, searchRouter);
 
 app.use('/api/admin', requireUser, requireAdmin, adminRouter);
 
