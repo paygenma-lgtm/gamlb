@@ -83,8 +83,10 @@ router.get('/search', async (req, res, next) => {
     if (params.type === 'trees') {
       const args = [];
       const where = [];
-      if (req.user) { args.push(req.user.id); where.push(`(t.visibility = 'public' OR t.owner_id = $${args.length})`); }
-      else { where.push(`t.visibility = 'public'`); }
+      // Роутер смонтирован за requireUser, поэтому req.user здесь есть всегда:
+      // гостевого доступа в проекте нет (решение владельца 13.09.2026).
+      args.push(req.user.id);
+      where.push(`(t.visibility = 'public' OR t.owner_id = $${args.length})`);
       if (params.q) { args.push(`%${escapeLike(params.q.trim())}%`); where.push(`(t.name ilike $${args.length} OR t.description ilike $${args.length})`); }
       const whereClause = where.length ? 'where ' + where.join(' and ') : '';
       const offset = (params.page - 1) * params.limit;
@@ -123,15 +125,10 @@ router.get('/search', async (req, res, next) => {
     const args   = [];   // positional query parameters
     const where  = [];   // WHERE clauses
 
-    // ── Visibility: public trees only (unauthenticated / other users)
-    // If the user is logged in they also see their own private trees.
-    const isAuthed = !!req.user;
-    if (isAuthed) {
-      args.push(req.user.id);
-      where.push(`(si.visibility = 'public' OR si.owner_id = $${args.length})`);
-    } else {
-      where.push(`si.visibility = 'public'`);
-    }
+    // ── Видимость: публичные деревья плюс собственные.
+    // Запрос без сессии сюда не доходит — роутер за requireUser.
+    args.push(req.user.id);
+    where.push(`(si.visibility = 'public' OR si.owner_id = $${args.length})`);
 
     // ── Full-text search ──────────────────────────────────────────────────────
     let rankExpr = '1';
@@ -311,9 +308,10 @@ router.post('/search/refresh', async (req, res, next) => {
 router.get('/search/counts', async (req, res, next) => {
   try {
     const db = getDb();
-    const visArg = req.user ? [req.user.id] : [];
-    const visWhere = req.user ? `(si.visibility = 'public' OR si.owner_id = $1)` : `si.visibility = 'public'`;
-    const treeVisWhere = req.user ? `(t.visibility = 'public' OR t.owner_id = $1)` : `t.visibility = 'public'`;
+    // Как и выше: сессия здесь есть всегда, ветка «только публичное» убрана.
+    const visArg = [req.user.id];
+    const visWhere = `(si.visibility = 'public' OR si.owner_id = $1)`;
+    const treeVisWhere = `(t.visibility = 'public' OR t.owner_id = $1)`;
 
     const [all, vitals, census, immigration, trees, news] = await Promise.all([
       db.query(`select count(*)::int as c from search_index si where ${visWhere}`, visArg),
