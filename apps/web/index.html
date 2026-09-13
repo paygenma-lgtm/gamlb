@@ -884,12 +884,16 @@
       flex-shrink: 0;
     }
 
-    .footer-grid {
-      display: flex;
-      justify-content: center;
+    .footer-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
       max-width: 1200px;
       margin: 0 auto;
     }
+
+    .footer-grid { justify-self: center; }
 
     .footer-col { position: relative; text-align: center; }
 
@@ -951,8 +955,7 @@
     .footer-col ul li a:hover { color: var(--accent); }
 
     .footer-bottom {
-      max-width: 1200px;
-      margin: 0 auto;
+      justify-self: end;
       text-align: right;
       font-family: 'Arial', sans-serif;
       font-size: 0.62rem;
@@ -1464,10 +1467,9 @@
 
 <!-- FOOTER -->
 <footer>
-  <div class="footer-bottom">
-    <p>© 2026 GAMLB — <span data-i18n="footer-rights">Alle Rechte vorbehalten</span></p>
-  </div>
-  <div class="footer-grid">
+  <div class="footer-row">
+    <span aria-hidden="true"></span>
+    <div class="footer-grid">
     <div class="footer-col">
       <h4 data-i18n="footer-legal">Rechtliches</h4>
       <ul>
@@ -1476,6 +1478,10 @@
         <li><a href="/legal/impressum.html" data-i18n="footer-imprint">Impressum</a></li>
         <li><a href="/legal/kontakt.html" data-i18n="footer-contact">Kontakt</a></li>
       </ul>
+    </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2026 GAMLB — <span data-i18n="footer-rights">Alle Rechte vorbehalten</span></p>
     </div>
   </div>
 </footer>

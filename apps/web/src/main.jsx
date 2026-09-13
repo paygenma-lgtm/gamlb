@@ -4723,14 +4723,17 @@ function SiteFooter() {
   const { t } = useLang();
   // Порядок тот же, что на главной: строка прав справа, ссылки под ней
   // по центру — иначе подвалы двух частей сайта выглядели бы по-разному.
+  // Одна строка, как на главной: сетка 1fr auto 1fr держит ссылки ровно
+  // по центру независимо от длины строки прав и ширины окна.
   return <footer className="site-footer">
-    <p>© 2026 GAMLB — {t('foot-rights')}</p>
+    <span aria-hidden="true"/>
     <nav className="site-footer-links" aria-label={t('foot-legal')}>
       <a href="/legal/datenschutz.html">{t('foot-privacy')}</a>
       <a href="/legal/nutzungsbedingungen.html">{t('foot-terms')}</a>
       <a href="/legal/impressum.html">{t('foot-imprint')}</a>
       <a href="/legal/kontakt.html">{t('foot-contact')}</a>
     </nav>
+    <p>© 2026 GAMLB — {t('foot-rights')}</p>
   </footer>;
 }
 
