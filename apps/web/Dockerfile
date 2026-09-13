@@ -20,6 +20,10 @@ COPY apps/web/header.js /usr/share/nginx/html/header.js
 COPY apps/web/csrf.js /usr/share/nginx/html/csrf.js
 # Сторож сессии читают обе страницы — как menu.js и csrf.js.
 COPY apps/web/session-guard.js /usr/share/nginx/html/session-guard.js
+# Правовые страницы (Impressum, Datenschutz, Nutzungsbedingungen, Kontakt) —
+# статические файлы: их открывает человек, который ещё не вошёл, поэтому они
+# не проходят через сборку и не зависят от сессии.
+COPY apps/web/legal /usr/share/nginx/html/legal
 COPY apps/web/assets /usr/share/nginx/html/assets
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
