@@ -1,0 +1,80 @@
+// Сквозной номер персоны обязан доезжать от API до карточки.
+//
+// Тонкость, из-за которой нужен отдельный тест: колонка persons.number —
+// bigint, а драйвер pg отдаёт bigint строкой, чтобы не потерять точность за
+// пределами Number.MAX_SAFE_INTEGER. Если маппер начнёт класть строку в поле
+// типа number, TypeScript этого не заметит (данные приходят извне), а в
+// интерфейсе сравнение number > 0 тихо соврёт.
+//
+// Модуль на TypeScript импортируется напрямую: node 22 снимает типы сам,
+// а в mappers.ts все импорты типов помечены `import type` и стираются.
+//
+// Запуск: node --test apps/web-tree/tests/person-mapper.test.mjs
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const { toPerson, toPersonNumber } = await import('../src/entities/person/model/mappers.ts');
+
+/** Строка API в том виде, в каком её отдаёт GET /trees/:treeId/people. */
+function makeDto(extra) {
+  return {
+    id: '11111111-1111-1111-1111-111111111111',
+    number: '42',
+    tree_id: '22222222-2222-2222-2222-222222222222',
+    living_status: 'living',
+    privacy_status: 'tree_members',
+    sex: 'male',
+    avatar_document_id: null,
+    avatar_offset_x: null,
+    avatar_offset_y: null,
+    avatar_scale: null,
+    created_at: '2026-09-18T00:00:00.000Z',
+    given_name: 'Иоганн',
+    surname: 'Мартенс',
+    maiden_name: null,
+    birth_date: '1939',
+    birth_date_precision: 'exact',
+    birth_place: null,
+    death_date: null,
+    death_place: null,
+    ...extra
+  };
+}
+
+test('номер-строка от драйвера pg становится числом', () => {
+  assert.equal(toPersonNumber('42'), 42);
+  assert.equal(typeof toPersonNumber('42'), 'number');
+});
+
+test('номер-число остаётся числом', () => {
+  assert.equal(toPersonNumber(7), 7);
+});
+
+test('отсутствующий или испорченный номер даёт ноль, а не NaN', () => {
+  assert.equal(toPersonNumber(null), 0);
+  assert.equal(toPersonNumber(undefined), 0);
+  assert.equal(toPersonNumber(''), 0);
+  assert.equal(toPersonNumber('не число'), 0);
+  assert.equal(toPersonNumber(Number.NaN), 0);
+});
+
+test('номер попадает в доменную модель персоны', () => {
+  const person = toPerson(makeDto());
+  assert.equal(person.number, 42);
+  assert.equal(typeof person.number, 'number');
+});
+
+test('персона без номера не ломает карточку', () => {
+  const person = toPerson(makeDto({ number: null }));
+  assert.equal(person.number, 0, 'ноль читается интерфейсом как «номер не присвоен»');
+});
+
+test('остальные поля маппера не задеты', () => {
+  const person = toPerson(makeDto());
+  assert.equal(person.id, '11111111-1111-1111-1111-111111111111');
+  assert.equal(person.fullName, 'Иоганн Мартенс');
+  assert.equal(person.sex, 'male');
+  assert.equal(person.livingStatus, 'living');
+  assert.equal(person.birthDate, '1939');
+});

@@ -4460,6 +4460,11 @@ function ProfileView({ user, plan }) {
         <div style={{flex:1}}>
           <strong style={{fontSize:'1.1rem'}}>{user && user.name}</strong><br/>
           <small style={{color:'var(--text-muted)'}}>{user && user.email}</small>
+          {/* Сквозной номер пользователя: им человек называет себя в переписке
+              и в обращении в поддержку, uuid для этого не годится. */}
+          {user && user.number
+            ? <><br/><small style={{color:'var(--text-muted)'}}>{t('p-number')}: {user.number}</small></>
+            : null}
           <div style={{display:'flex', gap:8, marginTop:10, flexWrap:'wrap'}}>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp"
                    style={{display:'none'}}

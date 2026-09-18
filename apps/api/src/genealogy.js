@@ -261,7 +261,7 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
     const isOwner = !!tree.is_owner;
 
     const { rows } = await getDb().query(
-      `select p.id,p.tree_id,p.living_status,p.privacy_status,p.sex,
+      `select p.id,p.number,p.tree_id,p.living_status,p.privacy_status,p.sex,
               p.avatar_document_id,p.avatar_offset_x,p.avatar_offset_y,p.avatar_scale,p.created_at,
               n.given_name,n.surname,n.patronymic,n.maiden_name,
               b.date_original as birth_date, b.date_precision as birth_date_precision,
@@ -291,6 +291,7 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
       // скрыты намеренно, а не отсутствуют.
       return {
         id: row.id,
+        number: row.number,
         tree_id: row.tree_id,
         living_status: row.living_status,
         privacy_status: row.privacy_status,

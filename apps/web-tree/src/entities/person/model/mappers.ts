@@ -13,6 +13,18 @@ function oneOf<T extends string>(value: string | null, allowed: readonly T[], fa
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
+/**
+ * Номер персоны к числу. Драйвер pg отдаёт bigint строкой, а старые ответы
+ * (например, из кеша браузера до обновления сервера) могут номера не нести
+ * вовсе — тогда это 0, что в интерфейсе читается как «номер не присвоен».
+ */
+export function toPersonNumber(value: string | number | null | undefined): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value !== 'string') return 0;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 /** Строка для показа. Пустая, если у человека нет ни имени, ни фамилии. */
 function toFullName(given: string | null, surname: string | null): string {
   return [given, surname].filter(Boolean).join(' ').trim();
@@ -22,6 +34,7 @@ function toFullName(given: string | null, surname: string | null): string {
 export function toPerson(dto: PersonDto): Person {
   return {
     id: dto.id,
+    number: toPersonNumber(dto.number),
     treeId: dto.tree_id,
     givenName: dto.given_name ?? '',
     surname: dto.surname ?? '',

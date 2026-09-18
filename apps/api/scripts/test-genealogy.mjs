@@ -94,6 +94,9 @@ async function run() {
   r = await request('GET', `/trees/${treeId}/people`);
   check('список отдаёт трёх персон', r.status === 200 && r.body.people.length === 3, r.body);
   check('в списке есть имя и фамилия', r.body.people.every((p) => p.given_name && p.surname), r.body.people[0]);
+  // Сквозной номер (миграция 015): короткая ссылка на запись вместо uuid.
+  check('у каждой персоны есть номер', r.body.people.every((p) => Number(p.number) > 0), r.body.people[0]);
+  check('номера персон не повторяются', new Set(r.body.people.map((p) => String(p.number))).size === r.body.people.length, r.body.people.map((p) => p.number));
 
   console.log('Связи');
   r = await request('POST', `/trees/${treeId}/relationships`, { fromPersonId: father, toPersonId: mother, relationType: 'spouse' });

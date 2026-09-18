@@ -110,6 +110,7 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
       <div id={`${baseId}-panel-${active}`} role="tabpanel" aria-labelledby={`${baseId}-tab-${active}`} tabIndex={0} className="p-4">
         {active === 'overview' ? (
           <dl className="space-y-2 text-sm">
+            <Row label="Номер" value={person.number > 0 ? String(person.number) : 'не присвоен'} />
             <Row label="Пол" value={{ male: 'Мужской', female: 'Женский', unknown: 'Не указан' }[person.sex]} />
             <Row label="Статус" value={{ living: 'Жив', deceased: 'Умер', unknown: 'Неизвестно' }[person.livingStatus]} />
             {person.maidenName ? <Row label="Девичья фамилия" value={person.maidenName} /> : null}

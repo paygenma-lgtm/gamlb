@@ -18,6 +18,14 @@ export type PrivacyStatus = 'private' | 'tree_members' | 'public';
 /** Ответ GET /api/trees/:treeId/people (одна строка). */
 export interface PersonDto {
   id: string;
+  /**
+   * Сквозной номер персоны (колонка persons.number, bigint).
+   *
+   * Драйвер pg отдаёт bigint строкой, чтобы не потерять точность за пределами
+   * Number.MAX_SAFE_INTEGER, поэтому здесь допускаются оба вида. Сужение до
+   * числа делает маппер.
+   */
+  number: string | number;
   tree_id: string;
   living_status: string | null;
   privacy_status: string | null;
@@ -47,6 +55,8 @@ export interface AvatarTransform {
 /** Человек в терминах приложения. */
 export interface Person {
   id: string;
+  /** Сквозной номер персоны: короткая ссылка на запись, в отличие от uuid. */
+  number: number;
   treeId: string;
   givenName: string;
   surname: string;

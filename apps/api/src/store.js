@@ -1,7 +1,7 @@
 import { getDb } from './db.js';
 
 const USER_COLUMNS = `
-  id, email, name, last_name as "lastName", first_name as "firstName",
+  id, number, email, name, last_name as "lastName", first_name as "firstName",
   patronymic, address, password_hash as "passwordHash", provider,
   provider_id as "providerId", avatar, avatar_file as "avatarFile",
   avatar_visibility as "avatarVisibility", role, status,
