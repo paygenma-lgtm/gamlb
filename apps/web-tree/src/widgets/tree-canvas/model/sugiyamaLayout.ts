@@ -77,7 +77,14 @@ function widthOf(node: GraphNode, metrics: CardMetrics): number {
   return node.kind === 'person' ? metrics.width : UNION_SIZE;
 }
 
-/** Минимальное расстояние между центрами двух соседних узлов. */
+/**
+ * Минимальное расстояние между центрами двух соседних карточек.
+ *
+ * Кольца союзов в этом расчёте не участвуют вовсе: в виджете на главной
+ * кольцо — значок поверх линии между соседними карточками, а не отдельное
+ * место в ряду. Когда оно резервировало себе место, пара супругов
+ * расходилась на 180 px вместо 132, и дерево выглядело разреженным.
+ */
 function minGap(left: GraphNode, right: GraphNode, metrics: CardMetrics): number {
   return widthOf(left, metrics) / 2 + widthOf(right, metrics) / 2 + GAP;
 }
@@ -491,23 +498,119 @@ function minimiseCrossings(initial: string[][], index: Indexed): string[][] {
   return best;
 }
 
-/** Разводит наложения внутри слоя, сохраняя порядок: слева направо, затем обратно. */
+/**
+ * Разводит наложения внутри слоя, сохраняя порядок: слева направо.
+ *
+ * Считаются только карточки: кольца места в ряду не занимают и на просвет
+ * между соседями не влияют. Поэтому сравнивается каждая карточка с
+ * предыдущей карточкой, а не с предыдущим узлом — между ними может стоять
+ * кольцо, и оно не должно их раздвигать.
+ */
 function resolveOverlaps(
   layer: readonly string[],
   x: Map<string, number>,
   index: Indexed,
   metrics: CardMetrics
 ): void {
-  for (let i = 1; i < layer.length; i += 1) {
-    const previousId = layer[i - 1];
+  let previousId: string | undefined;
+  for (let i = 0; i < layer.length; i += 1) {
     const currentId = layer[i];
-    if (previousId === undefined || currentId === undefined) continue;
-    const previous = index.byId.get(previousId);
+    if (currentId === undefined) continue;
     const current = index.byId.get(currentId);
-    if (!previous || !current) continue;
-    const required = (x.get(previousId) ?? 0) + minGap(previous, current, metrics);
-    if ((x.get(currentId) ?? 0) < required) x.set(currentId, required);
+    if (!current || current.kind !== 'person') continue;
+
+    if (previousId !== undefined) {
+      const previous = index.byId.get(previousId);
+      if (previous) {
+        const required = (x.get(previousId) ?? 0) + minGap(previous, current, metrics);
+        if ((x.get(currentId) ?? 0) < required) x.set(currentId, required);
+      }
+    }
+    previousId = currentId;
   }
+}
+
+/**
+ * Подтягивает пару супругов к месту, куда раскладка привела их кольцо.
+ *
+ * Кольцо во время уточнения координат тянется к середине своих детей — это
+ * и делает родителей стоящими над детьми. Но само место в ряду оно больше не
+ * занимает, поэтому пару надо сдвинуть к нему целиком, сохранив просвет между
+ * супругами. После сдвига наложения разводятся заново: пара могла наехать на
+ * соседей слева.
+ */
+function centreCouplesOnUnions(
+  order: readonly string[][],
+  x: Map<string, number>,
+  index: Indexed,
+  metrics: CardMetrics
+): void {
+  order.forEach((layer) => {
+    layer.forEach((id) => {
+      const node = index.byId.get(id);
+      if (!node || node.kind !== 'union' || node.isSingleParent) return;
+
+      const anchor = x.get(id);
+      if (anchor === undefined) return;
+
+      const partners = index.partnersOf.get(id) ?? [];
+      const positions: number[] = [];
+      partners.forEach((partnerId) => {
+        const value = x.get(partnerId);
+        if (value !== undefined) positions.push(value);
+      });
+      if (positions.length < 2) return;
+
+      const middle = positions.reduce((total, value) => total + value, 0) / positions.length;
+      const shift = anchor - middle;
+      if (shift === 0) return;
+
+      partners.forEach((partnerId) => {
+        const value = x.get(partnerId);
+        if (value !== undefined) x.set(partnerId, value + shift);
+      });
+    });
+
+    resolveOverlaps(layer, x, index, metrics);
+  });
+}
+
+/**
+ * Ставит кольца по местам: между партнёрами, а у неполной семьи — сбоку
+ * от единственного родителя, чтобы линия к детям не шла сквозь карточку.
+ *
+ * Делается после расстановки карточек: кольцо следует за людьми, а не люди
+ * за кольцом.
+ */
+function placeUnions(
+  order: readonly string[][],
+  x: Map<string, number>,
+  index: Indexed,
+  metrics: CardMetrics
+): void {
+  order.forEach((layer) => {
+    layer.forEach((id) => {
+      const node = index.byId.get(id);
+      if (!node || node.kind !== 'union') return;
+
+      const partners = index.partnersOf.get(id) ?? [];
+      const positions: number[] = [];
+      partners.forEach((partnerId) => {
+        const value = x.get(partnerId);
+        if (value !== undefined) positions.push(value);
+      });
+      if (positions.length === 0) return;
+
+      if (positions.length === 1) {
+        const only = positions[0];
+        if (only !== undefined) x.set(id, only + singleParentOffset(metrics));
+        return;
+      }
+
+      const sum = positions.reduce((total, value) => total + value, 0);
+      x.set(id, sum / positions.length);
+    });
+  });
 }
 
 /**
@@ -525,15 +628,19 @@ function assignPositions(
 ): Map<string, number> {
   const x = new Map<string, number>();
 
-  // Стартовая расстановка: равномерно, в порядке слоя.
+  // Стартовая расстановка: равномерно, в порядке слоя. Кольцо садится туда
+  // же, где стоит курсор, и не сдвигает его — место в ряду занимают только
+  // карточки.
   order.forEach((layer) => {
     let cursor = 0;
-    layer.forEach((id, position) => {
+    let previousPersonId: string | undefined;
+    layer.forEach((id) => {
       const node = index.byId.get(id);
-      const previousId = layer[position - 1];
-      const previous = previousId === undefined ? undefined : index.byId.get(previousId);
-      if (node && previous) cursor += minGap(previous, node, metrics);
-      else if (position > 0) cursor += metrics.width;
+      if (node && node.kind === 'person') {
+        const previous = previousPersonId === undefined ? undefined : index.byId.get(previousPersonId);
+        if (previous) cursor += minGap(previous, node, metrics);
+        previousPersonId = id;
+      }
       x.set(id, cursor);
     });
   });
@@ -622,6 +729,8 @@ export function calculateLayout(
   const initialOrder = buildInitialOrder(index, layers, nodes);
   const order = minimiseCrossings(initialOrder, index);
   const x = assignPositions(order, index, metrics);
+  centreCouplesOnUnions(order, x, index, metrics);
+  placeUnions(order, x, index, metrics);
 
   // Левый край приводится к нулю: холст не должен начинаться с отрицательных
   // координат, иначе React Flow покажет дерево со сдвигом.
