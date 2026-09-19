@@ -138,7 +138,9 @@ export function useFamilyTree({
       lineMode,
       genLimit,
       showCousins,
-      anchorId: anchorId ?? anchorPersonId(people, null)
+      // Назначенный корень сверяется с загруженными людьми: если его уже
+      // удалили, `anchorPersonId` вернёт первого внесённого, а не пустоту.
+      anchorId: anchorPersonId(people, anchorId)
     });
     // Свёрнутые ветви снимаются уже с видимого набора: свернуть можно только
     // того, кто на экране, и прятать он может только тех, кто на экране.

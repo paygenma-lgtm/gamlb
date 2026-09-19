@@ -16,6 +16,8 @@ interface Props {
   /** Дерево берётся из адреса или из списка деревьев пользователя. */
   treeId: string;
   treeName?: string;
+  /** Главное лицо дерева, назначенное владельцем; null — первый внесённый. */
+  rootPersonId?: string | null;
   /** Пользователь для шапки: имя, аватар, признак администратора. */
   user?: SiteHeaderUser | null;
   /** Роль в дереве: владельцу доступна панель доступов. */
@@ -27,7 +29,7 @@ interface Props {
  * холст, подвал. Отдельным приложением во весь экран он быть не должен —
  * человек переходит сюда из того же меню, что и в остальные разделы.
  */
-export function App({ treeId, treeName, user = null, role = 'viewer' }: Props) {
+export function App({ treeId, treeName, rootPersonId = null, user = null, role = 'viewer' }: Props) {
   const {
     selectedPersonId,
     mode,
@@ -129,7 +131,7 @@ export function App({ treeId, treeName, user = null, role = 'viewer' }: Props) {
               onClose={() => setView('canvas')}
             />
           ) : (
-            <TreeCanvas treeId={treeId} />
+            <TreeCanvas treeId={treeId} rootPersonId={rootPersonId} />
           )}
         </ErrorBoundary>
       </main>

@@ -56,6 +56,17 @@ test('дерево выбирается из адреса или из собст
   assert.match(session, /'owner'/, 'собственное дерево не имеет приоритета при выборе');
 });
 
+// Главное лицо, назначенное владельцем, доходит от `GET /api/trees` до холста,
+// как в виджете на главной (`homeTree.rootPersonId = tree.root_person_id`).
+// Без этой цепочки экран всегда брал первого внесённого человека.
+test('главное лицо дерева передаётся от сервера до холста', () => {
+  assert.match(session, /rootPersonId: tree\.root_person_id \?\? null/, 'session.ts не читает root_person_id');
+  const canvas = read('../src/widgets/tree-canvas/ui/TreeCanvas.tsx');
+  assert.match(canvas, /anchorId: rootPersonId/, 'холст не передаёт главное лицо в useFamilyTree');
+  const hook = read('../src/widgets/tree-canvas/model/useFamilyTree.ts');
+  assert.match(hook, /anchorPersonId\(people, anchorId\)/, 'назначенный корень не сверяется с людьми');
+});
+
 test('в коде нет any и подавления проверок типов', () => {
   for (const [name, source] of [
     ['client.ts', client],

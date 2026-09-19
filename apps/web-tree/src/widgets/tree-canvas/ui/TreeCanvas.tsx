@@ -54,9 +54,11 @@ const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
 
 interface Props {
   treeId: string;
+  /** Главное лицо дерева; null — первый внесённый человек, как в виджете. */
+  rootPersonId?: string | null;
 }
 
-function TreeCanvasInner({ treeId }: Props) {
+function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const query = useTreeStore((state) => state.query);
   const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
   const selectPerson = useTreeStore((state) => state.selectPerson);
@@ -109,6 +111,7 @@ function TreeCanvasInner({ treeId }: Props) {
     showCousins,
     ghostsOpen,
     onCloseGhosts: closeGhosts,
+    anchorId: rootPersonId,
     collapsedIds,
     display,
     onAddRelative: handleAddRelative,

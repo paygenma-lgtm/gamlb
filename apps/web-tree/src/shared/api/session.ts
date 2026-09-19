@@ -30,6 +30,8 @@ interface TreeDto {
   id: string;
   name: string | null;
   role: string;
+  /** Главное лицо, назначенное владельцем; null — ещё не назначено. */
+  root_person_id?: string | null;
 }
 
 interface TreesResponse {
@@ -43,6 +45,12 @@ export interface TreeSession {
   treeName: string;
   /** Роль в дереве, как её отдаёт сервер: владельцу доступны доступы. */
   role: string;
+  /**
+   * Главное лицо дерева (`trees.root_person_id`). От него считается
+   * ограничение по поколениям — так же, как в виджете на главной.
+   * Пока владелец никого не назначил — null, и экран берёт первого внесённого.
+   */
+  rootPersonId: string | null;
 }
 
 /** Исход загрузки: работаем, уходим на вход или дерева ещё нет. */
@@ -102,7 +110,13 @@ export async function loadSession(pathname: string): Promise<SessionResult> {
 
   return {
     kind: 'ready',
-    session: { user: me.user, treeId: tree.id, treeName: tree.name ?? '', role: tree.role }
+    session: {
+      user: me.user,
+      treeId: tree.id,
+      treeName: tree.name ?? '',
+      role: tree.role,
+      rootPersonId: tree.root_person_id ?? null
+    }
   };
 }
 
