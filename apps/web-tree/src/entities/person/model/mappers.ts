@@ -49,10 +49,13 @@ export function toPerson(dto: PersonDto): Person {
     ...(dto.death_date ? { deathDate: dto.death_date } : {}),
     ...(dto.death_place ? { deathPlace: dto.death_place } : {}),
     ...(dto.avatar_document_id ? { avatarDocumentId: dto.avatar_document_id } : {}),
+    // Значения по умолчанию те же, что у колонок в базе: середина кадра и
+    // масштаб без увеличения. Прежние 0/0/1 означали бы левый верхний угол и
+    // стократное уменьшение, если бы сервер когда-нибудь прислал null.
     avatar: {
-      offsetX: dto.avatar_offset_x ?? 0,
-      offsetY: dto.avatar_offset_y ?? 0,
-      scale: dto.avatar_scale ?? 1
+      offsetX: dto.avatar_offset_x ?? 50,
+      offsetY: dto.avatar_offset_y ?? 50,
+      scale: dto.avatar_scale ?? 100
     },
     createdAt: dto.created_at
   };

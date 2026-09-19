@@ -78,3 +78,19 @@ test('остальные поля маппера не задеты', () => {
   assert.equal(person.livingStatus, 'living');
   assert.equal(person.birthDate, '1939');
 });
+
+// ── Кадрирование аватара (2Б) ─────────────────────────────────────────────
+// В базе это проценты: середина кадра — 50, масштаб без увеличения — 100
+// (schema.sql, `alter table persons add column ... default 50/100`). Прежние
+// значения по умолчанию 0/0/1 означали левый верхний угол и уменьшение в сто
+// раз, то есть фотография в карточке выглядела бы иначе, чем в виджете.
+
+test('кадрирование аватара приходит в процентах, как в базе', () => {
+  const person = toPerson(makeDto({ avatar_offset_x: 30, avatar_offset_y: 70, avatar_scale: 120 }));
+  assert.deepEqual(person.avatar, { offsetX: 30, offsetY: 70, scale: 120 });
+});
+
+test('без кадрирования берётся середина кадра и масштаб 100', () => {
+  const person = toPerson(makeDto({}));
+  assert.deepEqual(person.avatar, { offsetX: 50, offsetY: 50, scale: 100 });
+});

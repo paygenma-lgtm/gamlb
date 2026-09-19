@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Handle, Position } from 'reactflow';
 import type { Person } from '../model/types';
 import { lifeSpan } from '../model/mappers';
-import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
+import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
 import { DEFAULT_CARD_DISPLAY, metricsFor } from '../model/displaySettings';
 
@@ -62,7 +62,7 @@ function Avatar({
   size: number;
   selected?: boolean;
 }) {
-  const url = documentFileUrl(person.treeId, person.avatarDocumentId);
+  const url = documentThumbnailUrl(person.treeId, person.avatarDocumentId);
   return (
     <div
       className={[
@@ -72,7 +72,20 @@ function Avatar({
       style={{ width: size, height: size }}
     >
       {url ? (
-        <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+        <img
+          src={url}
+          alt=""
+          className="h-full w-full object-cover"
+          loading="lazy"
+          draggable={false}
+          // Кадрирование задал владелец дерева при загрузке фотографии:
+          // те же три числа применяет виджет на главной, иначе один и тот же
+          // человек будет обрезан здесь и там по-разному.
+          style={{
+            objectPosition: `${person.avatar.offsetX}% ${person.avatar.offsetY}%`,
+            transform: `scale(${person.avatar.scale / 100})`
+          }}
+        />
       ) : (
         <span aria-hidden="true">{fallbackMark(person, name)}</span>
       )}

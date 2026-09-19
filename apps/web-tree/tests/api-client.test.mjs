@@ -180,3 +180,23 @@ test('на странице есть шапка, панель инструмен
   assert.match(toolbarSource, /is-printing/, 'печать не ставит класс на документ');
   assert.match(toolbarSource, /role === 'owner'/, 'доступы должны быть только у владельца');
 });
+
+// ── Фотографии на холсте (2Б) ─────────────────────────────────────────────
+// Карточка показывает фотографию размером 60 px. Маршрут «…/file» отдаёт
+// исходный файл целиком: на дереве в тысячи человек это десятки мегабайт
+// впустую. Виджет на главной берёт «…/thumbnail» по той же причине.
+
+test('карточка на холсте берёт миниатюру, а не исходный файл', () => {
+  const node = read('../src/entities/person/ui/PersonNode.tsx');
+  assert.match(node, /documentThumbnailUrl\(/, 'карточка должна брать миниатюру');
+  assert.ok(!/documentFileUrl\(/.test(node), 'исходный файл в карточке не нужен');
+});
+
+test('ссылка на миниатюру проверяет идентификаторы', () => {
+  const safe = read('../src/shared/lib/safe.ts');
+  assert.match(
+    safe,
+    /export function documentThumbnailUrl[\s\S]{0,200}isUuid\(treeId\)[\s\S]{0,80}isUuid\(documentId\)/,
+    'в путь запроса должны уходить только UUID'
+  );
+});

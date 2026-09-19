@@ -24,6 +24,21 @@ export function documentFileUrl(treeId: string, documentId: string | undefined):
   return `/api/trees/${encodeURIComponent(treeId)}/documents/${encodeURIComponent(documentId)}/file`;
 }
 
+/**
+ * Строит ссылку на миниатюру документа.
+ *
+ * Карточка на холсте показывает фотографию размером 60 px, а `…/file` отдаёт
+ * исходный файл целиком — на дереве в несколько тысяч человек это десятки
+ * мегабайт впустую. Маршрут `…/thumbnail` отдаёт уменьшенную копию, а если её
+ * нет — тот же исходный файл, так что старые документы не пропадут.
+ *
+ * Проверка идентификаторов та же, что и у ссылки на файл.
+ */
+export function documentThumbnailUrl(treeId: string, documentId: string | undefined): string | undefined {
+  if (!isUuid(treeId) || !isUuid(documentId)) return undefined;
+  return `/api/trees/${encodeURIComponent(treeId)}/documents/${encodeURIComponent(documentId)}/thumbnail`;
+}
+
 /** Инициалы для карточки без аватара. */
 export function initialsOf(fullName: string): string {
   return fullName
