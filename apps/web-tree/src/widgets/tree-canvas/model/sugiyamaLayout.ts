@@ -40,9 +40,16 @@ export const UNION_SIZE = 24;
 /** Просвет между соседними узлами сверх их полуширин. */
 const GAP = 24;
 
-/** Союз с одним родителем сдвигается вбок, чтобы линия к детям не шла сквозь карточку. */
-function singleParentOffset(metrics: CardMetrics): number {
-  return metrics.width / 2 + UNION_SIZE;
+/**
+ * Союз неполной семьи стоит ровно под своим единственным родителем.
+ *
+ * Раньше он смещался вбок, чтобы линия к детям не шла сквозь карточку. Теперь
+ * такой союз не рисуется вовсе, а его точка выхода опущена к нижнему краю
+ * карточки — линия уходит вниз прямо из-под неё, как в виджете на главной,
+ * где у одинокого родителя значка нет и линия идёт от нижнего края.
+ */
+function singleParentOffset(): number {
+  return 0;
 }
 
 /** Сколько раз притягивать узлы к родителям и детям. Дальше картина не меняется. */
@@ -576,18 +583,13 @@ function centreCouplesOnUnions(
 }
 
 /**
- * Ставит кольца по местам: между партнёрами, а у неполной семьи — сбоку
- * от единственного родителя, чтобы линия к детям не шла сквозь карточку.
+ * Ставит кольца по местам: между партнёрами, а у неполной семьи — ровно под
+ * единственным родителем.
  *
  * Делается после расстановки карточек: кольцо следует за людьми, а не люди
  * за кольцом.
  */
-function placeUnions(
-  order: readonly string[][],
-  x: Map<string, number>,
-  index: Indexed,
-  metrics: CardMetrics
-): void {
+function placeUnions(order: readonly string[][], x: Map<string, number>, index: Indexed): void {
   order.forEach((layer) => {
     layer.forEach((id) => {
       const node = index.byId.get(id);
@@ -603,7 +605,7 @@ function placeUnions(
 
       if (positions.length === 1) {
         const only = positions[0];
-        if (only !== undefined) x.set(id, only + singleParentOffset(metrics));
+        if (only !== undefined) x.set(id, only + singleParentOffset());
         return;
       }
 
@@ -671,7 +673,7 @@ function assignPositions(
           const parentId = (index.partnersOf.get(id) ?? [])[0];
           const parentX = parentId === undefined ? null : x.get(parentId);
           if (parentX !== undefined && parentX !== null) {
-            x.set(id, parentX + singleParentOffset(metrics));
+            x.set(id, parentX + singleParentOffset());
             return;
           }
         }
@@ -730,7 +732,7 @@ export function calculateLayout(
   const order = minimiseCrossings(initialOrder, index);
   const x = assignPositions(order, index, metrics);
   centreCouplesOnUnions(order, x, index, metrics);
-  placeUnions(order, x, index, metrics);
+  placeUnions(order, x, index);
 
   // Левый край приводится к нулю: холст не должен начинаться с отрицательных
   // координат, иначе React Flow покажет дерево со сдвигом.

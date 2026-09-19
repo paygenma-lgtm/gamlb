@@ -79,7 +79,18 @@ function TreeCanvasInner({ treeId }: Props) {
     [openAddPerson]
   );
 
-  const { nodes, graphEdges, centreX, isLoading, isError, error, refetch, people, matchedIds } = useFamilyTree({
+  const {
+    nodes,
+    graphEdges,
+    centreX,
+    singleParentUnions,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    people,
+    matchedIds
+  } = useFamilyTree({
     treeId,
     query,
     selectedPersonId,
@@ -109,34 +120,43 @@ function TreeCanvasInner({ treeId }: Props) {
    */
   const edges = useMemo<Edge[]>(
     () =>
-      graphEdges.map((edge) => {
+      graphEdges.flatMap((edge) => {
         const style = edge.isBackEdge ? BACK_EDGE_STYLE : EDGE_STYLE;
 
         if (edge.kind === 'partner') {
+          // У неполной семьи кольца не видно, и линия к нему была бы коротким
+          // штрихом от карточки в пустоту. Дети такого родителя получают
+          // линию сверху вниз прямо из-под карточки.
+          if (singleParentUnions.has(edge.target)) return [];
+
           const personX = centreX.get(edge.source) ?? 0;
           const unionX = centreX.get(edge.target) ?? 0;
-          return {
+          return [
+            {
+              id: edge.id,
+              source: edge.source,
+              target: edge.target,
+              sourceHandle: personX <= unionX ? 'marriage-right' : 'marriage-left',
+              targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
+              type: 'partner',
+              style
+            }
+          ];
+        }
+
+        return [
+          {
             id: edge.id,
             source: edge.source,
             target: edge.target,
-            sourceHandle: personX <= unionX ? 'marriage-right' : 'marriage-left',
-            targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
-            type: 'partner',
+            sourceHandle: 'children-out',
+            targetHandle: 'parent-in',
+            type: 'child',
             style
-          };
-        }
-
-        return {
-          id: edge.id,
-          source: edge.source,
-          target: edge.target,
-          sourceHandle: 'children-out',
-          targetHandle: 'parent-in',
-          type: 'child',
-          style
-        };
+          }
+        ];
       }),
-    [centreX, graphEdges]
+    [centreX, graphEdges, singleParentUnions]
   );
 
   /**

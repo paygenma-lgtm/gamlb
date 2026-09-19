@@ -48,15 +48,6 @@ function MarriageRings() {
   );
 }
 
-/** Неполная семья: один родитель, колец нет. */
-function SingleParentMark() {
-  return (
-    <svg width="10" height="10" viewBox="-5 -5 10 10" fill="currentColor">
-      <circle cx="0" cy="0" r="2.5" />
-    </svg>
-  );
-}
-
 function UnionNodeComponent({ data }: { data: UnionNodeData }) {
   const title = data.isSingleParent
     ? 'Родитель один'
@@ -67,10 +58,13 @@ function UnionNodeComponent({ data }: { data: UnionNodeData }) {
   return (
     <div
       className={[
-        // Непрозрачная заливка обязательна: под кольцом проходит линия
+        'flex h-[24px] w-[24px] items-center justify-center rounded-full text-[11px] leading-none',
+        // У неполной семьи значка нет вовсе: в виджете на главной линия к
+        // детям идёт прямо от нижнего края карточки одинокого родителя.
+        // Узел остаётся — он нужен раскладке и линиям, — но ничего не рисует.
+        // Непрозрачная заливка у кольца обязательна: под ним проходит линия
         // брака, и без заливки она просвечивает сквозь значок.
-        'flex h-[24px] w-[24px] items-center justify-center rounded-full border bg-ink text-[11px] leading-none',
-        data.isSingleParent ? 'border-white/25' : 'border-accent/60',
+        data.isSingleParent ? '' : 'border border-accent/60 bg-ink',
         data.pedigreeCollapse ? 'ring-2 ring-amber-400/60' : ''
       ].join(' ')}
       title={title}
@@ -79,9 +73,11 @@ function UnionNodeComponent({ data }: { data: UnionNodeData }) {
       <Handle type="target" position={Position.Left} id="partner-left" className={HANDLE_CLASS} />
       <Handle type="target" position={Position.Right} id="partner-right" className={HANDLE_CLASS} />
       <Handle type="source" position={Position.Bottom} id="children-out" className={HANDLE_CLASS} />
-      <span aria-hidden="true" className="text-accent">
-        {data.isSingleParent ? <SingleParentMark /> : <MarriageRings />}
-      </span>
+      {data.isSingleParent ? null : (
+        <span aria-hidden="true" className="text-accent">
+          <MarriageRings />
+        </span>
+      )}
     </div>
   );
 }

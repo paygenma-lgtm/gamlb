@@ -38,6 +38,8 @@ export interface UseFamilyTreeResult {
   nodes: Node<PersonNodeData | UnionNodeData>[];
   /** Рёбра графа как есть: в рёбра React Flow их превращает холст. */
   graphEdges: readonly RelationshipEdge[];
+  /** Союзы неполных семей: у них нет второго партнёра и нет видимого кольца. */
+  singleParentUnions: ReadonlySet<string>;
   /** Координата центра каждого узла — по ней холст выбирает порт союза. */
   centreX: ReadonlyMap<string, number>;
   /** Люди, прошедшие фильтр поиска; подсвечиваются, остальные приглушаются. */
@@ -210,6 +212,18 @@ export function useFamilyTree({
     }));
   }, [display.showGhostButtons, ghostsOpen, peopleById, relationships, selectedPersonId]);
 
+  /**
+   * Союзы неполных семей. Холст пропускает их партнёрские линии: рисовать
+   * нечего — кольца не видно, и линия вышла бы коротким штрихом в пустоту.
+   */
+  const singleParentUnions = useMemo(() => {
+    const set = new Set<string>();
+    graph.unions.forEach((union) => {
+      if (union.isSingleParent) set.add(union.id);
+    });
+    return set;
+  }, [graph]);
+
   const nodes = useMemo<Node<PersonNodeData | UnionNodeData>[]>(() => {
     const isFiltering = query.trim().length > 0;
     const collapsed = new Set(
@@ -254,10 +268,14 @@ export function useFamilyTree({
       return {
         id: entry.id,
         type: 'union',
-        // Кольцо выравнивается по середине карточек своего слоя.
+        // Кольцо выравнивается по середине карточек своего слоя. У неполной
+        // семьи оно невидимо и опущено к нижнему краю карточки: линия к детям
+        // должна выходить из-под карточки, а не начинаться внутри неё.
         position: {
           x: entry.position.x - UNION_SIZE / 2,
-          y: entry.position.y + (metrics.height - UNION_SIZE) / 2
+          y: entry.node.isSingleParent
+            ? entry.position.y + metrics.height - UNION_SIZE
+            : entry.position.y + (metrics.height - UNION_SIZE) / 2
         },
         width: UNION_SIZE,
         height: UNION_SIZE,
@@ -276,6 +294,7 @@ export function useFamilyTree({
     visiblePeople: shown.people,
     nodes,
     graphEdges: graph.edges,
+    singleParentUnions,
     centreX,
     matchedIds,
     anomalies: graph.anomalies.length,
