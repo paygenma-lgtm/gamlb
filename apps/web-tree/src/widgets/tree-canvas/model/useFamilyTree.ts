@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import type { Edge, Node } from 'reactflow';
+import type { Node } from 'reactflow';
 import { fetchPeople, personKeys } from '@/entities/person/api/personApi';
 import { fetchRelationships, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
 import type { Person } from '@/entities/person/model/types';
@@ -9,14 +9,17 @@ import type { CardDisplaySettings, PersonNodeData } from '@/entities/person/ui/P
 import { DEFAULT_CARD_DISPLAY } from '@/entities/person/ui/PersonNode';
 import type { UnionNodeData } from '@/entities/family-graph/ui/UnionNode';
 import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
-import type { GraphNode } from '@/entities/family-graph/model/types';
+import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
 import { calculateLayout, NODE_HEIGHT, NODE_WIDTH, UNION_SIZE } from './sugiyamaLayout';
 
 export interface UseFamilyTreeResult {
   people: Person[];
   relationships: Relationship[];
   nodes: Node<PersonNodeData | UnionNodeData>[];
-  edges: Edge[];
+  /** Рёбра графа как есть: в рёбра React Flow их превращает холст. */
+  graphEdges: readonly RelationshipEdge[];
+  /** Координата центра каждого узла — по ней холст выбирает порт союза. */
+  centreX: ReadonlyMap<string, number>;
   /** Люди, прошедшие фильтр поиска; подсвечиваются, остальные приглушаются. */
   matchedIds: Set<string>;
   /** Данные, которые граф пережил, но которые стоит показать человеку. */
@@ -34,9 +37,6 @@ interface Options {
   display?: CardDisplaySettings;
   onAddRelative?: (personId: string) => void;
 }
-
-/** Цвет линий один на всё дерево: и партнёрских, и родительских. */
-const EDGE_STYLE = { stroke: 'rgba(217,164,65,0.6)', strokeWidth: 2 } as const;
 
 /**
  * Загружает людей и связи дерева, прогоняет их через ядро графа и отдаёт
@@ -155,51 +155,14 @@ export function useFamilyTree({
     });
   }, [display, graph.anomalies, layout, matchedIds, onAddRelative, query, selectedPersonId]);
 
-  const edges = useMemo<Edge[]>(
-    () =>
-      graph.edges.map((edge) => {
-        if (edge.kind === 'partner') {
-          // Сторона подключения выбирается по координатам: супруг слева от
-          // союза входит в левую точку, справа — в правую. Иначе линия
-          // обходит кольцо и пересекает соседние карточки.
-          const partnerX = centreX.get(edge.source) ?? 0;
-          const unionX = centreX.get(edge.target) ?? 0;
-          return {
-            id: edge.id,
-            source: edge.source,
-            target: edge.target,
-            sourceHandle: 'marriage-out',
-            targetHandle: partnerX <= unionX ? 'partner-left' : 'partner-right',
-            type: 'step',
-            style: EDGE_STYLE,
-            // Обратное ребро означает цикл в данных: рисуем пунктиром,
-            // чтобы это было видно, а не молча искажало картину.
-            animated: false,
-            ...(edge.isBackEdge ? { style: { ...EDGE_STYLE, strokeDasharray: '6 4' } } : {})
-          };
-        }
-
-        return {
-          id: edge.id,
-          source: edge.source,
-          target: edge.target,
-          sourceHandle: 'children-out',
-          targetHandle: 'parent-in',
-          type: 'step',
-          style: EDGE_STYLE,
-          ...(edge.isBackEdge ? { style: { ...EDGE_STYLE, strokeDasharray: '6 4' } } : {})
-        };
-      }),
-    [centreX, graph.edges]
-  );
-
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
   return {
     people,
     relationships,
     nodes,
-    edges,
+    graphEdges: graph.edges,
+    centreX,
     matchedIds,
     anomalies: graph.anomalies.length,
     isLoading: peopleQuery.isLoading || relationshipsQuery.isLoading,

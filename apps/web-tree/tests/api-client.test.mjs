@@ -107,3 +107,42 @@ test('nginx отдаёт /tree отдельной точкой входа', () =
 test('пути к файлам сборки начинаются с /tree/', () => {
   assert.match(viteConfig, /base: '\/tree\/'/, 'без base браузер будет искать скрипты в корне сайта');
 });
+
+// ── Сопоставление рёбер с портами (шаг 3) ─────────────────────────────────
+// Порт выбирается по координатам, и ошибиться здесь легко: линия просто
+// обойдёт кольцо союза с другой стороны и перечеркнёт соседние карточки.
+// Тест читает исходник холста и рёбер: React-компоненты без браузера
+// не выполняются, а связка портов должна быть зафиксирована.
+
+const canvasSource = read('../src/widgets/tree-canvas/ui/TreeCanvas.tsx');
+const edgesSource = read('../src/widgets/tree-canvas/ui/edges.tsx');
+const personNodeSource = read('../src/entities/person/ui/PersonNode.tsx');
+const unionNodeSource = read('../src/entities/family-graph/ui/UnionNode.tsx');
+
+test('порты карточки и союза названы так, как их ищет холст', () => {
+  assert.match(personNodeSource, /id="parent-in"[^]*type="target"|type="target"[^]*id="parent-in"/);
+  assert.match(personNodeSource, /id="marriage-out"[^]*type="source"|type="source"[^]*id="marriage-out"/);
+  for (const port of ['partner-left', 'partner-right', 'children-out']) {
+    assert.ok(unionNodeSource.includes(`id="${port}"`), `в узле союза нет порта ${port}`);
+  }
+});
+
+test('партнёрское ребро выбирает сторону союза по координате X', () => {
+  assert.match(
+    canvasSource,
+    /personX <= unionX \? 'partner-left' : 'partner-right'/,
+    'сторона подключения должна зависеть от положения человека относительно союза'
+  );
+  assert.match(canvasSource, /sourceHandle: 'marriage-out'/);
+});
+
+test('детское ребро идёт из союза в верхний порт ребёнка', () => {
+  assert.match(canvasSource, /sourceHandle: 'children-out'/);
+  assert.match(canvasSource, /targetHandle: 'parent-in'/);
+});
+
+test('линии строятся ломаной, а не кривой Безье', () => {
+  assert.ok(!/bezier/i.test(edgesSource), 'кривых Безье в рёбрах быть не должно');
+  assert.match(edgesSource, /L \$\{point\[0\]\} \$\{point\[1\]\}/, 'путь должен собираться отрезками');
+  assert.match(canvasSource, /edgeTypes=\{EDGE_TYPES\}/, 'холст должен использовать свои типы рёбер');
+});

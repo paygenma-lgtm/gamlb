@@ -5,6 +5,7 @@ import ReactFlow, {
   MiniMap,
   ReactFlowProvider,
   useReactFlow,
+  type Edge,
   type Node,
   type NodeMouseHandler
 } from 'reactflow';
@@ -14,6 +15,7 @@ import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
+import { ChildEdge, PartnerEdge } from './edges';
 import { NODE_HEIGHT, NODE_WIDTH } from '../model/sugiyamaLayout';
 
 /**
@@ -21,6 +23,15 @@ import { NODE_HEIGHT, NODE_WIDTH } from '../model/sugiyamaLayout';
  * React Flow пересоздавать все узлы, и дерево мигает при любом изменении.
  */
 const NODE_TYPES = { person: PersonNode, union: UnionNode };
+
+/** Типы рёбер — по той же причине вынесены за пределы рендера. */
+const EDGE_TYPES = { partner: PartnerEdge, child: ChildEdge };
+
+/** Цвет линий один на всё дерево: и партнёрских, и родительских. */
+const EDGE_STYLE = { stroke: 'rgba(217,164,65,0.6)', strokeWidth: 2 } as const;
+
+/** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
+const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
 
 interface Props {
   treeId: string;
@@ -37,13 +48,55 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
 
   const handleAddRelative = useCallback((personId: string) => openAddPerson(personId), [openAddPerson]);
 
-  const { nodes, edges, isLoading, isError, error, refetch, people, matchedIds } = useFamilyTree({
+  const { nodes, graphEdges, centreX, isLoading, isError, error, refetch, people, matchedIds } = useFamilyTree({
     treeId,
     query,
     selectedPersonId,
     display,
     onAddRelative: handleAddRelative
   });
+
+  /**
+   * Рёбра графа превращаются в рёбра React Flow здесь, а не в загрузке
+   * данных: выбор порта зависит от координат, то есть от раскладки.
+   *
+   *   - партнёрское ребро выходит из нижнего порта карточки `marriage-out`
+   *     и входит в союз слева или справа — смотря с какой стороны от кольца
+   *     стоит сам человек; иначе линия обходит кольцо и режет соседние карточки;
+   *   - детское ребро выходит из `children-out` союза и входит в верхний
+   *     порт ребёнка `parent-in`.
+   */
+  const edges = useMemo<Edge[]>(
+    () =>
+      graphEdges.map((edge) => {
+        const style = edge.isBackEdge ? BACK_EDGE_STYLE : EDGE_STYLE;
+
+        if (edge.kind === 'partner') {
+          const personX = centreX.get(edge.source) ?? 0;
+          const unionX = centreX.get(edge.target) ?? 0;
+          return {
+            id: edge.id,
+            source: edge.source,
+            target: edge.target,
+            sourceHandle: 'marriage-out',
+            targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
+            type: 'partner',
+            style
+          };
+        }
+
+        return {
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          sourceHandle: 'children-out',
+          targetHandle: 'parent-in',
+          type: 'child',
+          style
+        };
+      }),
+    [centreX, graphEdges]
+  );
 
   /** Вписывание в экран — один раз на дерево, а не на каждое изменение данных. */
   const fittedTreeId = useRef<string | null>(null);
@@ -114,6 +167,7 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
         nodesDraggable={false}
