@@ -9,6 +9,23 @@ import { DEFAULT_CARD_DISPLAY, metricsFor } from '../model/displaySettings';
 export type { CardDisplaySettings, CardMetrics, CardTemplate };
 export { DEFAULT_CARD_DISPLAY, metricsFor };
 
+/** Сторона карточки, у которой стоит кнопка добавления родни. */
+export type CardGhostSide = 'top' | 'bottom' | 'left' | 'right';
+
+/**
+ * Кнопка «добавить родственника» вокруг карточки.
+ *
+ * Карточка не знает, какие бывают виды родства и когда их предлагать: это
+ * правила связей, и считает их тот, кто собирает узлы. Сюда приходит готовый
+ * список — что написать на кнопке и с какой стороны её поставить.
+ */
+export interface CardGhostButton {
+  readonly id: string;
+  readonly label: string;
+  readonly hint: string;
+  readonly side: CardGhostSide;
+}
+
 export interface PersonNodeData {
   readonly person: Person;
   readonly selected: boolean;
@@ -17,8 +34,10 @@ export interface PersonNodeData {
   /** Есть ли потомки, которых можно свернуть. */
   readonly hasDescendants: boolean;
   readonly collapsed: boolean;
-  /** Добавить родственника от этой карточки. */
-  readonly onAddRelative?: (personId: string) => void;
+  /** Кнопки добавления родни. Пусто у всех карточек, кроме выбранной. */
+  readonly ghosts?: readonly CardGhostButton[];
+  /** Добавить родственника от этой карточки: идентификатор нажатой кнопки. */
+  readonly onAddRelative?: (personId: string, ghostId: string) => void;
   readonly onToggleCollapse?: (personId: string) => void;
   readonly onEdit?: (personId: string) => void;
 }
@@ -104,8 +123,18 @@ function Avatar({
  *
  * Шаблон и переключатели приходят из настроек: одна карточка, четыре вида.
  */
+/** Порядок сторон при отрисовке и место группы кнопок у карточки. */
+const GHOST_SIDES: readonly CardGhostSide[] = ['top', 'bottom', 'left', 'right'];
+
+const GHOST_SIDE_CLASS: Record<CardGhostSide, string> = {
+  top: 'bottom-full left-1/2 -translate-x-1/2 -translate-y-1 gap-1',
+  bottom: 'top-full left-1/2 -translate-x-1/2 translate-y-1 gap-1',
+  left: 'right-full top-1/2 -translate-y-1/2 -translate-x-1 flex-col gap-1 items-end',
+  right: 'left-full top-1/2 -translate-y-1/2 translate-x-1 flex-col gap-1 items-start'
+};
+
 function PersonNodeComponent({ data }: { data: PersonNodeData }) {
-  const { person, selected, dimmed, display, onAddRelative, hasDescendants, collapsed, onToggleCollapse, onEdit } = data;
+  const { person, selected, dimmed, display, ghosts, onAddRelative, hasDescendants, collapsed, onToggleCollapse, onEdit } = data;
   const name = person.fullName || 'Без имени';
   const years = display.showLifeYears ? lifeSpan(person) : '';
   const deceased = person.livingStatus === 'deceased';
@@ -180,20 +209,34 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         </button>
       ) : null}
 
-      {display.showGhostButtons && onAddRelative ? (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onAddRelative(person.id);
-          }}
-          className="absolute -right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-panel text-sm text-white/70 hover:border-accent hover:text-white"
-          aria-label={`Добавить родственника: ${name}`}
-          title="Добавить родственника"
-        >
-          +
-        </button>
-      ) : null}
+      {display.showGhostButtons && onAddRelative && ghosts && ghosts.length > 0
+        ? GHOST_SIDES.map((side) => {
+            const forSide = ghosts.filter((ghost) => ghost.side === side);
+            if (forSide.length === 0) return null;
+            return (
+              <div key={side} className={`absolute z-10 flex ${GHOST_SIDE_CLASS[side]}`}>
+                {forSide.map((ghost) => (
+                  <button
+                    key={ghost.id}
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onAddRelative(person.id, ghost.id);
+                    }}
+                    // Размер нажатия не меньше 24 px по обеим сторонам —
+                    // требование WCAG 2.2 к целям нажатия.
+                    className="flex min-h-[24px] items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-white/30 bg-panel/90 px-2 py-1 text-[11px] text-white/70 hover:border-accent hover:text-white"
+                    aria-label={`Добавить: ${ghost.label} для ${name}`}
+                    title={ghost.hint || `Добавить: ${ghost.label}`}
+                  >
+                    <span aria-hidden="true" className="text-accent">+</span>
+                    <span>{ghost.label}</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })
+        : null}
 
       {display.showEditIcon && onEdit ? (
         <button

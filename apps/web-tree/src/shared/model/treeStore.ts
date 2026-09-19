@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { LineMode } from '@/widgets/tree-canvas/model/visibility';
 import { MAX_GEN_LIMIT, MIN_GEN_LIMIT, nextLineState } from '@/widgets/tree-canvas/model/visibility';
 import type { CardDisplaySettings } from '@/entities/person/model/displaySettings';
+import type { RelativeKind } from '@/entities/relationship/model/relativeKinds';
 import { browserStorage, loadDisplaySettings, saveDisplaySettings } from '@/entities/person/model/displaySettings';
 
 /** Что именно открыто в модальном окне добавления. */
@@ -16,6 +17,11 @@ interface TreeState {
   mode: EditorMode;
   /** Человек, к которому привязывается создаваемая карточка (мать/отец/супруг/ребёнок). */
   relativeAnchorId: string | null;
+  /**
+   * Вид родства с нажатой кнопки: отец, мать, сын, дочь, брат, сестра, супруг.
+   * `null` — карточку добавляют без связи, из панели инструментов.
+   */
+  relativeKind: RelativeKind | null;
   /** Строка поиска по имени. */
   query: string;
   /** Человек, чья линия раскрыта; null — линия главного лица дерева. */
@@ -31,7 +37,7 @@ interface TreeState {
 
   setTreeId: (id: string | null) => void;
   selectPerson: (id: string | null) => void;
-  openAddPerson: (anchorId?: string | null) => void;
+  openAddPerson: (anchorId?: string | null, kind?: RelativeKind | null) => void;
   openEditPerson: (id: string) => void;
   closeEditor: () => void;
   setQuery: (value: string) => void;
@@ -52,6 +58,7 @@ export const useTreeStore = create<TreeState>((set) => ({
   selectedPersonId: null,
   mode: 'idle',
   relativeAnchorId: null,
+  relativeKind: null,
   query: '',
   lineFor: null,
   lineMode: 'line',
@@ -62,9 +69,10 @@ export const useTreeStore = create<TreeState>((set) => ({
   setTreeId: (id) =>
     set({ treeId: id, selectedPersonId: null, lineFor: null, lineMode: 'line', collapsedIds: new Set<string>() }),
   selectPerson: (id) => set({ selectedPersonId: id }),
-  openAddPerson: (anchorId = null) => set({ mode: 'add-person', relativeAnchorId: anchorId }),
+  openAddPerson: (anchorId = null, kind = null) =>
+    set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind }),
   openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id }),
-  closeEditor: () => set({ mode: 'idle', relativeAnchorId: null }),
+  closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null }),
   setQuery: (value) => set({ query: value }),
   toggleLine: (personId) =>
     set((state) => nextLineState({ lineFor: state.lineFor, lineMode: state.lineMode }, personId)),

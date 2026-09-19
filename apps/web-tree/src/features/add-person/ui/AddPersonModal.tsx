@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPerson, personKeys } from '@/entities/person/api/personApi';
 import { createRelationship, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
+import type { RelativeKind } from '@/entities/relationship/model/relativeKinds';
+import { defaultSexFor, kindByName, linksForNewRelative } from '@/entities/relationship/model/relativeKinds';
 import { wouldCreateCycle } from '@/widgets/tree-canvas/model/visibility';
 import type { Relationship } from '@/entities/relationship/model/types';
 import type { Person, PersonInput } from '@/entities/person/model/types';
@@ -17,6 +19,11 @@ interface Props {
   relationships: Relationship[];
   /** Человек, от карточки которого открыли добавление; подставляется в связь по умолчанию. */
   anchorId?: string | null;
+  /**
+   * Вид родства с нажатой кнопки вокруг карточки. Задаёт пол по умолчанию и
+   * связи, которые создадутся сами. `null` — добавление без связи.
+   */
+  kind?: RelativeKind | null;
   onClose: () => void;
   onCreated?: (personId: string) => void;
 }
@@ -38,10 +45,26 @@ function omitEmpty(value: string | undefined): string | undefined {
  * Доступность: диалог помечен `role="dialog"` с `aria-modal`, фокус уводится
  * на первое поле, Escape закрывает окно, фокус зациклен внутри окна.
  */
-export function AddPersonModal({ treeId, people, relationships, anchorId = null, onClose, onCreated }: Props) {
+export function AddPersonModal({
+  treeId,
+  people,
+  relationships,
+  anchorId = null,
+  kind = null,
+  onClose,
+  onCreated
+}: Props) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+
+  /**
+   * Вид родства и человек, от которого добавляют. Оба нужны до формы: от них
+   * зависит пол по умолчанию и подпись в заголовке.
+   */
+  const definition = kind === null ? undefined : kindByName(kind);
+  const anchor = anchorId === null ? undefined : people.find((person) => person.id === anchorId);
+  const anchorName = anchor ? anchor.fullName || 'Без имени' : '';
 
   const {
     register,
@@ -50,7 +73,13 @@ export function AddPersonModal({ treeId, people, relationships, anchorId = null,
     formState: { errors, isSubmitting }
   } = useForm<PersonFormValues>({
     resolver: zodResolver(personFormSchema),
-    defaultValues: { sex: 'unknown', livingStatus: 'unknown', childIds: [] }
+    defaultValues: {
+      // Пол берётся из вида родства: у сына он мужской, у дочери женский,
+      // у супруга — противоположный полу выбранного человека.
+      sex: definition ? defaultSexFor(definition, anchor) : 'unknown',
+      livingStatus: 'unknown',
+      childIds: []
+    }
   });
 
   useEffect(() => setFocus('givenName'), [setFocus]);
@@ -119,6 +148,16 @@ export function AddPersonModal({ treeId, people, relationships, anchorId = null,
       values.childIds.forEach((childId) =>
         links.push(createRelationship(treeId, { fromPersonId: personId, toPersonId: childId, relationType: 'parent' }))
       );
+
+      // Связь с нажатой кнопки. Для брата и сестры это не одна связь, а ещё и
+      // общие родители: без них новый человек встанет в верхний ряд сам по
+      // себе, потому что поколение считается по родителям.
+      if (definition && anchorId) {
+        linksForNewRelative(relationships, anchorId, personId, definition).forEach((link) =>
+          links.push(createRelationship(treeId, link))
+        );
+      }
+
       await Promise.all(links);
 
       return personId;
@@ -153,9 +192,17 @@ export function AddPersonModal({ treeId, people, relationships, anchorId = null,
         onKeyDown={handleKeyDown}
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-5 text-white sm:max-w-lg sm:rounded-2xl"
       >
-        <h2 id={titleId} className="mb-4 text-lg font-semibold">
-          Новый человек
+        <h2 id={titleId} className="mb-1 text-lg font-semibold">
+          {definition ? `Новый человек: ${definition.label.toLowerCase()}` : 'Новый человек'}
         </h2>
+        {definition && anchorName ? (
+          <p className="mb-4 text-sm text-white/60">
+            Связь создастся сама: {definition.label.toLowerCase()} для «{anchorName}».
+            {definition.role === 'sibling' ? ' Родители будут те же, что у него.' : ''}
+          </p>
+        ) : (
+          <div className="mb-4" />
+        )}
 
         {mutation.isError ? (
           <p role="alert" className="mb-3 rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-100">
@@ -233,7 +280,11 @@ export function AddPersonModal({ treeId, people, relationships, anchorId = null,
               </select>
             </Field>
             <Field label="Супруг(а)" error={errors.spouseId?.message}>
-              <select {...register('spouseId')} className={inputClass} defaultValue={anchorId ?? ''}>
+              <select
+                {...register('spouseId')}
+                className={inputClass}
+                defaultValue={definition ? '' : anchorId ?? ''}
+              >
                 <option value="">— не указан —</option>
                 {options.map((o) => (
                   <option key={o.id} value={o.id}>{o.label}</option>

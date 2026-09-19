@@ -31,6 +31,7 @@ export function App({ treeId, treeName, user = null, role = 'viewer' }: Props) {
     selectedPersonId,
     mode,
     relativeAnchorId,
+    relativeKind,
     query,
     genLimit,
     lineFor,
@@ -130,6 +131,7 @@ export function App({ treeId, treeName, user = null, role = 'viewer' }: Props) {
           people={people}
           relationships={relationships}
           anchorId={relativeAnchorId}
+          kind={relativeKind}
           onClose={closeEditor}
           onCreated={selectPerson}
         />

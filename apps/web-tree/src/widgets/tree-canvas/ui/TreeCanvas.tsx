@@ -10,6 +10,7 @@ import ReactFlow, {
   type NodeMouseHandler
 } from 'reactflow';
 import { metricsFor, PersonNode } from '@/entities/person/ui/PersonNode';
+import { kindByName } from '@/entities/relationship/model/relativeKinds';
 import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
 import { useTreeStore } from '@/shared/model/treeStore';
@@ -51,7 +52,18 @@ function TreeCanvasInner({ treeId }: Props) {
 
   const { fitView, setCenter, getNode } = useReactFlow();
 
-  const handleAddRelative = useCallback((personId: string) => openAddPerson(personId), [openAddPerson]);
+  /**
+   * Нажатие кнопки вокруг карточки. Идентификатор кнопки — это вид родства;
+   * проверяем его по списку видов, а не доверяем строке из разметки.
+   */
+  const handleAddRelative = useCallback(
+    (personId: string, ghostId: string) => {
+      const definition = kindByName(ghostId);
+      if (!definition) return;
+      openAddPerson(personId, definition.kind);
+    },
+    [openAddPerson]
+  );
 
   const { nodes, graphEdges, centreX, isLoading, isError, error, refetch, people, matchedIds } = useFamilyTree({
     treeId,

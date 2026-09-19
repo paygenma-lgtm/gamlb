@@ -5,11 +5,12 @@ import { fetchPeople, personKeys } from '@/entities/person/api/personApi';
 import { fetchRelationships, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
-import type { CardDisplaySettings, PersonNodeData } from '@/entities/person/ui/PersonNode';
+import type { CardDisplaySettings, CardGhostButton, PersonNodeData } from '@/entities/person/ui/PersonNode';
 import { DEFAULT_CARD_DISPLAY, metricsFor } from '@/entities/person/ui/PersonNode';
 import type { UnionNodeData } from '@/entities/family-graph/ui/UnionNode';
 import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
+import { offeredKinds } from '@/entities/relationship/model/relativeKinds';
 import { calculateLayout, UNION_SIZE } from './sugiyamaLayout';
 import {
   anchorPersonId,
@@ -19,6 +20,14 @@ import {
   withoutCollapsedBranches
 } from './visibility';
 import type { LineMode } from './visibility';
+
+/**
+ * Пустой список кнопок — один на всё приложение.
+ *
+ * Узлы React Flow сравниваются по ссылке на `data`: если каждой карточке
+ * выдавать свежий пустой массив, обновится вся тысяча вместо одной выбранной.
+ */
+const EMPTY_GHOSTS: readonly never[] = [];
 
 export interface UseFamilyTreeResult {
   /** Все люди дерева: список нужен модалкам и экспорту целиком. */
@@ -55,7 +64,7 @@ interface Options {
   /** Люди, чьи потомки свёрнуты. */
   collapsedIds?: ReadonlySet<string>;
   display?: CardDisplaySettings;
-  onAddRelative?: (personId: string) => void;
+  onAddRelative?: (personId: string, ghostId: string) => void;
   onToggleCollapse?: (personId: string) => void;
   onEdit?: (personId: string) => void;
 }
@@ -168,6 +177,30 @@ export function useFamilyTree({
     return set;
   }, [relationships]);
 
+  /** Люди по идентификатору — нужны правилам показа кнопок: они смотрят пол. */
+  const peopleById = useMemo(() => {
+    const map = new Map<string, Person>();
+    people.forEach((person) => map.set(person.id, person));
+    return map;
+  }, [people]);
+
+  /**
+   * Кнопки добавления родни считаются только для выбранной карточки.
+   *
+   * Так же ведёт себя виджет на главной: подсказки висят у одного человека.
+   * Считать их для всех было бы работой по всему дереву на каждый кадр, а
+   * видно всё равно одну карточку.
+   */
+  const ghosts = useMemo<readonly CardGhostButton[]>(() => {
+    if (!selectedPersonId || !display.showGhostButtons) return [];
+    return offeredKinds(relationships, peopleById, selectedPersonId).map((definition) => ({
+      id: definition.kind,
+      label: definition.label,
+      hint: definition.hint,
+      side: definition.group
+    }));
+  }, [display.showGhostButtons, peopleById, relationships, selectedPersonId]);
+
   const nodes = useMemo<Node<PersonNodeData | UnionNodeData>[]>(() => {
     const isFiltering = query.trim().length > 0;
     const collapsed = new Set(
@@ -187,6 +220,7 @@ export function useFamilyTree({
           display,
           hasDescendants: parentsWithChildren.has(entry.node.person.id),
           collapsed: collapsedIds.has(entry.node.person.id),
+          ghosts: entry.node.person.id === selectedPersonId ? ghosts : EMPTY_GHOSTS,
           ...(onAddRelative ? { onAddRelative } : {}),
           ...(onToggleCollapse ? { onToggleCollapse } : {}),
           ...(onEdit ? { onEdit } : {})
@@ -222,7 +256,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [collapsedIds, display, graph.anomalies, layout, matchedIds, metrics, onAddRelative, onEdit, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
+  }, [collapsedIds, display, ghosts, graph.anomalies, layout, matchedIds, metrics, onAddRelative, onEdit, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
