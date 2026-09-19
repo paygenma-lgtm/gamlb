@@ -31,6 +31,10 @@ export interface PersonNodeData {
   readonly display: CardDisplaySettings;
   /** Добавить родственника от этой карточки. Кнопка скрыта, если действий нет. */
   readonly onAddRelative?: (personId: string) => void;
+  /** Есть ли потомки, которых можно свернуть. */
+  readonly hasDescendants: boolean;
+  readonly collapsed: boolean;
+  readonly onToggleCollapse?: (personId: string) => void;
 }
 
 /**
@@ -44,7 +48,7 @@ export interface PersonNodeData {
  * Больше точек не нужно: к детям линия идёт не от человека, а от союза.
  */
 function PersonNodeComponent({ data }: { data: PersonNodeData }) {
-  const { person, selected, dimmed, display, onAddRelative } = data;
+  const { person, selected, dimmed, display, onAddRelative, hasDescendants, collapsed, onToggleCollapse } = data;
   const name = person.fullName || 'Без имени';
   const years = display.showLifeYears ? lifeSpan(person) : '';
   const avatarUrl = display.showAvatar ? documentFileUrl(person.treeId, person.avatarDocumentId) : undefined;
@@ -81,6 +85,22 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           ) : null}
         </div>
       </div>
+
+      {display.showActions && onToggleCollapse && hasDescendants ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleCollapse(person.id);
+          }}
+          className="absolute -bottom-3 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-accent/60 bg-panel text-xs text-accent"
+          aria-label={collapsed ? `Показать потомков: ${name}` : `Скрыть потомков: ${name}`}
+          aria-pressed={collapsed}
+          title={collapsed ? 'Показать потомков' : 'Скрыть потомков'}
+        >
+          {collapsed ? '+' : '−'}
+        </button>
+      ) : null}
 
       {display.showActions && onAddRelative ? (
         <button

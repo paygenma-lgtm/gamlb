@@ -145,6 +145,7 @@ export function App({ treeId, treeName, user = null }: Props) {
         <AddPersonModal
           treeId={treeId}
           people={people}
+          relationships={relationships}
           anchorId={relativeAnchorId}
           onClose={closeEditor}
           onCreated={selectPerson}

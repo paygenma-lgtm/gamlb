@@ -22,6 +22,8 @@ interface TreeState {
   lineMode: LineMode;
   /** Деление ползунка поколений, 1…5; пятое снимает ограничение. */
   genLimit: number;
+  /** Люди, чьи потомки свёрнуты. Новое множество на каждое изменение. */
+  collapsedIds: ReadonlySet<string>;
 
   setTreeId: (id: string | null) => void;
   selectPerson: (id: string | null) => void;
@@ -32,6 +34,10 @@ interface TreeState {
   /** Раскрывает линию человека; повторный вызов оставляет только семью. */
   toggleLine: (personId: string) => void;
   setGenLimit: (value: number) => void;
+  /** Сворачивает или раскрывает потомков человека. */
+  toggleCollapse: (personId: string) => void;
+  /** Забывает человека во всех местах состояния: после удаления на сервере. */
+  forgetPerson: (personId: string) => void;
 }
 
 /** Глобальное состояние кабинета: выбранный человек, режим редактирования, поиск. */
@@ -44,8 +50,10 @@ export const useTreeStore = create<TreeState>((set) => ({
   lineFor: null,
   lineMode: 'line',
   genLimit: 2,
+  collapsedIds: new Set<string>(),
 
-  setTreeId: (id) => set({ treeId: id, selectedPersonId: null, lineFor: null, lineMode: 'line' }),
+  setTreeId: (id) =>
+    set({ treeId: id, selectedPersonId: null, lineFor: null, lineMode: 'line', collapsedIds: new Set<string>() }),
   selectPerson: (id) => set({ selectedPersonId: id }),
   openAddPerson: (anchorId = null) => set({ mode: 'add-person', relativeAnchorId: anchorId }),
   openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id }),
@@ -56,5 +64,24 @@ export const useTreeStore = create<TreeState>((set) => ({
   // Значение ползунка держим в границах: выше пятого деления смысла нет,
   // ниже первого линия схлопнулась бы в одного человека.
   setGenLimit: (value) =>
-    set({ genLimit: Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value))) })
+    set({ genLimit: Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value))) }),
+  toggleCollapse: (personId) =>
+    set((state) => {
+      // Множество копируется: хуки замечают изменение только по новой ссылке.
+      const next = new Set(state.collapsedIds);
+      if (next.has(personId)) next.delete(personId);
+      else next.add(personId);
+      return { collapsedIds: next };
+    }),
+  forgetPerson: (personId) =>
+    set((state) => {
+      const collapsed = new Set(state.collapsedIds);
+      collapsed.delete(personId);
+      return {
+        collapsedIds: collapsed,
+        selectedPersonId: state.selectedPersonId === personId ? null : state.selectedPersonId,
+        lineFor: state.lineFor === personId ? null : state.lineFor,
+        relativeAnchorId: state.relativeAnchorId === personId ? null : state.relativeAnchorId
+      };
+    })
 }));

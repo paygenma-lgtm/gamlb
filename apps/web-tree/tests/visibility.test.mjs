@@ -178,3 +178,49 @@ test('главное лицо — первый внесённый человек
   assert.equal(anchorPersonId(people, 'нет-такого'), 'first', 'несуществующий корень игнорируется');
   assert.equal(anchorPersonId([], null), null);
 });
+
+// ── Сворачивание ветвей и защита от циклов ─────────────────────────────────
+
+const { withoutCollapsedBranches, wouldCreateCycle } = await import(`file://${join(outDir, 'visibility.js')}`);
+const ALL = new Set(PEOPLE.map((person) => person.id));
+
+test('сворачивание прячет потомков, но не самого человека', () => {
+  // Дед — единственный родитель отца: сворачиваем деда, отец уходит.
+  const shown = withoutCollapsedBranches(REL, ALL, new Set(['ded']));
+  assert.ok(shown.has('ded'), 'свёрнутый остаётся на экране');
+  assert.ok(!shown.has('otec'), 'отец скрыт: других видимых родителей у него нет');
+  assert.ok(shown.has('ya'), 'сын остаётся: мать видна и не свёрнута');
+});
+
+test('потомок остаётся, пока хоть один его видимый родитель не свёрнут', () => {
+  const fatherOnly = withoutCollapsedBranches(REL, ALL, new Set(['otec']));
+  assert.ok(fatherOnly.has('ya'), 'свёрнут только отец — сын виден через мать');
+
+  const both = withoutCollapsedBranches(REL, ALL, new Set(['otec', 'mat']));
+  assert.ok(!both.has('ya'), 'свёрнуты оба родителя — сын скрыт');
+  assert.ok(!both.has('brat'), 'и его брат тоже');
+  assert.ok(both.has('syn'), 'внук остаётся: его мать (zhena) видна и не свёрнута');
+
+  const whole = withoutCollapsedBranches(REL, ALL, new Set(['otec', 'mat', 'zhena']));
+  assert.ok(!whole.has('syn'), 'свёрнуты все пути сверху — внук скрыт');
+  assert.ok(!whole.has('vnuk'), 'и правнук вслед за ним');
+});
+
+test('пустой список свёрнутых ничего не меняет', () => {
+  const shown = withoutCollapsedBranches(REL, ALL, new Set());
+  assert.equal(shown.size, ALL.size);
+});
+
+test('свёрнутый, которого нет на экране, ничего не прячет', () => {
+  const visible = new Set(['ya', 'zhena', 'syn']);
+  const shown = withoutCollapsedBranches(REL, visible, new Set(['otec']));
+  assert.deepEqual([...shown].sort(), ['syn', 'ya', 'zhena']);
+});
+
+test('цикл: ребёнок не может стать родителем своего предка', () => {
+  assert.ok(wouldCreateCycle(REL, 'syn', 'ded'), 'внук → дед замкнул бы круг');
+  assert.ok(wouldCreateCycle(REL, 'vnuk', 'ya'), 'правнук → сын замкнул бы круг');
+  assert.ok(wouldCreateCycle(REL, 'ya', 'ya'), 'связь на самого себя — цикл');
+  assert.ok(!wouldCreateCycle(REL, 'ded', 'svoyachenica'), 'посторонняя связь — не цикл');
+  assert.ok(!wouldCreateCycle(REL, 'brat', 'syn'), 'дядя → племянник — не цикл');
+});

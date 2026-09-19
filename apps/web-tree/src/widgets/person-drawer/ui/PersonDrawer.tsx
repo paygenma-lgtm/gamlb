@@ -4,6 +4,7 @@ import type { Relationship } from '@/entities/relationship/model/types';
 import { lifeSpan } from '@/entities/person/model/mappers';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 import { childrenOf, parentsOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
+import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButton';
 
 type TabId = 'overview' | 'events' | 'relations';
 
@@ -138,6 +139,11 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
         >
           Редактировать
         </button>
+
+        {/* Удаление — только здесь, с подтверждением; на карточке корзины нет намеренно. */}
+        <div className="mt-3">
+          <DeletePersonButton person={person} onDeleted={onClose} />
+        </div>
       </div>
     </aside>
   );

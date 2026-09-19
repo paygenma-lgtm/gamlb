@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPerson, personKeys } from '@/entities/person/api/personApi';
 import { createRelationship, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
+import { wouldCreateCycle } from '@/widgets/tree-canvas/model/visibility';
+import type { Relationship } from '@/entities/relationship/model/types';
 import type { Person, PersonInput } from '@/entities/person/model/types';
 import { personFormSchema, type PersonFormOutput, type PersonFormValues } from '../model/schema';
 
@@ -11,6 +13,8 @@ interface Props {
   treeId: string;
   /** Список людей дерева — источник для выпадающих списков «мать», «отец», «супруг». */
   people: Person[];
+  /** Связи дерева — нужны проверке, не замкнёт ли новая связь цикл. */
+  relationships: Relationship[];
   /** Человек, от карточки которого открыли добавление; подставляется в связь по умолчанию. */
   anchorId?: string | null;
   onClose: () => void;
@@ -34,7 +38,7 @@ function omitEmpty(value: string | undefined): string | undefined {
  * Доступность: диалог помечен `role="dialog"` с `aria-modal`, фокус уводится
  * на первое поле, Escape закрывает окно, фокус зациклен внутри окна.
  */
-export function AddPersonModal({ treeId, people, anchorId = null, onClose, onCreated }: Props) {
+export function AddPersonModal({ treeId, people, relationships, anchorId = null, onClose, onCreated }: Props) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -91,6 +95,20 @@ export function AddPersonModal({ treeId, people, anchorId = null, onClose, onCre
         ...(omitEmpty(values.deathPlace) ? { deathPlace: omitEmpty(values.deathPlace) as string } : {})
       };
 
+      // Новый человек сам циклов не создаёт — его ещё нет в связях. Цикл
+      // возможен, если один из выбранных детей уже предок одного из выбранных
+      // родителей: тогда через нового человека ветвь замкнулась бы сама на
+      // себя. Проверяем до записи — иначе человек будет создан, а связь
+      // отвергнута, и в дереве останется одиночка.
+      const parentIds = [values.motherId, values.fatherId].filter((id): id is string => Boolean(id));
+      parentIds.forEach((parentId) => {
+        values.childIds.forEach((childId) => {
+          if (wouldCreateCycle(relationships, parentId, childId)) {
+            throw new Error('CYCLE_PARENT_IS_DESCENDANT');
+          }
+        });
+      });
+
       const personId = await createPerson(treeId, input);
 
       // Связи: родители указывают на нового человека, дети — от него.
@@ -141,7 +159,9 @@ export function AddPersonModal({ treeId, people, anchorId = null, onClose, onCre
 
         {mutation.isError ? (
           <p role="alert" className="mb-3 rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-100">
-            Не удалось сохранить: {(mutation.error as Error).message}
+            {(mutation.error as Error).message === 'CYCLE_PARENT_IS_DESCENDANT'
+              ? 'Так связать нельзя: выбранный ребёнок уже является предком выбранного родителя.'
+              : `Не удалось сохранить: ${(mutation.error as Error).message}`}
           </p>
         ) : null}
 

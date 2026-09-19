@@ -188,3 +188,82 @@ export function nextLineState(
   if (current.lineFor !== personId) return { lineFor: personId, lineMode: 'line' };
   return { lineFor: personId, lineMode: current.lineMode === 'line' ? 'family' : 'line' };
 }
+
+// ── Сворачивание ветвей ────────────────────────────────────────────────────
+
+/**
+ * Скрывает потомков свёрнутых людей.
+ *
+ * Правило одно: потомок скрыт, только если скрыт или свёрнут каждый его
+ * видимый родитель. Ребёнок от второго, не свёрнутого родителя остаётся
+ * на экране — сворачивание отца не должно прятать детей его жены, если
+ * она сама раскрыта.
+ *
+ * Считается до устойчивого состояния сверху вниз: скрытый ребёнок сам
+ * становится «свёрнутым родителем» для своих детей.
+ */
+export function withoutCollapsedBranches(
+  relationships: readonly Relationship[],
+  visible: ReadonlySet<string>,
+  collapsedIds: ReadonlySet<string>
+): Set<string> {
+  if (collapsedIds.size === 0) return new Set(visible);
+
+  const { parentsUp, childrenDown } = buildLinks(relationships);
+  const result = new Set(visible);
+
+  const isBlocked = (parentId: string): boolean =>
+    !result.has(parentId) || collapsedIds.has(parentId);
+
+  const queue: string[] = [...collapsedIds].filter((id) => result.has(id)).sort();
+  const seen = new Set<string>();
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (current === undefined) break;
+    if (seen.has(current)) continue;
+    seen.add(current);
+
+    (childrenDown.get(current) ?? []).forEach((childId) => {
+      if (!result.has(childId)) return;
+      const parents = (parentsUp.get(childId) ?? []).filter((parentId) => visible.has(parentId));
+      if (parents.every(isBlocked)) {
+        result.delete(childId);
+        queue.push(childId);
+      }
+    });
+  }
+
+  return result;
+}
+
+/**
+ * Проверяет, замкнёт ли новая связь «родитель → ребёнок» цикл.
+ *
+ * Цикл возникает, если ребёнок уже является предком родителя — тогда после
+ * связи человек оказался бы собственным предком. Связь на самого себя
+ * тоже цикл, самый короткий.
+ */
+export function wouldCreateCycle(
+  relationships: readonly Relationship[],
+  parentId: string,
+  childId: string
+): boolean {
+  if (parentId === childId) return true;
+
+  const { parentsUp } = buildLinks(relationships);
+  const stack: string[] = [parentId];
+  const seen = new Set<string>();
+
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    for (const ancestorId of parentsUp.get(current) ?? []) {
+      if (ancestorId === childId) return true;
+      stack.push(ancestorId);
+    }
+  }
+  return false;
+}

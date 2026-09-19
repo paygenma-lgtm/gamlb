@@ -47,6 +47,8 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
   const lineMode = useTreeStore((state) => state.lineMode);
   const genLimit = useTreeStore((state) => state.genLimit);
   const toggleLine = useTreeStore((state) => state.toggleLine);
+  const collapsedIds = useTreeStore((state) => state.collapsedIds);
+  const toggleCollapse = useTreeStore((state) => state.toggleCollapse);
 
   const { fitView, setCenter, getNode } = useReactFlow();
 
@@ -59,8 +61,10 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
     lineFor,
     lineMode,
     genLimit,
+    collapsedIds,
     display,
-    onAddRelative: handleAddRelative
+    onAddRelative: handleAddRelative,
+    onToggleCollapse: toggleCollapse
   });
 
   /**

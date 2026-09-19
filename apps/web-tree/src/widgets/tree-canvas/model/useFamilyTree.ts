@@ -11,7 +11,13 @@ import type { UnionNodeData } from '@/entities/family-graph/ui/UnionNode';
 import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
 import { calculateLayout, NODE_HEIGHT, NODE_WIDTH, UNION_SIZE } from './sugiyamaLayout';
-import { anchorPersonId, keepVisible, MAX_GEN_LIMIT, visiblePersonIds } from './visibility';
+import {
+  anchorPersonId,
+  keepVisible,
+  MAX_GEN_LIMIT,
+  visiblePersonIds,
+  withoutCollapsedBranches
+} from './visibility';
 import type { LineMode } from './visibility';
 
 export interface UseFamilyTreeResult {
@@ -46,9 +52,14 @@ interface Options {
   genLimit?: number;
   /** Главное лицо дерева. Не задано — первый внесённый человек, как в старом виджете. */
   anchorId?: string | null;
+  /** Люди, чьи потомки свёрнуты. */
+  collapsedIds?: ReadonlySet<string>;
   display?: CardDisplaySettings;
   onAddRelative?: (personId: string) => void;
+  onToggleCollapse?: (personId: string) => void;
 }
+
+const EMPTY_SET: ReadonlySet<string> = new Set<string>();
 
 /**
  * Загружает людей и связи дерева, прогоняет их через ядро графа и отдаёт
@@ -67,8 +78,10 @@ export function useFamilyTree({
   lineMode = 'line',
   genLimit = MAX_GEN_LIMIT,
   anchorId = null,
+  collapsedIds = EMPTY_SET,
   display = DEFAULT_CARD_DISPLAY,
-  onAddRelative
+  onAddRelative,
+  onToggleCollapse
 }: Options): UseFamilyTreeResult {
   const results = useQueries({
     queries: [
@@ -105,8 +118,11 @@ export function useFamilyTree({
       genLimit,
       anchorId: anchorId ?? anchorPersonId(people, null)
     });
-    return keepVisible(people, relationships, visible);
-  }, [anchorId, genLimit, lineFor, lineMode, people, relationships]);
+    // Свёрнутые ветви снимаются уже с видимого набора: свернуть можно только
+    // того, кто на экране, и прятать он может только тех, кто на экране.
+    const afterCollapse = withoutCollapsedBranches(relationships, visible, collapsedIds);
+    return keepVisible(people, relationships, afterCollapse);
+  }, [anchorId, collapsedIds, genLimit, lineFor, lineMode, people, relationships]);
 
   /** Граф с узлами-союзами: партнёры → союз → дети. */
   const graph = useMemo(() => buildTreeGraph(shown.people, shown.relationships), [shown]);
@@ -134,6 +150,15 @@ export function useFamilyTree({
     );
   }, [query, shown.people]);
 
+  /** У кого есть дети во всём дереве — по полным данным, а не по видимым. */
+  const parentsWithChildren = useMemo(() => {
+    const set = new Set<string>();
+    relationships.forEach((relationship) => {
+      if (relationship.type === 'parent') set.add(relationship.fromPersonId);
+    });
+    return set;
+  }, [relationships]);
+
   const nodes = useMemo<Node<PersonNodeData | UnionNodeData>[]>(() => {
     const isFiltering = query.trim().length > 0;
     const collapsed = new Set(
@@ -151,7 +176,10 @@ export function useFamilyTree({
           selected: entry.node.person.id === selectedPersonId,
           dimmed: isFiltering && !matchedIds.has(entry.node.person.id),
           display,
-          ...(onAddRelative ? { onAddRelative } : {})
+          hasDescendants: parentsWithChildren.has(entry.node.person.id),
+          collapsed: collapsedIds.has(entry.node.person.id),
+          ...(onAddRelative ? { onAddRelative } : {}),
+          ...(onToggleCollapse ? { onToggleCollapse } : {})
         };
         return {
           id: entry.id,
@@ -184,7 +212,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [display, graph.anomalies, layout, matchedIds, onAddRelative, query, selectedPersonId]);
+  }, [collapsedIds, display, graph.anomalies, layout, matchedIds, onAddRelative, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
