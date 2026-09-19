@@ -112,6 +112,8 @@ export function TreeToolbar({ treeId, people, visibleCount, matchedCount, role }
   const setGenLimit = useTreeStore((state) => state.setGenLimit);
   const showCousins = useTreeStore((state) => state.showCousins);
   const setShowCousins = useTreeStore((state) => state.setShowCousins);
+  const view = useTreeStore((state) => state.view);
+  const setView = useTreeStore((state) => state.setView);
   const display = useTreeStore((state) => state.display);
   const setDisplay = useTreeStore((state) => state.setDisplay);
 
@@ -163,6 +165,16 @@ export function TreeToolbar({ treeId, people, visibleCount, matchedCount, role }
       <span className="mr-2 text-sm text-white/70">
         <strong className="text-accent">{people.length}</strong> человек в дереве
       </span>
+
+      <ToolButton
+        label="Список персон"
+        active={view === 'persons'}
+        onClick={() => setView(view === 'persons' ? 'canvas' : 'persons')}
+      >
+        <Icon label="Список персон">
+          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+        </Icon>
+      </ToolButton>
 
       <ToolButton label="Печать" onClick={print}>
         <Icon label="Печать">

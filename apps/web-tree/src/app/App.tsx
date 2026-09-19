@@ -10,6 +10,7 @@ import { PersonDrawer } from '@/widgets/person-drawer/ui/PersonDrawer';
 import { AddPersonModal } from '@/features/add-person/ui/AddPersonModal';
 import { ExportButtons } from '@/features/export-gedcom/ui/ExportButtons';
 import { TreeToolbar } from '@/widgets/tree-toolbar/ui/TreeToolbar';
+import { PersonListPage } from '@/features/person-list/ui/PersonListPage';
 
 interface Props {
   /** Дерево берётся из адреса или из списка деревьев пользователя. */
@@ -36,6 +37,8 @@ export function App({ treeId, treeName, user = null, role = 'viewer' }: Props) {
     genLimit,
     lineFor,
     lineMode,
+    view,
+    setView,
     selectPerson,
     openAddPerson,
     openEditPerson,
@@ -54,6 +57,18 @@ export function App({ treeId, treeName, user = null, role = 'viewer' }: Props) {
     genLimit
   });
   const selected = people.find((person) => person.id === selectedPersonId) ?? null;
+
+  /**
+   * Выбор человека в списке: список закрывается, человек выделяется. Камера
+   * ведёт к его карточке сама — за это отвечает холст, он следит за выбором.
+   */
+  const handleSelectFromList = useCallback(
+    (personId: string) => {
+      setView('canvas');
+      selectPerson(personId);
+    },
+    [selectPerson, setView]
+  );
 
   /** Escape закрывает панель — привычное поведение для боковых панелей. */
   const handleKeyDown = useCallback(
@@ -106,7 +121,16 @@ export function App({ treeId, treeName, user = null, role = 'viewer' }: Props) {
 
       <main id="tree-canvas" className="relative min-h-0 flex-1">
         <ErrorBoundary>
-          <TreeCanvas treeId={treeId} />
+          {view === 'persons' ? (
+            <PersonListPage
+              people={people}
+              relationships={relationships}
+              onSelect={handleSelectFromList}
+              onClose={() => setView('canvas')}
+            />
+          ) : (
+            <TreeCanvas treeId={treeId} />
+          )}
         </ErrorBoundary>
       </main>
 
