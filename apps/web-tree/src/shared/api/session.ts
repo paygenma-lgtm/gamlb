@@ -41,6 +41,8 @@ export interface TreeSession {
   user: SessionUser;
   treeId: string;
   treeName: string;
+  /** Роль в дереве, как её отдаёт сервер: владельцу доступны доступы. */
+  role: string;
 }
 
 /** Исход загрузки: работаем, уходим на вход или дерева ещё нет. */
@@ -100,7 +102,7 @@ export async function loadSession(pathname: string): Promise<SessionResult> {
 
   return {
     kind: 'ready',
-    session: { user: me.user, treeId: tree.id, treeName: tree.name ?? '' }
+    session: { user: me.user, treeId: tree.id, treeName: tree.name ?? '', role: tree.role }
   };
 }
 

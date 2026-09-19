@@ -168,10 +168,15 @@ test('шапка берётся из общего файла, а не пишет
   assert.ok(!/<nav|<header/i.test(headerSource), 'разметка меню не должна дублироваться здесь');
 });
 
+const toolbarSource = read('../src/widgets/tree-toolbar/ui/TreeToolbar.tsx');
+
 test('на странице есть шапка, панель инструментов и подвал', () => {
   assert.match(appSource, /<SiteHeader/, 'нет шапки');
   assert.match(appSource, /<SiteFooter/, 'нет подвала');
-  assert.match(appSource, /человек/, 'нет счётчика людей в панели инструментов');
-  assert.match(appSource, /Поколения/, 'нет ползунка поколений');
-  assert.match(appSource, /<PersonSearch/, 'нет поиска в панели инструментов');
+  assert.match(appSource, /<TreeToolbar/, 'нет панели инструментов');
+  assert.match(toolbarSource, /человек в дереве/, 'нет счётчика людей в панели');
+  assert.match(toolbarSource, /Поколения ниже и выше/, 'нет ползунка поколений в панели видимости');
+  assert.match(toolbarSource, /<PersonSearch/, 'нет поиска в панели');
+  assert.match(toolbarSource, /is-printing/, 'печать не ставит класс на документ');
+  assert.match(toolbarSource, /role === 'owner'/, 'доступы должны быть только у владельца');
 });

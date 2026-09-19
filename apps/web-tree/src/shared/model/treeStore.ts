@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { LineMode } from '@/widgets/tree-canvas/model/visibility';
 import { MAX_GEN_LIMIT, MIN_GEN_LIMIT, nextLineState } from '@/widgets/tree-canvas/model/visibility';
+import type { CardDisplaySettings } from '@/entities/person/model/displaySettings';
+import { browserStorage, loadDisplaySettings, saveDisplaySettings } from '@/entities/person/model/displaySettings';
 
 /** Что именно открыто в модальном окне добавления. */
 export type EditorMode = 'idle' | 'add-person' | 'edit-person';
@@ -24,6 +26,8 @@ interface TreeState {
   genLimit: number;
   /** Люди, чьи потомки свёрнуты. Новое множество на каждое изменение. */
   collapsedIds: ReadonlySet<string>;
+  /** Настройки показа карточек; читаются из localStorage при старте. */
+  display: CardDisplaySettings;
 
   setTreeId: (id: string | null) => void;
   selectPerson: (id: string | null) => void;
@@ -38,6 +42,8 @@ interface TreeState {
   toggleCollapse: (personId: string) => void;
   /** Забывает человека во всех местах состояния: после удаления на сервере. */
   forgetPerson: (personId: string) => void;
+  /** Меняет часть настроек показа и сразу сохраняет их. */
+  setDisplay: (patch: Partial<CardDisplaySettings>) => void;
 }
 
 /** Глобальное состояние кабинета: выбранный человек, режим редактирования, поиск. */
@@ -51,6 +57,7 @@ export const useTreeStore = create<TreeState>((set) => ({
   lineMode: 'line',
   genLimit: 2,
   collapsedIds: new Set<string>(),
+  display: loadDisplaySettings(browserStorage()),
 
   setTreeId: (id) =>
     set({ treeId: id, selectedPersonId: null, lineFor: null, lineMode: 'line', collapsedIds: new Set<string>() }),
@@ -72,6 +79,12 @@ export const useTreeStore = create<TreeState>((set) => ({
       if (next.has(personId)) next.delete(personId);
       else next.add(personId);
       return { collapsedIds: next };
+    }),
+  setDisplay: (patch) =>
+    set((state) => {
+      const display = { ...state.display, ...patch };
+      saveDisplaySettings(browserStorage(), display);
+      return { display };
     }),
   forgetPerson: (personId) =>
     set((state) => {

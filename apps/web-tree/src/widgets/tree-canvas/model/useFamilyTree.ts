@@ -57,6 +57,7 @@ interface Options {
   display?: CardDisplaySettings;
   onAddRelative?: (personId: string) => void;
   onToggleCollapse?: (personId: string) => void;
+  onEdit?: (personId: string) => void;
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set<string>();
@@ -81,7 +82,8 @@ export function useFamilyTree({
   collapsedIds = EMPTY_SET,
   display = DEFAULT_CARD_DISPLAY,
   onAddRelative,
-  onToggleCollapse
+  onToggleCollapse,
+  onEdit
 }: Options): UseFamilyTreeResult {
   const results = useQueries({
     queries: [
@@ -179,7 +181,8 @@ export function useFamilyTree({
           hasDescendants: parentsWithChildren.has(entry.node.person.id),
           collapsed: collapsedIds.has(entry.node.person.id),
           ...(onAddRelative ? { onAddRelative } : {}),
-          ...(onToggleCollapse ? { onToggleCollapse } : {})
+          ...(onToggleCollapse ? { onToggleCollapse } : {}),
+          ...(onEdit ? { onEdit } : {})
         };
         return {
           id: entry.id,
@@ -212,7 +215,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [collapsedIds, display, graph.anomalies, layout, matchedIds, onAddRelative, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
+  }, [collapsedIds, display, graph.anomalies, layout, matchedIds, onAddRelative, onEdit, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 

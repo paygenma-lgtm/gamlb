@@ -28,7 +28,7 @@ function renderApp(session: TreeSession): void {
     <StrictMode>
       <ErrorBoundary>
         <QueryProvider>
-          <App treeId={session.treeId} treeName={session.treeName} user={session.user} />
+          <App treeId={session.treeId} treeName={session.treeName} user={session.user} role={session.role} />
         </QueryProvider>
       </ErrorBoundary>
     </StrictMode>

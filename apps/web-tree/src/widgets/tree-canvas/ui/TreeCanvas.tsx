@@ -9,8 +9,7 @@ import ReactFlow, {
   type Node,
   type NodeMouseHandler
 } from 'reactflow';
-import { DEFAULT_CARD_DISPLAY, PersonNode } from '@/entities/person/ui/PersonNode';
-import type { CardDisplaySettings } from '@/entities/person/ui/PersonNode';
+import { PersonNode } from '@/entities/person/ui/PersonNode';
 import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
 import { useTreeStore } from '@/shared/model/treeStore';
@@ -35,10 +34,9 @@ const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
 
 interface Props {
   treeId: string;
-  display?: CardDisplaySettings;
 }
 
-function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
+function TreeCanvasInner({ treeId }: Props) {
   const query = useTreeStore((state) => state.query);
   const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
   const selectPerson = useTreeStore((state) => state.selectPerson);
@@ -49,6 +47,8 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
   const toggleLine = useTreeStore((state) => state.toggleLine);
   const collapsedIds = useTreeStore((state) => state.collapsedIds);
   const toggleCollapse = useTreeStore((state) => state.toggleCollapse);
+  const display = useTreeStore((state) => state.display);
+  const openEditPerson = useTreeStore((state) => state.openEditPerson);
 
   const { fitView, setCenter, getNode } = useReactFlow();
 
@@ -64,7 +64,8 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
     collapsedIds,
     display,
     onAddRelative: handleAddRelative,
-    onToggleCollapse: toggleCollapse
+    onToggleCollapse: toggleCollapse,
+    onEdit: openEditPerson
   });
 
   /**
