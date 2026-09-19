@@ -5,8 +5,8 @@
 > его автоматически читают Claude, Cursor, Copilot, Codex и другие инструменты.
 > Для человека этот же файл служит регламентом работы над проектом.
 >
-> Версия: 1.7 · Дата: 13.09.2026 (вечер) (1.0 — 06.09.2026) · Владелец решения: Геннадий (владелец проекта)
-> Разделы 1–13 — правила и стандарты. Раздел 14 — факты о проекте, сверенные с сервером и кодом 11–12.09.2026; при расхождении фактов с памятью верить разделу 14.
+> Версия: 1.8 · Дата: 19.09.2026 (1.0 — 06.09.2026) · Владелец решения: Геннадий (владелец проекта)
+> Разделы 1–13 — правила и стандарты. Раздел 14 — факты о проекте, сверенные с сервером и кодом 11–12.09.2026 и дополненные 19.09.2026; при расхождении фактов с памятью верить разделу 14.
 
 ---
 
@@ -399,7 +399,10 @@ fix(forum): не терять фильтр колонии при переход�
 
 - `apps/api` — Express, ESM, `src/*.js`, 37 модулей, 7226 строк. `community.js` 680 строк, `server.js` 535.
 - `apps/web` — Vite + React, **JS/JSX, без TypeScript**. Общие скрипты вне сборки: `menu.js`, `header.js`, `session-guard.js`, `csrf.js` — подключены в `app.html` и `index.html`, nginx отдаёт их с `no-cache`. `main.jsx` ~4700 строк — разбор запланирован (план 10.1).
-- `apps/web-tree` — прототип нового экрана древа: 2197 строк TS в 26 файлах, `tsc` чистый, React + reactflow + react-query + zustand + zod, ходит в `/api/trees/:id/people|relationships|documents` (маршруты `genealogy.js` называются `people`, не `persons`). К сайту не подключён. **Решение 12.09: становится основой нового древа (план, Этап 2Б).** Правила раздела 4 (TS strict, чистые функции, плоский стейт, нулевые аллокации в кадре) применяются к нему; к `apps/web` — нет.
+- `apps/web-tree` — новый экран древа: React + reactflow + react-query + zustand + zod, ходит в `/api/trees/:id/people|relationships|documents` (маршруты `genealogy.js` называются `people`, не `persons`). **Решение 12.09: основа нового древа (план, Этап 2Б).** Правила раздела 4 (TS strict, чистые функции, плоский стейт, нулевые аллокации в кадре) применяются к нему; к `apps/web` — нет.
+  - **На 19.09 экран целиком лежит в ветке `feat/tree-screen`, в `main` не слит и на сервере не стоит.** В `main` — только прототип на 2197 строк в 26 файлах, каким он был 03.09.
+  - С патча `0027` пакет входит в `workspaces` корневого `package.json`, снят с корневого `.dockerignore`, собирается своим этапом `build-tree` в `apps/web/Dockerfile` и отдаётся nginx по адресу `/tree` (`location ^~ /tree`). Отдельного контейнера у древа нет — тот же образ `web`.
+  - Корневой `package-lock.json` обязан знать про этот пакет: `npm ci --workspace apps/web-tree` в `Dockerfile` падает, если lock и `workspaces` разошлись (проверено 19.09, исправлено коммитом `661db78`). В репозитории при этом остался и `apps/web-tree/package-lock.json` — он больше не нужен и не читается.
 - Корневой `package.json` с workspaces `apps/web`, `apps/api` и скриптами `build:web`, `test`, `test:up`, `test:down`.
 - `ops/` — эксплуатация: `gamlb-check.sh` (сторож), `test-refresh.ps1` (наполнение домашней копии).
 - Документы проекта в корне: `AGENTS.md` (этот файл), `GAMLB-plan.md` — единый план
@@ -413,6 +416,7 @@ fix(forum): не терять фильтр колонии при переход�
 
 - Схема `apps/api/data/schema.sql` учитывается runner'ом как версия `000_schema.sql`; миграции `apps/api/data/migrations/002–014` (файла `001` нет и не было). Применяются только `node scripts/migrate.js up`, отдельным шагом после подъёма контейнера.
 - Журнал событий — таблица `audit_log` (миграция `012`, с 12.09.2026), модуль `apps/api/src/auditLog.js`: `actor_id` — любой пользователь, `target_type`/`target_id`, `tree_id`, `details jsonb`. Пишет пока только админка; события пользователей (персона, документ, импорт) — после приведения `genealogy.js` в читаемый вид. Прежний JSON-файл `admin-audit.json` не читается.
+- Миграции `015` и `016` (19.09.2026, в ветке `feat/tree-screen`, на боевой базе НЕ применены): `015` — сквозной номер `number` у `users` и `persons` (колонка, последовательность, уникальный индекс; только добавляет), `016` — индекс `events_person_idx (person_id, event_type, id)`. Индекс убрал квадратичный запрос в `/people`: 873 мс → 10.7 мс на дереве в 2700 персон, первая отрисовка экрана 3386 мс → 464 мс. `CONCURRENTLY` в этих файлах невозможен: `migrate.js` оборачивает каждую миграцию в транзакцию.
 - Миграции `013` и `014` (12.09.2026) закрыли расхождение репозитория с боевой базой: `013` — семейная модель с closure (`person_closure`, представление `parent_edges`, 6 функций и 5 триггеров, `family_members.child_relation`, `pg_trgm`-индексы, `on delete cascade` у четырёх ключей на `users`), `014` — допустимые DEFAULT `date_precision` и имена CHECK каталога мест. До них эти объекты существовали только в живой базе; база из `migrate.js up` теперь равна боевой (сверено `pg_dump --schema-only`, различие — только порядок колонок в дампе). При любом подозрении на дрейф сверять именно так.
 - Реальная модель: `persons` (без имён и дат), имена в `person_names`, даты и факты в `events`, связи в `relationships`; `families`/`family_members` — проекция. Каталог мест — `place_catalog` и связанные таблицы (140 записей). Справочник колоний форума — `forum_colony_headings` (12), `forum_mother_colonies` (36), `forum_settlements` (573).
 - 48 таблиц. Пароль Postgres зашит в `docker-compose.yml` открытым текстом — смена запланирована (план 1.8).
@@ -425,8 +429,8 @@ fix(forum): не терять фильтр колонии при переход�
 
 ### 14.4 Тесты
 
-- `npm test` = `test:host` + `test:copy`.
-- `test:host` (на компьютере, без базы): `apps/web/tests` (`tree-logic`, `session-guard`), `apps/api/tests` (`mount-auth`, `pure`, `gedcom`, `csrf`, `place-catalog`, `schema-frozen`, `thumbnail`, `user-avatar`). `mount-auth` читает исходник `server.js` и падает, если роутер под `/api` смонтирован без `requireUser` либо если закрыли маршруты входа и регистрации. Последние два читают файлы `apps/web` — в контейнере не запускаются.
+- `npm test` = `test:host` + `test:copy`. На 19.09 в `test:host` 209 тестов (на `main` — 173).
+- `test:host` (на компьютере, без базы): `apps/web/tests` (`tree-logic`, `session-guard`), `apps/api/tests` (`mount-auth`, `pure`, `gedcom`, `csrf`, `place-catalog`, `schema-frozen`, `thumbnail`, `user-avatar`), в ветке `feat/tree-screen` ещё `apps/web-tree/tests` (`api-client`, `person-mapper`, `relative-kinds`, `person-list`, `family-graph`, `sugiyama-layout`, `visibility`, `tree-toolbar`). Тесты `web-tree` компилируют TypeScript на лету: часть через `ts.transpileModule` в временный каталог, часть импортом `.ts` напрямую (node 22 снимает типы сам) — сборка для их запуска не нужна. `mount-auth` читает исходник `server.js` и падает, если роутер под `/api` смонтирован без `requireUser` либо если закрыли маршруты входа и регистрации. Последние два читают файлы `apps/web` — в контейнере не запускаются.
 - `test:copy` (в контейнере `api` домашней копии, где есть `DATABASE_URL`): `db.test.mjs`, `migrator.test.mjs`, `audit-log.test.mjs`, интеграционные `scripts/test-forum.mjs`, `scripts/test-colonies.mjs`, `scripts/test-genealogy.mjs` (деревья, персоны, связи, догрузка родни, права чужого, экспорт → импорт GEDCOM). Разрушающие (чистят `forum_topics`), стартуют только на базе с «test» в имени, тестовых пользователей заводят сами. `tests/` и `scripts/` примонтированы в копию с диска — правка не требует пересборки.
 - Домашняя копия: `npm run test:up` → `gamlb-test-*` на `http://localhost:8081`, база `gamlb_test`, своя кука, без SMTP и без Google-входа (вход по паролю). `ops\test-refresh.ps1` наполняет её дампом продакшна.
 - Без покрытия: `auth.js`. Тесты, читающие исходник `genealogy.js`, берут тело маршрута до следующего `router.` (`thumbnail.test.mjs`, `routeBody`), а не окно в символах.
