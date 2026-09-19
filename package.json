@@ -3,11 +3,14 @@
   "private": true,
   "workspaces": [
     "apps/web",
-    "apps/api"
+    "apps/api",
+    "apps/web-tree"
   ],
   "scripts": {
     "dev:web": "npm --workspace apps/web run dev",
     "build:web": "npm --workspace apps/web run build",
+    "build:tree": "npm --workspace apps/web-tree run build",
+    "typecheck:tree": "npm --workspace apps/web-tree run typecheck",
     "dev:api": "npm --workspace apps/api run dev",
     "test": "npm run test:host && npm run test:copy",
     "test:host": "node --test apps/web/tests/tree-logic.test.mjs apps/web/tests/session-guard.test.mjs apps/web-tree/tests/api-client.test.mjs apps/api/tests/mount-auth.test.mjs apps/api/tests/pure.test.mjs apps/api/tests/gedcom.test.mjs apps/api/tests/csrf.test.mjs apps/api/tests/place-catalog.test.mjs apps/api/tests/schema-frozen.test.mjs apps/api/tests/thumbnail.test.mjs apps/api/tests/user-avatar.test.mjs",

@@ -67,3 +67,43 @@ test('в коде нет any и подавления проверок типов
     assert.ok(!/[^\w]any[^\w]/.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')), `${name}: тип any`);
   }
 });
+
+// ── Сборка и отдача (2Б.3) ────────────────────────────────────────────────
+// Пакет долго лежал мёртвым грузом: он не входил в рабочие области, был
+// отсечён от контекста Docker и не собирался ни в один образ. Легко вернуть
+// это состояние одной строкой, поэтому связка проверяется тестом.
+
+const dockerignore = read('../../../.dockerignore');
+const webDockerfile = read('../../web/Dockerfile');
+const nginxConf = read('../../web/nginx.conf');
+const rootPackage = JSON.parse(read('../../../package.json'));
+const viteConfig = read('../vite.config.ts');
+
+test('пакет входит в рабочие области и не отсечён от сборки', () => {
+  assert.ok(
+    rootPackage.workspaces.includes('apps/web-tree'),
+    'apps/web-tree нет в workspaces — npm ci не поставит зависимости'
+  );
+  assert.ok(
+    !/^apps\/web-tree\s*$/m.test(dockerignore),
+    'apps/web-tree отсечён .dockerignore — в образ он не попадёт'
+  );
+});
+
+test('образ web собирает древо и кладёт его в /tree', () => {
+  assert.match(webDockerfile, /AS build-tree/, 'нет этапа сборки древа');
+  assert.match(
+    webDockerfile,
+    /COPY --from=build-tree [^\n]*\/usr\/share\/nginx\/html\/tree/,
+    'собранное древо не копируется в каталог nginx'
+  );
+});
+
+test('nginx отдаёт /tree отдельной точкой входа', () => {
+  assert.match(nginxConf, /location \^~ \/tree/, 'нет правила для /tree');
+  assert.match(nginxConf, /try_files \$uri \$uri\/ \/tree\/index\.html/, '/tree/<id> не сводится к точке входа');
+});
+
+test('пути к файлам сборки начинаются с /tree/', () => {
+  assert.match(viteConfig, /base: '\/tree\/'/, 'без base браузер будет искать скрипты в корне сайта');
+});
