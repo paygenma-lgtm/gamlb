@@ -16,6 +16,8 @@
  *     добавляет по уровню вверх и вниз, 5+ снимает ограничение;
  *   - родные братья и сёстры входят в линию, их потомство — нет: иначе
  *     раскрытие линии тянуло бы за собой семьи всех братьев целиком;
+ *   - двоюродная родня по умолчанию не показывается; галочка в панели
+ *     добавляет её, см. `showCousins`;
  *   - супруг показывается только у корня линии. Раньше супруг добавлялся
  *     к каждому видимому человеку, и жена всплывала там, где муж попал
  *     в кадр лишь как чей-то брат.
@@ -42,6 +44,19 @@ export interface VisibilityOptions {
   readonly genLimit: number;
   /** Главное лицо дерева: корень, если линия не выбрана. */
   readonly anchorId: string | null;
+  /**
+   * Показывать ли двоюродную родню. По умолчанию нет.
+   *
+   * Двоюродной здесь считается боковая ветвь: братья и сёстры предков
+   * (дяди, тёти, двоюродные деды) и их потомки — ровно настолько вниз,
+   * насколько сам предок отстоит вверх. То есть от дяди на первом уровне
+   * показываются его дети, двоюродные брату корня, но не их внуки.
+   *
+   * Правило описано здесь, а не перенесено из виджета: в виджете галочка
+   * сохраняется в настройках, но при отрисовке не читается, поэтому образца
+   * поведения не существует.
+   */
+  readonly showCousins?: boolean;
 }
 
 interface Links {
@@ -82,13 +97,20 @@ function buildLinks(relationships: readonly Relationship[]): Links {
   return { parentsUp, childrenDown, spouses };
 }
 
-/** Обход по уровням в одну сторону, не глубже `limit` шагов. */
+/**
+ * Обход по уровням в одну сторону, не глубже `limit` шагов.
+ *
+ * Возвращает людей по уровням: первый элемент — соседи на расстоянии одного
+ * шага, второй — на расстоянии двух. Уже видимые пропускаются, поэтому один
+ * и тот же человек не попадёт на два уровня сразу.
+ */
 function walk(
   startId: string,
   limit: number,
   step: ReadonlyMap<string, string[]>,
   visible: Set<string>
-): void {
+): string[][] {
+  const levels: string[][] = [];
   let level: string[] = [startId];
   let made = 0;
   while (level.length > 0 && made < limit) {
@@ -100,9 +122,39 @@ function walk(
         next.push(neighbourId);
       });
     });
+    levels.push(next);
     level = next;
     made += 1;
   }
+  return levels;
+}
+
+/**
+ * Добавляет боковые ветви: братьев и сестёр предков и их потомков.
+ *
+ * Предок первого уровня — родитель; его брат это дядя, а дети дяди —
+ * двоюродные брату и сестре корня. Поэтому от каждой боковой ветви вниз
+ * делается ровно столько шагов, на сколько уровней её начало отстоит вверх:
+ * ветвь доходит до поколения корня и на нём останавливается.
+ */
+function addCousinBranches(
+  ancestorLevels: readonly string[][],
+  parentsUp: ReadonlyMap<string, string[]>,
+  childrenDown: ReadonlyMap<string, string[]>,
+  visible: Set<string>
+): void {
+  ancestorLevels.forEach((ancestors, index) => {
+    const stepsDown = index + 1;
+    ancestors.forEach((ancestorId) => {
+      (parentsUp.get(ancestorId) ?? []).forEach((grandParentId) => {
+        (childrenDown.get(grandParentId) ?? []).forEach((siblingId) => {
+          if (visible.has(siblingId)) return;
+          visible.add(siblingId);
+          walk(siblingId, stepsDown, childrenDown, visible);
+        });
+      });
+    });
+  });
 }
 
 /**
@@ -132,12 +184,15 @@ export function visiblePersonIds(
     // Только своя семья: человек, супруг и дети. Родители не показываются.
     walk(lineRootId, 1, childrenDown, visible);
   } else {
-    walk(lineRootId, depth, parentsUp, visible);
+    const ancestorLevels = walk(lineRootId, depth, parentsUp, visible);
     walk(lineRootId, depth, childrenDown, visible);
     // Родные братья и сёстры — дети тех же родителей.
     (parentsUp.get(lineRootId) ?? []).forEach((parentId) => {
       (childrenDown.get(parentId) ?? []).forEach((siblingId) => visible.add(siblingId));
     });
+    if (options.showCousins === true) {
+      addCousinBranches(ancestorLevels, parentsUp, childrenDown, visible);
+    }
   }
 
   (spouses.get(lineRootId) ?? new Set<string>()).forEach((spouseId) => visible.add(spouseId));

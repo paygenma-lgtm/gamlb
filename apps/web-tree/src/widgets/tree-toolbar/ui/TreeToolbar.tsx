@@ -110,6 +110,8 @@ export function TreeToolbar({ treeId, people, visibleCount, matchedCount, role }
   const { open, toggle, rootRef } = usePanels();
   const genLimit = useTreeStore((state) => state.genLimit);
   const setGenLimit = useTreeStore((state) => state.setGenLimit);
+  const showCousins = useTreeStore((state) => state.showCousins);
+  const setShowCousins = useTreeStore((state) => state.setShowCousins);
   const display = useTreeStore((state) => state.display);
   const setDisplay = useTreeStore((state) => state.setDisplay);
 
@@ -196,12 +198,18 @@ export function TreeToolbar({ treeId, people, visibleCount, matchedCount, role }
             />
             <span className="w-6 text-accent">{genLimit >= MAX_GEN_LIMIT ? '5+' : genLimit}</span>
           </div>
-          <div className="mt-3 flex items-start gap-2 text-white/50">
-            <input id={cousinsId} type="checkbox" disabled checked={false} readOnly className="mt-1" />
+          <div className="mt-3 flex items-start gap-2">
+            <input
+              id={cousinsId}
+              type="checkbox"
+              checked={showCousins}
+              onChange={(event) => setShowCousins(event.target.checked)}
+              className="mt-1 h-4 w-4 accent-accent"
+            />
             <label htmlFor={cousinsId}>
               Показать двоюродную родню
-              <span className="block text-xs">
-                Отключено: сейчас двоюродные показываются всегда, настройка ни на что не влияет.
+              <span className="block text-xs text-white/50">
+                Братья и сёстры предков со своими детьми: дяди, тёти и двоюродные.
               </span>
             </label>
           </div>

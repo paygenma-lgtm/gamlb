@@ -224,3 +224,76 @@ test('цикл: ребёнок не может стать родителем с�
   assert.ok(!wouldCreateCycle(REL, 'ded', 'svoyachenica'), 'посторонняя связь — не цикл');
   assert.ok(!wouldCreateCycle(REL, 'brat', 'syn'), 'дядя → племянник — не цикл');
 });
+
+// ── Двоюродная родня (2Б) ─────────────────────────────────────────────────
+// Боковые ветви по умолчанию скрыты: раскрытие линии не должно тянуть за
+// собой семьи всех дядей. Галочка в панели их добавляет — братьев и сестёр
+// предков вместе с потомками, вниз ровно настолько, насколько предок отстоит
+// вверх: от дяди показываются его дети, но не внуки.
+
+test('по умолчанию дядя и двоюродный брат не показываются', () => {
+  const people = ['ded', 'otec', 'dyadya', 'ya', 'kuzen'].map((id) => ({ id }));
+  const relationships = [
+    ['r1', 'ded', 'otec'],
+    ['r2', 'ded', 'dyadya'],
+    ['r3', 'otec', 'ya'],
+    ['r4', 'dyadya', 'kuzen']
+  ].map(([id, from, to]) => ({ id, fromPersonId: from, toPersonId: to, type: 'parent' }));
+
+  const visible = visiblePersonIds(people, relationships, {
+    lineFor: 'ya',
+    lineMode: 'line',
+    genLimit: 2,
+    anchorId: 'ya'
+  });
+
+  assert.ok(visible.has('otec'), 'отец входит в линию');
+  assert.ok(visible.has('ded'), 'дед входит в линию');
+  assert.ok(!visible.has('dyadya'), 'дядя — боковая ветвь');
+  assert.ok(!visible.has('kuzen'), 'двоюродный брат — боковая ветвь');
+});
+
+test('галочка добавляет дядю и его детей', () => {
+  const people = ['ded', 'otec', 'dyadya', 'ya', 'kuzen', 'kuzenSyn'].map((id) => ({ id }));
+  const relationships = [
+    ['r1', 'ded', 'otec'],
+    ['r2', 'ded', 'dyadya'],
+    ['r3', 'otec', 'ya'],
+    ['r4', 'dyadya', 'kuzen'],
+    ['r5', 'kuzen', 'kuzenSyn']
+  ].map(([id, from, to]) => ({ id, fromPersonId: from, toPersonId: to, type: 'parent' }));
+
+  const visible = visiblePersonIds(people, relationships, {
+    lineFor: 'ya',
+    lineMode: 'line',
+    genLimit: 2,
+    anchorId: 'ya',
+    showCousins: true
+  });
+
+  assert.ok(visible.has('dyadya'), 'дядя — брат отца');
+  assert.ok(visible.has('kuzen'), 'двоюродный брат — сын дяди');
+  // Дядя отстоит на один уровень вверх, значит вниз от него делается один
+  // шаг: его сын виден, внук уже нет.
+  assert.ok(!visible.has('kuzenSyn'), 'сын двоюродного брата дальше боковой ветви');
+});
+
+test('галочка не трогает режим «только семья»', () => {
+  const people = ['ded', 'otec', 'dyadya', 'ya'].map((id) => ({ id }));
+  const relationships = [
+    ['r1', 'ded', 'otec'],
+    ['r2', 'ded', 'dyadya'],
+    ['r3', 'otec', 'ya']
+  ].map(([id, from, to]) => ({ id, fromPersonId: from, toPersonId: to, type: 'parent' }));
+
+  const visible = visiblePersonIds(people, relationships, {
+    lineFor: 'ya',
+    lineMode: 'family',
+    genLimit: 5,
+    anchorId: 'ya',
+    showCousins: true
+  });
+
+  assert.ok(!visible.has('dyadya'), 'в режиме семьи боковых ветвей нет');
+  assert.ok(!visible.has('otec'), 'в режиме семьи родителей тоже нет');
+});

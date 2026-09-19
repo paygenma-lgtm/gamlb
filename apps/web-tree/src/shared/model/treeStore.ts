@@ -30,6 +30,8 @@ interface TreeState {
   lineMode: LineMode;
   /** Деление ползунка поколений, 1…5; пятое снимает ограничение. */
   genLimit: number;
+  /** Показывать ли боковые ветви: дядей, тёть и двоюродных. */
+  showCousins: boolean;
   /** Люди, чьи потомки свёрнуты. Новое множество на каждое изменение. */
   collapsedIds: ReadonlySet<string>;
   /** Настройки показа карточек; читаются из localStorage при старте. */
@@ -44,6 +46,7 @@ interface TreeState {
   /** Раскрывает линию человека; повторный вызов оставляет только семью. */
   toggleLine: (personId: string) => void;
   setGenLimit: (value: number) => void;
+  setShowCousins: (value: boolean) => void;
   /** Сворачивает или раскрывает потомков человека. */
   toggleCollapse: (personId: string) => void;
   /** Забывает человека во всех местах состояния: после удаления на сервере. */
@@ -63,6 +66,7 @@ export const useTreeStore = create<TreeState>((set) => ({
   lineFor: null,
   lineMode: 'line',
   genLimit: 2,
+  showCousins: false,
   collapsedIds: new Set<string>(),
   display: loadDisplaySettings(browserStorage()),
 
@@ -80,6 +84,7 @@ export const useTreeStore = create<TreeState>((set) => ({
   // ниже первого линия схлопнулась бы в одного человека.
   setGenLimit: (value) =>
     set({ genLimit: Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value))) }),
+  setShowCousins: (value) => set({ showCousins: value }),
   toggleCollapse: (personId) =>
     set((state) => {
       // Множество копируется: хуки замечают изменение только по новой ссылке.

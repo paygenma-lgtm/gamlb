@@ -44,6 +44,7 @@ function TreeCanvasInner({ treeId }: Props) {
   const lineFor = useTreeStore((state) => state.lineFor);
   const lineMode = useTreeStore((state) => state.lineMode);
   const genLimit = useTreeStore((state) => state.genLimit);
+  const showCousins = useTreeStore((state) => state.showCousins);
   const toggleLine = useTreeStore((state) => state.toggleLine);
   const collapsedIds = useTreeStore((state) => state.collapsedIds);
   const toggleCollapse = useTreeStore((state) => state.toggleCollapse);
@@ -72,6 +73,7 @@ function TreeCanvasInner({ treeId }: Props) {
     lineFor,
     lineMode,
     genLimit,
+    showCousins,
     collapsedIds,
     display,
     onAddRelative: handleAddRelative,

@@ -59,6 +59,8 @@ interface Options {
   lineMode?: LineMode;
   /** Деление ползунка поколений. */
   genLimit?: number;
+  /** Показывать ли боковые ветви: дядей, тёть и двоюродных. */
+  showCousins?: boolean;
   /** Главное лицо дерева. Не задано — первый внесённый человек, как в старом виджете. */
   anchorId?: string | null;
   /** Люди, чьи потомки свёрнуты. */
@@ -87,6 +89,7 @@ export function useFamilyTree({
   lineFor = null,
   lineMode = 'line',
   genLimit = MAX_GEN_LIMIT,
+  showCousins = false,
   anchorId = null,
   collapsedIds = EMPTY_SET,
   display = DEFAULT_CARD_DISPLAY,
@@ -127,13 +130,14 @@ export function useFamilyTree({
       lineFor,
       lineMode,
       genLimit,
+      showCousins,
       anchorId: anchorId ?? anchorPersonId(people, null)
     });
     // Свёрнутые ветви снимаются уже с видимого набора: свернуть можно только
     // того, кто на экране, и прятать он может только тех, кто на экране.
     const afterCollapse = withoutCollapsedBranches(relationships, visible, collapsedIds);
     return keepVisible(people, relationships, afterCollapse);
-  }, [anchorId, collapsedIds, genLimit, lineFor, lineMode, people, relationships]);
+  }, [anchorId, collapsedIds, genLimit, lineFor, lineMode, people, relationships, showCousins]);
 
   /** Граф с узлами-союзами: партнёры → союз → дети. */
   const graph = useMemo(() => buildTreeGraph(shown.people, shown.relationships), [shown]);
