@@ -29,12 +29,15 @@ const EDGE_TYPES = { partner: PartnerEdge, child: ChildEdge };
 
 /** Цвет линий один на всё дерево: и партнёрских, и родительских. */
 const EDGE_STYLE = {
-  stroke: 'rgba(217,164,65,0.6)',
+  stroke: 'rgba(217,164,65,0.75)',
   strokeWidth: 2,
   // Скруглённые концы и стыки: без них поворот «клюёт» острым углом.
   // Те же значения у `.htl-line` в виджете на главной.
   strokeLinecap: 'round',
-  strokeLinejoin: 'round'
+  strokeLinejoin: 'round',
+  // Толщина считается в пикселях экрана, а не холста: при масштабе меньше
+  // единицы линия иначе становится тоньше двух пикселей и бледнеет.
+  vectorEffect: 'non-scaling-stroke'
 } as const;
 
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
@@ -97,9 +100,10 @@ function TreeCanvasInner({ treeId }: Props) {
    * Рёбра графа превращаются в рёбра React Flow здесь, а не в загрузке
    * данных: выбор порта зависит от координат, то есть от раскладки.
    *
-   *   - партнёрское ребро выходит из нижнего порта карточки `marriage-out`
-   *     и входит в союз слева или справа — смотря с какой стороны от кольца
-   *     стоит сам человек; иначе линия обходит кольцо и режет соседние карточки;
+   *   - партнёрское ребро идёт от боковой стороны карточки к боковой стороне
+   *     кольца, обе на одной высоте: получается прямая горизонтальная линия,
+   *     как в виджете. Сторона выбирается по координатам — человек слева от
+   *     кольца отдаёт линию справа, и наоборот;
    *   - детское ребро выходит из `children-out` союза и входит в верхний
    *     порт ребёнка `parent-in`.
    */
@@ -115,7 +119,7 @@ function TreeCanvasInner({ treeId }: Props) {
             id: edge.id,
             source: edge.source,
             target: edge.target,
-            sourceHandle: 'marriage-out',
+            sourceHandle: personX <= unionX ? 'marriage-right' : 'marriage-left',
             targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
             type: 'partner',
             style
@@ -148,7 +152,7 @@ function TreeCanvasInner({ treeId }: Props) {
     if (nodes.length === 0) return;
     if (fittedTreeId.current === null || fittedTreeId.current === treeId) return;
     fittedTreeId.current = treeId;
-    const frame = window.requestAnimationFrame(() => fitView({ padding: 0.2, duration: 300 }));
+    const frame = window.requestAnimationFrame(() => fitView({ padding: 0.2, maxZoom: 1, duration: 300 }));
     return () => window.cancelAnimationFrame(frame);
   }, [fitView, nodes.length, treeId]);
 
@@ -161,15 +165,27 @@ function TreeCanvasInner({ treeId }: Props) {
     if (firstTemplate.current === display.template) return;
     firstTemplate.current = display.template;
     if (nodes.length === 0) return;
-    const frame = window.requestAnimationFrame(() => fitView({ padding: 0.2, duration: 300 }));
+    const frame = window.requestAnimationFrame(() => fitView({ padding: 0.2, maxZoom: 1, duration: 300 }));
     return () => window.cancelAnimationFrame(frame);
   }, [display.template, fitView, nodes.length]);
 
-  /** Первое вписывание: узлы измерены, границы дерева известны. */
+  /**
+   * Первое вписывание: узлы измерены, границы дерева известны.
+   *
+   * Сразу после вписывания сдвиг холста округляется до целых пикселей.
+   * `fitView` считает его дробным (например, 59.5), и тогда все линии
+   * съезжают на полпикселя и размазываются, сколько их ни сажай на сетку.
+   */
   const handleInit = useCallback(
     (instance: ReactFlowInstance) => {
       fittedTreeId.current = treeId;
-      instance.fitView({ padding: 0.2 });
+      instance.fitView({ padding: 0.2, maxZoom: 1 });
+      const viewport = instance.getViewport();
+      instance.setViewport({
+        x: Math.round(viewport.x),
+        y: Math.round(viewport.y),
+        zoom: viewport.zoom
+      });
     },
     [treeId]
   );

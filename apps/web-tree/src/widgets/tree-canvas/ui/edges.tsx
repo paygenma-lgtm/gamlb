@@ -14,9 +14,6 @@ import { BaseEdge, type EdgeProps } from 'reactflow';
  * (`homeElbowPath` в `apps/web/index.html`): ломаная со скруглёнными углами.
  */
 
-/** Отступ вниз от карточки, прежде чем линия уходит вбок. */
-const DROP = 18;
-
 /**
  * Радиус скругления углов, как в виджете. На коротких отрезках ужимается,
  * чтобы дуги соседних поворотов не наехали друг на друга.
@@ -26,12 +23,18 @@ const CORNER = 12;
 /**
  * Координата, посаженная на пиксельную сетку.
  *
- * Полпикселя обязательны: линия толщиной 2 px при целой координате
- * размазывается на две серые полосы вместо одной чёткой. Тот же приём
- * в виджете (`homeElbowPath`: `Math.round(v) + 0.5`).
+ * Куда садиться, решает чётность толщины. Линия шириной 2 px, проведённая
+ * через целую координату, закрывает ровно два пикселя и выходит чёткой;
+ * через половинную — задевает по половине с каждой стороны, и браузер
+ * растушёвывает её в четыре бледные полосы. Для линии в один пиксель всё
+ * наоборот, и потому в виджете стоит `Math.round(v) + 0.5`.
+ *
+ * Работает это только вместе с целым сдвигом холста и масштабом ровно 1 —
+ * иначе умножение снова уводит координату между пикселями. За то и за
+ * другое отвечает `TreeCanvas`.
  */
 function snap(value: number): number {
-  return Math.round(value) + 0.5;
+  return Math.round(value);
 }
 
 /** Точка ломаной. */
@@ -95,21 +98,34 @@ export function roundedPolyline(points: readonly Point[], radius: number): strin
 /**
  * Ребро «партнёр → союз».
  *
- * Линия выходит из нижнего порта карточки, отступает вниз, идёт по
- * горизонтали до X союза и поднимается в его боковой порт. Схождение обоих
- * супругов происходит на одной высоте — высоте кольца.
+ * Кольцо союза стоит на высоте середины карточек, и линия выходит из боковой
+ * стороны карточки — то есть с той же высоты. Поэтому обычно это просто
+ * прямая горизонтальная черта, как в виджете на главной.
+ *
+ * Разная высота возможна только на испорченных данных (супруги оказались в
+ * разных поколениях). Тогда рисуется ступенька через середину промежутка,
+ * а не крюк вниз и обратно вверх.
  */
 function PartnerEdgeComponent({ id, sourceX, sourceY, targetX, targetY, style, markerEnd }: EdgeProps) {
-  const turn = sourceY + DROP;
-  const path = roundedPolyline(
-    [
-      [sourceX, sourceY],
-      [sourceX, turn],
-      [targetX, turn],
-      [targetX, targetY]
-    ],
-    CORNER
-  );
+  const sameRow = Math.abs(sourceY - targetY) < 1;
+  const middleX = (sourceX + targetX) / 2;
+  const path = sameRow
+    ? roundedPolyline(
+        [
+          [sourceX, sourceY],
+          [targetX, targetY]
+        ],
+        CORNER
+      )
+    : roundedPolyline(
+        [
+          [sourceX, sourceY],
+          [middleX, sourceY],
+          [middleX, targetY],
+          [targetX, targetY]
+        ],
+        CORNER
+      );
   return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} interactionWidth={12} />;
 }
 

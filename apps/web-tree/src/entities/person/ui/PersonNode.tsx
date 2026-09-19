@@ -208,7 +208,8 @@ const GHOST_SIDE_CLASS: Record<CardGhostSide, string> = {
  * карточки либо наедут друг на друга, либо разъедутся.
  *
  * Точек соединения две, обе заданы графом: сверху `parent-in` — линия из
- * союза родителей; снизу `marriage-out` — линия в союз, где человек партнёр.
+ * союза родителей; по бокам `marriage-left` и `marriage-right` — линия в союз,
+ * где человек партнёр: наружу уходит та сторона, с которой стоит кольцо.
  * Обе невидимы.
  *
  * Шаблон и переключатели приходят из настроек: одна карточка, четыре вида.
@@ -265,7 +266,12 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
       style={{ width: metrics.width, height: metrics.height }}
     >
       <Handle type="target" position={Position.Top} id="parent-in" className={HANDLE_CLASS} />
-      <Handle type="source" position={Position.Bottom} id="marriage-out" className={HANDLE_CLASS} />
+      {/* Линия брака выходит вбок, на высоте середины карточки: кольцо союза
+          стоит на той же высоте, и линия получается строго горизонтальной.
+          Через нижний порт она ныряла бы под карточку и возвращалась вверх
+          «корытом» — в виджете на главной такой линии нет. */}
+      <Handle type="source" position={Position.Left} id="marriage-left" className={HANDLE_CLASS} />
+      <Handle type="source" position={Position.Right} id="marriage-right" className={HANDLE_CLASS} />
 
       {/* Пилюли сворачивания ветви — над карточкой, цвет по полу. Так же в
           виджете (`.ht-collapse`): под карточкой они перекрывали бы имя. */}

@@ -121,7 +121,9 @@ const unionNodeSource = read('../src/entities/family-graph/ui/UnionNode.tsx');
 
 test('порты карточки и союза названы так, как их ищет холст', () => {
   assert.match(personNodeSource, /id="parent-in"[^]*type="target"|type="target"[^]*id="parent-in"/);
-  assert.match(personNodeSource, /id="marriage-out"[^]*type="source"|type="source"[^]*id="marriage-out"/);
+  for (const port of ['marriage-left', 'marriage-right']) {
+    assert.ok(personNodeSource.includes(`id="${port}"`), `в карточке нет порта ${port}`);
+  }
   for (const port of ['partner-left', 'partner-right', 'children-out']) {
     assert.ok(unionNodeSource.includes(`id="${port}"`), `в узле союза нет порта ${port}`);
   }
@@ -133,7 +135,11 @@ test('партнёрское ребро выбирает сторону союз
     /personX <= unionX \? 'partner-left' : 'partner-right'/,
     'сторона подключения должна зависеть от положения человека относительно союза'
   );
-  assert.match(canvasSource, /sourceHandle: 'marriage-out'/);
+  assert.match(
+    canvasSource,
+    /personX <= unionX \? 'marriage-right' : 'marriage-left'/,
+    'линия брака должна выходить в сторону кольца, а не вниз'
+  );
 });
 
 test('детское ребро идёт из союза в верхний порт ребёнка', () => {
