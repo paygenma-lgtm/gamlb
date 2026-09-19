@@ -333,3 +333,33 @@ test('без размеров раскладка берёт стандартны
   assert.equal(CARD_METRICS.standard.width, NODE_WIDTH);
   assert.equal(CARD_METRICS.standard.height, NODE_HEIGHT);
 });
+
+// Снимок владельца 19.09: жена без родителей в дереве стояла в самом верхнем
+// ряду, а к мужу в третьем поколении шла длинная вертикаль. Супруги обязаны
+// стоять в одном ряду с кольцом, а их дети — рядом под ними.
+test('супруг без родителей в дереве встаёт в ряд к партнёру, а не в верхний', () => {
+  const { graph, byId } = layoutOf(
+    ['gf', 'gm', 'father', 'mother', 'son', 'wife', 'child'].map((id) => person(id)),
+    [
+      link('gf-f', 'gf', 'father', 'parent'),
+      link('gm-f', 'gm', 'father', 'parent'),
+      link('g', 'gf', 'gm', 'spouse'),
+      link('f-s', 'father', 'son', 'parent'),
+      link('m-s', 'mother', 'son', 'parent'),
+      link('p', 'father', 'mother', 'spouse'),
+      link('s-w', 'son', 'wife', 'spouse'),
+      link('s-c', 'son', 'child', 'parent'),
+      link('w-c', 'wife', 'child', 'parent')
+    ]
+  );
+
+  assert.equal(byId.get('mother').layer, byId.get('father').layer, 'мать — в ряду отца');
+  assert.equal(byId.get('wife').layer, byId.get('son').layer, 'жена — в ряду мужа');
+  assert.equal(byId.get('child').layer, byId.get('son').layer + 1, 'ребёнок — рядом под родителями');
+  const union = byId.get(unionIdOf(graph, ['son', 'wife']));
+  assert.equal(union.layer, byId.get('son').layer, 'кольцо — в ряду супругов');
+  assert.ok(
+    Math.abs(union.position.x - (byId.get('son').position.x + byId.get('wife').position.x) / 2) < 0.5,
+    'кольцо — между супругами, а не поверх карточки одного из них'
+  );
+});

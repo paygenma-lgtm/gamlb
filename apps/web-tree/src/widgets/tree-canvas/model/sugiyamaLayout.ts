@@ -52,6 +52,19 @@ export const UNION_SIZE = 24;
 const GAP = 24;
 
 /**
+ * Просвет между супругами — под кольцо и ничего больше.
+ *
+ * В виджете между супругами лежит `.ht-spouse-link` шириной 26 px, и кольцо
+ * (r = 13) занимает его целиком. Здесь так же: кольцо 24 px плюс по пикселю
+ * зазора. Замечание владельца 19.09: «уменьши расстояние между супругами
+ * до возможной». В круглом шаблоне узел (108 px) шире фотографии (60 px),
+ * и просвет считается между узлами: 4 px — это 52 px между фотографиями,
+ * кольцо помещается с запасом, а подписи шириной в узел ещё не соприкасаются.
+ */
+const PARTNER_GAP = 26;
+const PARTNER_GAP_ROUND = 4;
+
+/**
  * Союз неполной семьи стоит ровно под своим единственным родителем.
  *
  * Раньше он смещался вбок, чтобы линия к детям не шла сквозь карточку. Теперь
@@ -103,8 +116,17 @@ function widthOf(node: GraphNode, metrics: CardMetrics): number {
  * место в ряду. Когда оно резервировало себе место, пара супругов
  * расходилась на 180 px вместо 132, и дерево выглядело разреженным.
  */
-function minGap(left: GraphNode, right: GraphNode, metrics: CardMetrics): number {
-  return widthOf(left, metrics) / 2 + widthOf(right, metrics) / 2 + GAP;
+/** Стоят ли двое в одном союзе. */
+function arePartners(index: Indexed, left: GraphNode, right: GraphNode): boolean {
+  const unions = index.unionsOf.get(left.id) ?? [];
+  const other = index.unionsOf.get(right.id) ?? [];
+  return unions.some((id) => other.includes(id));
+}
+
+function minGap(index: Indexed, left: GraphNode, right: GraphNode, metrics: CardMetrics): number {
+  const halves = widthOf(left, metrics) / 2 + widthOf(right, metrics) / 2;
+  if (!arePartners(index, left, right)) return halves + GAP;
+  return halves + (metrics === CARD_METRICS.round ? PARTNER_GAP_ROUND : PARTNER_GAP);
 }
 
 /** Направленное ребро расчёта: `delta` — на сколько слоёв ниже приёмник. */
@@ -285,6 +307,42 @@ function assignLayers(
       indegree.set(edge.to, left);
       if (left <= 0 && !processed.has(edge.to)) ready.push(edge.to);
     });
+  }
+
+  /**
+   * Супруги подтягиваются к слою своего кольца.
+   *
+   * Обход выше опускает только тех, к кому ведут рёбра, а партнёр без
+   * родителей в дереве входящих рёбер не имеет и остаётся в нулевом слое:
+   * жена оказывалась в самом верхнем ряду, а к мужу через все поколения шла
+   * длинная вертикаль (снимок владельца 19.09). Виджет на главной решает это
+   * так же — «супруги приравниваются по уровню друг к другу».
+   *
+   * Опущенный партнёр тянет за собой свои прочие браки и детей, поэтому
+   * ограничения перепроверяются до неподвижной точки. Число проходов
+   * ограничено числом узлов: если данные содержат цикл с положительным весом
+   * (человек женат на собственной правнучке), расчёт остановится, а не
+   * зависнет.
+   */
+  const partnerEdges = layerEdges.filter((edge) => edge.delta === 0 && active.has(edge.id));
+  for (let pass = 0; pass < nodes.length; pass += 1) {
+    let changed = false;
+    partnerEdges.forEach((edge) => {
+      const unionLayer = layers.get(edge.to) ?? 0;
+      if ((layers.get(edge.from) ?? 0) < unionLayer) {
+        layers.set(edge.from, unionLayer);
+        changed = true;
+      }
+    });
+    layerEdges.forEach((edge) => {
+      if (!active.has(edge.id)) return;
+      const want = (layers.get(edge.from) ?? 0) + edge.delta;
+      if (want > (layers.get(edge.to) ?? 0)) {
+        layers.set(edge.to, want);
+        changed = true;
+      }
+    });
+    if (!changed) break;
   }
 
   return { layers, inverted };
@@ -540,7 +598,7 @@ function resolveOverlaps(
     if (previousId !== undefined) {
       const previous = index.byId.get(previousId);
       if (previous) {
-        const required = (x.get(previousId) ?? 0) + minGap(previous, current, metrics);
+        const required = (x.get(previousId) ?? 0) + minGap(index, previous, current, metrics);
         if ((x.get(currentId) ?? 0) < required) x.set(currentId, required);
       }
     }
@@ -651,7 +709,7 @@ function assignPositions(
       const node = index.byId.get(id);
       if (node && node.kind === 'person') {
         const previous = previousPersonId === undefined ? undefined : index.byId.get(previousPersonId);
-        if (previous) cursor += minGap(previous, node, metrics);
+        if (previous) cursor += minGap(index, previous, node, metrics);
         previousPersonId = id;
       }
       x.set(id, cursor);
