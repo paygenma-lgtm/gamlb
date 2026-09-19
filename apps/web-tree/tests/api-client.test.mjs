@@ -146,3 +146,31 @@ test('линии строятся ломаной, а не кривой Безь�
   assert.match(edgesSource, /L \$\{point\[0\]\} \$\{point\[1\]\}/, 'путь должен собираться отрезками');
   assert.match(canvasSource, /edgeTypes=\{EDGE_TYPES\}/, 'холст должен использовать свои типы рёбер');
 });
+
+// ── Рама страницы (шаг 4) ─────────────────────────────────────────────────
+// Экран древа — страница сайта, а не отдельное приложение: сверху общая
+// шапка, снизу подвал с правовыми ссылками. Шапка не переписывается заново,
+// а монтируется из общего файла: четвёртая копия меню разошлась бы с
+// остальными при первой правке.
+
+const treeIndexHtml = read('../index.html');
+const appSource = read('../src/app/App.tsx');
+const headerSource = read('../src/shared/ui/SiteHeader.tsx');
+
+test('страница древа подключает общие файлы шапки и меню', () => {
+  assert.match(treeIndexHtml, /\/assets\/header\.css/, 'нет общих величин шапки');
+  assert.match(treeIndexHtml, /\/menu\.js/, 'нет общего состава меню');
+  assert.match(treeIndexHtml, /\/header\.js/, 'нет общей шапки');
+});
+
+test('шапка берётся из общего файла, а не пишется заново', () => {
+  assert.match(headerSource, /window\.GAMLB_HEADER/, 'шапка должна монтироваться общим скриптом');
+  assert.ok(!/<nav|<header/i.test(headerSource), 'разметка меню не должна дублироваться здесь');
+});
+
+test('на странице есть шапка, панель инструментов и подвал', () => {
+  assert.match(appSource, /<SiteHeader/, 'нет шапки');
+  assert.match(appSource, /<SiteFooter/, 'нет подвала');
+  assert.match(appSource, /человек в дереве/, 'нет счётчика в панели инструментов');
+  assert.match(appSource, /<PersonSearch/, 'нет поиска в панели инструментов');
+});

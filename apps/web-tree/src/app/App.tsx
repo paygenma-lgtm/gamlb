@@ -1,5 +1,8 @@
 import { useCallback, useEffect } from 'react';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
+import { SiteHeader } from '@/shared/ui/SiteHeader';
+import { SiteFooter } from '@/shared/ui/SiteFooter';
+import type { SiteHeaderUser } from '@/shared/lib/siteHeader';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { TreeCanvas } from '@/widgets/tree-canvas/ui/TreeCanvas';
 import { useFamilyTree } from '@/widgets/tree-canvas/model/useFamilyTree';
@@ -9,20 +12,35 @@ import { PersonSearch } from '@/features/search-person/ui/PersonSearch';
 import { ExportButtons } from '@/features/export-gedcom/ui/ExportButtons';
 
 interface Props {
-  /** Дерево берётся из адреса или из настроек кабинета — сюда приходит уже готовым. */
+  /** Дерево берётся из адреса или из списка деревьев пользователя. */
   treeId: string;
   treeName?: string;
+  /** Пользователь для шапки: имя, аватар, признак администратора. */
+  user?: SiteHeaderUser | null;
 }
 
-/** Экран семейного древа: панель инструментов, канвас, боковая панель, модалка. */
-export function App({ treeId, treeName }: Props) {
-  const { selectedPersonId, mode, relativeAnchorId, query, selectPerson, openAddPerson, openEditPerson, closeEditor, setTreeId } =
-    useTreeStore();
+/**
+ * Экран семейного древа как страница сайта: общая шапка, панель инструментов,
+ * холст, подвал. Отдельным приложением во весь экран он быть не должен —
+ * человек переходит сюда из того же меню, что и в остальные разделы.
+ */
+export function App({ treeId, treeName, user = null }: Props) {
+  const {
+    selectedPersonId,
+    mode,
+    relativeAnchorId,
+    query,
+    selectPerson,
+    openAddPerson,
+    openEditPerson,
+    closeEditor,
+    setTreeId
+  } = useTreeStore();
 
   useEffect(() => setTreeId(treeId), [treeId, setTreeId]);
 
   const { people, relationships, matchedIds } = useFamilyTree({ treeId, query, selectedPersonId });
-  const selected = people.find((p) => p.id === selectedPersonId) ?? null;
+  const selected = people.find((person) => person.id === selectedPersonId) ?? null;
 
   /** Escape закрывает панель — привычное поведение для боковых панелей. */
   const handleKeyDown = useCallback(
@@ -39,31 +57,48 @@ export function App({ treeId, treeName }: Props) {
 
   return (
     <div className="flex h-dvh flex-col bg-ink text-white">
-      <a href="#tree-canvas" className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-accent focus:px-3 focus:py-2 focus:text-ink">
+      <SiteHeader user={user} />
+
+      <a
+        href="#tree-canvas"
+        className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-accent focus:px-3 focus:py-2 focus:text-ink"
+      >
         Перейти к древу
       </a>
 
-      <header className="flex flex-col gap-2 border-b border-white/10 p-3 md:flex-row md:items-center md:justify-between">
-        <div className="w-full md:max-w-xs">
+      {/* Панель инструментов древа: счётчик, поиск и действия над деревом. */}
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-3 border-b border-white/10 px-4 py-3">
+        <span className="text-sm text-white/70">
+          <strong className="text-accent">{people.length}</strong> человек в дереве
+        </span>
+
+        <div className="w-full max-w-xs">
           <PersonSearch resultCount={matchedIds.size} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openAddPerson(selectedPersonId)}
-            className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-ink"
-          >
-            Добавить человека
-          </button>
-          <ExportButtons people={people} relationships={relationships} treeId={treeId} {...(treeName ? { treeName } : {})} />
-        </div>
-      </header>
+
+        <button
+          type="button"
+          onClick={() => openAddPerson(selectedPersonId)}
+          className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-ink"
+        >
+          Добавить человека
+        </button>
+
+        <ExportButtons
+          people={people}
+          relationships={relationships}
+          treeId={treeId}
+          {...(treeName ? { treeName } : {})}
+        />
+      </div>
 
       <main id="tree-canvas" className="relative min-h-0 flex-1">
         <ErrorBoundary>
           <TreeCanvas treeId={treeId} />
         </ErrorBoundary>
       </main>
+
+      <SiteFooter />
 
       {selected ? (
         <ErrorBoundary>
