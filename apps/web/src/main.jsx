@@ -8,8 +8,8 @@ import { BrowserRouter, Routes, Route, Link, useNavigate, NavLink } from 'react-
 import {
   Archive, BookOpen, CalendarDays, ChevronDown, FileText, GitBranch,
   Globe2, LayoutDashboard, Menu, Plus, Search, Settings, ShieldCheck,
-  Sparkles, Upload, Users, X, Download, Map as MapIcon, Settings2, CheckSquare,
-  Clock, MapPin, Link2, FileJson, Dna, MessageCircle, LogOut,
+  Sparkles, Upload, Users, X, Download, Settings2, CheckSquare,
+  Link2, FileJson, Dna, MessageCircle, LogOut,
   User, Lock, RefreshCw, Image, FolderOpen, Layers, Share2, Activity,
   ChevronRight, Eye, EyeOff, Trash2, Pencil, AlertCircle,
   UserPlus, Heart, Baby, Mail, Keyboard, Check, Move, ZoomIn, ZoomOut, Minus, Scissors,
@@ -19,12 +19,7 @@ import SearchPage from './SearchPage.jsx';
 import LandingPage from './LandingPage.jsx';
 import AdminApp from './admin.jsx';
 import { AdminAuthGate } from './google-auth.jsx';
-import 'leaflet/dist/leaflet.css';
-import L from 'leaflet';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import MennoniteHistoryPage from './pages/MennoniteHistoryPage.jsx';
+import MapView, { TimelineView, MennoniteHistoryPage } from "./features/history-map/HistoryMapView.jsx";
 import { LangProvider, LangSwitcher, useLang } from './i18n.jsx';
 import {
   FORUM_SECTION_IDS, FORUM_CONFESSION_IDS,
@@ -34,8 +29,6 @@ import { colonyHeadingKey } from './colonyHeadings.js';
 import './styles.css';
 import './history.css';
 
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({ iconRetinaUrl: markerIcon2x, iconUrl: markerIcon, shadowUrl: markerShadow });
 
 // Горизонтальное подменю кабинета: только разделы, которых нет в верхнем меню сайта.
 const navDefs = [
@@ -155,41 +148,9 @@ function readRoute() {
 }
 
 // ==================== API ====================
-async function apiFetch(path, options = {}) {
-  const res = await fetch('/api' + path, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options
-  });
-  if (res.status === 401) {
-    window.location.href = '/';
-    throw new Error('UNAUTHENTICATED');
-  }
-  if (res.status === 204) return null;
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(body.error || ('HTTP_' + res.status));
-    err.body = body;
-    throw err;
-  }
-  return body;
-}
-
-async function apiUpload(path, file, extraFields = {}) {
-  const form = new FormData();
-  form.append('file', file);
-  Object.entries(extraFields).forEach(([k, v]) => { if (v != null) form.append(k, v); });
-  const res = await fetch('/api' + path, { method: 'POST', credentials: 'include', body: form });
-  if (res.status === 401) { window.location.href = '/'; throw new Error('UNAUTHENTICATED'); }
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) { const err = new Error(body.error || ('HTTP_' + res.status)); err.body = body; throw err; }
-  return body;
-}
-
-const displayName = person => [person.given_name, person.surname].filter(Boolean).join(' ') || '';
-const yearOf = dateStr => { const m = String(dateStr || '').match(/(\d{4})/); return m ? m[1] : null; };
-const initialsOf = name => (name || '?').trim().split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
-
+import { apiFetch, apiUpload } from "./shared/api.js";
+import { displayName, yearOf, initialsOf } from "./shared/people.js";
+import { PageTitle, Button, EmptyState } from "./shared/ui.jsx";
 function computeGenerations(people, relationships) {
   const childrenOf = new Map();
   const parentsOf = new Map();
@@ -351,9 +312,6 @@ function CreateTreeScreen({ onCreated }) {
   );
 }
 
-function PageTitle({ eyebrow, title, description, action }) { return <div className="page-title"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>{action}</div>; }
-function Button({ children, secondary, onClick, disabled }) { return <button className={secondary ? 'button secondary' : 'button'} onClick={onClick} disabled={disabled}>{children}</button>; }
-function EmptyState({ icon: Icon, title, text, action }) { return <div className="empty-state-large"><Icon size={48}/><h3>{title}</h3><p>{text}</p>{action}</div>; }
 function App({ user, plan, onLogout }) {
   const { t, lang } = useLang();
   const route = useMemo(() => readRoute(), []);
@@ -1553,173 +1511,6 @@ function PersonsView({ people, search, setSearch, onAdd, treeId, onChanged }) {
       </table>}
     </section>
   </>;
-}
-
-function MapView({ treeId }) {
-  const { t } = useLang();
-  const [places, setPlaces] = useState(null);
-  const [error, setError] = useState('');
-  const mapContainerRef = useRef(null);
-  const mapRef = useRef(null);
-
-  useEffect(() => {
-    apiFetch('/trees/' + treeId + '/map')
-      .then(body => setPlaces(body.places))
-      .catch(e => setError(t('x-upload') + ((e.body && e.body.error) || e.message)));
-  }, [treeId]);
-
-  useEffect(() => {
-    if (!places || !mapContainerRef.current) return;
-    if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
-
-    const center = places.length ? [places[0].latitude, places[0].longitude] : [51.1657, 10.4515]; // центр Германии по умолчанию
-    const map = L.map(mapContainerRef.current).setView(center, places.length ? 5 : 4);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(map);
-
-    const markers = [];
-    places.forEach(place => {
-      const marker = L.marker([place.latitude, place.longitude]).addTo(map);
-      const eventsHtml = place.events.map(ev =>
-        '<div style="margin-bottom:4px"><strong>' + (EVENT_TYPE_KEYS[ev.eventType] ? t(EVENT_TYPE_KEYS[ev.eventType]) : ev.eventType) + '</strong>' +
-        (ev.date ? ' · ' + ev.date : '') + '<br/><small>' + (ev.personName || '—') + '</small></div>'
-      ).join('');
-      marker.bindPopup('<strong>' + place.name + '</strong><hr style="margin:6px 0"/>' + eventsHtml);
-      markers.push(marker);
-    });
-    if (markers.length > 1) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
-
-    mapRef.current = map;
-    return () => { map.remove(); mapRef.current = null; };
-  }, [places]);
-
-  return <>
-    <PageTitle eyebrow={t('p-map')} title={t('h-geo')} description={t('d-map')}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-      {places === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 40 }}>{t('b-loading')}</p> :
-       places.length === 0 ? <div style={{ padding: 24 }}><EmptyState icon={MapIcon} title={t('e-map')} text={t('et-map')} /></div> :
-       <div ref={mapContainerRef} style={{ height: 560, width: '100%' }}/>
-      }
-    </section>
-    {places && places.length > 0 && <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: 12 }}>{t('f-geo-note')}</p>}
-  </>;
-}
-
-const EVENT_TYPES = ['birth', 'death', 'marriage', 'baptism', 'immigration', 'residence', 'occupation', 'military', 'education', 'other'];
-const EVENT_TYPE_KEYS = { birth: 'ev-birth', death: 'ev-death', marriage: 'ev-marriage', baptism: 'ev-baptism', immigration: 'ev-immigration', residence: 'ev-residence', occupation: 'ev-occupation', military: 'ev-military', education: 'ev-education', other: 'ev-other' };
-
-function TimelineView({ treeId, people }) {
-  const { t } = useLang();
-  const [events, setEvents] = useState(null);
-  const [error, setError] = useState('');
-  const [showAdd, setShowAdd] = useState(false);
-  const [filterPersonId, setFilterPersonId] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const body = await apiFetch('/trees/' + treeId + '/events');
-      setEvents(body.events);
-    } catch (e) {
-      setError(t('x-upload') + ((e.body && e.body.error) || e.message));
-    }
-  }, [treeId]);
-
-  useEffect(() => { load(); }, [load]);
-
-  async function handleDelete(id) {
-    if (!window.confirm(t('c-event'))) return;
-    await apiFetch('/trees/' + treeId + '/events/' + id, { method: 'DELETE' });
-    load();
-  }
-
-  const filtered = useMemo(() => (events || []).filter(e => !filterPersonId || e.person_id === filterPersonId), [events, filterPersonId]);
-
-  return <>
-    <PageTitle eyebrow={t('p-timeline')} title={t('h-events-feed')} description={t('d-timeline')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-event')}</Button>}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      <div className="form-grid timeline-filter" style={{ marginBottom: 20, maxWidth: 320 }}>
-        <label>Фильтр по человеку
-          <select value={filterPersonId} onChange={e => setFilterPersonId(e.target.value)}>
-            <option value="">— все —</option>
-            {people.map(p => <option key={p.id} value={p.id}>{displayName(p) || t('o-noname')}</option>)}
-          </select>
-        </label>
-      </div>
-      {events === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       filtered.length === 0 ? <EmptyState icon={Clock} title={t('e-events')} text={t('et-events')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-event')}</Button>}/> :
-       <div className="timeline-list">{filtered.map(ev => (
-         <div className="timeline-item" key={ev.id}>
-           <div className="timeline-dot"/>
-           <div className="timeline-body">
-             <span className="timeline-year">{yearOf(ev.date_original) || (ev.date_from ? String(ev.date_from).slice(0,4) : '—')}</span>
-             <strong>{EVENT_TYPE_KEYS[ev.event_type] ? t(EVENT_TYPE_KEYS[ev.event_type]) : ev.event_type}</strong>
-             <span className="timeline-person">{[ev.given_name, ev.surname].filter(Boolean).join(' ') || '—'}</span>
-             {ev.place_name && <span className="timeline-place"><MapPin size={12}/> {ev.place_name}</span>}
-             {ev.description && <p>{ev.description}</p>}
-             <button className="text-button" onClick={() => handleDelete(ev.id)}><Trash2 size={13}/> {t('b-delete2')}</button>
-           </div>
-         </div>
-       ))}</div>
-      }
-    </section>
-    {showAdd && <AddEventModal treeId={treeId} people={people} onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); load(); }}/>}
-  </>;
-}
-
-function AddEventModal({ treeId, people, onClose, onCreated }) {
-  const { t } = useLang();
-  const [personId, setPersonId] = useState(people[0] ? people[0].id : '');
-  const [eventType, setEventType] = useState('other');
-  const [dateOriginal, setDateOriginal] = useState('');
-  const [place, setPlace] = useState('');
-  const [description, setDescription] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    setError('');
-    if (!personId) { setError(t('v-person')); return; }
-    setBusy(true);
-    try {
-      await apiFetch('/trees/' + treeId + '/events', {
-        method: 'POST',
-        body: JSON.stringify({ personId, eventType, dateOriginal: dateOriginal.trim() || undefined, place: place.trim() || undefined, description: description.trim() || undefined })
-      });
-      onCreated();
-    } catch (e) {
-      setError(t('x-error') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-    <div className="modal-card" role="dialog" aria-modal="true">
-      <button className="modal-close" onClick={onClose}><X/></button>
-      <span className="eyebrow">{t('nf-event')}</span>
-      <h2>{t('b-add-event')}</h2>
-      {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-      <label>Человек
-        <select value={personId} onChange={e => setPersonId(e.target.value)}>
-          {people.map(p => <option key={p.id} value={p.id}>{displayName(p) || t('o-noname')}</option>)}
-        </select>
-      </label>
-      <label>Тип события
-        <select value={eventType} onChange={e => setEventType(e.target.value)}>
-          {EVENT_TYPES.map(et => <option key={et} value={et}>{t(EVENT_TYPE_KEYS[et])}</option>)}
-        </select>
-      </label>
-      <div className="form-grid">
-        <label>{t('f-date')}<input value={dateOriginal} onChange={e => setDateOriginal(e.target.value)} placeholder="1925 или 12.06.1925"/></label>
-        <label>{t('f-place')}<input value={place} onChange={e => setPlace(e.target.value)} placeholder={t('ph-odessa-full')}/></label>
-      </div>
-      <label>{t('f-desc')}<textarea rows="3" value={description} onChange={e => setDescription(e.target.value)} placeholder={t('f-optional-det')}/></label>
-      <div className="modal-actions"><Button secondary onClick={onClose}>{t('b-cancel')}</Button><Button onClick={submit} disabled={busy}>{busy ? t('s-adding') : t('s-add')}</Button></div>
-    </div>
-  </div>;
 }
 
 function ImportGedcomView({ treeId, onImported }) {

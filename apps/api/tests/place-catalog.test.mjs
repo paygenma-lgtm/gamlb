@@ -26,7 +26,7 @@ const domain = await import('../src/history/domain.js');
 const { DATE_PRECISIONS, HISTORICAL_STATUSES } = domain;
 
 const uiSource = fs.readFileSync(
-  path.resolve(HERE, '../../web/src/pages/MennoniteHistoryPage.jsx'), 'utf8');
+  path.resolve(HERE, '../../web/src/features/history-map/HistoryMapView.jsx'), 'utf8');
 
 /**
  * Читает список значений из SQL-ограничения. Столбец role встречается в двух
