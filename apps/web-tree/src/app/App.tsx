@@ -50,8 +50,7 @@ export function App({ treeId, treeName, user = null }: Props) {
     selectedPersonId,
     lineFor,
     lineMode,
-    genLimit,
-    anchorId: selectedPersonId
+    genLimit
   });
   const selected = people.find((person) => person.id === selectedPersonId) ?? null;
 
@@ -123,7 +122,7 @@ export function App({ treeId, treeName, user = null }: Props) {
 
       <main id="tree-canvas" className="relative min-h-0 flex-1">
         <ErrorBoundary>
-          <TreeCanvas treeId={treeId} anchorPersonId={selectedPersonId} />
+          <TreeCanvas treeId={treeId} />
         </ErrorBoundary>
       </main>
 

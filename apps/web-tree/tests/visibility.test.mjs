@@ -165,3 +165,16 @@ test('нажатие по кругу: другой человек — линия
   const other = nextLineState(third, 'zhena');
   assert.deepEqual(other, { lineFor: 'zhena', lineMode: 'line' }, 'чужая линия открывается целиком');
 });
+
+test('главное лицо — первый внесённый человек, пока корень не назначен', async () => {
+  const { anchorPersonId } = await import(`file://${join(outDir, 'visibility.js')}`);
+  const people = [
+    { id: 'later', createdAt: '2026-02-01T00:00:00Z' },
+    { id: 'first', createdAt: '2026-01-01T00:00:00Z' },
+    { id: 'middle', createdAt: '2026-01-15T00:00:00Z' }
+  ];
+  assert.equal(anchorPersonId(people, null), 'first');
+  assert.equal(anchorPersonId(people, 'middle'), 'middle', 'назначенный корень важнее даты');
+  assert.equal(anchorPersonId(people, 'нет-такого'), 'first', 'несуществующий корень игнорируется');
+  assert.equal(anchorPersonId([], null), null);
+});

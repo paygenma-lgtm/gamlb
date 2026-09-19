@@ -36,11 +36,9 @@ const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
 interface Props {
   treeId: string;
   display?: CardDisplaySettings;
-  /** Главное лицо дерева: его линия раскрыта, пока не выбрана другая. */
-  anchorPersonId?: string | null;
 }
 
-function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY, anchorPersonId = null }: Props) {
+function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
   const query = useTreeStore((state) => state.query);
   const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
   const selectPerson = useTreeStore((state) => state.selectPerson);
@@ -61,7 +59,6 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY, anchorPersonI
     lineFor,
     lineMode,
     genLimit,
-    anchorId: anchorPersonId,
     display,
     onAddRelative: handleAddRelative
   });

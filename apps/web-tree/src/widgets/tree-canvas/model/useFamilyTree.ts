@@ -11,7 +11,7 @@ import type { UnionNodeData } from '@/entities/family-graph/ui/UnionNode';
 import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
 import { calculateLayout, NODE_HEIGHT, NODE_WIDTH, UNION_SIZE } from './sugiyamaLayout';
-import { keepVisible, MAX_GEN_LIMIT, visiblePersonIds } from './visibility';
+import { anchorPersonId, keepVisible, MAX_GEN_LIMIT, visiblePersonIds } from './visibility';
 import type { LineMode } from './visibility';
 
 export interface UseFamilyTreeResult {
@@ -44,7 +44,7 @@ interface Options {
   lineMode?: LineMode;
   /** Деление ползунка поколений. */
   genLimit?: number;
-  /** Главное лицо дерева: корень, пока линия не выбрана. */
+  /** Главное лицо дерева. Не задано — первый внесённый человек, как в старом виджете. */
   anchorId?: string | null;
   display?: CardDisplaySettings;
   onAddRelative?: (personId: string) => void;
@@ -103,7 +103,7 @@ export function useFamilyTree({
       lineFor,
       lineMode,
       genLimit,
-      anchorId
+      anchorId: anchorId ?? anchorPersonId(people, null)
     });
     return keepVisible(people, relationships, visible);
   }, [anchorId, genLimit, lineFor, lineMode, people, relationships]);

@@ -145,6 +145,21 @@ export function visiblePersonIds(
   return visible;
 }
 
+/**
+ * Главное лицо дерева, как его понимает старый виджет: назначенный владельцем
+ * корень, а пока не назначен — первый внесённый человек. Ограничение
+ * по поколениям считается от него, а не от того, кто выделен нажатием.
+ */
+export function anchorPersonId(people: readonly Person[], rootPersonId: string | null): string | null {
+  if (people.length === 0) return null;
+  if (rootPersonId !== null && people.some((person) => person.id === rootPersonId)) return rootPersonId;
+  const earliest = [...people].sort((left, right) => {
+    const byDate = left.createdAt.localeCompare(right.createdAt);
+    return byDate !== 0 ? byDate : left.id.localeCompare(right.id);
+  })[0];
+  return earliest ? earliest.id : null;
+}
+
 /** Оставляет только связи между видимыми людьми: раскладке лишние ни к чему. */
 export function keepVisible(
   people: readonly Person[],
