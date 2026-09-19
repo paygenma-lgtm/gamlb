@@ -1,0 +1,119 @@
+// Вид экрана против образца — виджета на главной.
+//
+// Владелец 19.09 сказал: «Обрати внимание как сделана карточка персоны,
+// смотри на детали: какой цвет внутри карточки и за ней». Разбор снимка по
+// пикселям показал три расхождения, и все три чинились правкой одного
+// значения. Значение, взятое с потолка, ломает вид молча — поэтому каждое
+// из них здесь сверяется с тем местом `apps/web/index.html`, откуда оно
+// списано. Если виджет поменяется, тест покажет, где новый экран отстал.
+//
+// Запуск: node --test apps/web-tree/tests/vid-obrazec.test.mjs
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const widget = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+const personNode = readFileSync(
+  new URL('../src/entities/person/ui/PersonNode.tsx', import.meta.url),
+  'utf8'
+);
+const treeCanvas = readFileSync(
+  new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url),
+  'utf8'
+);
+const layout = readFileSync(
+  new URL('../src/widgets/tree-canvas/model/sugiyamaLayout.ts', import.meta.url),
+  'utf8'
+);
+
+/** Тело правила CSS по имени селектора: `.ht-gap { … }`. */
+function ruleBody(selector) {
+  // Селектор должен начинать строку: иначе `.ht-person` поймал бы правило
+  // печати `body.printing-tree .ht-person`, где нужных свойств нет.
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rule = new RegExp(`^\\s*${escaped}\\s*\\{([^}]*)\\}`, 'm');
+  const match = widget.match(rule);
+  assert.ok(match, `в виджете нет правила ${selector}`);
+  return match[1];
+}
+
+/** Число из свойства CSS: `height: 44px` → 44. */
+function pixels(body, property) {
+  const match = body.match(new RegExp(`${property}:\\s*(-?\\d+(?:\\.\\d+)?)px`));
+  assert.ok(match, `в правиле нет свойства ${property}`);
+  return Number(match[1]);
+}
+
+test('шаг между поколениями равен просвету виджета', () => {
+  // В виджете ряд поколения (`.ht-gen`) отделён от следующего пустым блоком
+  // `.ht-gap` и собственным нижним отступом. В этот просвет и уложена шина
+  // связей. Раскладка нового экрана обязана оставлять столько же: на прежних
+  // 150px дерево растягивалось втрое против образца.
+  const gap = pixels(ruleBody('.ht-gap'), 'height');
+  const rowMargin = pixels(ruleBody('.ht-gen'), 'margin-bottom');
+
+  const declared = layout.match(/export const LAYER_SPACING = (\d+);/);
+  assert.ok(declared, 'в раскладке нет LAYER_SPACING');
+  assert.equal(Number(declared[1]), gap + rowMargin);
+});
+
+test('заливка и рамка карточки — полупрозрачное белое, как в виджете', () => {
+  // `.ht-person` залит `rgba(255,255,255,0.05)` поверх градиента холста, а не
+  // сплошным цветом. Из-за этого карточка всегда ровно на одну ступень
+  // светлее фона за собой, в любой точке экрана. Сплошная заливка в верхней
+  // части холста оказывалась темнее фона — ровно то, что увидел владелец.
+  const person = ruleBody('.ht-person');
+  assert.match(person, /background:\s*rgba\(255,255,255,0\.05\)/);
+  assert.match(person, /border:\s*1px solid rgba\(255,255,255,0\.12\)/);
+
+  // Tailwind: `bg-white/5` — это те же 5%, `border-white/[0.12]` — те же 12%.
+  assert.match(
+    personNode,
+    /rounded-xl border bg-white\/5 /,
+    'заливка карточки снова сплошная'
+  );
+  assert.match(personNode, /border-white\/\[0\.12\]/);
+});
+
+test('фон холста — градиент секции древа с главной', () => {
+  const section = ruleBody('.home-tree');
+  const gradient = section.match(/background:\s*(linear-gradient\([^;]+\))/);
+  assert.ok(gradient, 'в виджете нет градиента фона');
+  assert.ok(
+    treeCanvas.includes(gradient[1]),
+    `фон холста не совпадает с виджетом: ожидался ${gradient[1]}`
+  );
+});
+
+test('точечной сетки на холсте нет', () => {
+  // В виджете фон ровный: срез снимка владельца от 19.09 дал одинаковый цвет
+  // на всей длине. Сетка React Flow делала фон рябым и спорила с линиями.
+  assert.doesNotMatch(treeCanvas, /<Background\b/);
+});
+
+test('у скрепки сворачивания есть перемычка и ножка', () => {
+  // `.ht-collapse::before` — перемычка 7×2 между пилюлями, `::after` — ножка
+  // 2×9 вниз, к карточке. Без них скрепка читается как две оторванные плашки.
+  const bridge = ruleBody('.ht-collapse::before');
+  const stem = ruleBody('.ht-collapse::after');
+  assert.equal(pixels(bridge, 'width'), 7);
+  assert.equal(pixels(bridge, 'height'), 2);
+  assert.equal(pixels(stem, 'width'), 2);
+  assert.equal(pixels(stem, 'height'), 9);
+
+  assert.match(personNode, /h-\[2px\] w-\[7px\]/, 'нет перемычки между пилюлями');
+  assert.match(personNode, /h-\[9px\] w-\[2px\]/, 'нет ножки под пилюлями');
+});
+
+test('цвет пилюль взят из виджета и не выдуман', () => {
+  // Розовый у женщин — не самодеятельность: он стоит в самом виджете.
+  const male = ruleBody('.ht-collapse.male span, .ht-collapse.male::before, .ht-collapse.male::after');
+  const female = ruleBody(
+    '.ht-collapse.female span, .ht-collapse.female::before, .ht-collapse.female::after'
+  );
+  assert.match(male, /#d9a441/);
+  assert.match(female, /#e08bb4/);
+  assert.match(personNode, /'#d9a441'/);
+  assert.match(personNode, /'#e08bb4'/);
+});

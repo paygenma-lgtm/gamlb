@@ -31,8 +31,19 @@ export const DEFAULT_CARD_METRICS: CardMetrics = CARD_METRICS.standard;
 export const NODE_WIDTH = DEFAULT_CARD_METRICS.width;
 export const NODE_HEIGHT = DEFAULT_CARD_METRICS.height;
 
-/** Расстояние между слоями по вертикали. */
-export const LAYER_SPACING = 150;
+/**
+ * Расстояние между слоями по вертикали.
+ *
+ * Значение взято из виджета на главной: там между рядами лежит `.ht-gap`
+ * высотой 44px плюс `margin-bottom: 12px` у самого ряда — ровно те 56px,
+ * в которых проходит шина связей. Прежние 150px растягивали дерево втрое,
+ * и оно выглядело разреженным рядом с образцом.
+ *
+ * Кнопки меню добавления родни при этом заходят на соседние ряды — так же,
+ * как в виджете (`.hti-ghost-group` с `z-index: 8`): пока меню открыто,
+ * остальное дерево приглушается и размывается, и наложение не мешает.
+ */
+export const LAYER_SPACING = 56;
 
 /** Узел-союз крошечный: это кольцо между супругами, а не карточка. */
 export const UNION_SIZE = 24;

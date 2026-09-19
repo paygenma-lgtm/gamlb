@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import ReactFlow, {
-  Background,
   Controls,
   ReactFlowProvider,
   useReactFlow,
@@ -38,6 +37,17 @@ const EDGE_STYLE = {
   // единицы линия иначе становится тоньше двух пикселей и бледнеет.
   vectorEffect: 'non-scaling-stroke'
 } as const;
+
+/**
+ * Фон холста — тот же градиент, что у секции древа на главной
+ * (`.home-tree` в `apps/web/index.html`).
+ *
+ * Плоская заливка тут не годится по той же причине, по которой карточка
+ * полупрозрачная: весь вид держится на том, что карточка ровно на одну
+ * ступень светлее фона за собой, а фон при этом не плоский, а уходит от
+ * светлого угла к тёмному.
+ */
+const CANVAS_BACKGROUND = 'linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%)';
 
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
@@ -267,7 +277,10 @@ function TreeCanvasInner({ treeId }: Props) {
   }
 
   return (
-    <div className="h-full w-full">
+    // Фон холста — тот же градиент, что у секции древа на главной
+    // (`.home-tree` в `apps/web/index.html`). Он не едет вместе с холстом,
+    // поэтому висит на обёртке, а не на полотне React Flow.
+    <div className="h-full w-full" style={{ background: CANVAS_BACKGROUND }}>
       <p className="sr-only" aria-live="polite">
         {status}
       </p>
@@ -288,7 +301,9 @@ function TreeCanvasInner({ treeId }: Props) {
         proOptions={{ hideAttribution: false }}
         aria-label="Схема семейного древа"
       >
-        <Background gap={24} color="rgba(255,255,255,0.06)" />
+        {/* Точечной сетки нет намеренно: в виджете на главной фон ровный,
+            без единой точки (сверено пиксельным срезом снимка владельца от
+            19.09). Сетка спорила с линиями родословной и делала фон рябым. */}
         <Controls showInteractive={false} aria-label="Управление масштабом" />
         {/* Мини-карты нет намеренно (решение владельца 19.09). Экран
             показывает линию одного человека на несколько поколений — она

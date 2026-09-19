@@ -275,8 +275,15 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         // Круглый шаблон — как в виджете на главной: ни фона, ни рамки,
         // только фотография в круге и имя под ней. Выделение показывает
         // кольцо вокруг фотографии, а не рамка вокруг пустого места.
-        round ? 'items-center' : 'rounded-xl border bg-panel px-3 py-2 shadow-sm',
-        round ? '' : selected ? 'border-accent ring-2 ring-accent/50' : 'border-white/15',
+        // Заливка и рамка — полупрозрачное белое поверх фона холста, точно как
+        // `.ht-person` в виджете (`rgba(255,255,255,0.05)` и `…0.12`). Сплошной
+        // цвет тут не годится: фон холста градиентный, и карточка со сплошной
+        // заливкой в верхней части экрана оказывается темнее фона за собой —
+        // ровно та разница в цвете «внутри карточки и за ней», на которую
+        // показал владелец 19.09. Полупрозрачная заливка всегда светлее того,
+        // что под ней, на одну и ту же величину.
+        round ? 'items-center' : 'rounded-xl border bg-white/5 px-3 py-2 shadow-sm',
+        round ? '' : selected ? 'border-accent ring-2 ring-accent/50' : 'border-white/[0.12]',
         opacity
       ].join(' ')}
       style={{
@@ -303,7 +310,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
             event.stopPropagation();
             onToggleCollapse(person.id);
           }}
-          className="absolute -top-4 right-[10px] z-10 flex items-center gap-[3px] p-1"
+          className="absolute -top-[15px] right-[10px] z-10 flex items-center gap-[5px] px-1 py-[3px]"
           aria-label={collapsed ? `Показать потомков: ${name}` : `Скрыть потомков: ${name}`}
           aria-pressed={collapsed}
           title={collapsed ? 'Показать потомков' : 'Скрыть потомков'}
@@ -311,6 +318,19 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           <span
             aria-hidden="true"
             className="block h-[10px] w-[15px] rounded-[3px]"
+            style={{ background: pillColor(person) }}
+          />
+          {/* Перемычка между пилюлями и ножка вниз — `.ht-collapse::before`
+              и `::after` в виджете. Без них скрепка читается как две
+              оторванные плашки, а не как одна метка на карточке. */}
+          <span
+            aria-hidden="true"
+            className="absolute left-1/2 top-1/2 block h-[2px] w-[7px] -translate-x-1/2 -translate-y-1/2"
+            style={{ background: pillColor(person) }}
+          />
+          <span
+            aria-hidden="true"
+            className="absolute left-1/2 top-full block h-[9px] w-[2px] -translate-x-1/2"
             style={{ background: pillColor(person) }}
           />
           <span
