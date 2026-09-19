@@ -16,6 +16,7 @@ import ts from 'typescript';
 
 const outDir = mkdtempSync(join(tmpdir(), 'gamlb-layout-'));
 mkdirSync(join(outDir, 'graph'), { recursive: true });
+mkdirSync(join(outDir, 'person'), { recursive: true });
 
 function compile(sourceUrl, targetPath, rewrites) {
   const source = readFileSync(sourceUrl, 'utf8');
@@ -32,12 +33,19 @@ compile(src('entities/family-graph/model/types.ts'), 'graph/types.js', []);
 compile(src('entities/family-graph/model/buildTreeGraph.ts'), 'graph/buildTreeGraph.js', [
   ["from './types'", "from './types.js'"]
 ]);
-compile(src('widgets/tree-canvas/model/sugiyamaLayout.ts'), 'sugiyamaLayout.js', []);
+// Размеры карточки живут в настройках показа: раскладка берёт их оттуда,
+// поэтому в тесте компилируется и этот модуль, а псевдоним «@» заменяется
+// относительным путём.
+compile(src('entities/person/model/displaySettings.ts'), 'person/displaySettings.js', []);
+compile(src('widgets/tree-canvas/model/sugiyamaLayout.ts'), 'sugiyamaLayout.js', [
+  ["from '@/entities/person/model/displaySettings'", "from './person/displaySettings.js'"]
+]);
 
 const { buildTreeGraph } = await import(`file://${join(outDir, 'graph/buildTreeGraph.js')}`);
 const { calculateLayout, NODE_WIDTH, LAYER_SPACING, NODE_HEIGHT } = await import(
   `file://${join(outDir, 'sugiyamaLayout.js')}`
 );
+const { CARD_METRICS } = await import(`file://${join(outDir, 'person/displaySettings.js')}`);
 
 function person(id, birthDate) {
   return {
@@ -60,10 +68,12 @@ function link(id, from, to, type, extra = {}) {
 }
 
 /** Строит граф и раскладывает его — как это будет делать экран древа. */
-function layoutOf(people, relationships) {
+function layoutOf(people, relationships, metrics) {
   const graph = buildTreeGraph(people, relationships);
   const nodes = [...graph.persons.values(), ...graph.unions.values()];
-  const result = calculateLayout(nodes, graph.edges);
+  const result = metrics === undefined
+    ? calculateLayout(nodes, graph.edges)
+    : calculateLayout(nodes, graph.edges, metrics);
   const byId = new Map(result.nodes.map((entry) => [entry.id, entry]));
   return { graph, result, byId };
 }
@@ -255,4 +265,66 @@ test('пустой граф не ломает расчёт', () => {
   assert.deepEqual(result.nodes, []);
   assert.equal(result.width, 0);
   assert.equal(result.height, 0);
+});
+
+// ── Размеры карточки (2Б) ─────────────────────────────────────────────────
+// Раскладка не знает про шаблоны: ей передают размеры. Круглая карточка вдвое
+// уже стандартной, и дерево из неё обязано стать вдвое плотнее — иначе вид
+// «как в виджете на главной» не получится, сколько ни меняй саму карточку.
+
+test('круглый шаблон сжимает дерево по горизонтали', () => {
+  const people = ['a', 'b', 'c', 'd', 'e'].map((id) => person(id));
+  const links = [
+    link('m1', 'a', 'b', 'spouse'),
+    link('p1', 'a', 'c', 'parent'),
+    link('p2', 'b', 'c', 'parent'),
+    link('p3', 'a', 'd', 'parent'),
+    link('p4', 'b', 'd', 'parent'),
+    link('p5', 'a', 'e', 'parent'),
+    link('p6', 'b', 'e', 'parent')
+  ];
+
+  const standard = layoutOf(people, links, CARD_METRICS.standard);
+  const round = layoutOf(people, links, CARD_METRICS.round);
+
+  assert.ok(
+    round.result.width < standard.result.width,
+    `круглое дерево должно быть уже: ${round.result.width} против ${standard.result.width}`
+  );
+
+  // Соседние дети расходятся ровно на свою ширину плюс просвет, а не на
+  // фиксированное число: иначе круглые карточки стояли бы с дырами.
+  const gapOf = (layout) => {
+    const kids = ['c', 'd', 'e'].map((id) => layout.byId.get(id).position.x).sort((l, r) => l - r);
+    return kids[1] - kids[0];
+  };
+  assert.ok(
+    gapOf(round) < gapOf(standard),
+    `просвет между детьми должен уменьшиться: ${gapOf(round)} против ${gapOf(standard)}`
+  );
+});
+
+test('высота слоя считается от высоты карточки', () => {
+  const people = ['parent', 'child'].map((id) => person(id));
+  const links = [link('p1', 'parent', 'child', 'parent')];
+
+  const compact = layoutOf(people, links, CARD_METRICS.compact);
+  const detailed = layoutOf(people, links, CARD_METRICS.detailed);
+
+  const stepOf = (layout) => layout.byId.get('child').position.y - layout.byId.get('parent').position.y;
+  assert.equal(stepOf(compact), CARD_METRICS.compact.height + LAYER_SPACING);
+  assert.equal(stepOf(detailed), CARD_METRICS.detailed.height + LAYER_SPACING);
+});
+
+test('без размеров раскладка берёт стандартный шаблон', () => {
+  const people = ['parent', 'child'].map((id) => person(id));
+  const links = [link('p1', 'parent', 'child', 'parent')];
+
+  const byDefault = layoutOf(people, links);
+  const explicit = layoutOf(people, links, CARD_METRICS.standard);
+
+  assert.equal(byDefault.result.width, explicit.result.width);
+  assert.equal(byDefault.result.height, explicit.result.height);
+  assert.equal(CARD_METRICS.standard.width, NODE_WIDTH);
+  assert.equal(CARD_METRICS.standard.height, NODE_HEIGHT);
 });

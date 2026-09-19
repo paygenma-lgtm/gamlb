@@ -6,11 +6,11 @@ import { fetchRelationships, relationshipKeys } from '@/entities/relationship/ap
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import type { CardDisplaySettings, PersonNodeData } from '@/entities/person/ui/PersonNode';
-import { DEFAULT_CARD_DISPLAY } from '@/entities/person/ui/PersonNode';
+import { DEFAULT_CARD_DISPLAY, metricsFor } from '@/entities/person/ui/PersonNode';
 import type { UnionNodeData } from '@/entities/family-graph/ui/UnionNode';
 import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
-import { calculateLayout, NODE_HEIGHT, NODE_WIDTH, UNION_SIZE } from './sugiyamaLayout';
+import { calculateLayout, UNION_SIZE } from './sugiyamaLayout';
 import {
   anchorPersonId,
   keepVisible,
@@ -129,11 +129,18 @@ export function useFamilyTree({
   /** Граф с узлами-союзами: партнёры → союз → дети. */
   const graph = useMemo(() => buildTreeGraph(shown.people, shown.relationships), [shown]);
 
+  /**
+   * Размеры карточки выбранного шаблона. Один и тот же словарь используют
+   * раскладка и разметка карточки — иначе координаты разойдутся с тем, что
+   * видно на экране.
+   */
+  const metrics = useMemo(() => metricsFor(display.template), [display.template]);
+
   /** Координаты. Считаются от графа, а не от людей: см. `sugiyamaLayout`. */
   const layout = useMemo(() => {
     const graphNodes: GraphNode[] = [...graph.persons.values(), ...graph.unions.values()];
-    return calculateLayout(graphNodes, graph.edges);
-  }, [graph]);
+    return calculateLayout(graphNodes, graph.edges, metrics);
+  }, [graph, metrics]);
 
   /** Центр каждого узла — по нему выбирается сторона подключения партнёра. */
   const centreX = useMemo(() => {
@@ -187,9 +194,9 @@ export function useFamilyTree({
         return {
           id: entry.id,
           type: 'person',
-          position: { x: entry.position.x - NODE_WIDTH / 2, y: entry.position.y },
-          width: NODE_WIDTH,
-          height: NODE_HEIGHT,
+          position: { x: entry.position.x - metrics.width / 2, y: entry.position.y },
+          width: metrics.width,
+          height: metrics.height,
           data,
           draggable: false
         };
@@ -206,7 +213,7 @@ export function useFamilyTree({
         // Кольцо выравнивается по середине карточек своего слоя.
         position: {
           x: entry.position.x - UNION_SIZE / 2,
-          y: entry.position.y + (NODE_HEIGHT - UNION_SIZE) / 2
+          y: entry.position.y + (metrics.height - UNION_SIZE) / 2
         },
         width: UNION_SIZE,
         height: UNION_SIZE,
@@ -215,7 +222,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [collapsedIds, display, graph.anomalies, layout, matchedIds, onAddRelative, onEdit, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
+  }, [collapsedIds, display, graph.anomalies, layout, matchedIds, metrics, onAddRelative, onEdit, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 

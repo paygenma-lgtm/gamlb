@@ -3,11 +3,11 @@ import { Handle, Position } from 'reactflow';
 import type { Person } from '../model/types';
 import { lifeSpan } from '../model/mappers';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
-import type { CardDisplaySettings, CardTemplate } from '../model/displaySettings';
-import { DEFAULT_CARD_DISPLAY } from '../model/displaySettings';
+import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
+import { DEFAULT_CARD_DISPLAY, metricsFor } from '../model/displaySettings';
 
-export type { CardDisplaySettings, CardTemplate };
-export { DEFAULT_CARD_DISPLAY };
+export type { CardDisplaySettings, CardMetrics, CardTemplate };
+export { DEFAULT_CARD_DISPLAY, metricsFor };
 
 export interface PersonNodeData {
   readonly person: Person;
@@ -51,11 +51,24 @@ function fallbackMark(person: Person, name: string): string {
   return '?';
 }
 
-function Avatar({ person, name, size }: { person: Person; name: string; size: number }) {
+function Avatar({
+  person,
+  name,
+  size,
+  selected = false
+}: {
+  person: Person;
+  name: string;
+  size: number;
+  selected?: boolean;
+}) {
   const url = documentFileUrl(person.treeId, person.avatarDocumentId);
   return (
     <div
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10 text-xs"
+      className={[
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-full border bg-accent/10 text-xs',
+        selected ? 'border-2 border-accent ring-2 ring-accent/30' : 'border-accent/40'
+      ].join(' ')}
       style={{ width: size, height: size }}
     >
       {url ? (
@@ -68,8 +81,10 @@ function Avatar({ person, name, size }: { person: Person; name: string; size: nu
 }
 
 /**
- * Карточка человека на холсте. Размер строго 200×96 — те же значения, что
- * и в раскладке (`NODE_WIDTH`, `NODE_HEIGHT`).
+ * Карточка человека на холсте. Размер берётся из `CARD_METRICS` по выбранному
+ * шаблону — из того же словаря, по которому считает координаты раскладка.
+ * Держать здесь собственные числа нельзя: они разойдутся с раскладкой, и
+ * карточки либо наедут друг на друга, либо разъедутся.
  *
  * Точек соединения две, обе заданы графом: сверху `parent-in` — линия из
  * союза родителей; снизу `marriage-out` — линия в союз, где человек партнёр.
@@ -83,26 +98,33 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
   const deceased = person.livingStatus === 'deceased';
   const template: CardTemplate = display.template;
   const completeness = display.showCompleteness ? completenessOf(person) : null;
+  const metrics: CardMetrics = metricsFor(template);
+  const round = template === 'round';
 
   const opacity = dimmed ? 'opacity-30' : deceased && display.dimDeceased ? 'opacity-60' : 'opacity-100';
 
   return (
     <div
       className={[
-        'relative flex h-[96px] w-[200px] flex-col justify-center rounded-xl border px-3 py-2',
-        'bg-panel text-white shadow-sm transition',
-        selected ? 'border-accent ring-2 ring-accent/50' : 'border-white/15',
+        'relative flex flex-col justify-center text-white transition',
+        // Круглый шаблон — как в виджете на главной: ни фона, ни рамки,
+        // только фотография в круге и имя под ней. Выделение показывает
+        // кольцо вокруг фотографии, а не рамка вокруг пустого места.
+        round ? 'items-center' : 'rounded-xl border bg-panel px-3 py-2 shadow-sm',
+        round ? '' : selected ? 'border-accent ring-2 ring-accent/50' : 'border-white/15',
         opacity
       ].join(' ')}
+      style={{ width: metrics.width, height: metrics.height }}
     >
       <Handle type="target" position={Position.Top} id="parent-in" className="!h-2 !w-2 !bg-accent/70" />
       <Handle type="source" position={Position.Bottom} id="marriage-out" className="!h-2 !w-2 !bg-accent/70" />
 
-      {template === 'round' ? (
-        <div className="flex flex-col items-center gap-1">
-          {display.showAvatar ? <Avatar person={person} name={name} size={44} /> : null}
-          <div className="w-full truncate text-center text-xs font-semibold leading-tight">{name}</div>
-          {years ? <div className="truncate text-[11px] text-white/60">{years}</div> : null}
+      {round ? (
+        <div className="flex w-full flex-col items-center">
+          {display.showAvatar ? (
+            <Avatar person={person} name={name} size={60} selected={selected} />
+          ) : null}
+          <div className="mt-1.5 w-full text-center text-[12px] leading-tight text-white/90">{name}</div>
         </div>
       ) : (
         <div className="flex items-center gap-2 text-left">

@@ -18,13 +18,18 @@
  */
 
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
+import type { CardMetrics } from '@/entities/person/model/displaySettings';
+import { CARD_METRICS } from '@/entities/person/model/displaySettings';
 
-/** Карточка человека. */
-export const NODE_WIDTH = 200;
-export const NODE_HEIGHT = 96;
-
-/** Базовый горизонтальный шаг между карточками одного слоя. */
-export const NODE_SPACING = 200;
+/**
+ * Размер карточки по умолчанию — стандартный шаблон.
+ *
+ * Раскладка не знает про шаблоны: ей передают готовые размеры. Эти константы
+ * нужны тем, кто зовёт её без выбора шаблона, и тестам раскладки.
+ */
+export const DEFAULT_CARD_METRICS: CardMetrics = CARD_METRICS.standard;
+export const NODE_WIDTH = DEFAULT_CARD_METRICS.width;
+export const NODE_HEIGHT = DEFAULT_CARD_METRICS.height;
 
 /** Расстояние между слоями по вертикали. */
 export const LAYER_SPACING = 150;
@@ -36,7 +41,9 @@ export const UNION_SIZE = 24;
 const GAP = 24;
 
 /** Союз с одним родителем сдвигается вбок, чтобы линия к детям не шла сквозь карточку. */
-const SINGLE_PARENT_OFFSET = NODE_WIDTH / 2 + UNION_SIZE;
+function singleParentOffset(metrics: CardMetrics): number {
+  return metrics.width / 2 + UNION_SIZE;
+}
 
 /** Сколько раз притягивать узлы к родителям и детям. Дальше картина не меняется. */
 const REFINEMENT_PASSES = 8;
@@ -66,13 +73,13 @@ export interface LayoutResult {
 }
 
 /** Ширина узла: карточка человека или маленькое кольцо союза. */
-function widthOf(node: GraphNode): number {
-  return node.kind === 'person' ? NODE_WIDTH : UNION_SIZE;
+function widthOf(node: GraphNode, metrics: CardMetrics): number {
+  return node.kind === 'person' ? metrics.width : UNION_SIZE;
 }
 
 /** Минимальное расстояние между центрами двух соседних узлов. */
-function minGap(left: GraphNode, right: GraphNode): number {
-  return widthOf(left) / 2 + widthOf(right) / 2 + GAP;
+function minGap(left: GraphNode, right: GraphNode, metrics: CardMetrics): number {
+  return widthOf(left, metrics) / 2 + widthOf(right, metrics) / 2 + GAP;
 }
 
 /** Направленное ребро расчёта: `delta` — на сколько слоёв ниже приёмник. */
@@ -485,7 +492,12 @@ function minimiseCrossings(initial: string[][], index: Indexed): string[][] {
 }
 
 /** Разводит наложения внутри слоя, сохраняя порядок: слева направо, затем обратно. */
-function resolveOverlaps(layer: readonly string[], x: Map<string, number>, index: Indexed): void {
+function resolveOverlaps(
+  layer: readonly string[],
+  x: Map<string, number>,
+  index: Indexed,
+  metrics: CardMetrics
+): void {
   for (let i = 1; i < layer.length; i += 1) {
     const previousId = layer[i - 1];
     const currentId = layer[i];
@@ -493,7 +505,7 @@ function resolveOverlaps(layer: readonly string[], x: Map<string, number>, index
     const previous = index.byId.get(previousId);
     const current = index.byId.get(currentId);
     if (!previous || !current) continue;
-    const required = (x.get(previousId) ?? 0) + minGap(previous, current);
+    const required = (x.get(previousId) ?? 0) + minGap(previous, current, metrics);
     if ((x.get(currentId) ?? 0) < required) x.set(currentId, required);
   }
 }
@@ -506,7 +518,11 @@ function resolveOverlaps(layer: readonly string[], x: Map<string, number>, index
  * наложения разводятся с сохранением порядка. Так союз оказывается между
  * супругами, а родительская пара — над своими детьми.
  */
-function assignPositions(order: readonly string[][], index: Indexed): Map<string, number> {
+function assignPositions(
+  order: readonly string[][],
+  index: Indexed,
+  metrics: CardMetrics
+): Map<string, number> {
   const x = new Map<string, number>();
 
   // Стартовая расстановка: равномерно, в порядке слоя.
@@ -516,8 +532,8 @@ function assignPositions(order: readonly string[][], index: Indexed): Map<string
       const node = index.byId.get(id);
       const previousId = layer[position - 1];
       const previous = previousId === undefined ? undefined : index.byId.get(previousId);
-      if (node && previous) cursor += minGap(previous, node);
-      else if (position > 0) cursor += NODE_SPACING;
+      if (node && previous) cursor += minGap(previous, node, metrics);
+      else if (position > 0) cursor += metrics.width;
       x.set(id, cursor);
     });
   });
@@ -548,7 +564,7 @@ function assignPositions(order: readonly string[][], index: Indexed): Map<string
           const parentId = (index.partnersOf.get(id) ?? [])[0];
           const parentX = parentId === undefined ? null : x.get(parentId);
           if (parentX !== undefined && parentX !== null) {
-            x.set(id, parentX + SINGLE_PARENT_OFFSET);
+            x.set(id, parentX + singleParentOffset(metrics));
             return;
           }
         }
@@ -559,7 +575,7 @@ function assignPositions(order: readonly string[][], index: Indexed): Map<string
         if (target !== null) x.set(id, target);
       });
 
-      resolveOverlaps(layer, x, index);
+      resolveOverlaps(layer, x, index, metrics);
     });
   }
 
@@ -571,10 +587,14 @@ function assignPositions(order: readonly string[][], index: Indexed): Map<string
  *
  * @param nodes узлы-персоны и узлы-союзы из маппера
  * @param edges рёбра «партнёр → союз» и «союз → ребёнок»
+ * @param metrics размеры карточки выбранного шаблона; от них зависит и шаг
+ *        по горизонтали, и высота слоя — круглая карточка вдвое уже
+ *        стандартной, и дерево из неё должно быть вдвое плотнее
  */
 export function calculateLayout(
   nodes: readonly GraphNode[],
-  edges: readonly RelationshipEdge[]
+  edges: readonly RelationshipEdge[],
+  metrics: CardMetrics = DEFAULT_CARD_METRICS
 ): LayoutResult {
   if (nodes.length === 0) {
     return { nodes: [], invertedEdges: [], width: 0, height: 0 };
@@ -601,7 +621,7 @@ export function calculateLayout(
   const { layers, inverted } = assignLayers(nodes, layerEdges);
   const initialOrder = buildInitialOrder(index, layers, nodes);
   const order = minimiseCrossings(initialOrder, index);
-  const x = assignPositions(order, index);
+  const x = assignPositions(order, index, metrics);
 
   // Левый край приводится к нулю: холст не должен начинаться с отрицательных
   // координат, иначе React Flow покажет дерево со сдвигом.
@@ -616,7 +636,7 @@ export function calculateLayout(
       layer,
       position: {
         x: (x.get(node.id) ?? 0) - shift,
-        y: layer * (NODE_HEIGHT + LAYER_SPACING)
+        y: layer * (metrics.height + LAYER_SPACING)
       }
     };
   });
@@ -628,7 +648,7 @@ export function calculateLayout(
   });
 
   const maxX = positioned.reduce(
-    (max, entry) => Math.max(max, entry.position.x + widthOf(entry.node) / 2),
+    (max, entry) => Math.max(max, entry.position.x + widthOf(entry.node, metrics) / 2),
     0
   );
   const maxLayer = positioned.reduce((max, entry) => Math.max(max, entry.layer), 0);
@@ -637,6 +657,6 @@ export function calculateLayout(
     nodes: positioned,
     invertedEdges: inverted,
     width: maxX,
-    height: maxLayer * (NODE_HEIGHT + LAYER_SPACING) + NODE_HEIGHT
+    height: maxLayer * (metrics.height + LAYER_SPACING) + metrics.height
   };
 }

@@ -26,10 +26,50 @@ export interface CardDisplaySettings {
   readonly showCompleteness: boolean;
 }
 
+/**
+ * Размер карточки на холсте.
+ *
+ * Одно значение служит и раскладке, и разметке: если они разойдутся, карточки
+ * наедут друг на друга или разъедутся, а линии придут мимо края.
+ */
+export interface CardMetrics {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Размеры по шаблонам.
+ *
+ * Ширины взяты из виджета на главной (`.ht-person` в `apps/web/index.html`),
+ * чтобы экран читался так же, как привычное дерево:
+ *   - `compact`  — 196 px, как `.ht-person.tpl-compact`;
+ *   - `standard` — 200 px: ширина `.ht-person` (196) плюс запас, потому что на
+ *     холсте карточка не сжимается под соседей, как в потоке виджета;
+ *   - `detailed` — 224 px, как первая декларация `.ht-person.tpl-detailed`
+ *     (в виджете она объявлена дважды, 224 и 190; берём широкую — шаблон
+ *     показывает больше полей);
+ *   - `round`    — 108 px, как `.ht-person.tpl-round`: круг 60 px, отступ 6 px
+ *     и две строки имени под ним.
+ *
+ * Высота задаётся здесь же: в потоке виджета её добирает содержимое, а на
+ * холсте координата каждого узла считается заранее.
+ */
+export const CARD_METRICS: Record<CardTemplate, CardMetrics> = {
+  compact: { width: 196, height: 78 },
+  standard: { width: 200, height: 96 },
+  detailed: { width: 224, height: 120 },
+  round: { width: 108, height: 96 }
+};
+
+/** Размер карточки выбранного шаблона. */
+export function metricsFor(template: CardTemplate): CardMetrics {
+  return CARD_METRICS[template];
+}
+
 export const CARD_TEMPLATES: readonly CardTemplate[] = ['compact', 'standard', 'detailed', 'round'];
 
 export const DEFAULT_CARD_DISPLAY: CardDisplaySettings = {
-  template: 'standard',
+  template: 'round',
   showGhostButtons: true,
   showEditIcon: true,
   showLifeYears: true,

@@ -9,13 +9,12 @@ import ReactFlow, {
   type Node,
   type NodeMouseHandler
 } from 'reactflow';
-import { PersonNode } from '@/entities/person/ui/PersonNode';
+import { metricsFor, PersonNode } from '@/entities/person/ui/PersonNode';
 import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
 import { ChildEdge, PartnerEdge } from './edges';
-import { NODE_HEIGHT, NODE_WIDTH } from '../model/sugiyamaLayout';
 
 /**
  * Типы узлов создаются один раз: новый объект на каждый рендер заставляет
@@ -126,11 +125,16 @@ function TreeCanvasInner({ treeId }: Props) {
     if (!selectedPersonId) return;
     const node = getNode(selectedPersonId);
     if (!node) return;
-    setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + NODE_HEIGHT / 2, {
+    // Размер берётся у самого узла: его задала раскладка по выбранному
+    // шаблону, и камера обязана целиться в ту же точку, что видит человек.
+    const metrics = metricsFor(display.template);
+    const width = node.width ?? metrics.width;
+    const height = node.height ?? metrics.height;
+    setCenter(node.position.x + width / 2, node.position.y + height / 2, {
       duration: 400,
       zoom: 1
     });
-  }, [getNode, selectedPersonId, setCenter]);
+  }, [display.template, getNode, selectedPersonId, setCenter]);
 
   const handleNodeClick = useCallback<NodeMouseHandler>(
     (_event, node: Node) => {
