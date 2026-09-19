@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import type { LineMode } from '@/widgets/tree-canvas/model/visibility';
+import { MAX_GEN_LIMIT, MIN_GEN_LIMIT, nextLineState } from '@/widgets/tree-canvas/model/visibility';
 
 /** Что именно открыто в модальном окне добавления. */
 export type EditorMode = 'idle' | 'add-person' | 'edit-person';
@@ -14,6 +16,12 @@ interface TreeState {
   relativeAnchorId: string | null;
   /** Строка поиска по имени. */
   query: string;
+  /** Человек, чья линия раскрыта; null — линия главного лица дерева. */
+  lineFor: string | null;
+  /** Линия целиком или только своя семья. */
+  lineMode: LineMode;
+  /** Деление ползунка поколений, 1…5; пятое снимает ограничение. */
+  genLimit: number;
 
   setTreeId: (id: string | null) => void;
   selectPerson: (id: string | null) => void;
@@ -21,6 +29,9 @@ interface TreeState {
   openEditPerson: (id: string) => void;
   closeEditor: () => void;
   setQuery: (value: string) => void;
+  /** Раскрывает линию человека; повторный вызов оставляет только семью. */
+  toggleLine: (personId: string) => void;
+  setGenLimit: (value: number) => void;
 }
 
 /** Глобальное состояние кабинета: выбранный человек, режим редактирования, поиск. */
@@ -30,11 +41,20 @@ export const useTreeStore = create<TreeState>((set) => ({
   mode: 'idle',
   relativeAnchorId: null,
   query: '',
+  lineFor: null,
+  lineMode: 'line',
+  genLimit: 2,
 
-  setTreeId: (id) => set({ treeId: id, selectedPersonId: null }),
+  setTreeId: (id) => set({ treeId: id, selectedPersonId: null, lineFor: null, lineMode: 'line' }),
   selectPerson: (id) => set({ selectedPersonId: id }),
   openAddPerson: (anchorId = null) => set({ mode: 'add-person', relativeAnchorId: anchorId }),
   openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id }),
   closeEditor: () => set({ mode: 'idle', relativeAnchorId: null }),
-  setQuery: (value) => set({ query: value })
+  setQuery: (value) => set({ query: value }),
+  toggleLine: (personId) =>
+    set((state) => nextLineState({ lineFor: state.lineFor, lineMode: state.lineMode }, personId)),
+  // Значение ползунка держим в границах: выше пятого деления смысла нет,
+  // ниже первого линия схлопнулась бы в одного человека.
+  setGenLimit: (value) =>
+    set({ genLimit: Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value))) })
 }));

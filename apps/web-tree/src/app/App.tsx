@@ -10,6 +10,7 @@ import { PersonDrawer } from '@/widgets/person-drawer/ui/PersonDrawer';
 import { AddPersonModal } from '@/features/add-person/ui/AddPersonModal';
 import { PersonSearch } from '@/features/search-person/ui/PersonSearch';
 import { ExportButtons } from '@/features/export-gedcom/ui/ExportButtons';
+import { MAX_GEN_LIMIT, MIN_GEN_LIMIT } from '@/widgets/tree-canvas/model/visibility';
 
 interface Props {
   /** Дерево берётся из адреса или из списка деревьев пользователя. */
@@ -30,6 +31,10 @@ export function App({ treeId, treeName, user = null }: Props) {
     mode,
     relativeAnchorId,
     query,
+    genLimit,
+    lineFor,
+    lineMode,
+    setGenLimit,
     selectPerson,
     openAddPerson,
     openEditPerson,
@@ -39,7 +44,15 @@ export function App({ treeId, treeName, user = null }: Props) {
 
   useEffect(() => setTreeId(treeId), [treeId, setTreeId]);
 
-  const { people, relationships, matchedIds } = useFamilyTree({ treeId, query, selectedPersonId });
+  const { people, relationships, matchedIds, visiblePeople } = useFamilyTree({
+    treeId,
+    query,
+    selectedPersonId,
+    lineFor,
+    lineMode,
+    genLimit,
+    anchorId: selectedPersonId
+  });
   const selected = people.find((person) => person.id === selectedPersonId) ?? null;
 
   /** Escape закрывает панель — привычное поведение для боковых панелей. */
@@ -69,8 +82,24 @@ export function App({ treeId, treeName, user = null }: Props) {
       {/* Панель инструментов древа: счётчик, поиск и действия над деревом. */}
       <div className="flex shrink-0 flex-wrap items-center justify-center gap-3 border-b border-white/10 px-4 py-3">
         <span className="text-sm text-white/70">
-          <strong className="text-accent">{people.length}</strong> человек в дереве
+          <strong className="text-accent">{visiblePeople.length}</strong> из {people.length} человек
         </span>
+
+        {/* Ползунок глубины: сколько поколений вверх и вниз от раскрытой линии. */}
+        <label className="flex items-center gap-2 text-sm text-white/70">
+          Поколения
+          <input
+            type="range"
+            min={MIN_GEN_LIMIT}
+            max={MAX_GEN_LIMIT}
+            step={1}
+            value={genLimit}
+            onChange={(event) => setGenLimit(Number(event.target.value))}
+            className="accent-accent"
+            aria-label="Поколения выше и ниже раскрытой линии"
+          />
+          <span className="w-6 text-accent">{genLimit >= MAX_GEN_LIMIT ? '5+' : genLimit}</span>
+        </label>
 
         <div className="w-full max-w-xs">
           <PersonSearch resultCount={matchedIds.size} />
@@ -94,7 +123,7 @@ export function App({ treeId, treeName, user = null }: Props) {
 
       <main id="tree-canvas" className="relative min-h-0 flex-1">
         <ErrorBoundary>
-          <TreeCanvas treeId={treeId} />
+          <TreeCanvas treeId={treeId} anchorPersonId={selectedPersonId} />
         </ErrorBoundary>
       </main>
 

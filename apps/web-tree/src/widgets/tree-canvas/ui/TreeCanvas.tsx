@@ -36,13 +36,19 @@ const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
 interface Props {
   treeId: string;
   display?: CardDisplaySettings;
+  /** Главное лицо дерева: его линия раскрыта, пока не выбрана другая. */
+  anchorPersonId?: string | null;
 }
 
-function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
+function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY, anchorPersonId = null }: Props) {
   const query = useTreeStore((state) => state.query);
   const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
   const selectPerson = useTreeStore((state) => state.selectPerson);
   const openAddPerson = useTreeStore((state) => state.openAddPerson);
+  const lineFor = useTreeStore((state) => state.lineFor);
+  const lineMode = useTreeStore((state) => state.lineMode);
+  const genLimit = useTreeStore((state) => state.genLimit);
+  const toggleLine = useTreeStore((state) => state.toggleLine);
 
   const { fitView, setCenter, getNode } = useReactFlow();
 
@@ -52,6 +58,10 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
     treeId,
     query,
     selectedPersonId,
+    lineFor,
+    lineMode,
+    genLimit,
+    anchorId: anchorPersonId,
     display,
     onAddRelative: handleAddRelative
   });
@@ -124,9 +134,12 @@ function TreeCanvasInner({ treeId, display = DEFAULT_CARD_DISPLAY }: Props) {
     (_event, node: Node) => {
       // Клик по кольцу союза ничего не выделяет: это не человек.
       if (node.type === 'union') return;
+      // Выбор человека раскрывает его линию: прежняя закрывается сама,
+      // повторное нажатие оставляет только семью.
       selectPerson(node.id);
+      toggleLine(node.id);
     },
-    [selectPerson]
+    [selectPerson, toggleLine]
   );
 
   const handlePaneClick = useCallback(() => selectPerson(null), [selectPerson]);

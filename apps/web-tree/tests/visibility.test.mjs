@@ -1,0 +1,167 @@
+// Совместимость видимости со старым виджетом.
+//
+// Проверки и данные взяты один в один из `apps/web/tests/tree-logic.test.mjs`
+// (блок «линия»), но обращены к новому ядру. Тот файл вырезает функции из
+// `apps/web/index.html` и исполняет их — проверить им TypeScript нельзя,
+// поэтому здесь те же сценарии прогоняются через `visibility.ts`.
+//
+// Пока оба экрана живут одновременно, работают оба набора: старый сторожит
+// виджет на главной, этот — новый экран.
+//
+// Запуск: node --test apps/web-tree/tests/visibility.test.mjs
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import ts from 'typescript';
+
+const outDir = mkdtempSync(join(tmpdir(), 'gamlb-visibility-'));
+const source = readFileSync(new URL('../src/widgets/tree-canvas/model/visibility.ts', import.meta.url), 'utf8');
+writeFileSync(
+  join(outDir, 'visibility.js'),
+  ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
+  }).outputText
+);
+
+const { visiblePersonIds, keepVisible, nextLineState } = await import(
+  `file://${join(outDir, 'visibility.js')}`
+);
+
+/**
+ * Те же данные, что в тестах старого виджета: дед, отец с матерью, трое
+ * сыновей, у среднего жена, её отец и сестра, и двое внуков.
+ */
+const PEOPLE = ['ded', 'otec', 'mat', 'ya', 'brat', 'zhena', 'test', 'svoyachenica', 'syn', 'vnuk'].map(
+  (id) => ({ id })
+);
+
+const REL = [
+  ['r1', 'parent', 'ded', 'otec'],
+  ['r2', 'parent', 'otec', 'ya'],
+  ['r3', 'parent', 'otec', 'brat'],
+  ['r4', 'parent', 'mat', 'ya'],
+  ['r5', 'parent', 'mat', 'brat'],
+  ['r6', 'parent', 'ya', 'syn'],
+  ['r7', 'parent', 'zhena', 'syn'],
+  ['r8', 'parent', 'syn', 'vnuk'],
+  ['r9', 'parent', 'test', 'zhena'],
+  ['r10', 'parent', 'test', 'svoyachenica'],
+  ['r11', 'spouse', 'ya', 'zhena'],
+  ['r12', 'spouse', 'otec', 'mat']
+].map(([id, type, from, to]) => ({ id, fromPersonId: from, toPersonId: to, type }));
+
+function visible(lineFor, lineMode, genLimit, anchorId = 'ya') {
+  return visiblePersonIds(PEOPLE, REL, { lineFor, lineMode, genLimit, anchorId });
+}
+
+test('положение 1 показывает родителей, себя и детей', () => {
+  const shown = visible('ya', 'line', 1);
+
+  assert.ok(shown.has('otec'), 'отец виден');
+  assert.ok(shown.has('mat'), 'мать видна');
+  assert.ok(shown.has('ya'));
+  assert.ok(shown.has('zhena'), 'супруга видна');
+  assert.ok(shown.has('syn'), 'сын виден');
+  assert.ok(shown.has('brat'), 'родной брат входит в линию');
+
+  assert.ok(!shown.has('ded'), 'дед — второе колено, при положении 1 скрыт');
+  assert.ok(!shown.has('vnuk'), 'внук — второе колено вниз, скрыт');
+  assert.ok(!shown.has('test'), 'родня жены не входит в линию мужа');
+});
+
+test('каждое деление ползунка добавляет по уровню в обе стороны', () => {
+  const shown = visible('ya', 'line', 2);
+  assert.ok(shown.has('ded'), 'дед появился на втором делении');
+  assert.ok(shown.has('vnuk'), 'внук появился на втором делении');
+});
+
+test('положение 5+ снимает ограничение', () => {
+  const shown = visible('ya', 'line', 5);
+  assert.ok(shown.has('ded'));
+  assert.ok(shown.has('vnuk'));
+});
+
+test('раскрытие линии отца убирает внуков', () => {
+  const shown = visible('otec', 'line', 1);
+
+  assert.ok(shown.has('ded'), 'дед — родитель отца');
+  assert.ok(shown.has('otec'));
+  assert.ok(shown.has('mat'), 'жена отца');
+  assert.ok(shown.has('ya'), 'сын отца');
+  assert.ok(shown.has('brat'), 'второй сын отца');
+
+  assert.ok(!shown.has('syn'), 'внук отца уходит: это следующее колено');
+  assert.ok(!shown.has('vnuk'));
+});
+
+test('раскрытие линии жены показывает её родню и убирает родню мужа', () => {
+  const shown = visible('zhena', 'line', 1);
+
+  assert.ok(shown.has('test'), 'отец жены появился');
+  assert.ok(shown.has('svoyachenica'), 'сестра жены появилась');
+  assert.ok(shown.has('zhena'));
+  assert.ok(shown.has('ya'), 'муж остаётся как супруг');
+  assert.ok(shown.has('syn'), 'общий сын остаётся');
+
+  assert.ok(!shown.has('otec'), 'родители мужа скрыты');
+  assert.ok(!shown.has('brat'), 'брат мужа скрыт: он не входит в линию жены');
+});
+
+test('повторное нажатие оставляет только семью', () => {
+  const shown = visible('ya', 'family', 3);
+
+  assert.ok(shown.has('ya'));
+  assert.ok(shown.has('zhena'), 'супруга остаётся');
+  assert.ok(shown.has('syn'), 'дети остаются');
+
+  assert.ok(!shown.has('otec'), 'родители уходят в режиме одной семьи');
+  assert.ok(!shown.has('brat'), 'братья тоже уходят: остаётся только своя семья');
+  assert.ok(!shown.has('vnuk'), 'внуки тоже не показываются');
+});
+
+test('без выбранной линии и без главного лица видно всех', () => {
+  const shown = visiblePersonIds(PEOPLE, REL, {
+    lineFor: null,
+    lineMode: 'line',
+    genLimit: 1,
+    anchorId: null
+  });
+  assert.equal(shown.size, PEOPLE.length);
+});
+
+test('несуществующая линия откатывается к главному лицу дерева', () => {
+  const shown = visible('нет-такого', 'line', 1, 'ya');
+  assert.ok(shown.has('ya'), 'корнем становится главное лицо');
+  assert.ok(shown.has('otec'));
+});
+
+test('связи фильтруются вместе с людьми', () => {
+  const shown = visible('ya', 'family', 1);
+  const kept = keepVisible(PEOPLE, REL, shown);
+
+  assert.deepEqual(
+    kept.people.map((person) => person.id).sort(),
+    [...shown].sort()
+  );
+  assert.ok(
+    kept.relationships.every((link) => shown.has(link.fromPersonId) && shown.has(link.toPersonId)),
+    'не должно остаться связей на скрытых людей'
+  );
+});
+
+test('нажатие по кругу: другой человек — линия, тот же — семья, снова — линия', () => {
+  const first = nextLineState({ lineFor: null, lineMode: 'line' }, 'ya');
+  assert.deepEqual(first, { lineFor: 'ya', lineMode: 'line' });
+
+  const second = nextLineState(first, 'ya');
+  assert.deepEqual(second, { lineFor: 'ya', lineMode: 'family' });
+
+  const third = nextLineState(second, 'ya');
+  assert.deepEqual(third, { lineFor: 'ya', lineMode: 'line' });
+
+  const other = nextLineState(third, 'zhena');
+  assert.deepEqual(other, { lineFor: 'zhena', lineMode: 'line' }, 'чужая линия открывается целиком');
+});

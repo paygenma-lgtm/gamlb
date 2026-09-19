@@ -11,10 +11,15 @@ import type { UnionNodeData } from '@/entities/family-graph/ui/UnionNode';
 import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
 import { calculateLayout, NODE_HEIGHT, NODE_WIDTH, UNION_SIZE } from './sugiyamaLayout';
+import { keepVisible, MAX_GEN_LIMIT, visiblePersonIds } from './visibility';
+import type { LineMode } from './visibility';
 
 export interface UseFamilyTreeResult {
+  /** Все люди дерева: список нужен модалкам и экспорту целиком. */
   people: Person[];
   relationships: Relationship[];
+  /** Люди, оставшиеся на экране после отсечения ветвей. */
+  visiblePeople: Person[];
   nodes: Node<PersonNodeData | UnionNodeData>[];
   /** Рёбра графа как есть: в рёбра React Flow их превращает холст. */
   graphEdges: readonly RelationshipEdge[];
@@ -34,6 +39,13 @@ interface Options {
   treeId: string | null;
   query?: string;
   selectedPersonId?: string | null;
+  /** Человек, чья линия раскрыта. */
+  lineFor?: string | null;
+  lineMode?: LineMode;
+  /** Деление ползунка поколений. */
+  genLimit?: number;
+  /** Главное лицо дерева: корень, пока линия не выбрана. */
+  anchorId?: string | null;
   display?: CardDisplaySettings;
   onAddRelative?: (personId: string) => void;
 }
@@ -51,6 +63,10 @@ export function useFamilyTree({
   treeId,
   query = '',
   selectedPersonId = null,
+  lineFor = null,
+  lineMode = 'line',
+  genLimit = MAX_GEN_LIMIT,
+  anchorId = null,
   display = DEFAULT_CARD_DISPLAY,
   onAddRelative
 }: Options): UseFamilyTreeResult {
@@ -77,8 +93,23 @@ export function useFamilyTree({
   const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data]);
   const relationships = useMemo(() => relationshipsQuery.data ?? [], [relationshipsQuery.data]);
 
+  /**
+   * Отсечение скрытых ветвей идёт до построения графа: раскладка должна
+   * видеть ровно то, что окажется на экране, иначе в ней остаются пустые
+   * места от невидимых узлов.
+   */
+  const shown = useMemo(() => {
+    const visible = visiblePersonIds(people, relationships, {
+      lineFor,
+      lineMode,
+      genLimit,
+      anchorId
+    });
+    return keepVisible(people, relationships, visible);
+  }, [anchorId, genLimit, lineFor, lineMode, people, relationships]);
+
   /** Граф с узлами-союзами: партнёры → союз → дети. */
-  const graph = useMemo(() => buildTreeGraph(people, relationships), [people, relationships]);
+  const graph = useMemo(() => buildTreeGraph(shown.people, shown.relationships), [shown]);
 
   /** Координаты. Считаются от графа, а не от людей: см. `sugiyamaLayout`. */
   const layout = useMemo(() => {
@@ -95,13 +126,13 @@ export function useFamilyTree({
 
   const matchedIds = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return new Set(people.map((person) => person.id));
+    if (!trimmed) return new Set(shown.people.map((person) => person.id));
     return new Set(
-      people
+      shown.people
         .filter((person) => `${person.fullName} ${person.maidenName ?? ''}`.toLowerCase().includes(trimmed))
         .map((person) => person.id)
     );
-  }, [people, query]);
+  }, [query, shown.people]);
 
   const nodes = useMemo<Node<PersonNodeData | UnionNodeData>[]>(() => {
     const isFiltering = query.trim().length > 0;
@@ -160,6 +191,7 @@ export function useFamilyTree({
   return {
     people,
     relationships,
+    visiblePeople: shown.people,
     nodes,
     graphEdges: graph.edges,
     centreX,

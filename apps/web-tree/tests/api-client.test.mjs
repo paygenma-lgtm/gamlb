@@ -171,6 +171,7 @@ test('шапка берётся из общего файла, а не пишет
 test('на странице есть шапка, панель инструментов и подвал', () => {
   assert.match(appSource, /<SiteHeader/, 'нет шапки');
   assert.match(appSource, /<SiteFooter/, 'нет подвала');
-  assert.match(appSource, /человек в дереве/, 'нет счётчика в панели инструментов');
+  assert.match(appSource, /человек/, 'нет счётчика людей в панели инструментов');
+  assert.match(appSource, /Поколения/, 'нет ползунка поколений');
   assert.match(appSource, /<PersonSearch/, 'нет поиска в панели инструментов');
 });
