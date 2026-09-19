@@ -4,56 +4,102 @@ import type { Person } from '../model/types';
 import { lifeSpan } from '../model/mappers';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 
+/**
+ * Настройки показа карточки. Приходят из стора, а не из самой карточки:
+ * одно и то же дерево может показываться по-разному (плотный режим для
+ * большого дерева, подробный — для работы с одной ветвью).
+ */
+export interface CardDisplaySettings {
+  readonly showLifeYears: boolean;
+  readonly showBirthPlace: boolean;
+  readonly showAvatar: boolean;
+  readonly showActions: boolean;
+}
+
+/** Значения по умолчанию: подробная карточка. */
+export const DEFAULT_CARD_DISPLAY: CardDisplaySettings = {
+  showLifeYears: true,
+  showBirthPlace: true,
+  showAvatar: true,
+  showActions: true
+};
+
 export interface PersonNodeData {
-  person: Person;
-  selected: boolean;
-  dimmed: boolean;
+  readonly person: Person;
+  readonly selected: boolean;
+  readonly dimmed: boolean;
+  readonly display: CardDisplaySettings;
+  /** Добавить родственника от этой карточки. Кнопка скрыта, если действий нет. */
+  readonly onAddRelative?: (personId: string) => void;
 }
 
 /**
- * Карточка человека на канвасе.
+ * Карточка человека на холсте. Размер строго 200×96 — те же значения, что
+ * и в раскладке (`NODE_WIDTH`, `NODE_HEIGHT`); иначе расчёт координат и
+ * картинка разойдутся.
  *
- * Точки соединения разнесены по назначению: сверху и снизу — родительские связи,
- * слева и справа — супружеские, иначе React Flow сводит линию брака в ту же точку,
- * что и линию к детям, и они накладываются.
- *
- * Вся текстовая подстановка идёт через JSX, то есть экранируется React;
- * единственный внешний адрес — аватар — проверяется на формат UUID.
+ * Точек соединения ровно две, и обе заданы графом:
+ *   - сверху `parent-in` — сюда приходит линия из союза родителей;
+ *   - снизу `marriage-out` — отсюда линия идёт в союз, где человек партнёр.
+ * Больше точек не нужно: к детям линия идёт не от человека, а от союза.
  */
 function PersonNodeComponent({ data }: { data: PersonNodeData }) {
-  const { person, selected, dimmed } = data;
-  const years = lifeSpan(person);
-  const avatarUrl = documentFileUrl(person.treeId, person.avatarDocumentId);
+  const { person, selected, dimmed, display, onAddRelative } = data;
   const name = person.fullName || 'Без имени';
+  const years = display.showLifeYears ? lifeSpan(person) : '';
+  const avatarUrl = display.showAvatar ? documentFileUrl(person.treeId, person.avatarDocumentId) : undefined;
 
   return (
     <div
       className={[
-        'w-[200px] rounded-xl border px-3 py-2 text-center transition',
-        'bg-panel text-white shadow-sm',
+        'relative flex h-[96px] w-[200px] flex-col justify-center rounded-xl border px-3 py-2 text-center',
+        'bg-panel text-white shadow-sm transition',
         selected ? 'border-accent ring-2 ring-accent/50' : 'border-white/15',
         dimmed ? 'opacity-30' : 'opacity-100',
         person.livingStatus === 'deceased' ? 'saturate-50' : ''
       ].join(' ')}
     >
-      <Handle type="target" position={Position.Top} id="parent-top" className="!bg-accent/70" />
-      <Handle type="source" position={Position.Bottom} id="child-bottom" className="!bg-accent/70" />
-      <Handle type="source" position={Position.Right} id="spouse-right" className="!bg-accent/70" />
-      <Handle type="target" position={Position.Left} id="spouse-left" className="!bg-accent/70" />
+      <Handle type="target" position={Position.Top} id="parent-in" className="!h-2 !w-2 !bg-accent/70" />
+      <Handle type="source" position={Position.Bottom} id="marriage-out" className="!h-2 !w-2 !bg-accent/70" />
 
-      <div className="mx-auto mb-1 flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10 text-sm">
-        {avatarUrl ? (
-          <img src={avatarUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
-        ) : (
-          <span aria-hidden="true">{initialsOf(name)}</span>
-        )}
+      <div className="flex items-center gap-2 text-left">
+        {display.showAvatar ? (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10 text-xs">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+            ) : (
+              <span aria-hidden="true">{initialsOf(name)}</span>
+            )}
+          </div>
+        ) : null}
+
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold leading-tight">{name}</div>
+          {years ? <div className="truncate text-xs text-white/60">{years}</div> : null}
+          {display.showBirthPlace && person.birthPlace ? (
+            <div className="truncate text-[11px] text-white/45">{person.birthPlace}</div>
+          ) : null}
+        </div>
       </div>
-      <div className="truncate text-sm font-semibold">{name}</div>
-      {years ? <div className="text-xs text-white/60">{years}</div> : null}
-      {person.birthPlace ? <div className="truncate text-[11px] text-white/45">{person.birthPlace}</div> : null}
+
+      {display.showActions && onAddRelative ? (
+        <button
+          type="button"
+          // Нажатие не должно доходить до холста: иначе клик и выделение
+          // карточки сработают одновременно.
+          onClick={(event) => {
+            event.stopPropagation();
+            onAddRelative(person.id);
+          }}
+          className="absolute bottom-1 right-2 rounded-md border border-white/20 px-2 py-0.5 text-[11px] text-white/70 hover:border-accent hover:text-white"
+          aria-label={`Добавить родственника: ${name}`}
+        >
+          + родня
+        </button>
+      ) : null}
     </div>
   );
 }
 
-/** Нод перерисовывается на каждое изменение графа, поэтому мемоизируем. */
+/** Карточек на большом дереве сотни, перерисовка идёт на каждое изменение графа. */
 export const PersonNode = memo(PersonNodeComponent);
