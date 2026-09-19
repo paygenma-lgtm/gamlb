@@ -40,6 +40,8 @@ export interface PersonNodeData {
   readonly onAddRelative?: (personId: string, ghostId: string) => void;
   readonly onToggleCollapse?: (personId: string) => void;
   readonly onEdit?: (personId: string) => void;
+  /** Закрыть меню добавления, не снимая выбор с человека. */
+  readonly onCloseGhosts?: () => void;
 }
 
 /**
@@ -69,6 +71,23 @@ function fallbackMark(person: Person, name: string): string {
   if (person.sex === 'female') return 'Ж';
   return '?';
 }
+
+/**
+ * Цвет пилюль сворачивания по полу — как в виджете на главной
+ * (`.ht-collapse.male` и `.ht-collapse.female` в `apps/web/index.html`).
+ */
+function pillColor(person: Person): string {
+  if (person.sex === 'male') return '#d9a441';
+  if (person.sex === 'female') return '#e08bb4';
+  return '#8fa3b5';
+}
+
+/**
+ * Точка соединения. Невидима: линию к ней ведёт React Flow, а человеку
+ * показывать нечего — в виджете на главной никаких точек на карточках нет.
+ * Размер сохранён прежним, иначе сместится место, куда приходит линия.
+ */
+const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
 
 function Avatar({
   person,
@@ -112,6 +131,76 @@ function Avatar({
   );
 }
 
+/** Силуэт человека в кружке — значок кнопки добавления, как в виджете. */
+function Silhouette() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/10 text-[#54687d]"
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * Кнопка добавления родственника.
+ *
+ * Вид взят с виджета: светлая пилюля, силуэт слева, подпись тёмным текстом,
+ * при необходимости — пояснение второй строкой. Размер нажатия заведомо
+ * больше 24 px по обеим сторонам (требование WCAG 2.2 к целям нажатия).
+ */
+function GhostButton({
+  ghost,
+  personName,
+  onClick
+}: {
+  ghost: CardGhostButton;
+  personName: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      className="flex max-w-[190px] items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-[#eef1f5] px-3 py-2 text-left text-[13px] font-medium text-[#10202e] shadow-lg transition hover:bg-white"
+      aria-label={`Добавить: ${ghost.label} для ${personName}`}
+    >
+      <Silhouette />
+      <span className="min-w-0">
+        <span className="block leading-tight">{ghost.label}</span>
+        {ghost.hint ? (
+          <span className="block truncate text-[11px] font-normal leading-tight text-[#54687d]">
+            {ghost.hint}
+          </span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+/** Порядок сторон при отрисовке и место группы кнопок у карточки. */
+const GHOST_SIDES: readonly CardGhostSide[] = ['top', 'bottom', 'left', 'right'];
+
+/**
+ * Где стоит группа кнопок.
+ *
+ * Нижняя группа отодвинута на полную высоту подписи: у круглого шаблона имя
+ * занимает низ карточки, и кнопки, стоящие вплотную, перекрывали его.
+ */
+const GHOST_SIDE_CLASS: Record<CardGhostSide, string> = {
+  top: 'bottom-full left-1/2 -translate-x-1/2 -translate-y-2 gap-2',
+  bottom: 'top-full left-1/2 -translate-x-1/2 translate-y-3 gap-2',
+  left: 'right-full top-1/2 -translate-y-1/2 -translate-x-3 flex-col gap-2 items-end',
+  right: 'left-full top-1/2 -translate-y-1/2 translate-x-3 flex-col gap-2 items-start'
+};
+
 /**
  * Карточка человека на холсте. Размер берётся из `CARD_METRICS` по выбранному
  * шаблону — из того же словаря, по которому считает координаты раскладка.
@@ -120,21 +209,24 @@ function Avatar({
  *
  * Точек соединения две, обе заданы графом: сверху `parent-in` — линия из
  * союза родителей; снизу `marriage-out` — линия в союз, где человек партнёр.
+ * Обе невидимы.
  *
  * Шаблон и переключатели приходят из настроек: одна карточка, четыре вида.
  */
-/** Порядок сторон при отрисовке и место группы кнопок у карточки. */
-const GHOST_SIDES: readonly CardGhostSide[] = ['top', 'bottom', 'left', 'right'];
-
-const GHOST_SIDE_CLASS: Record<CardGhostSide, string> = {
-  top: 'bottom-full left-1/2 -translate-x-1/2 -translate-y-1 gap-1',
-  bottom: 'top-full left-1/2 -translate-x-1/2 translate-y-1 gap-1',
-  left: 'right-full top-1/2 -translate-y-1/2 -translate-x-1 flex-col gap-1 items-end',
-  right: 'left-full top-1/2 -translate-y-1/2 translate-x-1 flex-col gap-1 items-start'
-};
-
 function PersonNodeComponent({ data }: { data: PersonNodeData }) {
-  const { person, selected, dimmed, display, ghosts, onAddRelative, hasDescendants, collapsed, onToggleCollapse, onEdit } = data;
+  const {
+    person,
+    selected,
+    dimmed,
+    display,
+    ghosts,
+    onAddRelative,
+    hasDescendants,
+    collapsed,
+    onToggleCollapse,
+    onEdit,
+    onCloseGhosts
+  } = data;
   const name = person.fullName || 'Без имени';
   const years = display.showLifeYears ? lifeSpan(person) : '';
   const deceased = person.livingStatus === 'deceased';
@@ -143,12 +235,26 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
   const metrics: CardMetrics = metricsFor(template);
   const round = template === 'round';
 
-  const opacity = dimmed ? 'opacity-30' : deceased && display.dimDeceased ? 'opacity-60' : 'opacity-100';
+  const menuOpen = display.showGhostButtons && Boolean(onAddRelative) && (ghosts?.length ?? 0) > 0;
+
+  // Приглушение наследуется потомками, а кнопки меню лежат внутри карточки:
+  // у умершего они выцветали до нечитаемого серого. Пока меню открыто,
+  // карточка показывается в полную силу — на ней сейчас всё внимание.
+  const opacity = menuOpen
+    ? 'opacity-100'
+    : dimmed
+      ? 'opacity-30'
+      : deceased && display.dimDeceased
+        ? 'opacity-60'
+        : 'opacity-100';
 
   return (
     <div
+      // Класс читает холст: пока меню открыто, эта карточка остаётся резкой,
+      // а остальное дерево приглушается (`index.css`, правила `.tree-focus`).
       className={[
         'relative flex flex-col justify-center text-white transition',
+        menuOpen ? 'is-card-focused' : '',
         // Круглый шаблон — как в виджете на главной: ни фона, ни рамки,
         // только фотография в круге и имя под ней. Выделение показывает
         // кольцо вокруг фотографии, а не рамка вокруг пустого места.
@@ -158,8 +264,35 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
       ].join(' ')}
       style={{ width: metrics.width, height: metrics.height }}
     >
-      <Handle type="target" position={Position.Top} id="parent-in" className="!h-2 !w-2 !bg-accent/70" />
-      <Handle type="source" position={Position.Bottom} id="marriage-out" className="!h-2 !w-2 !bg-accent/70" />
+      <Handle type="target" position={Position.Top} id="parent-in" className={HANDLE_CLASS} />
+      <Handle type="source" position={Position.Bottom} id="marriage-out" className={HANDLE_CLASS} />
+
+      {/* Пилюли сворачивания ветви — над карточкой, цвет по полу. Так же в
+          виджете (`.ht-collapse`): под карточкой они перекрывали бы имя. */}
+      {onToggleCollapse && hasDescendants ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleCollapse(person.id);
+          }}
+          className="absolute -top-4 right-[10px] z-10 flex items-center gap-[3px] p-1"
+          aria-label={collapsed ? `Показать потомков: ${name}` : `Скрыть потомков: ${name}`}
+          aria-pressed={collapsed}
+          title={collapsed ? 'Показать потомков' : 'Скрыть потомков'}
+        >
+          <span
+            aria-hidden="true"
+            className="block h-[10px] w-[15px] rounded-[3px]"
+            style={{ background: pillColor(person) }}
+          />
+          <span
+            aria-hidden="true"
+            className="block h-[10px] w-[15px] rounded-[3px]"
+            style={{ background: pillColor(person) }}
+          />
+        </button>
+      ) : null}
 
       {round ? (
         <div className="flex w-full flex-col items-center">
@@ -193,59 +326,51 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         </div>
       )}
 
-      {onToggleCollapse && hasDescendants ? (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggleCollapse(person.id);
-          }}
-          className="absolute -bottom-3 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-accent/60 bg-panel text-xs text-accent"
-          aria-label={collapsed ? `Показать потомков: ${name}` : `Скрыть потомков: ${name}`}
-          aria-pressed={collapsed}
-          title={collapsed ? 'Показать потомков' : 'Скрыть потомков'}
-        >
-          {collapsed ? '+' : '−'}
-        </button>
-      ) : null}
-
-      {display.showGhostButtons && onAddRelative && ghosts && ghosts.length > 0
+      {menuOpen && onAddRelative && ghosts
         ? GHOST_SIDES.map((side) => {
             const forSide = ghosts.filter((ghost) => ghost.side === side);
             if (forSide.length === 0) return null;
             return (
-              <div key={side} className={`absolute z-10 flex ${GHOST_SIDE_CLASS[side]}`}>
+              <div key={side} className={`absolute z-20 flex ${GHOST_SIDE_CLASS[side]}`}>
                 {forSide.map((ghost) => (
-                  <button
+                  <GhostButton
                     key={ghost.id}
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onAddRelative(person.id, ghost.id);
-                    }}
-                    // Размер нажатия не меньше 24 px по обеим сторонам —
-                    // требование WCAG 2.2 к целям нажатия.
-                    className="flex min-h-[24px] items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-white/30 bg-panel/90 px-2 py-1 text-[11px] text-white/70 hover:border-accent hover:text-white"
-                    aria-label={`Добавить: ${ghost.label} для ${name}`}
-                    title={ghost.hint || `Добавить: ${ghost.label}`}
-                  >
-                    <span aria-hidden="true" className="text-accent">+</span>
-                    <span>{ghost.label}</span>
-                  </button>
+                    ghost={ghost}
+                    personName={name}
+                    onClick={() => onAddRelative(person.id, ghost.id)}
+                  />
                 ))}
               </div>
             );
           })
         : null}
 
-      {display.showEditIcon && onEdit ? (
+      {/* Закрытие меню — над правой группой кнопок, на высоте верхней. */}
+      {menuOpen && onCloseGhosts ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onCloseGhosts();
+          }}
+          className="absolute bottom-full left-full z-20 ml-3 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[13px] text-white/80 transition hover:text-white"
+          aria-label="Закрыть меню добавления"
+        >
+          Закрыть
+          <span aria-hidden="true" className="text-base leading-none">
+            ✕
+          </span>
+        </button>
+      ) : null}
+
+      {display.showEditIcon && onEdit && selected ? (
         <button
           type="button"
           onClick={(event) => {
             event.stopPropagation();
             onEdit(person.id);
           }}
-          className="absolute right-2 top-1 text-[11px] text-white/50 hover:text-accent"
+          className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-accent/60 bg-panel text-[11px] text-accent shadow"
           aria-label={`Редактировать: ${name}`}
           title="Редактировать"
         >

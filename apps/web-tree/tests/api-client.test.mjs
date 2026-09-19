@@ -141,9 +141,9 @@ test('детское ребро идёт из союза в верхний по�
   assert.match(canvasSource, /targetHandle: 'parent-in'/);
 });
 
-test('линии строятся ломаной, а не кривой Безье', () => {
+test('линии строятся своим путём, а не кривой Безье из библиотеки', () => {
   assert.ok(!/bezier/i.test(edgesSource), 'кривых Безье в рёбрах быть не должно');
-  assert.match(edgesSource, /L \$\{point\[0\]\} \$\{point\[1\]\}/, 'путь должен собираться отрезками');
+  assert.match(edgesSource, /roundedPolyline\(/, 'путь должен собираться своей функцией');
   assert.match(canvasSource, /edgeTypes=\{EDGE_TYPES\}/, 'холст должен использовать свои типы рёбер');
 });
 

@@ -26,6 +26,37 @@ export interface UnionNodeData {
  * Неполная семья работает по той же схеме: узел просто смещён вбок от
  * единственного родителя — это делает раскладка, а не карточка.
  */
+/**
+ * Точка соединения. Невидима: в виджете на главной никаких точек вокруг
+ * кольца нет, а линию к ней ведёт React Flow. Размер сохранён прежним,
+ * иначе сместится место, куда приходит линия.
+ */
+const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
+
+/**
+ * Два кольца с дужкой сверху — тот же значок, что рисует виджет на главной
+ * (`homeMarriageBadge`). Символом это не набирается: знак ⚭ есть далеко не
+ * в каждом шрифте, и вместо него браузер показывает точку или пустой квадрат.
+ */
+function MarriageRings() {
+  return (
+    <svg width="18" height="18" viewBox="-9 -9 18 18" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <circle cx="-3" cy="1" r="4" />
+      <circle cx="3" cy="1" r="4" />
+      <path d="M-5 -5 L-2 -8 L2 -8 L5 -5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Неполная семья: один родитель, колец нет. */
+function SingleParentMark() {
+  return (
+    <svg width="10" height="10" viewBox="-5 -5 10 10" fill="currentColor">
+      <circle cx="0" cy="0" r="2.5" />
+    </svg>
+  );
+}
+
 function UnionNodeComponent({ data }: { data: UnionNodeData }) {
   const title = data.isSingleParent
     ? 'Родитель один'
@@ -36,18 +67,20 @@ function UnionNodeComponent({ data }: { data: UnionNodeData }) {
   return (
     <div
       className={[
-        'flex h-[24px] w-[24px] items-center justify-center rounded-full border text-[11px] leading-none',
-        data.isSingleParent ? 'border-white/25 bg-panel' : 'border-accent/60 bg-panel',
+        // Непрозрачная заливка обязательна: под кольцом проходит линия
+        // брака, и без заливки она просвечивает сквозь значок.
+        'flex h-[24px] w-[24px] items-center justify-center rounded-full border bg-ink text-[11px] leading-none',
+        data.isSingleParent ? 'border-white/25' : 'border-accent/60',
         data.pedigreeCollapse ? 'ring-2 ring-amber-400/60' : ''
       ].join(' ')}
       title={title}
       aria-label={title}
     >
-      <Handle type="target" position={Position.Left} id="partner-left" className="!h-2 !w-2 !bg-accent/70" />
-      <Handle type="target" position={Position.Right} id="partner-right" className="!h-2 !w-2 !bg-accent/70" />
-      <Handle type="source" position={Position.Bottom} id="children-out" className="!h-2 !w-2 !bg-accent/70" />
+      <Handle type="target" position={Position.Left} id="partner-left" className={HANDLE_CLASS} />
+      <Handle type="target" position={Position.Right} id="partner-right" className={HANDLE_CLASS} />
+      <Handle type="source" position={Position.Bottom} id="children-out" className={HANDLE_CLASS} />
       <span aria-hidden="true" className="text-accent">
-        {data.isSingleParent ? '·' : '⚭'}
+        {data.isSingleParent ? <SingleParentMark /> : <MarriageRings />}
       </span>
     </div>
   );

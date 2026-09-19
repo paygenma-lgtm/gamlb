@@ -37,6 +37,13 @@ interface TreeState {
   showCousins: boolean;
   /** Открытая страница: дерево или список персон. */
   view: TreeView;
+  /**
+   * Открыто ли меню добавления родни у выбранного человека.
+   *
+   * Выбор человека открывает его заново; кнопка «Закрыть» гасит меню, но
+   * оставляет человека выбранным — панель с его данными не должна пропадать.
+   */
+  ghostsOpen: boolean;
   /** Люди, чьи потомки свёрнуты. Новое множество на каждое изменение. */
   collapsedIds: ReadonlySet<string>;
   /** Настройки показа карточек; читаются из localStorage при старте. */
@@ -53,6 +60,7 @@ interface TreeState {
   setGenLimit: (value: number) => void;
   setShowCousins: (value: boolean) => void;
   setView: (value: TreeView) => void;
+  closeGhosts: () => void;
   /** Сворачивает или раскрывает потомков человека. */
   toggleCollapse: (personId: string) => void;
   /** Забывает человека во всех местах состояния: после удаления на сервере. */
@@ -74,12 +82,13 @@ export const useTreeStore = create<TreeState>((set) => ({
   genLimit: 2,
   showCousins: false,
   view: 'canvas',
+  ghostsOpen: true,
   collapsedIds: new Set<string>(),
   display: loadDisplaySettings(browserStorage()),
 
   setTreeId: (id) =>
     set({ treeId: id, selectedPersonId: null, lineFor: null, lineMode: 'line', collapsedIds: new Set<string>() }),
-  selectPerson: (id) => set({ selectedPersonId: id }),
+  selectPerson: (id) => set({ selectedPersonId: id, ghostsOpen: true }),
   openAddPerson: (anchorId = null, kind = null) =>
     set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind }),
   openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id }),
@@ -93,6 +102,7 @@ export const useTreeStore = create<TreeState>((set) => ({
     set({ genLimit: Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value))) }),
   setShowCousins: (value) => set({ showCousins: value }),
   setView: (value) => set({ view: value }),
+  closeGhosts: () => set({ ghostsOpen: false }),
   toggleCollapse: (personId) =>
     set((state) => {
       // Множество копируется: хуки замечают изменение только по новой ссылке.

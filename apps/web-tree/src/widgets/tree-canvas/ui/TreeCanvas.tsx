@@ -7,7 +7,8 @@ import ReactFlow, {
   useReactFlow,
   type Edge,
   type Node,
-  type NodeMouseHandler
+  type NodeMouseHandler,
+  type ReactFlowInstance
 } from 'reactflow';
 import { metricsFor, PersonNode } from '@/entities/person/ui/PersonNode';
 import { kindByName } from '@/entities/relationship/model/relativeKinds';
@@ -27,7 +28,14 @@ const NODE_TYPES = { person: PersonNode, union: UnionNode };
 const EDGE_TYPES = { partner: PartnerEdge, child: ChildEdge };
 
 /** Цвет линий один на всё дерево: и партнёрских, и родительских. */
-const EDGE_STYLE = { stroke: 'rgba(217,164,65,0.6)', strokeWidth: 2 } as const;
+const EDGE_STYLE = {
+  stroke: 'rgba(217,164,65,0.6)',
+  strokeWidth: 2,
+  // Скруглённые концы и стыки: без них поворот «клюёт» острым углом.
+  // Те же значения у `.htl-line` в виджете на главной.
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round'
+} as const;
 
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
@@ -45,6 +53,8 @@ function TreeCanvasInner({ treeId }: Props) {
   const lineMode = useTreeStore((state) => state.lineMode);
   const genLimit = useTreeStore((state) => state.genLimit);
   const showCousins = useTreeStore((state) => state.showCousins);
+  const ghostsOpen = useTreeStore((state) => state.ghostsOpen);
+  const closeGhosts = useTreeStore((state) => state.closeGhosts);
   const toggleLine = useTreeStore((state) => state.toggleLine);
   const collapsedIds = useTreeStore((state) => state.collapsedIds);
   const toggleCollapse = useTreeStore((state) => state.toggleCollapse);
@@ -74,6 +84,8 @@ function TreeCanvasInner({ treeId }: Props) {
     lineMode,
     genLimit,
     showCousins,
+    ghostsOpen,
+    onCloseGhosts: closeGhosts,
     collapsedIds,
     display,
     onAddRelative: handleAddRelative,
@@ -123,16 +135,44 @@ function TreeCanvasInner({ treeId }: Props) {
     [centreX, graphEdges]
   );
 
-  /** Вписывание в экран — один раз на дерево, а не на каждое изменение данных. */
+  /**
+   * Вписывание в экран — один раз на дерево, а не на каждое изменение данных.
+   *
+   * Момент важен: пока React Flow не измерил карточки, границы дерева он
+   * считает по нулевым размерам, и `fitView` оставляет дерево обрезанным
+   * краем экрана. Поэтому первое вписывание делается в `onInit` — там узлы
+   * уже измерены, — а этот эффект нужен только для смены дерева.
+   */
   const fittedTreeId = useRef<string | null>(null);
   useEffect(() => {
     if (nodes.length === 0) return;
-    if (fittedTreeId.current === treeId) return;
+    if (fittedTreeId.current === null || fittedTreeId.current === treeId) return;
     fittedTreeId.current = treeId;
-    // Кадр задержки: узлы должны попасть в React Flow до расчёта границ.
     const frame = window.requestAnimationFrame(() => fitView({ padding: 0.2, duration: 300 }));
     return () => window.cancelAnimationFrame(frame);
   }, [fitView, nodes.length, treeId]);
+
+  /**
+   * Смена шаблона карточки меняет её размеры, а с ними и ширину всего дерева:
+   * без повторного вписывания оно уезжает за край экрана.
+   */
+  const firstTemplate = useRef(display.template);
+  useEffect(() => {
+    if (firstTemplate.current === display.template) return;
+    firstTemplate.current = display.template;
+    if (nodes.length === 0) return;
+    const frame = window.requestAnimationFrame(() => fitView({ padding: 0.2, duration: 300 }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [display.template, fitView, nodes.length]);
+
+  /** Первое вписывание: узлы измерены, границы дерева известны. */
+  const handleInit = useCallback(
+    (instance: ReactFlowInstance) => {
+      fittedTreeId.current = treeId;
+      instance.fitView({ padding: 0.2 });
+    },
+    [treeId]
+  );
 
   /** Смена выбранного человека плавно ведёт камеру к его карточке. */
   useEffect(() => {
@@ -201,6 +241,7 @@ function TreeCanvasInner({ treeId }: Props) {
         edges={edges}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
+        onInit={handleInit}
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
         nodesDraggable={false}
@@ -215,7 +256,17 @@ function TreeCanvasInner({ treeId }: Props) {
         <Background gap={24} color="rgba(255,255,255,0.06)" />
         <Controls showInteractive={false} aria-label="Управление масштабом" />
         {/* Мини-карта только на широких экранах: на телефоне она съедает половину площади. */}
-        <MiniMap className="hidden md:block" pannable zoomable />
+        <MiniMap
+          className="hidden md:block"
+          pannable
+          zoomable
+          // По умолчанию мини-карта белая и на тёмном холсте выглядит
+          // заплаткой. Цвета взяты из палитры кабинета.
+          style={{ background: '#0d2438', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8 }}
+          maskColor="rgba(13,36,56,0.75)"
+          nodeColor="rgba(217,164,65,0.55)"
+          nodeStrokeColor="transparent"
+        />
       </ReactFlow>
     </div>
   );

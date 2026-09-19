@@ -61,6 +61,9 @@ interface Options {
   genLimit?: number;
   /** Показывать ли боковые ветви: дядей, тёть и двоюродных. */
   showCousins?: boolean;
+  /** Открыто ли меню добавления родни у выбранного человека. */
+  ghostsOpen?: boolean;
+  onCloseGhosts?: () => void;
   /** Главное лицо дерева. Не задано — первый внесённый человек, как в старом виджете. */
   anchorId?: string | null;
   /** Люди, чьи потомки свёрнуты. */
@@ -90,6 +93,8 @@ export function useFamilyTree({
   lineMode = 'line',
   genLimit = MAX_GEN_LIMIT,
   showCousins = false,
+  ghostsOpen = true,
+  onCloseGhosts,
   anchorId = null,
   collapsedIds = EMPTY_SET,
   display = DEFAULT_CARD_DISPLAY,
@@ -196,14 +201,14 @@ export function useFamilyTree({
    * видно всё равно одну карточку.
    */
   const ghosts = useMemo<readonly CardGhostButton[]>(() => {
-    if (!selectedPersonId || !display.showGhostButtons) return [];
+    if (!selectedPersonId || !display.showGhostButtons || !ghostsOpen) return [];
     return offeredKinds(relationships, peopleById, selectedPersonId).map((definition) => ({
       id: definition.kind,
       label: definition.label,
       hint: definition.hint,
       side: definition.group
     }));
-  }, [display.showGhostButtons, peopleById, relationships, selectedPersonId]);
+  }, [display.showGhostButtons, ghostsOpen, peopleById, relationships, selectedPersonId]);
 
   const nodes = useMemo<Node<PersonNodeData | UnionNodeData>[]>(() => {
     const isFiltering = query.trim().length > 0;
@@ -226,6 +231,7 @@ export function useFamilyTree({
           collapsed: collapsedIds.has(entry.node.person.id),
           ghosts: entry.node.person.id === selectedPersonId ? ghosts : EMPTY_GHOSTS,
           ...(onAddRelative ? { onAddRelative } : {}),
+          ...(onCloseGhosts ? { onCloseGhosts } : {}),
           ...(onToggleCollapse ? { onToggleCollapse } : {}),
           ...(onEdit ? { onEdit } : {})
         };
@@ -260,7 +266,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [collapsedIds, display, ghosts, graph.anomalies, layout, matchedIds, metrics, onAddRelative, onEdit, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
+  }, [collapsedIds, display, ghosts, graph.anomalies, layout, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
