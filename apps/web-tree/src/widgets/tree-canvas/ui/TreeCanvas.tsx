@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import ReactFlow, {
   Background,
   Controls,
-  MiniMap,
   ReactFlowProvider,
   useReactFlow,
   type Edge,
@@ -291,18 +290,11 @@ function TreeCanvasInner({ treeId }: Props) {
       >
         <Background gap={24} color="rgba(255,255,255,0.06)" />
         <Controls showInteractive={false} aria-label="Управление масштабом" />
-        {/* Мини-карта только на широких экранах: на телефоне она съедает половину площади. */}
-        <MiniMap
-          className="hidden md:block"
-          pannable
-          zoomable
-          // По умолчанию мини-карта белая и на тёмном холсте выглядит
-          // заплаткой. Цвета взяты из палитры кабинета.
-          style={{ background: '#0d2438', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8 }}
-          maskColor="rgba(13,36,56,0.75)"
-          nodeColor="rgba(217,164,65,0.55)"
-          nodeStrokeColor="transparent"
-        />
+        {/* Мини-карты нет намеренно (решение владельца 19.09). Экран
+            показывает линию одного человека на несколько поколений — она
+            помещается в окно целиком, и теряться на холсте негде. Карта
+            при этом перекрывала правый нижний угол с карточками. В виджете
+            на главной её тоже нет. */}
       </ReactFlow>
     </div>
   );

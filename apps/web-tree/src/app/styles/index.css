@@ -12,7 +12,6 @@
   html.is-printing .tree-toolbar,
   html.is-printing footer,
   html.is-printing .react-flow__controls,
-  html.is-printing .react-flow__minimap,
   html.is-printing .react-flow__attribution {
     display: none !important;
   }
