@@ -1,0 +1,258 @@
+// Проверка раскладки на настоящем коде: модуль компилируется во временный
+// каталог тем компилятором, что уже есть в зависимостях пакета, и запускается.
+//
+// Проверяется геометрия, а не только порядок: слои поколений, положение союза
+// между супругами, родительская пара над своими детьми, несколько браков
+// вокруг одного человека, неполная семья и данные с циклом.
+//
+// Запуск: node --test apps/web-tree/tests/sugiyama-layout.test.mjs
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import ts from 'typescript';
+
+const outDir = mkdtempSync(join(tmpdir(), 'gamlb-layout-'));
+mkdirSync(join(outDir, 'graph'), { recursive: true });
+
+function compile(sourceUrl, targetPath, rewrites) {
+  const source = readFileSync(sourceUrl, 'utf8');
+  let js = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
+  }).outputText;
+  for (const [from, to] of rewrites) js = js.split(from).join(to);
+  writeFileSync(join(outDir, targetPath), js);
+}
+
+const src = (path) => new URL(`../src/${path}`, import.meta.url);
+
+compile(src('entities/family-graph/model/types.ts'), 'graph/types.js', []);
+compile(src('entities/family-graph/model/buildTreeGraph.ts'), 'graph/buildTreeGraph.js', [
+  ["from './types'", "from './types.js'"]
+]);
+compile(src('widgets/tree-canvas/model/sugiyamaLayout.ts'), 'sugiyamaLayout.js', []);
+
+const { buildTreeGraph } = await import(`file://${join(outDir, 'graph/buildTreeGraph.js')}`);
+const { calculateLayout, NODE_WIDTH, LAYER_SPACING, NODE_HEIGHT } = await import(
+  `file://${join(outDir, 'sugiyamaLayout.js')}`
+);
+
+function person(id, birthDate) {
+  return {
+    id,
+    treeId: 'tree',
+    givenName: id,
+    surname: '',
+    fullName: id,
+    sex: 'unknown',
+    livingStatus: 'unknown',
+    privacyStatus: 'private',
+    birthDate,
+    avatar: { offsetX: 0, offsetY: 0, scale: 1 },
+    createdAt: '2026-01-01'
+  };
+}
+
+function link(id, from, to, type, extra = {}) {
+  return { id, treeId: 'tree', fromPersonId: from, toPersonId: to, type, createdAt: '2026-01-01', ...extra };
+}
+
+/** Строит граф и раскладывает его — как это будет делать экран древа. */
+function layoutOf(people, relationships) {
+  const graph = buildTreeGraph(people, relationships);
+  const nodes = [...graph.persons.values(), ...graph.unions.values()];
+  const result = calculateLayout(nodes, graph.edges);
+  const byId = new Map(result.nodes.map((entry) => [entry.id, entry]));
+  return { graph, result, byId };
+}
+
+function unionIdOf(graph, partners) {
+  const key = [...partners].sort().join('+');
+  return [...graph.unions.values()].find((union) => [...union.partners].sort().join('+') === key)?.id;
+}
+
+test('поколения идут строго друг под другом', () => {
+  const people = ['op', 'om', 'son', 'kid'].map((id) => person(id));
+  const { byId } = layoutOf(people, [
+    link('m1', 'op', 'om', 'spouse'),
+    link('p1', 'op', 'son', 'parent'),
+    link('p2', 'om', 'son', 'parent'),
+    link('p3', 'son', 'kid', 'parent')
+  ]);
+
+  assert.equal(byId.get('op').layer, 0);
+  assert.equal(byId.get('om').layer, 0);
+  assert.equal(byId.get('son').layer, 1);
+  assert.equal(byId.get('kid').layer, 2);
+
+  const step = NODE_HEIGHT + LAYER_SPACING;
+  assert.equal(byId.get('son').position.y - byId.get('op').position.y, step);
+  assert.equal(byId.get('kid').position.y - byId.get('son').position.y, step);
+});
+
+test('союз лежит на уровне супругов и ровно между ними', () => {
+  const { graph, byId } = layoutOf(['f', 'm'].map((id) => person(id)), [link('m1', 'f', 'm', 'spouse')]);
+  const unionId = unionIdOf(graph, ['f', 'm']);
+
+  const union = byId.get(unionId);
+  const father = byId.get('f');
+  const mother = byId.get('m');
+
+  assert.equal(union.layer, father.layer, 'союз должен быть на слое супругов');
+  assert.equal(union.position.y, father.position.y);
+  assert.ok(
+    Math.abs(union.position.x - (father.position.x + mother.position.x) / 2) < 0.5,
+    'союз должен стоять посередине между супругами'
+  );
+});
+
+test('родительская пара стоит над своими детьми', () => {
+  const people = ['f', 'm', 'c1', 'c2', 'c3'].map((id, position) => person(id, `${1970 + position}`));
+  const { graph, byId } = layoutOf(people, [
+    link('m1', 'f', 'm', 'spouse'),
+    link('p1', 'f', 'c1', 'parent'),
+    link('p2', 'm', 'c1', 'parent'),
+    link('p3', 'f', 'c2', 'parent'),
+    link('p4', 'm', 'c2', 'parent'),
+    link('p5', 'f', 'c3', 'parent'),
+    link('p6', 'm', 'c3', 'parent')
+  ]);
+
+  const unionX = byId.get(unionIdOf(graph, ['f', 'm'])).position.x;
+  const childXs = ['c1', 'c2', 'c3'].map((id) => byId.get(id).position.x);
+  const middle = (Math.min(...childXs) + Math.max(...childXs)) / 2;
+
+  assert.ok(
+    Math.abs(unionX - middle) < NODE_WIDTH / 2,
+    `союз (${unionX}) должен стоять над серединой детей (${middle})`
+  );
+});
+
+test('дети одной пары идут подряд, дети разных браков не перемешиваются', () => {
+  const people = ['man', 'w1', 'w2', 'a1', 'a2', 'b1', 'b2'].map((id) => person(id));
+  const { byId } = layoutOf(people, [
+    link('m1', 'man', 'w1', 'spouse', { marriageDate: '1960-01-01' }),
+    link('m2', 'man', 'w2', 'spouse', { marriageDate: '1975-01-01' }),
+    link('p1', 'man', 'a1', 'parent'),
+    link('p2', 'w1', 'a1', 'parent'),
+    link('p3', 'man', 'a2', 'parent'),
+    link('p4', 'w1', 'a2', 'parent'),
+    link('p5', 'man', 'b1', 'parent'),
+    link('p6', 'w2', 'b1', 'parent'),
+    link('p7', 'man', 'b2', 'parent'),
+    link('p8', 'w2', 'b2', 'parent')
+  ]);
+
+  const first = ['a1', 'a2'].map((id) => byId.get(id).position.x);
+  const second = ['b1', 'b2'].map((id) => byId.get(id).position.x);
+
+  assert.ok(
+    Math.max(...first) < Math.min(...second) || Math.max(...second) < Math.min(...first),
+    `дети двух браков должны идти двумя группами: ${first} и ${second}`
+  );
+});
+
+test('при двух браках человек стоит между своими союзами', () => {
+  const people = ['man', 'w1', 'w2'].map((id) => person(id));
+  const { graph, byId } = layoutOf(people, [
+    link('m1', 'man', 'w1', 'spouse', { marriageDate: '1960-01-01' }),
+    link('m2', 'man', 'w2', 'spouse', { marriageDate: '1975-01-01' })
+  ]);
+
+  const manX = byId.get('man').position.x;
+  const u1 = byId.get(unionIdOf(graph, ['man', 'w1'])).position.x;
+  const u2 = byId.get(unionIdOf(graph, ['man', 'w2'])).position.x;
+
+  assert.ok(
+    (u1 < manX && manX < u2) || (u2 < manX && manX < u1),
+    `союзы должны расходиться в разные стороны от человека: ${u1}, ${manX}, ${u2}`
+  );
+});
+
+test('неполная семья: союз смещён вбок от единственного родителя', () => {
+  const { graph, byId } = layoutOf(['mother', 'kid'].map((id) => person(id)), [
+    link('p1', 'mother', 'kid', 'parent')
+  ]);
+
+  const unionId = unionIdOf(graph, ['mother']);
+  const union = byId.get(unionId);
+  const mother = byId.get('mother');
+  const kid = byId.get('kid');
+
+  assert.ok(Math.abs(union.position.x - mother.position.x) >= NODE_WIDTH / 2, 'союз не должен лежать под карточкой');
+  assert.equal(union.layer, mother.layer);
+  assert.equal(kid.layer, mother.layer + 1, 'ребёнок идёт слоем ниже');
+});
+
+test('цикл в данных не приводит к зависанию и не ломает слои', () => {
+  const people = ['a', 'b', 'c'].map((id) => person(id));
+  const { result, byId } = layoutOf(people, [
+    link('p1', 'a', 'b', 'parent'),
+    link('p2', 'b', 'c', 'parent'),
+    link('p3', 'c', 'a', 'parent')
+  ]);
+
+  assert.equal(result.nodes.length, byId.size, 'все узлы получили координаты');
+  result.nodes.forEach((entry) => {
+    assert.ok(Number.isFinite(entry.position.x), `${entry.id}: x не число`);
+    assert.ok(Number.isFinite(entry.position.y), `${entry.id}: y не число`);
+    assert.ok(entry.layer >= 0 && entry.layer < 100, `${entry.id}: слой вне разумных границ`);
+  });
+});
+
+test('карточки одного слоя не накладываются друг на друга', () => {
+  const people = ['f', 'm', 'c1', 'c2', 'c3', 'c4'].map((id, position) => person(id, `${1960 + position}`));
+  const relationships = [link('m1', 'f', 'm', 'spouse')];
+  ['c1', 'c2', 'c3', 'c4'].forEach((childId, position) => {
+    relationships.push(link(`pf${position}`, 'f', childId, 'parent'));
+    relationships.push(link(`pm${position}`, 'm', childId, 'parent'));
+  });
+
+  const { result } = layoutOf(people, relationships);
+  const byLayer = new Map();
+  result.nodes.forEach((entry) => {
+    if (!byLayer.has(entry.layer)) byLayer.set(entry.layer, []);
+    byLayer.get(entry.layer).push(entry);
+  });
+
+  for (const entries of byLayer.values()) {
+    const sorted = [...entries].sort((left, right) => left.position.x - right.position.x);
+    for (let i = 1; i < sorted.length; i += 1) {
+      const previous = sorted[i - 1];
+      const current = sorted[i];
+      const half = (previous.node.kind === 'person' ? NODE_WIDTH : 24) / 2 + (current.node.kind === 'person' ? NODE_WIDTH : 24) / 2;
+      assert.ok(
+        current.position.x - previous.position.x >= half,
+        `${previous.id} и ${current.id} накладываются`
+      );
+    }
+  }
+});
+
+test('раскладка детерминирована: порядок входных данных ничего не меняет', () => {
+  const people = ['f', 'm', 'c1', 'c2'].map((id, position) => person(id, `${1980 + position}`));
+  const relationships = [
+    link('m1', 'f', 'm', 'spouse'),
+    link('p1', 'f', 'c1', 'parent'),
+    link('p2', 'm', 'c1', 'parent'),
+    link('p3', 'f', 'c2', 'parent'),
+    link('p4', 'm', 'c2', 'parent')
+  ];
+
+  const straight = layoutOf(people, relationships).result;
+  const reversed = layoutOf([...people].reverse(), [...relationships].reverse()).result;
+
+  assert.deepEqual(
+    reversed.nodes.map((entry) => [entry.id, entry.layer, entry.position.x, entry.position.y]),
+    straight.nodes.map((entry) => [entry.id, entry.layer, entry.position.x, entry.position.y])
+  );
+});
+
+test('пустой граф не ломает расчёт', () => {
+  const result = calculateLayout([], []);
+  assert.deepEqual(result.nodes, []);
+  assert.equal(result.width, 0);
+  assert.equal(result.height, 0);
+});
