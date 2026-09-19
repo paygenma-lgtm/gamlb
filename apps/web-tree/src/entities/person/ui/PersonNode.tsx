@@ -94,6 +94,17 @@ function pillColor(person: Person): string {
 }
 
 /**
+ * Цвет перемычки и ножки скрепки — золотой у всех, независимо от пола.
+ *
+ * Решение владельца 19.09: «пилюли только у женского пола это правильно, но
+ * линии должны быть все одного цвета». В виджете `.ht-collapse::before` и
+ * `::after` красятся вместе с пилюлями и у женщин выходят розовыми — здесь
+ * это сознательное расхождение с образцом, а не недосмотр. Значение то же,
+ * что у линий родословной (`EDGE_STYLE` в `TreeCanvas`).
+ */
+const PILL_LINE_COLOR = '#d9a441';
+
+/**
  * Точка соединения. Невидима: линию к ней ведёт React Flow, а человеку
  * показывать нечего — в виджете на главной никаких точек на карточках нет.
  * Размер сохранён прежним, иначе сместится место, куда приходит линия.
@@ -326,12 +337,12 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           <span
             aria-hidden="true"
             className="absolute left-1/2 top-1/2 block h-[2px] w-[7px] -translate-x-1/2 -translate-y-1/2"
-            style={{ background: pillColor(person) }}
+            style={{ background: PILL_LINE_COLOR }}
           />
           <span
             aria-hidden="true"
             className="absolute left-1/2 top-full block h-[9px] w-[2px] -translate-x-1/2"
-            style={{ background: pillColor(person) }}
+            style={{ background: PILL_LINE_COLOR }}
           />
           <span
             aria-hidden="true"
