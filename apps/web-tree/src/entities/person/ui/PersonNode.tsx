@@ -73,6 +73,17 @@ function fallbackMark(person: Person, name: string): string {
 }
 
 /**
+ * Чёрный уголок у карточки умершего — как `.ht-person.has-died` в виджете
+ * на главной: полоса поперёк левого верхнего угла.
+ *
+ * Круглому шаблону она не ставится: там нет ни фона, ни рамки, и полоса
+ * легла бы прямо на фотографию. В виджете то же исключение
+ * (`.ht-person.tpl-round.has-died { background-image: none }`).
+ */
+const DECEASED_CORNER =
+  'linear-gradient(135deg, transparent 0 15px, #0b0f14 15px 27px, transparent 27px)';
+
+/**
  * Цвет пилюль сворачивания по полу — как в виджете на главной
  * (`.ht-collapse.male` и `.ht-collapse.female` в `apps/web/index.html`).
  */
@@ -238,16 +249,21 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
 
   const menuOpen = display.showGhostButtons && Boolean(onAddRelative) && (ghosts?.length ?? 0) > 0;
 
-  // Приглушение наследуется потомками, а кнопки меню лежат внутри карточки:
-  // у умершего они выцветали до нечитаемого серого. Пока меню открыто,
-  // карточка показывается в полную силу — на ней сейчас всё внимание.
-  const opacity = menuOpen
-    ? 'opacity-100'
-    : dimmed
-      ? 'opacity-30'
-      : deceased && display.dimDeceased
-        ? 'opacity-60'
-        : 'opacity-100';
+  // Найденный поиском остаётся ярким, остальные гаснут. Прозрачность
+  // наследуется потомками, а кнопки меню лежат внутри карточки: пока меню
+  // открыто, карточка показывается в полную силу.
+  const opacity = menuOpen ? 'opacity-100' : dimmed ? 'opacity-30' : 'opacity-100';
+
+  /**
+   * Умерший приглушается обесцвечиванием, а не прозрачностью — как
+   * `.ht-person.deceased` в виджете (`filter: saturate(0.55)`). Прозрачность
+   * тут не годится: она наследуется кнопками меню и выцвечивает их.
+   */
+  const deceasedDim = deceased && display.dimDeceased && !menuOpen;
+
+  // Уголок ставится по дате смерти, как в виджете: статус «умер» без даты
+  // метки не даёт, зато дата без статуса — даёт.
+  const showCorner = Boolean(person.deathDate) && !round;
 
   return (
     <div
@@ -263,7 +279,12 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         round ? '' : selected ? 'border-accent ring-2 ring-accent/50' : 'border-white/15',
         opacity
       ].join(' ')}
-      style={{ width: metrics.width, height: metrics.height }}
+      style={{
+        width: metrics.width,
+        height: metrics.height,
+        ...(showCorner ? { backgroundImage: DECEASED_CORNER, backgroundRepeat: 'no-repeat' } : {}),
+        ...(deceasedDim ? { filter: 'saturate(0.55)' } : {})
+      }}
     >
       <Handle type="target" position={Position.Top} id="parent-in" className={HANDLE_CLASS} />
       {/* Линия брака выходит вбок, на высоте середины карточки: кольцо союза

@@ -65,3 +65,22 @@ export function toPerson(dto: PersonDto): Person {
 export function lifeSpan(person: Person): string {
   return [person.birthDate, person.deathDate].filter(Boolean).join(' – ');
 }
+
+/**
+ * Подписи уровня приватности для показа человеку.
+ *
+ * Слова взяты из кабинета (`f-private`, `f-tree-members`, `f-public` в
+ * `apps/web/src/i18n.jsx`): значения в базе одни и те же, и называть их в
+ * двух местах по-разному нельзя. Без этого словаря в панели человека стояло
+ * техническое `tree_members`.
+ */
+export const PRIVACY_LABELS: Record<PrivacyStatus, string> = {
+  private: 'Приватная (только я)',
+  tree_members: 'Участники дерева',
+  public: 'Публичная'
+};
+
+/** Подпись приватности; незнакомое значение показывается как есть. */
+export function privacyLabel(status: PrivacyStatus): string {
+  return PRIVACY_LABELS[status] ?? status;
+}

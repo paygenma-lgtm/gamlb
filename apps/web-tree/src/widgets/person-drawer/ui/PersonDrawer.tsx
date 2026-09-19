@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
-import { lifeSpan } from '@/entities/person/model/mappers';
+import { lifeSpan, privacyLabel } from '@/entities/person/model/mappers';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 import { childrenOf, parentsOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
 import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButton';
@@ -114,7 +114,7 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
             <Row label="Пол" value={{ male: 'Мужской', female: 'Женский', unknown: 'Не указан' }[person.sex]} />
             <Row label="Статус" value={{ living: 'Жив', deceased: 'Умер', unknown: 'Неизвестно' }[person.livingStatus]} />
             {person.maidenName ? <Row label="Девичья фамилия" value={person.maidenName} /> : null}
-            <Row label="Приватность" value={person.privacyStatus} />
+            <Row label="Приватность" value={privacyLabel(person.privacyStatus)} />
           </dl>
         ) : null}
 
