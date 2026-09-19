@@ -129,7 +129,7 @@ test('перемычка и ножка скрепки золотые у всех
 
   // По полу красятся ровно две плашки — сами пилюли. Перемычка и ножка
   // берут общий золотой: их тоже ровно две.
-  const bySex = personNode.match(/background: pillColor\(person\)/g) ?? [];
+  const bySex = personNode.match(/background: pillColor\(person, isLineRoot\)/g) ?? [];
   const byLine = personNode.match(/background: PILL_LINE_COLOR/g) ?? [];
   assert.equal(bySex.length, 2, 'по полу должны краситься только две пилюли');
   assert.equal(byLine.length, 2, 'перемычка и ножка должны брать общий цвет линий');

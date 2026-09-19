@@ -70,12 +70,32 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const ghostsOpen = useTreeStore((state) => state.ghostsOpen);
   const closeGhosts = useTreeStore((state) => state.closeGhosts);
   const toggleLine = useTreeStore((state) => state.toggleLine);
-  const collapsedIds = useTreeStore((state) => state.collapsedIds);
-  const toggleCollapse = useTreeStore((state) => state.toggleCollapse);
   const display = useTreeStore((state) => state.display);
   const openEditPerson = useTreeStore((state) => state.openEditPerson);
 
-  const { fitView, setCenter, getNode } = useReactFlow();
+  const { fitView, setCenter, getNode, getZoom, zoomTo } = useReactFlow();
+
+  /**
+   * Масштаб колесом — вокруг центра экрана, шагом в 10 %, как `setHomeZoom`
+   * в виджете. Встроенный `zoomOnScroll` React Flow масштабирует вокруг
+   * курсора, и дерево «убегает» в сторону, куда указывает мышь (замечание
+   * владельца 19.09). Слушатель навешивается вручную: React ставит `wheel`
+   * пассивным, и `preventDefault` из него не работает — страница прокручивалась
+   * бы вместе с масштабом.
+   */
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const handleWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return; // щипок на тачпаде остаётся за React Flow
+      event.preventDefault();
+      const step = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+      zoomTo(getZoom() * step, { duration: 120 });
+    };
+    wrapper.addEventListener('wheel', handleWheel, { passive: false });
+    return () => wrapper.removeEventListener('wheel', handleWheel);
+  }, [getZoom, zoomTo]);
 
   /**
    * Нажатие кнопки вокруг карточки. Идентификатор кнопки — это вид родства;
@@ -112,10 +132,9 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     ghostsOpen,
     onCloseGhosts: closeGhosts,
     anchorId: rootPersonId,
-    collapsedIds,
     display,
     onAddRelative: handleAddRelative,
-    onToggleCollapse: toggleCollapse,
+    onToggleLine: toggleLine,
     onEdit: openEditPerson
   });
 
@@ -242,12 +261,12 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     (_event, node: Node) => {
       // Клик по кольцу союза ничего не выделяет: это не человек.
       if (node.type === 'union') return;
-      // Выбор человека раскрывает его линию: прежняя закрывается сама,
-      // повторное нажатие оставляет только семью.
+      // Клик только выделяет человека и открывает его меню; линию раскрывают
+      // пилюли над карточкой — как в виджете, где клик по карточке дерево
+      // не перестраивает.
       selectPerson(node.id);
-      toggleLine(node.id);
     },
-    [selectPerson, toggleLine]
+    [selectPerson]
   );
 
   const handlePaneClick = useCallback(() => selectPerson(null), [selectPerson]);
@@ -283,7 +302,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     // Фон холста — тот же градиент, что у секции древа на главной
     // (`.home-tree` в `apps/web/index.html`). Он не едет вместе с холстом,
     // поэтому висит на обёртке, а не на полотне React Flow.
-    <div className="h-full w-full" style={{ background: CANVAS_BACKGROUND }}>
+    <div ref={wrapperRef} className="h-full w-full" style={{ background: CANVAS_BACKGROUND }}>
       <p className="sr-only" aria-live="polite">
         {status}
       </p>
@@ -301,7 +320,11 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         edgesFocusable={false}
         minZoom={0.1}
         maxZoom={2}
-        proOptions={{ hideAttribution: false }}
+        // Колесо обрабатывает обёртка (см. `wrapperRef`): масштаб вокруг центра.
+        zoomOnScroll={false}
+        // Плашка «React Flow» в углу — белый квадрат поверх тёмного холста;
+        // в виджете на главной её нет (замечание владельца 19.09).
+        proOptions={{ hideAttribution: true }}
         aria-label="Схема семейного древа"
       >
         {/* Точечной сетки нет намеренно: в виджете на главной фон ровный,

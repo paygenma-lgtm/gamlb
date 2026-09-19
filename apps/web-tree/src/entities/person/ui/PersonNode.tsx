@@ -31,14 +31,16 @@ export interface PersonNodeData {
   readonly selected: boolean;
   readonly dimmed: boolean;
   readonly display: CardDisplaySettings;
-  /** Есть ли потомки, которых можно свернуть. */
-  readonly hasDescendants: boolean;
-  readonly collapsed: boolean;
+  /** Есть ли что раскрывать — родители или дети; без них пилюль нет, как в виджете. */
+  readonly hasPills: boolean;
+  /** Линия этого человека сейчас раскрыта: пилюли подсвечены (`.ht-collapse.collapsed`). */
+  readonly isLineRoot: boolean;
   /** Кнопки добавления родни. Пусто у всех карточек, кроме выбранной. */
   readonly ghosts?: readonly CardGhostButton[];
   /** Добавить родственника от этой карточки: идентификатор нажатой кнопки. */
   readonly onAddRelative?: (personId: string, ghostId: string) => void;
-  readonly onToggleCollapse?: (personId: string) => void;
+  /** Пилюли: раскрыть линию человека; повторно — оставить только семью. */
+  readonly onToggleLine?: (personId: string) => void;
   readonly onEdit?: (personId: string) => void;
   /** Закрыть меню добавления, не снимая выбор с человека. */
   readonly onCloseGhosts?: () => void;
@@ -87,10 +89,11 @@ const DECEASED_CORNER =
  * Цвет пилюль сворачивания по полу — как в виджете на главной
  * (`.ht-collapse.male` и `.ht-collapse.female` в `apps/web/index.html`).
  */
-function pillColor(person: Person): string {
-  if (person.sex === 'male') return '#d9a441';
-  if (person.sex === 'female') return '#e08bb4';
-  return '#8fa3b5';
+function pillColor(person: Person, lit = false): string {
+  // Раскрытая линия подсвечивает пилюли светлее — `.ht-collapse.collapsed`.
+  if (person.sex === 'male') return lit ? '#f0c675' : '#d9a441';
+  if (person.sex === 'female') return lit ? '#f2b3d1' : '#e08bb4';
+  return lit ? '#d9a441' : '#8fa3b5';
 }
 
 /**
@@ -110,6 +113,9 @@ const PILL_LINE_COLOR = '#d9a441';
  * Размер сохранён прежним, иначе сместится место, куда приходит линия.
  */
 const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
+
+/** Диаметр фотографии в круглом шаблоне — `.tpl-round .ht-avatar` в виджете. */
+const ROUND_AVATAR_SIZE = 60;
 
 function Avatar({
   person,
@@ -244,9 +250,9 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
     display,
     ghosts,
     onAddRelative,
-    hasDescendants,
-    collapsed,
-    onToggleCollapse,
+    hasPills,
+    isLineRoot,
+    onToggleLine,
     onEdit,
     onCloseGhosts
   } = data;
@@ -309,27 +315,42 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           стоит на той же высоте, и линия получается строго горизонтальной.
           Через нижний порт она ныряла бы под карточку и возвращалась вверх
           «корытом» — в виджете на главной такой линии нет. */}
-      <Handle type="source" position={Position.Left} id="marriage-left" className={HANDLE_CLASS} />
-      <Handle type="source" position={Position.Right} id="marriage-right" className={HANDLE_CLASS} />
+      {/* В круглом шаблоне линия должна упираться в край фотографии, а не в край
+          узла: узел шире фото на 24 px с каждой стороны, и линия обрывалась,
+          не дойдя до круга (замечание владельца 19.09). */}
+      <Handle
+        type="source"
+        position={Position.Left}
+        id="marriage-left"
+        className={HANDLE_CLASS}
+        style={round ? { left: (metrics.width - ROUND_AVATAR_SIZE) / 2 } : undefined}
+      />
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="marriage-right"
+        className={HANDLE_CLASS}
+        style={round ? { right: (metrics.width - ROUND_AVATAR_SIZE) / 2 } : undefined}
+      />
 
       {/* Пилюли сворачивания ветви — над карточкой, цвет по полу. Так же в
           виджете (`.ht-collapse`): под карточкой они перекрывали бы имя. */}
-      {onToggleCollapse && hasDescendants ? (
+      {onToggleLine && hasPills ? (
         <button
           type="button"
           onClick={(event) => {
             event.stopPropagation();
-            onToggleCollapse(person.id);
+            onToggleLine(person.id);
           }}
           className="absolute -top-[15px] right-[10px] z-10 flex items-center gap-[5px] px-1 py-[3px]"
-          aria-label={collapsed ? `Показать потомков: ${name}` : `Скрыть потомков: ${name}`}
-          aria-pressed={collapsed}
-          title={collapsed ? 'Показать потомков' : 'Скрыть потомков'}
+          aria-label={isLineRoot ? `Развернуть предков: ${name}` : `Свернуть предков: ${name}`}
+          aria-pressed={isLineRoot}
+          title={isLineRoot ? 'Развернуть предков' : 'Свернуть предков'}
         >
           <span
             aria-hidden="true"
             className="block h-[10px] w-[15px] rounded-[3px]"
-            style={{ background: pillColor(person) }}
+            style={{ background: pillColor(person, isLineRoot) }}
           />
           {/* Перемычка между пилюлями и ножка вниз — `.ht-collapse::before`
               и `::after` в виджете. Без них скрепка читается как две
@@ -347,7 +368,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           <span
             aria-hidden="true"
             className="block h-[10px] w-[15px] rounded-[3px]"
-            style={{ background: pillColor(person) }}
+            style={{ background: pillColor(person, isLineRoot) }}
           />
         </button>
       ) : null}
@@ -355,13 +376,18 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
       {round ? (
         <div className="flex w-full flex-col items-center">
           {display.showAvatar ? (
-            <Avatar person={person} name={name} size={60} selected={selected} />
+            <Avatar person={person} name={name} size={ROUND_AVATAR_SIZE} selected={selected} />
           ) : null}
           <div className="mt-1.5 w-full text-center text-[12px] leading-tight text-white/90">{name}</div>
         </div>
       ) : (
         <div className="flex items-center gap-2 text-left">
-          {display.showAvatar && template !== 'compact' ? <Avatar person={person} name={name} size={36} /> : null}
+          {/* Фото есть во всех прямоугольных шаблонах, включая компактный:
+              в виджете `.tpl-compact .ht-avatar` — 46 px (замечание владельца
+              19.09: «на втором снимке нет фотографий людей»). */}
+          {display.showAvatar ? (
+            <Avatar person={person} name={name} size={template === 'compact' ? 46 : 36} />
+          ) : null}
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold leading-tight">{name}</div>
             {years ? <div className="truncate text-xs text-white/60">{years}</div> : null}

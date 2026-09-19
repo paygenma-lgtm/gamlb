@@ -72,7 +72,8 @@ interface Options {
   collapsedIds?: ReadonlySet<string>;
   display?: CardDisplaySettings;
   onAddRelative?: (personId: string, ghostId: string) => void;
-  onToggleCollapse?: (personId: string) => void;
+  /** Пилюли над карточкой: раскрыть линию человека, повторно — только семью. */
+  onToggleLine?: (personId: string) => void;
   onEdit?: (personId: string) => void;
 }
 
@@ -101,7 +102,7 @@ export function useFamilyTree({
   collapsedIds = EMPTY_SET,
   display = DEFAULT_CARD_DISPLAY,
   onAddRelative,
-  onToggleCollapse,
+  onToggleLine,
   onEdit
 }: Options): UseFamilyTreeResult {
   const results = useQueries({
@@ -181,11 +182,17 @@ export function useFamilyTree({
     );
   }, [query, shown.people]);
 
-  /** У кого есть дети во всём дереве — по полным данным, а не по видимым. */
-  const parentsWithChildren = useMemo(() => {
+  /**
+   * У кого есть родители или дети во всём дереве — по полным данным, а не по
+   * видимым. Только у них есть пилюли, как в виджете (`hasParents || hasChildren`):
+   * иначе раскрывать нечего.
+   */
+  const withKin = useMemo(() => {
     const set = new Set<string>();
     relationships.forEach((relationship) => {
-      if (relationship.type === 'parent') set.add(relationship.fromPersonId);
+      if (relationship.type !== 'parent') return;
+      set.add(relationship.fromPersonId);
+      set.add(relationship.toPersonId);
     });
     return set;
   }, [relationships]);
@@ -243,12 +250,12 @@ export function useFamilyTree({
           selected: entry.node.person.id === selectedPersonId,
           dimmed: isFiltering && !matchedIds.has(entry.node.person.id),
           display,
-          hasDescendants: parentsWithChildren.has(entry.node.person.id),
-          collapsed: collapsedIds.has(entry.node.person.id),
+          hasPills: withKin.has(entry.node.person.id),
+          isLineRoot: entry.node.person.id === lineFor,
           ghosts: entry.node.person.id === selectedPersonId ? ghosts : EMPTY_GHOSTS,
           ...(onAddRelative ? { onAddRelative } : {}),
           ...(onCloseGhosts ? { onCloseGhosts } : {}),
-          ...(onToggleCollapse ? { onToggleCollapse } : {}),
+          ...(onToggleLine ? { onToggleLine } : {}),
           ...(onEdit ? { onEdit } : {})
         };
         return {
@@ -286,7 +293,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [collapsedIds, display, ghosts, graph.anomalies, layout, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onToggleCollapse, parentsWithChildren, query, selectedPersonId]);
+  }, [display, ghosts, graph.anomalies, layout, lineFor, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onToggleLine, query, selectedPersonId, withKin]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
