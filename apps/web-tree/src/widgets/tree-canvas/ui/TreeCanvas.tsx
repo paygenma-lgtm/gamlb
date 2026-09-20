@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import ReactFlow, {
   ReactFlowProvider,
   useReactFlow,
@@ -13,6 +13,8 @@ import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
+import { viewportKeepingAnchor } from '../model/keepAnchor';
+import type { Point } from '../model/keepAnchor';
 import { ChildEdge, PartnerEdge } from './edges';
 
 /**
@@ -72,7 +74,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const display = useTreeStore((state) => state.display);
   const openEditPerson = useTreeStore((state) => state.openEditPerson);
 
-  const { fitView, setCenter, getNode, getZoom, zoomTo, zoomIn, zoomOut } = useReactFlow();
+  const { fitView, setCenter, getNode, getZoom, getViewport, setViewport, zoomTo, zoomIn, zoomOut } = useReactFlow();
 
   /** Кнопки масштаба стоят в панели инструментов; сюда доходит команда через стор. */
   const zoomRequest = useTreeStore((state) => state.zoomRequest);
@@ -198,6 +200,27 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
       }),
     [centreX, graphEdges, singleParentUnions]
   );
+
+
+  /**
+   * Опорная карточка не прыгает при пересчёте раскладки: см. keepAnchor.ts.
+   * Эффект — layout, а не обычный: окно сдвигается до отрисовки кадра,
+   * иначе дерево мигнёт на старом месте. Координаты берутся из узлов
+   * React Flow: у карточки это её левый верхний угол, но для разницы
+   * «до и после» это неважно.
+   */
+  const previousPositions = useRef<Map<string, Point>>(new Map());
+  useLayoutEffect(() => {
+    const current = new Map<string, Point>();
+    nodes.forEach((node) => current.set(node.id, node.position));
+    const before = previousPositions.current;
+    previousPositions.current = current;
+    const next = viewportKeepingAnchor(before, current, [lineFor, selectedPersonId], getViewport());
+    if (next) setViewport(next);
+    // Опора — только по смене набора карточек; смена выделения без
+    // пересчёта раскладки координат не меняет и сюда не попадает.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, getViewport, setViewport]);
 
   /**
    * Вписывание в экран — один раз на дерево, а не на каждое изменение данных.
