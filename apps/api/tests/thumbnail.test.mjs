@@ -27,7 +27,8 @@ function routeBody(marker) {
   const next = genealogy.indexOf('\nrouter.', start + marker.length);
   return genealogy.slice(start, next === -1 ? undefined : next);
 }
-const cabinet = await fs.readFile(new URL('../../web/src/main.jsx', import.meta.url), 'utf8');
+// Кружок аватара в кабинете (PersonAvatar, avatarPhotoUrl) удалён вместе с
+// экраном «Моё древо» — древо живёт виджетом на главной. Проверяем только её.
 const guest = await fs.readFile(new URL('../../web/index.html', import.meta.url), 'utf8');
 const cabinetCss = await fs.readFile(new URL('../../web/src/styles.css', import.meta.url), 'utf8');
 const rebuild = await fs.readFile(new URL('../scripts/rebuild-thumbnails.js', import.meta.url), 'utf8');
@@ -133,17 +134,11 @@ test('старые документы без миниатюры отдают о�
 });
 
 test('кружок карточки берёт миниатюру, а не оригинал', () => {
-  assert.match(cabinet, /function avatarPhotoUrl[\s\S]{0,240}\/thumbnail/,
-    'кабинет: кружок по-прежнему берёт оригинал');
-  assert.match(cabinet, /function avatarFullUrl[\s\S]{0,240}\/file/,
-    'кабинет: нет отдельного адреса полноразмерного файла');
   const guestThumbs = (guest.match(/avatar_document_id \+ '\/thumbnail'/g) || []).length;
   assert.equal(guestThumbs, 2, 'на главной должны быть переведены оба кружка');
 });
 
 test('аватар рисуется через <img> внутри круга с обрезкой', () => {
-  assert.ok(!/backgroundImage: 'url\(' \+ url/.test(cabinet), 'кабинет: остался фон вместо <img>');
-  assert.match(cabinet, /<img src=\{url\} style=\{imageStyle\}/, 'кабинет: нет элемента изображения');
   assert.match(cabinetCss, /\.person-avatar\.avatar-photo\{[^}]*overflow:hidden/,
     'кабинет: у круга нет обрезки');
   assert.match(cabinetCss, /\.person-avatar\.avatar-photo>img\{[^}]*object-fit:cover/,
@@ -158,10 +153,6 @@ test('размеры кружков не изменились', () => {
 });
 
 test('кадрирование сохранено: масштаб применяется к картинке, не к кругу', () => {
-  assert.match(cabinet, /transform: 'scale\(' \+ \(\(person\.avatar_scale \|\| 100\) \/ 100\)/,
-    'кабинет: avatar_scale больше не применяется');
-  assert.match(cabinet, /objectPosition: \(person\.avatar_offset_x \|\| 50\)/,
-    'кабинет: смещение кадра потеряно');
   assert.match(guest, /transform:scale\(' \+ \(\(p\.avatar_scale \|\| 100\) \/ 100\)/,
     'главная: avatar_scale больше не применяется');
 });
