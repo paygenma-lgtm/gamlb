@@ -3,6 +3,7 @@
 import '../csrf.js';
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, useNavigate, NavLink } from 'react-router-dom';
 import {
   Archive, CalendarDays, FileText, GitBranch, LayoutDashboard, Plus, Search,
