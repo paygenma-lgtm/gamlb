@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import { lifeSpan, privacyLabel } from '@/entities/person/model/mappers';
@@ -31,6 +31,14 @@ interface Props {
  * ходят стрелками влево/вправо, Home и End прыгают на первую и последнюю —
  * табом при этом фокус уходит сразу в содержимое, как и предписывает шаблон.
  */
+/** Статус словом с учётом пола: «Умерла», а не «Умер», у женщины. */
+function statusLabel(person: Person): string {
+  const female = person.sex === 'female';
+  if (person.livingStatus === 'deceased') return female ? 'Умерла' : 'Умер';
+  if (person.livingStatus === 'living') return female ? 'Жива' : 'Жив';
+  return 'Неизвестно';
+}
+
 export function PersonDrawer({ person, people, relationships, onClose, onSelectPerson, onEdit }: Props) {
   const [active, setActive] = useState<TabId>('overview');
   const baseId = useId();
@@ -62,19 +70,22 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
   }, [baseId]);
 
   const avatarUrl = documentFileUrl(person.treeId, person.avatarDocumentId);
+  // Файла может не быть на диске — тогда инициалы, а не битая картинка.
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  useEffect(() => setAvatarFailed(false), [avatarUrl]);
   const name = person.fullName || 'Без имени';
 
   return (
     <aside
       role="complementary"
       aria-label={`Карточка: ${name}`}
-      className="fixed inset-x-0 bottom-0 z-40 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-panel text-white md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-96 md:rounded-none md:border-l md:border-t-0"
+      className="fixed inset-x-0 bottom-0 z-40 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-panel text-white md:top-[var(--hdr-height,52px)] md:bottom-0 md:left-auto md:right-0 md:max-h-none md:w-96 md:rounded-none md:border-l md:border-t-0"
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <header className="flex items-start gap-3 border-b border-white/10 p-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10">
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+          {avatarUrl && !avatarFailed ? (
+            <img src={avatarUrl} alt="" className="h-full w-full object-cover" onError={() => setAvatarFailed(true)} />
           ) : (
             <span aria-hidden="true">{initialsOf(name)}</span>
           )}
@@ -112,7 +123,7 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
           <dl className="space-y-2 text-sm">
             <Row label="Номер" value={person.number > 0 ? String(person.number) : 'не присвоен'} />
             <Row label="Пол" value={{ male: 'Мужской', female: 'Женский', unknown: 'Не указан' }[person.sex]} />
-            <Row label="Статус" value={{ living: 'Жив', deceased: 'Умер', unknown: 'Неизвестно' }[person.livingStatus]} />
+            <Row label="Статус" value={statusLabel(person)} />
             {person.maidenName ? <Row label="Девичья фамилия" value={person.maidenName} /> : null}
             <Row label="Приватность" value={privacyLabel(person.privacyStatus)} />
           </dl>

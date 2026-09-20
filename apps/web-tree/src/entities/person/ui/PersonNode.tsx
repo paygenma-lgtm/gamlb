@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Handle, Position } from 'reactflow';
 import type { Person } from '../model/types';
 import { lifeSpan } from '../model/mappers';
@@ -126,6 +126,11 @@ function Avatar({
   selected?: boolean;
 }) {
   const url = documentThumbnailUrl(person.treeId, person.avatarDocumentId);
+  // Файл фотографии может отсутствовать на диске (боевой, 20.09.2026: том
+  // загрузок был пересоздан пустым). Тогда браузер рисует значок битой
+  // картинки; вместо него показываются инициалы — как у людей без фото.
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
   return (
     <div
       className={[
@@ -134,13 +139,14 @@ function Avatar({
       ].join(' ')}
       style={{ width: size, height: size }}
     >
-      {url ? (
+      {url && !failed ? (
         <img
           src={url}
           alt=""
           className="h-full w-full object-cover"
           loading="lazy"
           draggable={false}
+          onError={() => setFailed(true)}
           // Кадрирование задал владелец дерева при загрузке фотографии:
           // те же три числа применяет виджет на главной, иначе один и тот же
           // человек будет обрезан здесь и там по-разному.
