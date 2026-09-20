@@ -8,9 +8,10 @@ import { TreeCanvas } from '@/widgets/tree-canvas/ui/TreeCanvas';
 import { useFamilyTree } from '@/widgets/tree-canvas/model/useFamilyTree';
 import { PersonDrawer } from '@/widgets/person-drawer/ui/PersonDrawer';
 import { AddPersonModal } from '@/features/add-person/ui/AddPersonModal';
-import { ExportButtons } from '@/features/export-gedcom/ui/ExportButtons';
 import { TreeToolbar } from '@/widgets/tree-toolbar/ui/TreeToolbar';
 import { PersonListPage } from '@/features/person-list/ui/PersonListPage';
+import { AncestorChartPage } from '@/features/ancestor-chart/ui/AncestorChartPage';
+import { anchorPersonId } from '@/widgets/tree-canvas/model/visibility';
 
 interface Props {
   /** Дерево берётся из адреса или из списка деревьев пользователя. */
@@ -41,6 +42,8 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     lineMode,
     view,
     setView,
+    chartRootId,
+    openAncestors,
     selectPerson,
     openAddPerson,
     openEditPerson,
@@ -102,24 +105,24 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
         visibleCount={visiblePeople.length}
         matchedCount={matchedIds.size}
         role={role}
+        relationships={relationships}
+        {...(treeName ? { treeName } : {})}
       />
 
-      {/* Добавление и экспорт — действия над всем деревом, держатся под панелью. */}
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 py-1">
-        <button
-          type="button"
-          onClick={() => openAddPerson(selectedPersonId)}
-          className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-ink"
-        >
-          Добавить человека
-        </button>
-        <ExportButtons
-          people={people}
-          relationships={relationships}
-          treeId={treeId}
-          {...(treeName ? { treeName } : {})}
-        />
-      </div>
+      {/* Строки «Добавить человека» под панелью нет (владелец 19.09: удалить):
+          родню добавляют кнопки вокруг выбранной карточки. Кнопка остаётся
+          только для пустого дерева — иначе первого человека внести нечем. */}
+      {people.length === 0 ? (
+        <div className="flex shrink-0 items-center justify-end px-4 py-1">
+          <button
+            type="button"
+            onClick={() => openAddPerson(null)}
+            className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-ink"
+          >
+            Добавить человека
+          </button>
+        </div>
+      ) : null}
 
       <main id="tree-canvas" className="relative min-h-0 flex-1">
         <ErrorBoundary>
@@ -128,6 +131,17 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
               people={people}
               relationships={relationships}
               onSelect={handleSelectFromList}
+              onClose={() => setView('canvas')}
+            />
+          ) : view === 'ancestors' ? (
+            <AncestorChartPage
+              people={people}
+              relationships={relationships}
+              // Без явного корня — главное лицо дерева, как и у холста.
+              rootId={chartRootId ?? anchorPersonId(people, rootPersonId)}
+              selectedPersonId={selectedPersonId}
+              onSelect={selectPerson}
+              onReroot={openAncestors}
               onClose={() => setView('canvas')}
             />
           ) : (

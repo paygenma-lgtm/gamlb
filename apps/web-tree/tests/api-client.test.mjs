@@ -194,7 +194,6 @@ test('на странице есть шапка, панель инструмен
   assert.match(toolbarSource, /человек в дереве/, 'нет счётчика людей в панели');
   assert.match(toolbarSource, /Поколения ниже и выше/, 'нет ползунка поколений в панели видимости');
   assert.match(toolbarSource, /<PersonSearch/, 'нет поиска в панели');
-  assert.match(toolbarSource, /is-printing/, 'печать не ставит класс на документ');
   assert.match(toolbarSource, /role === 'owner'/, 'доступы должны быть только у владельца');
 });
 

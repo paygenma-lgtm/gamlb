@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import ReactFlow, {
-  Controls,
   ReactFlowProvider,
   useReactFlow,
   type Edge,
@@ -73,10 +72,20 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const display = useTreeStore((state) => state.display);
   const openEditPerson = useTreeStore((state) => state.openEditPerson);
 
-  const { fitView, setCenter, getNode, getZoom, zoomTo } = useReactFlow();
+  const { fitView, setCenter, getNode, getZoom, zoomTo, zoomIn, zoomOut } = useReactFlow();
+
+  /** Кнопки масштаба стоят в панели инструментов; сюда доходит команда через стор. */
+  const zoomRequest = useTreeStore((state) => state.zoomRequest);
+  useEffect(() => {
+    if (zoomRequest.seq === 0) return;
+    if (zoomRequest.kind === 'in') void zoomIn({ duration: 150 });
+    else if (zoomRequest.kind === 'out') void zoomOut({ duration: 150 });
+    else void fitView({ padding: 0.2, maxZoom: 1, duration: 300 });
+  }, [fitView, zoomIn, zoomOut, zoomRequest]);
 
   /**
-   * Масштаб колесом — вокруг центра экрана, шагом в 10 %, как `setHomeZoom`
+   * Масштаб колесом — вокруг центра экрана, шагом в 25 % (владелец 19.09:
+   * 10 % «слишком медленно»), как `setHomeZoom`
    * в виджете. Встроенный `zoomOnScroll` React Flow масштабирует вокруг
    * курсора, и дерево «убегает» в сторону, куда указывает мышь (замечание
    * владельца 19.09). Слушатель навешивается вручную: React ставит `wheel`
@@ -90,8 +99,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     const handleWheel = (event: WheelEvent) => {
       if (event.ctrlKey) return; // щипок на тачпаде остаётся за React Flow
       event.preventDefault();
-      const step = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-      zoomTo(getZoom() * step, { duration: 120 });
+      const step = event.deltaY < 0 ? 1.25 : 1 / 1.25;
+      zoomTo(getZoom() * step, { duration: 80 });
     };
     wrapper.addEventListener('wheel', handleWheel, { passive: false });
     return () => wrapper.removeEventListener('wheel', handleWheel);
@@ -330,7 +339,9 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         {/* Точечной сетки нет намеренно: в виджете на главной фон ровный,
             без единой точки (сверено пиксельным срезом снимка владельца от
             19.09). Сетка спорила с линиями родословной и делала фон рябым. */}
-        <Controls showInteractive={false} aria-label="Управление масштабом" />
+        {/* Кнопок масштаба на холсте нет: они в панели инструментов, где и
+            остальные, — белый блок React Flow в углу спорил с тёмным холстом
+            (замечание владельца 19.09). */}
         {/* Мини-карты нет намеренно (решение владельца 19.09). Экран
             показывает линию одного человека на несколько поколений — она
             помещается в окно целиком, и теряться на холсте негде. Карта

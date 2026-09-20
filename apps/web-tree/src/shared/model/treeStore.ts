@@ -8,12 +8,21 @@ import { browserStorage, loadDisplaySettings, saveDisplaySettings } from '@/enti
 /** Что именно открыто в модальном окне добавления. */
 export type EditorMode = 'idle' | 'add-person' | 'edit-person';
 
-/** Страница экрана: холст с деревом или список персон. */
-export type TreeView = 'canvas' | 'persons';
+/** Страница экрана: холст с деревом, список персон или схема предков. */
+export type TreeView = 'canvas' | 'persons' | 'ancestors';
+
+/** Команда масштаба: ближе, дальше, вписать целиком. */
+export type ZoomKind = 'in' | 'out' | 'fit';
 
 interface TreeState {
   /** Дерево, с которым работает кабинет. */
   treeId: string | null;
+  /**
+   * Команда масштаба с панели инструментов: холст живёт внутри React Flow,
+   * а панель — снаружи, и вызвать его API напрямую не может. Номер растёт
+   * с каждой командой, чтобы одинаковые подряд («+», «+») не слипались.
+   */
+  zoomRequest: { kind: ZoomKind; seq: number };
   /** Человек, выбранный кликом по ноде: под него открывается боковая панель. */
   selectedPersonId: string | null;
   /** Режим редактирования — модалка добавления/правки. */
@@ -35,8 +44,14 @@ interface TreeState {
   genLimit: number;
   /** Показывать ли боковые ветви: дядей, тёть и двоюродных. */
   showCousins: boolean;
-  /** Открытая страница: дерево или список персон. */
+  /** Открытая страница: дерево, список персон или схема предков. */
   view: TreeView;
+  /**
+   * Чьи предки показаны на схеме. Задаётся при открытии схемы и кнопкой
+   * «Предки выбранного»; выбор человека на самой схеме корень не меняет —
+   * иначе клик по карточке ради панели перестраивал бы всю схему.
+   */
+  chartRootId: string | null;
   /**
    * Открыто ли меню добавления родни у выбранного человека.
    *
@@ -50,6 +65,7 @@ interface TreeState {
   display: CardDisplaySettings;
 
   setTreeId: (id: string | null) => void;
+  requestZoom: (kind: ZoomKind) => void;
   selectPerson: (id: string | null) => void;
   openAddPerson: (anchorId?: string | null, kind?: RelativeKind | null) => void;
   openEditPerson: (id: string) => void;
@@ -60,6 +76,8 @@ interface TreeState {
   setGenLimit: (value: number) => void;
   setShowCousins: (value: boolean) => void;
   setView: (value: TreeView) => void;
+  /** Открыть схему предков для человека. */
+  openAncestors: (personId: string | null) => void;
   closeGhosts: () => void;
   /** Сворачивает или раскрывает потомков человека. */
   toggleCollapse: (personId: string) => void;
@@ -82,12 +100,21 @@ export const useTreeStore = create<TreeState>((set) => ({
   genLimit: 2,
   showCousins: false,
   view: 'canvas',
+  chartRootId: null,
+  zoomRequest: { kind: 'fit', seq: 0 },
   ghostsOpen: true,
   collapsedIds: new Set<string>(),
   display: loadDisplaySettings(browserStorage()),
 
   setTreeId: (id) =>
-    set({ treeId: id, selectedPersonId: null, lineFor: null, lineMode: 'line', collapsedIds: new Set<string>() }),
+    set({
+      treeId: id,
+      selectedPersonId: null,
+      chartRootId: null,
+      lineFor: null,
+      lineMode: 'line',
+      collapsedIds: new Set<string>()
+    }),
   selectPerson: (id) => set({ selectedPersonId: id, ghostsOpen: true }),
   openAddPerson: (anchorId = null, kind = null) =>
     set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind }),
@@ -102,6 +129,8 @@ export const useTreeStore = create<TreeState>((set) => ({
     set({ genLimit: Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value))) }),
   setShowCousins: (value) => set({ showCousins: value }),
   setView: (value) => set({ view: value }),
+  openAncestors: (personId) => set({ view: 'ancestors', chartRootId: personId }),
+  requestZoom: (kind) => set((state) => ({ zoomRequest: { kind, seq: state.zoomRequest.seq + 1 } })),
   closeGhosts: () => set({ ghostsOpen: false }),
   toggleCollapse: (personId) =>
     set((state) => {
@@ -125,6 +154,7 @@ export const useTreeStore = create<TreeState>((set) => ({
         collapsedIds: collapsed,
         selectedPersonId: state.selectedPersonId === personId ? null : state.selectedPersonId,
         lineFor: state.lineFor === personId ? null : state.lineFor,
+        chartRootId: state.chartRootId === personId ? null : state.chartRootId,
         relativeAnchorId: state.relativeAnchorId === personId ? null : state.relativeAnchorId
       };
     })

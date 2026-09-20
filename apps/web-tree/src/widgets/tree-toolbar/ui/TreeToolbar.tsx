@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { useEffect, useId, useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { useTreeStore } from '@/shared/model/treeStore';
 import type { Person } from '@/entities/person/model/types';
+import type { Relationship } from '@/entities/relationship/model/types';
+import { downloadGedcom, toGedcom } from '@/features/export-gedcom/lib/toGedcom';
 import { CARD_TEMPLATES } from '@/entities/person/model/displaySettings';
 import type { CardTemplate } from '@/entities/person/model/displaySettings';
 import { MAX_GEN_LIMIT, MIN_GEN_LIMIT } from '@/widgets/tree-canvas/model/visibility';
@@ -19,6 +21,9 @@ interface Props {
   readonly matchedCount: number;
   /** Роль в дереве: доступы открыты только владельцу. */
   readonly role: string;
+  /** Связи — для экспорта GEDCOM из панели. */
+  readonly relationships: readonly Relationship[];
+  readonly treeName?: string;
 }
 
 const TEMPLATE_LABELS: Record<CardTemplate, string> = {
@@ -27,9 +32,6 @@ const TEMPLATE_LABELS: Record<CardTemplate, string> = {
   detailed: 'Подробная',
   round: 'Круглая'
 };
-
-/** Класс печати на <html>: стили `@media print` прячут шапку, панель и подвал. */
-const PRINTING_CLASS = 'is-printing';
 
 function Icon({ children, label }: { children: ReactNode; label: string }) {
   return (
@@ -106,7 +108,15 @@ function Popover({ open, children }: { open: boolean; children: ReactNode }) {
  * вид, список, поиск, настройки, редактор. Все всплывающие панели ведёт
  * один хук: открыта не более одной, клик мимо и Escape закрывают.
  */
-export function TreeToolbar({ treeId, people, visibleCount, matchedCount, role }: Props) {
+export function TreeToolbar({
+  treeId,
+  people,
+  visibleCount,
+  matchedCount,
+  role,
+  relationships,
+  treeName = 'GAMLB'
+}: Props) {
   const { open, toggle, rootRef } = usePanels();
   const genLimit = useTreeStore((state) => state.genLimit);
   const setGenLimit = useTreeStore((state) => state.setGenLimit);
@@ -114,23 +124,14 @@ export function TreeToolbar({ treeId, people, visibleCount, matchedCount, role }
   const setShowCousins = useTreeStore((state) => state.setShowCousins);
   const view = useTreeStore((state) => state.view);
   const setView = useTreeStore((state) => state.setView);
+  const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
+  const openAncestors = useTreeStore((state) => state.openAncestors);
+  const requestZoom = useTreeStore((state) => state.requestZoom);
   const display = useTreeStore((state) => state.display);
   const setDisplay = useTreeStore((state) => state.setDisplay);
 
   const cousinsId = useId();
   const sliderId = useId();
-
-  /** Класс печати снимается по `afterprint`, даже если окно печати отменили. */
-  useEffect(() => {
-    const onAfterPrint = () => document.documentElement.classList.remove(PRINTING_CLASS);
-    window.addEventListener('afterprint', onAfterPrint);
-    return () => window.removeEventListener('afterprint', onAfterPrint);
-  }, []);
-
-  const print = () => {
-    document.documentElement.classList.add(PRINTING_CLASS);
-    window.print();
-  };
 
   const isOwner = role === 'owner';
 
@@ -176,10 +177,16 @@ export function TreeToolbar({ treeId, people, visibleCount, matchedCount, role }
         </Icon>
       </ToolButton>
 
-      <ToolButton label="Печать" onClick={print}>
-        <Icon label="Печать">
-          <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-          <path d="M6 14h12v7H6z" />
+      {/* Схема предков: выбранный слева, предки веером вправо. Открывается
+          для выбранного человека; без выбора — для главного лица дерева
+          (его подставляет App, получив пустой корень). */}
+      <ToolButton
+        label="Схема предков"
+        active={view === 'ancestors'}
+        onClick={() => (view === 'ancestors' ? setView('canvas') : openAncestors(selectedPersonId))}
+      >
+        <Icon label="Схема предков">
+          <path d="M3 12h5M8 12V6h5M8 12v6h5M13 6h3M13 18h3M13 6V3h4M13 6v3h4M13 18v-3h4M13 18v3h4" />
         </Icon>
       </ToolButton>
 
@@ -309,6 +316,33 @@ export function TreeToolbar({ treeId, people, visibleCount, matchedCount, role }
           <path d="M12 4l4 4M3 21h18" />
         </Icon>
       </ToolLink>
+
+      {/* Масштаб и экспорт — здесь же, а не на холсте и не отдельной строкой
+          под панелью (владелец 19.09: «поставь две первые картинки сзади
+          третьей»). Команды масштаба уходят холсту через стор. */}
+      <ToolButton label="Приблизить" onClick={() => requestZoom('in')}>
+        <Icon label="Приблизить">
+          <path d="M12 5v14M5 12h14" />
+        </Icon>
+      </ToolButton>
+      <ToolButton label="Отдалить" onClick={() => requestZoom('out')}>
+        <Icon label="Отдалить">
+          <path d="M5 12h14" />
+        </Icon>
+      </ToolButton>
+      <ToolButton label="Вписать дерево в окно" onClick={() => requestZoom('fit')}>
+        <Icon label="Вписать дерево в окно">
+          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+        </Icon>
+      </ToolButton>
+      <ToolButton
+        label="Экспорт GEDCOM"
+        onClick={() => downloadGedcom(toGedcom([...people], [...relationships], treeName))}
+      >
+        <Icon label="Экспорт GEDCOM">
+          <path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" />
+        </Icon>
+      </ToolButton>
     </div>
   );
 }

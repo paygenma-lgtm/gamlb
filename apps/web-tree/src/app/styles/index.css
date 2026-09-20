@@ -5,21 +5,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Печать: остаётся только холст. Класс ставит панель инструментов перед
-   window.print() и снимает по afterprint. */
-@media print {
-  html.is-printing .site-header,
-  html.is-printing .tree-toolbar,
-  html.is-printing footer,
-  html.is-printing .react-flow__controls,
-  html.is-printing .react-flow__attribution {
-    display: none !important;
-  }
-  html.is-printing body {
-    background: #ffffff;
-  }
-}
-
 /* ── Фокус на выбранной карточке ────────────────────────────────────────────
    Когда открыто меню добавления родни, человек, к которому добавляют, обязан
    остаться читаемым, а остальное дерево — отойти на второй план.
