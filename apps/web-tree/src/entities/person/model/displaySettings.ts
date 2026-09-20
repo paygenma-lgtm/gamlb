@@ -62,6 +62,13 @@ export const CARD_METRICS: Record<CardTemplate, CardMetrics> = {
 };
 
 /** Размер карточки выбранного шаблона. */
+/**
+ * Диаметр фотографии в круглом шаблоне — `.tpl-round .ht-avatar` в виджете.
+ * Нужен и карточке, и сборке узлов: кольцо брака и линия к нему стоят по
+ * центру фото, а не по середине узла — под фото ещё подпись в одну-две строки.
+ */
+export const ROUND_AVATAR_SIZE = 60;
+
 export function metricsFor(template: CardTemplate): CardMetrics {
   return CARD_METRICS[template];
 }

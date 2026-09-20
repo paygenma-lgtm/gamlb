@@ -4,7 +4,7 @@ import type { Person } from '../model/types';
 import { lifeSpan } from '../model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
-import { DEFAULT_CARD_DISPLAY, metricsFor } from '../model/displaySettings';
+import { DEFAULT_CARD_DISPLAY, metricsFor, ROUND_AVATAR_SIZE } from '../model/displaySettings';
 
 export type { CardDisplaySettings, CardMetrics, CardTemplate };
 export { DEFAULT_CARD_DISPLAY, metricsFor };
@@ -113,9 +113,6 @@ const PILL_LINE_COLOR = '#d9a441';
  * Размер сохранён прежним, иначе сместится место, куда приходит линия.
  */
 const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
-
-/** Диаметр фотографии в круглом шаблоне — `.tpl-round .ht-avatar` в виджете. */
-const ROUND_AVATAR_SIZE = 60;
 
 function Avatar({
   person,
@@ -287,7 +284,10 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
       // Класс читает холст: пока меню открыто, эта карточка остаётся резкой,
       // а остальное дерево приглушается (`index.css`, правила `.tree-focus`).
       className={[
-        'relative flex flex-col justify-center text-white transition',
+        // Круглый шаблон прижат к верху: фото всегда на одной высоте, сколько бы
+        // строк ни заняло имя под ним. С центрированием по вертикали двухстрочное
+        // имя поднимало фото, и супруги оказывались на разной высоте.
+        round ? 'relative flex flex-col justify-start text-white transition' : 'relative flex flex-col justify-center text-white transition',
         menuOpen ? 'is-card-focused' : '',
         // Круглый шаблон — как в виджете на главной: ни фона, ни рамки,
         // только фотография в круге и имя под ней. Выделение показывает
@@ -323,14 +323,14 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         position={Position.Left}
         id="marriage-left"
         className={HANDLE_CLASS}
-        style={round ? { left: (metrics.width - ROUND_AVATAR_SIZE) / 2 } : undefined}
+        style={round ? { left: (metrics.width - ROUND_AVATAR_SIZE) / 2, top: ROUND_AVATAR_SIZE / 2 } : undefined}
       />
       <Handle
         type="source"
         position={Position.Right}
         id="marriage-right"
         className={HANDLE_CLASS}
-        style={round ? { right: (metrics.width - ROUND_AVATAR_SIZE) / 2 } : undefined}
+        style={round ? { right: (metrics.width - ROUND_AVATAR_SIZE) / 2, top: ROUND_AVATAR_SIZE / 2 } : undefined}
       />
 
       {/* Пилюли сворачивания ветви — над карточкой, цвет по полу. Так же в

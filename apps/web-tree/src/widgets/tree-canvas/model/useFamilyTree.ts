@@ -7,6 +7,7 @@ import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import type { CardDisplaySettings, CardGhostButton, PersonNodeData } from '@/entities/person/ui/PersonNode';
 import { DEFAULT_CARD_DISPLAY, metricsFor } from '@/entities/person/ui/PersonNode';
+import { ROUND_AVATAR_SIZE } from '@/entities/person/model/displaySettings';
 import type { UnionNodeData } from '@/entities/family-graph/ui/UnionNode';
 import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
@@ -284,7 +285,11 @@ export function useFamilyTree({
           x: entry.position.x - UNION_SIZE / 2,
           y: entry.node.isSingleParent
             ? entry.position.y + metrics.height - UNION_SIZE
-            : entry.position.y + (metrics.height - UNION_SIZE) / 2
+            : display.template === 'round'
+              // В круглом шаблоне кольцо стоит по центру фото, а не узла: под
+              // фото ещё подпись, и середина узла приходится ниже фото.
+              ? entry.position.y + (ROUND_AVATAR_SIZE - UNION_SIZE) / 2
+              : entry.position.y + (metrics.height - UNION_SIZE) / 2
         },
         width: UNION_SIZE,
         height: UNION_SIZE,
