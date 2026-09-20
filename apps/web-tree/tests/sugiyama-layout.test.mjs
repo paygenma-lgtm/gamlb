@@ -429,3 +429,35 @@ test('пара стоит вплотную, муж слева, жена спра
     `супруги должны стоять вплотную (${wife.position.x - husband.position.x})`
   );
 });
+
+test('дети двух братьев не перемешиваются, когда супруга без родителей идёт в корнях раньше прадеда', () => {
+  // Семья Martens, снимок владельца 20.09.2026: Heinrich без даты, его сын
+  // Peter (1911) женат на Helena (1909), у которой родителей в дереве нет.
+  // Сыновья Peter — Johann (1939) и Jacob (1955), у каждого свои дети,
+  // супруги сыновей скрыты. Раньше дети Jacob уходили под Johann и наоборот.
+  const people = [
+    person('Heinrich'), person('Peter', '1911-06-14'), person('Helena', '1909-01-01'),
+    person('Johann', '1939-05-12'), person('Jacob', '1955-01-01'),
+    person('Peter61', '1961-12-10'), person('Johann64', '1964-02-11'), person('Gennadi', '1966-08-27'),
+    person('HelenaM'), person('Irene'), person('JacobM'), person('JohannM')
+  ];
+  const relationships = [
+    link('r1', 'Heinrich', 'Peter', 'parent'),
+    link('r2', 'Peter', 'Helena', 'spouse'),
+    link('r3', 'Peter', 'Johann', 'parent'), link('r4', 'Peter', 'Jacob', 'parent'),
+    link('r6', 'Johann', 'Peter61', 'parent'), link('r8', 'Johann', 'Johann64', 'parent'), link('r10', 'Johann', 'Gennadi', 'parent'),
+    link('r12', 'Jacob', 'HelenaM', 'parent'), link('r13', 'Jacob', 'Irene', 'parent'),
+    link('r14', 'Jacob', 'JacobM', 'parent'), link('r15', 'Jacob', 'JohannM', 'parent')
+  ];
+  const { byId } = layoutOf(people, relationships);
+  const xOf = (id) => byId.get(id).position.x;
+  const johannKids = ['Peter61', 'Johann64', 'Gennadi'].map(xOf);
+  const jacobKids = ['HelenaM', 'Irene', 'JacobM', 'JohannM'].map(xOf);
+  // Johann стоит левее Jacob — и все его дети левее всех детей Jacob.
+  assert.ok(xOf('Johann') < xOf('Jacob'), 'Johann левее Jacob');
+  assert.ok(Math.max(...johannKids) < Math.min(...jacobKids), 'дети Johann все левее детей Jacob');
+  // Каждый родитель стоит над серединой своих детей, а не над чужими.
+  const middle = (xs) => (Math.min(...xs) + Math.max(...xs)) / 2;
+  assert.ok(Math.abs(xOf('Johann') - middle(johannKids)) < 1, 'Johann над своими детьми');
+  assert.ok(Math.abs(xOf('Jacob') - middle(jacobKids)) < 1, 'Jacob над своими детьми');
+});

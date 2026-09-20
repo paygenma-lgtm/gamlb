@@ -378,6 +378,14 @@ function buildInitialOrder(index: Indexed, layers: Map<string, number>, nodes: r
   for (let i = 0; i <= maxLayer; i += 1) order.push([]);
 
   const placed = new Set<string>();
+  // «Размещён в ряду» и «пройден обходом» — разные вещи. Супруг ставится в ряд
+  // как партнёр (placePartners), но его собственные браки и дети при этом
+  // не обходятся. Если потом до него доходит обход от его же родителей,
+  // заходить в него всё равно нужно — иначе вся его ветвь выпадает в
+  // резервную сортировку по году рождения и теряет группировку по семьям.
+  // Так было у семьи Martens 20.09.2026: супруга без родителей стояла в
+  // корнях раньше прадеда без даты, и дети двух братьев перемешались.
+  const visited = new Set<string>();
 
   const place = (id: string): void => {
     if (placed.has(id)) return;
@@ -394,7 +402,8 @@ function buildInitialOrder(index: Indexed, layers: Map<string, number>, nodes: r
   };
 
   const visitPerson = (personId: string): void => {
-    if (placed.has(personId)) return;
+    if (visited.has(personId)) return;
+    visited.add(personId);
 
     // При нескольких браках человек остаётся в середине: ранние союзы вместе
     // со своими супругами уходят влево, поздние — вправо. Иначе он оказывается
