@@ -13,6 +13,8 @@ import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
+import { anchorPersonId, relationToLineRoot } from '../model/visibility';
+import type { Relationship } from '@/entities/relationship/model/types';
 import { viewportKeepingAnchor } from '../model/keepAnchor';
 import type { Point } from '../model/keepAnchor';
 import { ChildEdge, PartnerEdge } from './edges';
@@ -66,13 +68,13 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const openAddPerson = useTreeStore((state) => state.openAddPerson);
   const lineFor = useTreeStore((state) => state.lineFor);
   const lineMode = useTreeStore((state) => state.lineMode);
-  const genLimit = useTreeStore((state) => state.genLimit);
+  const genUp = useTreeStore((state) => state.genUp);
+  const genDown = useTreeStore((state) => state.genDown);
   const showCousins = useTreeStore((state) => state.showCousins);
   const ghostsOpen = useTreeStore((state) => state.ghostsOpen);
   const closeGhosts = useTreeStore((state) => state.closeGhosts);
-  const toggleLine = useTreeStore((state) => state.toggleLine);
+  const applyPill = useTreeStore((state) => state.applyPill);
   const display = useTreeStore((state) => state.display);
-  const openEditPerson = useTreeStore((state) => state.openEditPerson);
 
   const { fitView, setCenter, getNode, getZoom, getViewport, setViewport, zoomTo, zoomIn, zoomOut } = useReactFlow();
 
@@ -121,6 +123,19 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     [openAddPerson]
   );
 
+  /**
+   * Пилюля: куда раскрывать, зависит от того, где человек относительно
+   * нынешнего корня линии. Корень без выбора — главное лицо дерева.
+   */
+  const relationshipsRef = useRef<readonly Relationship[]>([]);
+  const lineRootRef = useRef<string | null>(null);
+  const handlePill = useCallback(
+    (personId: string) => {
+      applyPill(personId, relationToLineRoot(relationshipsRef.current, lineRootRef.current, personId));
+    },
+    [applyPill]
+  );
+
   const {
     nodes,
     graphEdges,
@@ -131,6 +146,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     error,
     refetch,
     people,
+    relationships,
     matchedIds
   } = useFamilyTree({
     treeId,
@@ -138,16 +154,22 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     selectedPersonId,
     lineFor,
     lineMode,
-    genLimit,
+    genUp,
+    genDown,
     showCousins,
     ghostsOpen,
     onCloseGhosts: closeGhosts,
     anchorId: rootPersonId,
     display,
     onAddRelative: handleAddRelative,
-    onToggleLine: toggleLine,
-    onEdit: openEditPerson
+    onToggleLine: handlePill,
+    // Карандаш на карточке открывает панель справа, а не редактор напрямую:
+    // редактор — по кнопке «Редактировать» в панели (решение владельца 20.09).
+    onEdit: selectPerson
   });
+
+  relationshipsRef.current = relationships;
+  lineRootRef.current = lineFor ?? anchorPersonId(people, rootPersonId);
 
   /**
    * Рёбра графа превращаются в рёбра React Flow здесь, а не в загрузке

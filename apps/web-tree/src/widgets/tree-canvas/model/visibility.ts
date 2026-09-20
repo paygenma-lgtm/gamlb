@@ -36,12 +36,26 @@ export type LineMode = 'line' | 'family';
 export const MIN_GEN_LIMIT = 1;
 export const MAX_GEN_LIMIT = 5;
 
+/**
+ * Глубина при открытии дерева (решение владельца 20.09.2026): от главного
+ * человека три поколения вверх целиком и одно вниз.
+ */
+export const DEFAULT_GEN_UP = 3;
+export const DEFAULT_GEN_DOWN = 1;
+
 export interface VisibilityOptions {
   /** Человек, чья линия раскрыта. Пусто — берётся главное лицо дерева. */
   readonly lineFor: string | null;
   readonly lineMode: LineMode;
   /** Деление ползунка, 1…5. Пятое означает «без ограничения». */
   readonly genLimit: number;
+  /**
+   * Раздельная глубина вверх и вниз. Если задана, имеет приоритет над
+   * `genLimit`: пилюли раскрывают дерево несимметрично — три поколения
+   * только вверх от предка или только вниз от потомка.
+   */
+  readonly genUp?: number;
+  readonly genDown?: number;
   /** Главное лицо дерева: корень, если линия не выбрана. */
   readonly anchorId: string | null;
   /**
@@ -177,15 +191,18 @@ export function visiblePersonIds(
   const visible = new Set<string>([lineRootId]);
 
   // Пятое деление снимает ограничение: глубже, чем число людей, обход
-  // всё равно не уйдёт.
-  const depth = options.genLimit >= MAX_GEN_LIMIT ? people.length : Math.max(1, options.genLimit);
+  // всё равно не уйдёт. Ноль — в эту сторону не ходить вовсе.
+  const toDepth = (value: number): number =>
+    value >= MAX_GEN_LIMIT ? people.length : Math.max(0, Math.round(value));
+  const depthUp = toDepth(options.genUp ?? Math.max(1, options.genLimit));
+  const depthDown = toDepth(options.genDown ?? Math.max(1, options.genLimit));
 
   if (options.lineMode === 'family') {
     // Только своя семья: человек, супруг и дети. Родители не показываются.
     walk(lineRootId, 1, childrenDown, visible);
   } else {
-    const ancestorLevels = walk(lineRootId, depth, parentsUp, visible);
-    walk(lineRootId, depth, childrenDown, visible);
+    const ancestorLevels = walk(lineRootId, depthUp, parentsUp, visible);
+    walk(lineRootId, depthDown, childrenDown, visible);
     // Родные братья и сёстры — дети тех же родителей.
     (parentsUp.get(lineRootId) ?? []).forEach((parentId) => {
       (childrenDown.get(parentId) ?? []).forEach((siblingId) => visible.add(siblingId));
@@ -242,6 +259,80 @@ export function nextLineState(
 ): { lineFor: string; lineMode: LineMode } {
   if (current.lineFor !== personId) return { lineFor: personId, lineMode: 'line' };
   return { lineFor: personId, lineMode: current.lineMode === 'line' ? 'family' : 'line' };
+}
+
+/** Где человек относительно корня линии: над ним, под ним или сбоку. */
+export type LineRelation = 'ancestor' | 'descendant' | 'other';
+
+/**
+ * Определяет, предок ли человек корню линии, потомок, или ни то ни другое
+ * (брат, супруг, двоюродный). По нему пилюля решает, в какую сторону
+ * раскрывать дерево.
+ */
+export function relationToLineRoot(
+  relationships: readonly Relationship[],
+  rootId: string | null,
+  personId: string
+): LineRelation {
+  if (rootId === null || rootId === personId) return 'other';
+  const { parentsUp, childrenDown } = buildLinks(relationships);
+  const reaches = (from: string, step: ReadonlyMap<string, string[]>): boolean => {
+    const stack = [from];
+    const seen = new Set<string>();
+    while (stack.length > 0) {
+      const current = stack.pop();
+      if (current === undefined) break;
+      if (seen.has(current)) continue;
+      seen.add(current);
+      for (const next of step.get(current) ?? []) {
+        if (next === personId) return true;
+        stack.push(next);
+      }
+    }
+    return false;
+  };
+  if (reaches(rootId, parentsUp)) return 'ancestor';
+  if (reaches(rootId, childrenDown)) return 'descendant';
+  return 'other';
+}
+
+/** Состояние линии, которым управляют пилюли. */
+export interface PillState {
+  readonly lineFor: string | null;
+  readonly lineMode: LineMode;
+  readonly genUp: number;
+  readonly genDown: number;
+}
+
+/** Сколько поколений открывает пилюля в выбранную сторону. */
+export const PILL_REACH = 3;
+
+/**
+ * Следующее состояние после клика по пилюле (правила владельца 20.09.2026).
+ *
+ *   - пилюля человека выше корня линии: он становится корнем, показываются
+ *     три поколения вверх от него, вниз — ничего;
+ *   - пилюля человека ниже корня: он становится корнем, три поколения вниз,
+ *     вверх — ничего;
+ *   - пилюля человека сбоку (брат, супруг) или без корня: его линия
+ *     с глубиной по умолчанию, как при открытии дерева;
+ *   - пилюля самого корня: чередование. Первый клик оставляет только семью,
+ *     каждый следующий раскрывает на одно поколение вверх и вниз, после
+ *     пятого деления — снова только семья.
+ */
+export function nextPillState(current: PillState, personId: string, relation: LineRelation): PillState {
+  if (current.lineFor !== personId) {
+    if (relation === 'ancestor') return { lineFor: personId, lineMode: 'line', genUp: PILL_REACH, genDown: 0 };
+    if (relation === 'descendant') return { lineFor: personId, lineMode: 'line', genUp: 0, genDown: PILL_REACH };
+    return { lineFor: personId, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
+  }
+  if (current.lineMode === 'family') return { lineFor: personId, lineMode: 'line', genUp: 1, genDown: 1 };
+  // Симметричная глубина — мы внутри цикла раскрытия: ещё по поколению.
+  if (current.genUp === current.genDown && current.genUp < MAX_GEN_LIMIT) {
+    return { lineFor: personId, lineMode: 'line', genUp: current.genUp + 1, genDown: current.genDown + 1 };
+  }
+  // Несимметричная (после открытия или чужой пилюли) либо предельная — только семья.
+  return { lineFor: personId, lineMode: 'family', genUp: 0, genDown: 0 };
 }
 
 // ── Сворачивание ветвей ────────────────────────────────────────────────────

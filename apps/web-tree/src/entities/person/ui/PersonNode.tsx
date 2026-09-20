@@ -41,6 +41,7 @@ export interface PersonNodeData {
   readonly onAddRelative?: (personId: string, ghostId: string) => void;
   /** Пилюли: раскрыть линию человека; повторно — оставить только семью. */
   readonly onToggleLine?: (personId: string) => void;
+  /** Карандаш в нижнем правом углу карточки: открыть панель человека. */
   readonly onEdit?: (personId: string) => void;
   /** Закрыть меню добавления, не снимая выбор с человека. */
   readonly onCloseGhosts?: () => void;
@@ -453,16 +454,28 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         </button>
       ) : null}
 
-      {display.showEditIcon && onEdit && selected ? (
+      {/* Карандаш встроен в карточку: вписан в нижнее правое скругление,
+          внутри рамки, у всех карточек, а не только у выделенной (решение
+          владельца 20.09). В круглом шаблоне — в нижнем правом краю круга
+          фотографии. Клик открывает панель справа. */}
+      {display.showEditIcon && onEdit ? (
         <button
           type="button"
           onClick={(event) => {
             event.stopPropagation();
             onEdit(person.id);
           }}
-          className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-accent/60 bg-panel text-[11px] text-accent shadow"
-          aria-label={`Редактировать: ${name}`}
-          title="Редактировать"
+          className="absolute z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent/85 text-[10px] leading-none text-ink shadow hover:bg-accent"
+          style={
+            round
+              ? {
+                  left: (metrics.width + ROUND_AVATAR_SIZE) / 2 - 16,
+                  top: ROUND_AVATAR_SIZE - 16
+                }
+              : { right: 3, bottom: 3 }
+          }
+          aria-label={`Открыть карточку: ${name}`}
+          title="Открыть карточку"
         >
           ✎
         </button>

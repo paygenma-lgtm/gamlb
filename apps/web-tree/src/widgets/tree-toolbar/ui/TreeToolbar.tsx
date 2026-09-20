@@ -118,7 +118,8 @@ export function TreeToolbar({
   treeName = 'GAMLB'
 }: Props) {
   const { open, toggle, rootRef } = usePanels();
-  const genLimit = useTreeStore((state) => state.genLimit);
+  // Ползунок показывает большую из двух глубин: после пилюли они разные.
+  const genLimit = useTreeStore((state) => Math.max(state.genUp, state.genDown));
   const setGenLimit = useTreeStore((state) => state.setGenLimit);
   const showCousins = useTreeStore((state) => state.showCousins);
   const setShowCousins = useTreeStore((state) => state.setShowCousins);

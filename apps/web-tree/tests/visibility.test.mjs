@@ -26,7 +26,7 @@ writeFileSync(
   }).outputText
 );
 
-const { visiblePersonIds, keepVisible, nextLineState } = await import(
+const { visiblePersonIds, keepVisible, nextLineState, nextPillState, relationToLineRoot, DEFAULT_GEN_UP, DEFAULT_GEN_DOWN } = await import(
   `file://${join(outDir, 'visibility.js')}`
 );
 
@@ -296,4 +296,64 @@ test('галочка не трогает режим «только семья»'
 
   assert.ok(!visible.has('dyadya'), 'в режиме семьи боковых ветвей нет');
   assert.ok(!visible.has('otec'), 'в режиме семьи родителей тоже нет');
+});
+
+// ── Раздельная глубина и пилюли (очередь 4.8, 20.09.2026) ─────────────────
+
+test('раздельная глубина: три вверх и одно вниз от корня', () => {
+  const ids = visiblePersonIds(PEOPLE, REL, { lineFor: null, lineMode: 'line', genLimit: 1, genUp: 3, genDown: 1, anchorId: 'ya' });
+  assert.ok(ids.has('ded'), 'дед на втором уровне вверх виден');
+  assert.ok(ids.has('syn'), 'сын на первом уровне вниз виден');
+  assert.ok(!ids.has('vnuk'), 'внук на втором уровне вниз скрыт');
+});
+
+test('ноль в одну сторону: только вверх от предка', () => {
+  const ids = visiblePersonIds(PEOPLE, REL, { lineFor: 'otec', lineMode: 'line', genLimit: 1, genUp: 3, genDown: 0, anchorId: 'ya' });
+  assert.ok(ids.has('ded'));
+  assert.ok(!ids.has('ya') && !ids.has('brat'), 'детей отца нет');
+  assert.ok(ids.has('mat'), 'супруг корня остаётся');
+});
+
+test('по умолчанию открытие: DEFAULT_GEN_UP = 3, DEFAULT_GEN_DOWN = 1', () => {
+  assert.equal(DEFAULT_GEN_UP, 3);
+  assert.equal(DEFAULT_GEN_DOWN, 1);
+});
+
+test('положение человека относительно корня: предок, потомок, сбоку', () => {
+  assert.equal(relationToLineRoot(REL, 'ya', 'ded'), 'ancestor');
+  assert.equal(relationToLineRoot(REL, 'ya', 'vnuk'), 'descendant');
+  assert.equal(relationToLineRoot(REL, 'ya', 'brat'), 'other');
+  assert.equal(relationToLineRoot(REL, 'ya', 'zhena'), 'other');
+  assert.equal(relationToLineRoot(REL, 'ya', 'ya'), 'other');
+  assert.equal(relationToLineRoot(REL, null, 'ded'), 'other');
+});
+
+test('пилюля предка: три поколения вверх от него, вниз ничего', () => {
+  const next = nextPillState({ lineFor: 'ya', lineMode: 'line', genUp: 3, genDown: 1 }, 'ded', 'ancestor');
+  assert.deepEqual(next, { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
+});
+
+test('пилюля потомка: три поколения вниз от него, вверх ничего', () => {
+  const next = nextPillState({ lineFor: 'ya', lineMode: 'line', genUp: 3, genDown: 1 }, 'syn', 'descendant');
+  assert.deepEqual(next, { lineFor: 'syn', lineMode: 'line', genUp: 0, genDown: 3 });
+});
+
+test('пилюля брата или супруга: линия с глубиной по умолчанию', () => {
+  const next = nextPillState({ lineFor: 'ya', lineMode: 'line', genUp: 0, genDown: 3 }, 'brat', 'other');
+  assert.deepEqual(next, { lineFor: 'brat', lineMode: 'line', genUp: 3, genDown: 1 });
+});
+
+test('пилюля корня: сначала только семья, затем по одному поколению в обе стороны, после 5 — снова семья', () => {
+  let state = { lineFor: 'ya', lineMode: 'line', genUp: 3, genDown: 1 };
+  state = nextPillState(state, 'ya', 'other');
+  assert.deepEqual(state, { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 }, 'первый клик — только семья');
+  for (let depth = 1; depth <= 5; depth += 1) {
+    state = nextPillState(state, 'ya', 'other');
+    assert.deepEqual(state, { lineFor: 'ya', lineMode: 'line', genUp: depth, genDown: depth }, 'по поколению в обе стороны');
+  }
+  state = nextPillState(state, 'ya', 'other');
+  assert.deepEqual(state, { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 }, 'после пятого деления — снова семья');
+  // Чужая пилюля в любой момент выводит из цикла.
+  const other = nextPillState(state, 'ded', 'ancestor');
+  assert.deepEqual(other, { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
 });

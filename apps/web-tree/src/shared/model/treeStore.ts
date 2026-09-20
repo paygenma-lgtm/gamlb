@@ -1,6 +1,12 @@
 import { create } from 'zustand';
-import type { LineMode } from '@/widgets/tree-canvas/model/visibility';
-import { MAX_GEN_LIMIT, MIN_GEN_LIMIT, nextLineState } from '@/widgets/tree-canvas/model/visibility';
+import type { LineMode, LineRelation } from '@/widgets/tree-canvas/model/visibility';
+import {
+  DEFAULT_GEN_DOWN,
+  DEFAULT_GEN_UP,
+  MAX_GEN_LIMIT,
+  MIN_GEN_LIMIT,
+  nextPillState
+} from '@/widgets/tree-canvas/model/visibility';
 import type { CardDisplaySettings } from '@/entities/person/model/displaySettings';
 import type { RelativeKind } from '@/entities/relationship/model/relativeKinds';
 import { browserStorage, loadDisplaySettings, saveDisplaySettings } from '@/entities/person/model/displaySettings';
@@ -40,8 +46,12 @@ interface TreeState {
   lineFor: string | null;
   /** Линия целиком или только своя семья. */
   lineMode: LineMode;
-  /** Деление ползунка поколений, 1…5; пятое снимает ограничение. */
-  genLimit: number;
+  /**
+   * Глубина линии вверх и вниз, 0…5; пятое снимает ограничение. Ползунок
+   * ставит обе стороны разом, пилюли — по отдельности.
+   */
+  genUp: number;
+  genDown: number;
   /** Показывать ли боковые ветви: дядей, тёть и двоюродных. */
   showCousins: boolean;
   /** Открытая страница: дерево, список персон или схема предков. */
@@ -71,8 +81,12 @@ interface TreeState {
   openEditPerson: (id: string) => void;
   closeEditor: () => void;
   setQuery: (value: string) => void;
-  /** Раскрывает линию человека; повторный вызов оставляет только семью. */
-  toggleLine: (personId: string) => void;
+  /**
+   * Клик по пилюле: человек становится выбранным и корнем линии, глубина —
+   * по правилам `nextPillState`. Где он относительно прежнего корня,
+   * решает холст — у хранилища нет связей.
+   */
+  applyPill: (personId: string, relation: LineRelation) => void;
   setGenLimit: (value: number) => void;
   setShowCousins: (value: boolean) => void;
   setView: (value: TreeView) => void;
@@ -97,7 +111,8 @@ export const useTreeStore = create<TreeState>((set) => ({
   query: '',
   lineFor: null,
   lineMode: 'line',
-  genLimit: 2,
+  genUp: DEFAULT_GEN_UP,
+  genDown: DEFAULT_GEN_DOWN,
   showCousins: false,
   view: 'canvas',
   chartRootId: null,
@@ -113,6 +128,8 @@ export const useTreeStore = create<TreeState>((set) => ({
       chartRootId: null,
       lineFor: null,
       lineMode: 'line',
+      genUp: DEFAULT_GEN_UP,
+      genDown: DEFAULT_GEN_DOWN,
       collapsedIds: new Set<string>()
     }),
   selectPerson: (id) => set({ selectedPersonId: id, ghostsOpen: true }),
@@ -121,12 +138,23 @@ export const useTreeStore = create<TreeState>((set) => ({
   openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id }),
   closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null }),
   setQuery: (value) => set({ query: value }),
-  toggleLine: (personId) =>
-    set((state) => nextLineState({ lineFor: state.lineFor, lineMode: state.lineMode }, personId)),
+  applyPill: (personId, relation) =>
+    set((state) => ({
+      ...nextPillState(
+        { lineFor: state.lineFor, lineMode: state.lineMode, genUp: state.genUp, genDown: state.genDown },
+        personId,
+        relation
+      ),
+      selectedPersonId: personId,
+      ghostsOpen: true
+    })),
   // Значение ползунка держим в границах: выше пятого деления смысла нет,
-  // ниже первого линия схлопнулась бы в одного человека.
-  setGenLimit: (value) =>
-    set({ genLimit: Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value))) }),
+  // ниже первого линия схлопнулась бы в одного человека. Ползунок ставит
+  // обе стороны разом — несимметрию задают только пилюли.
+  setGenLimit: (value) => {
+    const limit = Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value)));
+    set({ genUp: limit, genDown: limit });
+  },
   setShowCousins: (value) => set({ showCousins: value }),
   setView: (value) => set({ view: value }),
   openAncestors: (personId) => set({ view: 'ancestors', chartRootId: personId }),

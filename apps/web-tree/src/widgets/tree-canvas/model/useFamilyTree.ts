@@ -60,8 +60,9 @@ interface Options {
   /** Человек, чья линия раскрыта. */
   lineFor?: string | null;
   lineMode?: LineMode;
-  /** Деление ползунка поколений. */
-  genLimit?: number;
+  /** Глубина линии вверх и вниз; без них — без ограничения. */
+  genUp?: number;
+  genDown?: number;
   /** Показывать ли боковые ветви: дядей, тёть и двоюродных. */
   showCousins?: boolean;
   /** Открыто ли меню добавления родни у выбранного человека. */
@@ -95,7 +96,8 @@ export function useFamilyTree({
   selectedPersonId = null,
   lineFor = null,
   lineMode = 'line',
-  genLimit = MAX_GEN_LIMIT,
+  genUp = MAX_GEN_LIMIT,
+  genDown = MAX_GEN_LIMIT,
   showCousins = false,
   ghostsOpen = true,
   onCloseGhosts,
@@ -138,7 +140,9 @@ export function useFamilyTree({
     const visible = visiblePersonIds(people, relationships, {
       lineFor,
       lineMode,
-      genLimit,
+      genLimit: MAX_GEN_LIMIT,
+      genUp,
+      genDown,
       showCousins,
       // Назначенный корень сверяется с загруженными людьми: если его уже
       // удалили, `anchorPersonId` вернёт первого внесённого, а не пустоту.
@@ -148,7 +152,7 @@ export function useFamilyTree({
     // того, кто на экране, и прятать он может только тех, кто на экране.
     const afterCollapse = withoutCollapsedBranches(relationships, visible, collapsedIds);
     return keepVisible(people, relationships, afterCollapse);
-  }, [anchorId, collapsedIds, genLimit, lineFor, lineMode, people, relationships, showCousins]);
+  }, [anchorId, collapsedIds, genDown, genUp, lineFor, lineMode, people, relationships, showCousins]);
 
   /** Граф с узлами-союзами: партнёры → союз → дети. */
   const graph = useMemo(() => buildTreeGraph(shown.people, shown.relationships), [shown]);

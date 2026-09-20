@@ -8,6 +8,7 @@ import { TreeCanvas } from '@/widgets/tree-canvas/ui/TreeCanvas';
 import { useFamilyTree } from '@/widgets/tree-canvas/model/useFamilyTree';
 import { PersonDrawer } from '@/widgets/person-drawer/ui/PersonDrawer';
 import { AddPersonModal } from '@/features/add-person/ui/AddPersonModal';
+import { EditPersonModal } from '@/features/edit-person/ui/EditPersonModal';
 import { TreeToolbar } from '@/widgets/tree-toolbar/ui/TreeToolbar';
 import { PersonListPage } from '@/features/person-list/ui/PersonListPage';
 import { AncestorChartPage } from '@/features/ancestor-chart/ui/AncestorChartPage';
@@ -37,7 +38,8 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     relativeAnchorId,
     relativeKind,
     query,
-    genLimit,
+    genUp,
+    genDown,
     lineFor,
     lineMode,
     view,
@@ -59,7 +61,8 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     selectedPersonId,
     lineFor,
     lineMode,
-    genLimit
+    genUp,
+    genDown
   });
   const selected = people.find((person) => person.id === selectedPersonId) ?? null;
 
@@ -163,6 +166,10 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
             onEdit={openEditPerson}
           />
         </ErrorBoundary>
+      ) : null}
+
+      {mode === 'edit-person' && selected ? (
+        <EditPersonModal person={selected} onClose={closeEditor} />
       ) : null}
 
       {mode === 'add-person' ? (

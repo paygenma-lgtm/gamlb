@@ -79,7 +79,7 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
     <aside
       role="complementary"
       aria-label={`Карточка: ${name}`}
-      className="fixed inset-x-0 bottom-0 z-40 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-panel text-white md:top-[var(--hdr-height,52px)] md:bottom-0 md:left-auto md:right-0 md:max-h-none md:w-96 md:rounded-none md:border-l md:border-t-0"
+      className="fixed inset-x-0 bottom-0 z-40 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-panel text-white md:top-[var(--hdr-height,52px)] md:bottom-0 md:left-auto md:right-0 md:max-h-none md:w-[300px] md:rounded-none md:border-l md:border-t-0"
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <header className="flex items-start gap-3 border-b border-white/10 p-4">
