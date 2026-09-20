@@ -49,7 +49,7 @@ async function loadProfile(profileId) {
   const { rows } = await getDb().query(
     `select d.*, n.given_name, n.surname
      from dna_profiles d
-     left join persons p on p.id = d.person_id
+     left join persons p on p.id = d.person_id and p.deleted_at is null
      left join person_names n on n.person_id = p.id and n.is_primary = true
      where d.id = $1`,
     [profileId]
@@ -108,7 +108,7 @@ async function processProfile(profileId) {
   const { rows: others } = await getDb().query(
     `select d.*, n.given_name, n.surname
      from dna_profiles d
-     left join persons p on p.id = d.person_id
+     left join persons p on p.id = d.person_id and p.deleted_at is null
      left join person_names n on n.person_id = p.id and n.is_primary = true
      where d.id <> $1 and d.share_for_matching is distinct from false and d.raw_file_document_id is not null`,
     [profileId]

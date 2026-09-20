@@ -33,7 +33,7 @@ async function loadPeople(id) {
      left join person_names n on n.person_id = p.id and n.is_primary = true
      left join events b on b.person_id = p.id and b.event_type = 'birth'
      left join events d on d.person_id = p.id and d.event_type = 'death'
-     where p.tree_id = $1`,
+     where p.tree_id = $1 and p.deleted_at is null`,
     [id]
   );
   return rows;
@@ -47,7 +47,7 @@ const fullName = p => [p.given_name, p.patronymic, p.surname].filter(Boolean).jo
 // Возвращается ключ перевода: подпись зависит от языка и пола.
 export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
   if (!fromPersonId || !toPersonId || fromPersonId === toPersonId) return null;
-  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1', [tid]);
+  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null', [tid]);
   const edges = new Map();
   const addEdge = (a, b, kind) => {
     if (!edges.has(a)) edges.set(a, []);
@@ -110,7 +110,7 @@ router.get('/trees/:treeId/consistency', async (req, res, next) => {
     const people = await loadPeople(treeId(req));
     const byId = new Map(people.map(p => [p.id, p]));
     const { rows: rels } = await getDb().query(
-      "select * from relationships where tree_id=$1", [treeId(req)]
+      "select * from relationships where tree_id=$1 and deleted_at is null", [treeId(req)]
     );
 
     const issues = [];
@@ -196,8 +196,8 @@ router.post('/trees/:treeId/duplicates/merge', async (req, res, next) => {
     if (d.keepId === d.removeId) return res.status(400).json({ error: 'SAME_PERSON' });
 
     await withTransaction(async c => {
-      await c.query('update relationships set from_person_id=$1 where from_person_id=$2 and tree_id=$3', [d.keepId, d.removeId, treeId(req)]);
-      await c.query('update relationships set to_person_id=$1 where to_person_id=$2 and tree_id=$3', [d.keepId, d.removeId, treeId(req)]);
+      await c.query('update relationships set from_person_id=$1 where from_person_id=$2 and tree_id=$3 and deleted_at is null', [d.keepId, d.removeId, treeId(req)]);
+      await c.query('update relationships set to_person_id=$1 where to_person_id=$2 and tree_id=$3 and deleted_at is null', [d.keepId, d.removeId, treeId(req)]);
       await c.query('update documents set person_id=$1 where person_id=$2 and tree_id=$3', [d.keepId, d.removeId, treeId(req)]);
       await c.query('update dna_profiles set person_id=$1 where person_id=$2 and tree_id=$3', [d.keepId, d.removeId, treeId(req)]);
       // События переносим только те, которых у оставляемого ещё нет.
@@ -207,9 +207,14 @@ router.post('/trees/:treeId/duplicates/merge', async (req, res, next) => {
            and not exists (select 1 from events x where x.person_id=$1 and x.event_type=e.event_type)`,
         [d.keepId, d.removeId, treeId(req)]
       );
-      await c.query('delete from persons where id=$1 and tree_id=$2', [d.removeId, treeId(req)]);
+      // Поглощённый помечается удалённым, а не стирается (миграция 017):
+      // так ошибочное слияние можно откатить. Проекция семей — производные
+      // данные, прежде их стирал каскад внешнего ключа.
+      await c.query('update persons set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null', [d.removeId, treeId(req)]);
+      await c.query('delete from family_members where person_id=$1', [d.removeId]);
+      await c.query('update trees set root_person_id=$1 where id=$2 and root_person_id=$3', [d.keepId, treeId(req), d.removeId]);
       // Связь человека с самим собой после переноса бессмысленна.
-      await c.query('delete from relationships where from_person_id = to_person_id and tree_id=$1', [treeId(req)]);
+      await c.query('update relationships set deleted_at=now() where from_person_id = to_person_id and tree_id=$1 and deleted_at is null', [treeId(req)]);
     });
 
     await logActivity({ treeId: treeId(req), userId: req.user.id, action: 'merge', entityType: 'person', entityId: d.keepId });
@@ -229,7 +234,7 @@ router.get('/trees/:treeId/kinship', async (req, res, next) => {
 
     const people = await loadPeople(treeId(req));
     const byId = new Map(people.map(p => [p.id, p]));
-    const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1', [treeId(req)]);
+    const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null', [treeId(req)]);
 
     const edges = new Map();
     const addEdge = (a, b, kind) => {
@@ -285,7 +290,7 @@ router.get('/trees/:treeId/stats', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const people = await loadPeople(treeId(req));
-    const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1', [treeId(req)]);
+    const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null', [treeId(req)]);
     const docs = (await getDb().query('select count(*)::int as n from documents where tree_id=$1', [treeId(req)])).rows[0].n;
 
     const surnames = {};
@@ -358,7 +363,7 @@ router.get('/trees/:treeId/tree-matches', async (req, res, next) => {
        join users u on u.id = t.owner_id
        left join person_names n on n.person_id = p.id and n.is_primary = true
        left join events b on b.person_id = p.id and b.event_type = 'birth'
-       where p.tree_id <> $1 and t.owner_id <> $2`,
+       where p.tree_id <> $1 and t.owner_id <> $2 and p.deleted_at is null`,
       [treeId(req), req.user.id]
     );
 

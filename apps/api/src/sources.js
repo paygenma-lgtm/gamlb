@@ -60,7 +60,7 @@ router.get('/trees/:treeId/sources/:sourceId', async (req, res, next) => {
     const citations = (await getDb().query(
       `select c.*, n.given_name, n.surname
        from citations c
-       left join persons p on p.id = c.person_id
+       left join persons p on p.id = c.person_id and p.deleted_at is null
        left join person_names n on n.person_id = p.id and n.is_primary = true
        where c.source_id = $1 order by c.accessed_at desc nulls last`,
       [req.params.sourceId]

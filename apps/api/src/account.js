@@ -18,7 +18,7 @@ export async function getDeletionPreview(db, userId) {
     `select
        (select count(*)::int from trees t where t.owner_id = $1) as trees,
        (select count(*)::int from persons p
-          join trees t on t.id = p.tree_id where t.owner_id = $1) as persons,
+          join trees t on t.id = p.tree_id where t.owner_id = $1 and p.deleted_at is null) as persons,
        (select count(*)::int from documents d
           join trees t on t.id = d.tree_id where t.owner_id = $1) as documents,
        (select count(*)::int from dna_profiles dp

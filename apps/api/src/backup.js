@@ -24,12 +24,12 @@ router.get('/trees/:treeId/backup', async (req, res, next) => {
        left join person_names n on n.person_id = p.id and n.is_primary = true
        left join events b on b.person_id = p.id and b.event_type = 'birth'
        left join events d on d.person_id = p.id and d.event_type = 'death'
-       where p.tree_id = $1 order by n.surname, n.given_name`,
+       where p.tree_id = $1 and p.deleted_at is null order by n.surname, n.given_name`,
       [treeId(req)]
     )).rows;
 
     const relationships = (await db.query(
-      'select id, from_person_id, to_person_id, relation_type from relationships where tree_id = $1',
+      'select id, from_person_id, to_person_id, relation_type from relationships where tree_id = $1 and deleted_at is null',
       [treeId(req)]
     )).rows;
 

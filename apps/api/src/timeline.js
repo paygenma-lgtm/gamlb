@@ -27,7 +27,7 @@ router.get('/trees/:treeId/events', async (req, res, next) => {
       `select e.id, e.person_id, e.event_type, e.date_original, e.date_from, e.description,
               n.given_name, n.surname, pl.name as place_name, pl.latitude, pl.longitude
        from events e
-       join persons p on p.id = e.person_id
+       join persons p on p.id = e.person_id and p.deleted_at is null
        left join person_names n on n.person_id = p.id and n.is_primary = true
        left join places pl on pl.id = e.place_id
        where e.tree_id = $1
@@ -42,7 +42,7 @@ router.post('/trees/:treeId/events', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const d = eventSchema.parse(req.body);
-    const owns = (await getDb().query('select id from persons where id=$1 and tree_id=$2', [d.personId, treeId(req)])).rows[0];
+    const owns = (await getDb().query('select id from persons where id=$1 and tree_id=$2 and deleted_at is null', [d.personId, treeId(req)])).rows[0];
     if (!owns) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
     const place = d.place ? await geocodeAndUpsertPlace(d.place) : null;
     const { rows } = await getDb().query(
@@ -94,7 +94,7 @@ router.get('/trees/:treeId/map', async (req, res, next) => {
               n.given_name, n.surname
        from events e
        join places pl on pl.id = e.place_id
-       join persons p on p.id = e.person_id
+       join persons p on p.id = e.person_id and p.deleted_at is null
        left join person_names n on n.person_id = p.id and n.is_primary = true
        where e.tree_id = $1 and pl.latitude is not null and pl.longitude is not null
        order by pl.name`,

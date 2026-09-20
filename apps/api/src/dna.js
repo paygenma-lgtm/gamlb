@@ -43,7 +43,7 @@ router.get('/trees/:treeId/dna/profiles', async (req, res, next) => {
     const { rows } = await getDb().query(
       `select d.*, n.given_name, n.surname, count(m.id)::int as match_count
        from dna_profiles d
-       left join persons p on p.id = d.person_id
+       left join persons p on p.id = d.person_id and p.deleted_at is null
        left join person_names n on n.person_id = p.id and n.is_primary = true
        left join dna_matches m on m.profile_id = d.id
        where d.tree_id = $1 group by d.id, n.given_name, n.surname order by d.created_at desc`,
@@ -214,7 +214,7 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
        left join dna_profiles mp on mp.id = m.matched_profile_id
        left join trees t on t.id = mp.tree_id
        left join users u on u.id = t.owner_id
-       left join persons p2 on p2.id = mp.person_id
+       left join persons p2 on p2.id = mp.person_id and p2.deleted_at is null
        left join person_names n on n.person_id = p2.id and n.is_primary = true
        left join events b on b.person_id = p2.id and b.event_type = 'birth'
        left join events d on d.person_id = p2.id and d.event_type = 'death'
@@ -232,7 +232,7 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
     const mySurnames = new Set(
       (await getDb().query(
         `select distinct lower(n.surname) as s from person_names n
-         join persons p on p.id = n.person_id where p.tree_id = $1 and n.surname <> ''`,
+         join persons p on p.id = n.person_id where p.tree_id = $1 and p.deleted_at is null and n.surname <> ''`,
         [treeId(req)]
       )).rows.map(r => r.s)
     );
@@ -257,7 +257,7 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
       if (m.matched_tree_id && !item.in_my_tree) {
         const { rows: theirs } = await getDb().query(
           `select distinct lower(n.surname) as s from person_names n
-           join persons p on p.id = n.person_id where p.tree_id = $1 and n.surname <> ''`,
+           join persons p on p.id = n.person_id where p.tree_id = $1 and p.deleted_at is null and n.surname <> ''`,
           [m.matched_tree_id]
         );
         item.shared_surnames = theirs.map(r => r.s).filter(x => mySurnames.has(x)).slice(0, 8);

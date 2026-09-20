@@ -149,7 +149,7 @@ router.patch('/trees/:treeId', async (req, res, next) => {
       .parse(req.body);
     if (data.rootPersonId) {
       const own = (
-        await getDb().query('select id from persons where id=$1 and tree_id=$2', [
+        await getDb().query('select id from persons where id=$1 and tree_id=$2 and deleted_at is null', [
           data.rootPersonId,
           treeId(req)
         ])
@@ -277,7 +277,7 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
               select date_original, description from events
                where person_id=p.id and event_type='death' order by id limit 1
          ) d on true
-        where p.tree_id=$1 and ` +
+        where p.tree_id=$1 and p.deleted_at is null and ` +
         visibilityCondition('p', 2) +
         `
         order by n.surname,n.given_name`,
@@ -322,7 +322,7 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
     const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace) : null;
     await withTransaction(async (c) => {
       const owns = (
-        await c.query('select id from persons where id=$1 and tree_id=$2', [req.params.personId, treeId(req)])
+        await c.query('select id from persons where id=$1 and tree_id=$2 and deleted_at is null', [req.params.personId, treeId(req)])
       ).rows[0];
       if (!owns) {
         const e = new Error('PERSON_NOT_FOUND');
@@ -428,7 +428,7 @@ router.patch('/trees/:treeId/relationships/:relationshipId', async (req, res, ne
     const d = relationshipUpdateSchema.parse(req.body);
     const relationship = await withTransaction(async (c) => {
       const { rows } = await c.query(
-        'update relationships set marriage_date=coalesce($1,marriage_date),marriage_place=coalesce($2,marriage_place),status=coalesce($3,status) where id=$4 and tree_id=$5 returning *',
+        'update relationships set marriage_date=coalesce($1,marriage_date),marriage_place=coalesce($2,marriage_place),status=coalesce($3,status) where id=$4 and tree_id=$5 and deleted_at is null returning *',
         [
           d.marriageDate ?? null,
           d.marriagePlace ?? null,
@@ -462,7 +462,7 @@ router.patch('/trees/:treeId/people/:personId/avatar', async (req, res, next) =>
     await assertTree(req.user.id, treeId(req));
     const d = avatarSchema.parse(req.body);
     const owns = (
-      await getDb().query('select id from persons where id=$1 and tree_id=$2', [
+      await getDb().query('select id from persons where id=$1 and tree_id=$2 and deleted_at is null', [
         req.params.personId,
         treeId(req)
       ])
@@ -522,11 +522,33 @@ router.patch('/trees/:treeId/people/:personId/avatar', async (req, res, next) =>
 router.delete('/trees/:treeId/people/:personId', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
-    const { rowCount } = await getDb().query('delete from persons where id=$1 and tree_id=$2', [
-      req.params.personId,
-      treeId(req)
-    ]);
-    if (!rowCount) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
+    // Мягкое удаление (миграция 017): строка persons остаётся, ставится
+    // deleted_at. Связи персоны получают ту же метку — по ней задача 1.2
+    // вернёт человека вместе с его связями одним действием. Проекция семей
+    // (family_members) — производные данные, прежде их стирал каскад
+    // внешнего ключа; здесь она снимается явно, как при удалении связи.
+    const removed = await withTransaction(async (c) => {
+      const { rows } = await c.query(
+        'update persons set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null returning id',
+        [req.params.personId, treeId(req)]
+      );
+      if (!rows[0]) return null;
+      const { rows: rels } = await c.query(
+        `update relationships
+            set deleted_at = (select deleted_at from persons where id=$1)
+          where tree_id=$2 and (from_person_id=$1 or to_person_id=$1) and deleted_at is null
+          returning *`,
+        [req.params.personId, treeId(req)]
+      );
+      for (const r of rels) await unprojectRelationship(c, r);
+      await c.query('delete from family_members where person_id=$1', [req.params.personId]);
+      await c.query('update trees set root_person_id=null where id=$1 and root_person_id=$2', [
+        treeId(req),
+        req.params.personId
+      ]);
+      return rows[0];
+    });
+    if (!removed) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
     await logActivity({
       treeId: treeId(req),
       userId: req.user.id,
@@ -745,6 +767,7 @@ router.get('/trees/:treeId/relationships', async (req, res, next) => {
          join persons a on a.id = r.from_person_id
          join persons b on b.id = r.to_person_id
         where r.tree_id = $1
+          and r.deleted_at is null and a.deleted_at is null and b.deleted_at is null
           and ` +
         visibilityCondition('a', 2) +
         `
@@ -795,7 +818,7 @@ router.delete('/trees/:treeId/relationships/:relationshipId', async (req, res, n
   try {
     await assertTree(req.user.id, treeId(req));
     const removed = await withTransaction(async (c) => {
-      const { rows } = await c.query('delete from relationships where id=$1 and tree_id=$2 returning *', [
+      const { rows } = await c.query('update relationships set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null returning *', [
         req.params.relationshipId,
         treeId(req)
       ]);
@@ -897,7 +920,7 @@ router.post('/trees/:treeId/import/gedcom', gedcomUpload.single('file'), async (
     });
     await fs.rm(req.file.path, { force: true });
     await getDb().query(
-      'update trees set root_person_id=(select id from persons where tree_id=$1 order by created_at limit 1) where id=$1 and root_person_id is null',
+      'update trees set root_person_id=(select id from persons where tree_id=$1 and deleted_at is null order by created_at limit 1) where id=$1 and root_person_id is null',
       [treeId(req)]
     );
     res.status(201).json({ imported: result });
@@ -911,7 +934,7 @@ router.get('/trees/:treeId/export/gedcom', async (req, res, next) => {
     await assertTree(req.user.id, treeId(req));
     const people = (
       await getDb().query(
-        "select p.id,n.given_name,n.surname,e.date_original as birth_date,e.description as birth_place from persons p left join person_names n on n.person_id=p.id and n.is_primary=true left join events e on e.person_id=p.id and e.event_type='birth' where p.tree_id=$1",
+        "select p.id,n.given_name,n.surname,e.date_original as birth_date,e.description as birth_place from persons p left join person_names n on n.person_id=p.id and n.is_primary=true left join events e on e.person_id=p.id and e.event_type='birth' where p.tree_id=$1 and p.deleted_at is null",
         [treeId(req)]
       )
     ).rows;
@@ -998,7 +1021,7 @@ router.get('/trees/:treeId/documents', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const { rows } = await getDb().query(
-      'select d.id,d.tree_id,d.person_id,d.original_name,d.mime_type,d.size_bytes,d.description,d.taken_date,d.ocr_status,d.ocr_text,d.created_at, n.given_name,n.surname from documents d left join persons p on p.id=d.person_id left join person_names n on n.person_id=p.id and n.is_primary=true where d.tree_id=$1 order by d.created_at desc',
+      'select d.id,d.tree_id,d.person_id,d.original_name,d.mime_type,d.size_bytes,d.description,d.taken_date,d.ocr_status,d.ocr_text,d.created_at, n.given_name,n.surname from documents d left join persons p on p.id=d.person_id and p.deleted_at is null left join person_names n on n.person_id=p.id and n.is_primary=true where d.tree_id=$1 order by d.created_at desc',
       [treeId(req)]
     );
     res.json({ documents: rows });

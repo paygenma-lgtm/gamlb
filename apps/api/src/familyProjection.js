@@ -190,6 +190,7 @@ async function childStillLinked(c, treeId, familyId, childId) {
        from family_members p
        join relationships r
          on r.tree_id = $1
+        and r.deleted_at is null
         and (
               (lower(r.relation_type) = 'parent'
                 and r.from_person_id = p.person_id and r.to_person_id = $3)

@@ -150,6 +150,46 @@ async function run() {
   r = await request('GET', `/trees/${importTree}/relationships`);
   check('после импорта есть связи', r.status === 200 && r.body.relationships.length >= 3, r.body);
 
+  console.log('Мягкое удаление');
+  r = await request('DELETE', `/trees/${treeId}/people/${son}`);
+  check('персона удалена — 204', r.status === 204, r.body);
+  r = await request('GET', `/trees/${treeId}/people`);
+  check('удалённого нет в списке персон', r.status === 200 && r.body.people.length === 2 && !r.body.people.some((p) => p.id === son), r.body);
+  r = await request('GET', `/trees/${treeId}/relationships`);
+  check('связи удалённого скрыты, брак остался', r.status === 200 && r.body.relationships.length === 1 && r.body.relationships[0].relation_type === 'spouse', r.body);
+  r = await request('GET', `/trees/${treeId}/relatives?person=${father}&direction=down`);
+  check('вниз от отца удалённого сына нет', r.status === 200 && !r.body.persons.some((p) => p.id === son), r.body);
+  r = await request('GET', `/trees/${treeId}/relatives?person=${son}&direction=up`);
+  check('догрузка от удалённого — 404', r.status === 404, r.body);
+  r = await request('PATCH', `/trees/${treeId}/people/${son}`, { givenName: 'Призрак' });
+  check('правка удалённого — 404', r.status === 404, r.body);
+  r = await request('DELETE', `/trees/${treeId}/people/${son}`);
+  check('повторное удаление — 404', r.status === 404, r.body);
+  let db = await getDb().query('select deleted_at from persons where id=$1', [son]);
+  check('строка персоны физически на месте, метка стоит', db.rows.length === 1 && !!db.rows[0].deleted_at, db.rows);
+  db = await getDb().query(
+    'select r.deleted_at = p.deleted_at as same from relationships r join persons p on p.id=$2 where r.tree_id=$1 and (r.from_person_id=$2 or r.to_person_id=$2)',
+    [treeId, son]
+  );
+  check('обе связи сына на месте с той же меткой', db.rows.length === 2 && db.rows.every((x) => x.same === true), db.rows);
+  db = await getDb().query('select 1 from parent_edges where child_id=$1', [son]);
+  check('в проекции семей удалённый ребёнком не значится', db.rows.length === 0, db.rows);
+  r = await request('GET', `/trees/${treeId}/export/gedcom`);
+  check('в экспорте два INDI', r.status === 200 && (r.text.match(/ INDI\r?\n/g) || []).length === 2);
+
+  r = await request('GET', `/trees/${treeId}/relationships`);
+  const marriageId = r.body.relationships[0].id;
+  r = await request('DELETE', `/trees/${treeId}/relationships/${marriageId}`);
+  check('связь удалена — 204', r.status === 204, r.body);
+  r = await request('GET', `/trees/${treeId}/relationships`);
+  check('связей в списке нет', r.status === 200 && r.body.relationships.length === 0, r.body);
+  db = await getDb().query('select deleted_at from relationships where id=$1', [marriageId]);
+  check('строка связи физически на месте, метка стоит', db.rows.length === 1 && !!db.rows[0].deleted_at, db.rows);
+  r = await request('POST', `/trees/${treeId}/relationships`, { fromPersonId: father, toPersonId: mother, relationType: 'spouse' });
+  check('ту же связь можно создать заново', r.status === 201, r.body);
+  r = await request('DELETE', `/trees/${treeId}/relationships/${marriageId}`);
+  check('повторное удаление связи — 404', r.status === 404, r.body);
+
   console.log('Удаление своих деревьев');
   for (const id of created.splice(0)) {
     r = await request('DELETE', `/trees/${id}`);

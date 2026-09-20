@@ -50,7 +50,7 @@ async function loadPersons(db, ids, withDetail, isOwner, fields) {
              where person_id = p.id and event_type = 'death'
              order by id limit 1
        ) d on true
-      where p.id = any($1::uuid[]) and ` + visibilityCondition('p', 2),
+      where p.id = any($1::uuid[]) and p.deleted_at is null and ` + visibilityCondition('p', 2),
     [ids, !!isOwner]
   );
 
@@ -106,6 +106,7 @@ async function loadCouples(db, treeId, ids) {
     `select from_person_id, to_person_id, marriage_date, marriage_place, status
        from relationships
       where tree_id = $1
+        and deleted_at is null
         and lower(relation_type) = 'spouse'
         and from_person_id = any($2::uuid[])
         and to_person_id = any($2::uuid[])`,
@@ -141,13 +142,13 @@ export async function readAncestry(db, treeId, personId, generations, options) {
                   order by (pp.sex = 'male') desc, (pp.sex = 'female'), pp.id
                ) - 1) as slot
           from parent_edges e
-          join persons pp on pp.id = e.parent_id
+          join persons pp on pp.id = e.parent_id and pp.deleted_at is null
          where e.tree_id = $1
      ),
      up as (
         select p.id, 1::bigint as ahnen, 0 as gen
           from persons p
-         where p.id = $2 and p.tree_id = $1
+         where p.id = $2 and p.tree_id = $1 and p.deleted_at is null
         union all
         select ps.parent_id,
                up.ahnen * 2 + least(ps.slot, 1),
@@ -221,7 +222,7 @@ export async function readDescendancy(db, treeId, personId, generations, options
                  order by bb.date_from nulls last, bb.date_original nulls last, cc.id
                ) as slot
           from parent_edges e
-          join persons cc on cc.id = e.child_id
+          join persons cc on cc.id = e.child_id and cc.deleted_at is null
           left join lateral (
                select date_from, date_original
                  from events
@@ -233,7 +234,7 @@ export async function readDescendancy(db, treeId, personId, generations, options
      down as (
         select p.id, '1'::text as dabo, 0 as gen
           from persons p
-         where p.id = $2 and p.tree_id = $1
+         where p.id = $2 and p.tree_id = $1 and p.deleted_at is null
         union all
         select cs.child_id,
                down.dabo || '.' || cs.slot::text,
@@ -263,6 +264,7 @@ export async function readDescendancy(db, treeId, personId, generations, options
       `select from_person_id, to_person_id
          from relationships
         where tree_id = $1
+          and deleted_at is null
           and lower(relation_type) = 'spouse'
           and (from_person_id = any($2::uuid[]) or to_person_id = any($2::uuid[]))`,
       [treeId, bloodIds]

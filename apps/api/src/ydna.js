@@ -76,7 +76,7 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
       `select d.id, d.y_haplogroup, d.testing_company, d.kit_reference, d.share_for_matching,
               n.given_name, n.surname
        from dna_profiles d
-       left join persons p on p.id = d.person_id
+       left join persons p on p.id = d.person_id and p.deleted_at is null
        left join person_names n on n.person_id = p.id and n.is_primary = true
        where d.tree_id = $1 and d.y_haplogroup is not null and d.y_haplogroup <> ''`,
       [treeId(req)]
@@ -111,7 +111,7 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
          from dna_profiles d
          join trees t on t.id = d.tree_id
          join users u on u.id = t.owner_id
-         left join persons p on p.id = d.person_id
+         left join persons p on p.id = d.person_id and p.deleted_at is null
          left join person_names n on n.person_id = p.id and n.is_primary = true
          where d.tree_id <> $1 and d.share_for_matching is distinct from false
            and d.y_haplogroup is not null and d.y_haplogroup <> ''`,

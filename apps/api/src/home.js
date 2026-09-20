@@ -164,7 +164,7 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
        left join person_names n on n.person_id = p.id and n.is_primary = true
        left join events b on b.person_id = p.id and b.event_type = 'birth'
        left join events d on d.person_id = p.id and d.event_type = 'death'
-       where p.tree_id = $1`,
+       where p.tree_id = $1 and p.deleted_at is null`,
       [treeId(req)]
     );
 
@@ -195,7 +195,8 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
        join persons pb on pb.id = r.to_person_id
        left join person_names na on na.person_id = pa.id and na.is_primary = true
        left join person_names nb on nb.person_id = pb.id and nb.is_primary = true
-       where r.tree_id = $1 and r.relation_type = 'spouse' and r.marriage_date is not null`,
+       where r.tree_id = $1 and r.relation_type = 'spouse' and r.marriage_date is not null
+         and r.deleted_at is null and pa.deleted_at is null and pb.deleted_at is null`,
       [treeId(req)]
     );
     for (const r of marriages) {

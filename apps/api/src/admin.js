@@ -36,7 +36,7 @@ async function counts() {
       select
         (select count(*)::int from users) as users,
         (select count(*)::int from trees) as trees,
-        (select count(*)::int from persons) as persons,
+        (select count(*)::int from persons where deleted_at is null) as persons,
         (select count(*)::int from events) as events
     `);
     Object.assign(result, query.rows[0], { database: 'connected' });
@@ -108,7 +108,7 @@ router.get('/trees', async (_req, res, next) => {
     const { rows } = await db.query(`
       select t.id, t.owner_id as "ownerId", t.name, t.description, t.visibility,
              t.created_at as "createdAt", count(p.id)::int as "personsCount"
-      from trees t left join persons p on p.tree_id = t.id
+      from trees t left join persons p on p.tree_id = t.id and p.deleted_at is null
       group by t.id order by t.created_at desc
     `);
     const owners = new Map((await listUsers()).map(user => [user.id, publicUser(user)]));

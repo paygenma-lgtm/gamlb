@@ -48,7 +48,7 @@ function yearOf(value) {
  */
 export async function readPeopleList(db, treeId, isOwner, query) {
   const params = [treeId, isOwner];
-  const where = ['p.tree_id = $1', visibilityCondition('p', 2)];
+  const where = ['p.tree_id = $1', 'p.deleted_at is null', visibilityCondition('p', 2)];
 
   const addParam = value => {
     params.push(value);
@@ -137,6 +137,7 @@ export async function readPeopleList(db, treeId, isOwner, query) {
                     case when r.from_person_id = p.id then r.to_person_id else r.from_person_id end
                 and sn.is_primary = true
               where r.tree_id = p.tree_id
+                and r.deleted_at is null
                 and lower(r.relation_type) = 'spouse'
                 and (r.from_person_id = p.id or r.to_person_id = p.id)) as spouse_names
      ` + fromSql + `
@@ -197,7 +198,7 @@ export function buildPageLinks(basePath, rawQuery, count, offset, total) {
 // ---------------------------------------------------------------------
 export async function readRelatives(db, treeId, isOwner, personId, direction, fields) {
   const anchor = await db.query(
-    'select id from persons where id = $1 and tree_id = $2',
+    'select id from persons where id = $1 and tree_id = $2 and deleted_at is null',
     [personId, treeId]
   );
   if (!anchor.rows[0]) return null;
@@ -214,6 +215,7 @@ export async function readRelatives(db, treeId, isOwner, personId, direction, fi
     `select from_person_id, to_person_id, marriage_date, marriage_place, status
        from relationships
       where tree_id = $1
+        and deleted_at is null
         and lower(relation_type) = 'spouse'
         and (from_person_id = any($2::uuid[]) or to_person_id = any($2::uuid[]))`,
     [treeId, bloodIds]
@@ -242,7 +244,7 @@ export async function readRelatives(db, treeId, isOwner, personId, direction, fi
             select date_original from events
              where person_id = p.id and event_type = 'death' order by id limit 1
        ) d on true
-      where p.id = any($1::uuid[]) and p.tree_id = $2 and ` +
+      where p.id = any($1::uuid[]) and p.tree_id = $2 and p.deleted_at is null and ` +
       visibilityCondition('p', 3),
     [allIds, treeId, isOwner]
   );
