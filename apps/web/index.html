@@ -5170,7 +5170,13 @@ fetch('/api/auth/me', { credentials: 'include' })
   .then(body => {
     if (body?.user) {
       if (isAuthEntryPath()) { window.location.replace('/app'); return; }
-      applySession(body.user);
+      // Стартовая страница вошедшего — новый экран древа (решение владельца
+      // 20.09.2026). Старый виджет на этой странице остаётся, но вошедший
+      // его не видит: сразу уходит на /tree/. Петли нет: /tree/ с
+      // недействительной сессией возвращает сюда, а здесь сессия не пройдёт
+      // и покажется форма входа.
+      window.location.replace('/tree/');
+      return;
     } else {
       const modal = document.getElementById('modal');
       modal.classList.add('gate-mode', 'active');
@@ -5221,7 +5227,8 @@ async function goAfterLogin() {
         if (!people.ok) continue;
         const list = await people.json();
         if (list && Array.isArray(list.people) && list.people.length > 0) {
-          window.location.href = '/';
+          // Древо с людьми открывается на новом экране (решение владельца 20.09.2026).
+          window.location.href = '/tree/';
           return;
         }
       }
