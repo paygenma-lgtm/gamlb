@@ -412,7 +412,7 @@ function Overview({ people, relationships, user, onAdd, onNavigate }) {
     </div>
     <div className="dashboard-grid">
       <section className="panel tree-preview">
-        <div className="panel-head"><div><span className="eyebrow">{t('ov-visualization')}</span><h2>{t('ov-family-tree')}</h2></div><a className="text-button" href="/" style={{ textDecoration: 'none' }}>{t('ov-open-tree')}</a></div>
+        <div className="panel-head"><div><span className="eyebrow">{t('ov-visualization')}</span><h2>{t('ov-family-tree')}</h2></div><a className="text-button" href="/tree/" style={{ textDecoration: 'none' }}>{t('ov-open-tree')}</a></div>
         {people.length === 0
           ? <EmptyState icon={GitBranch} title={t('e-tree')} text={t('et-first')} action={<Button onClick={onAdd}><Plus size={17}/> {t('b-add-person')}</Button>}/>
           : <div className="mini-tree-list">{people.slice(0, 6).map(p => <div key={p.id} className="tree-node node-parent"><span className="avatar portrait">{initialsOf(displayName(p) || t('o-noname'))}</span><small>{displayName(p) || t('o-noname')}</small></div>)}</div>

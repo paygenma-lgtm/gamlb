@@ -32,9 +32,11 @@ window.GAMLB_MENU = [
       // navDefs, которое давно не рисуется, и попасть в них можно было только
       // по прямому адресу. Возвращены в меню 12.09.2026.
       { id: 'overview',     labels: { ru: 'Обзор',                    de: 'Übersicht',            en: 'Overview' } },
-      // Единственный пункт с собственным адресом: древо живёт на главной
-      // странице, а не разделом кабинета. Остальные строятся как /app?section=<id>.
-      { id: 'my-tree', href: '/', labels: { ru: 'Моё древо', de: 'Mein Stammbaum', en: 'My tree' } },
+      // Единственный пункт с собственным адресом. С 20.09.2026 ведёт на новый
+      // экран древа (apps/web-tree, отдаётся nginx по /tree/); старый виджет
+      // остаётся на главной странице по прямому адресу /, из меню не вызывается.
+      // Остальные пункты строятся как /app?section=<id>.
+      { id: 'my-tree', href: '/tree/', labels: { ru: 'Моё древо', de: 'Mein Stammbaum', en: 'My tree' } },
       { id: 'persons',      labels: { ru: 'Список персон',            de: 'Personenliste',        en: 'People' } },
       { id: 'photos',       labels: { ru: 'Мои фото',                 de: 'Meine Fotos',          en: 'My photos' } },
       { id: 'import',       labels: { ru: 'Экспорт и импорт',         de: 'Export/Import',        en: 'Export/Import' } },
