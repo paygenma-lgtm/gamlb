@@ -77,8 +77,10 @@
 
     /* ── СЕМЕЙНОЕ ДЕРЕВО НА ГЛАВНОЙ ── */
     .home-tree {
-      /* padding, а не margin: иначе над секцией видна полоса фона body под фиксированной шапкой */
-      padding: var(--nav-h) 32px 24px;
+      /* Шапка стоит в потоке (.site-header — position: relative), место под
+         неё резервировать не нужно; прежний padding-top: var(--nav-h) был пустой
+         полосой в 52 px между шапкой и панелью (владелец 19.09: «слишком низко»). */
+      padding: 12px 32px 24px;
       background: linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
       box-sizing: border-box;
       flex: 1 0 auto;
