@@ -363,3 +363,69 @@ test('супруг без родителей в дереве встаёт в р�
     'кольцо — между супругами, а не поверх карточки одного из них'
   );
 });
+
+// Снимок владельца 19.09: дед с единственной линией ушёл в левый угол, дети
+// трёх братьев слились в одну шеренгу. Родитель обязан стоять над серединой
+// своих детей, блок братьев — симметрично под кольцом, а между чужими
+// семьями просвет заметно больше, чем между братьями.
+test('семьи разделены: родитель над детьми, между семьями просвет шире', () => {
+  const ids = ['gf', 'f', 'a', 'b', 'c', 'a1', 'a2', 'b1', 'b2', 'c1', 'c2'];
+  const { byId } = layoutOf(
+    ids.map((id) => person(id)),
+    [
+      link('gf-f', 'gf', 'f', 'parent'),
+      link('f-a', 'f', 'a', 'parent'),
+      link('f-b', 'f', 'b', 'parent'),
+      link('f-c', 'f', 'c', 'parent'),
+      link('a-a1', 'a', 'a1', 'parent'),
+      link('a-a2', 'a', 'a2', 'parent'),
+      link('b-b1', 'b', 'b1', 'parent'),
+      link('b-b2', 'b', 'b2', 'parent'),
+      link('c-c1', 'c', 'c1', 'parent'),
+      link('c-c2', 'c', 'c2', 'parent')
+    ]
+  );
+  const x = (id) => byId.get(id).position.x;
+
+  for (const [parent, kids] of [['a', ['a1', 'a2']], ['b', ['b1', 'b2']], ['c', ['c1', 'c2']], ['f', ['a', 'b', 'c']]]) {
+    const middle = kids.reduce((sum, id) => sum + x(id), 0) / kids.length;
+    assert.ok(Math.abs(x(parent) - middle) < 1, `${parent} должен стоять над серединой детей (${x(parent)} vs ${middle})`);
+  }
+  assert.ok(Math.abs(x('gf') - x('f')) < 1, 'дед — над единственным сыном, а не в углу');
+
+  const siblingGap = x('a2') - x('a1');
+  const familyGap = x('b1') - x('a2');
+  assert.ok(familyGap > siblingGap + 20, `между семьями (${familyGap}) должно быть заметно шире, чем между братьями (${siblingGap})`);
+});
+
+// Владелец 19.09: «жена должна быть всегда справа», а пара, у которой мужа
+// тянет к его родителям, а жену — к своим, разъезжалась на полэкрана с
+// кольцом посередине. Пара — жёсткий блок: муж слева, жена справа, между
+// ними ровно просвет пары, что бы ни тянуло каждого в отдельности.
+test('пара стоит вплотную, муж слева, жена справа — при любом порядке ввода', () => {
+  const people = [
+    { ...person('wife'), sex: 'female' },
+    { ...person('husband'), sex: 'male' },
+    // Отец жены идёт первым по идентификатору: обход в глубину поставил бы
+    // жену слева, если бы порядок в паре не приводился к «муж — жена».
+    person('zz-hf'),
+    person('aa-wf'),
+    person('kid')
+  ];
+  const links = [
+    link('m', 'wife', 'husband', 'spouse'),
+    link('hf-h', 'zz-hf', 'husband', 'parent'),
+    link('wf-w', 'aa-wf', 'wife', 'parent'),
+    link('h-k', 'husband', 'kid', 'parent'),
+    link('w-k', 'wife', 'kid', 'parent')
+  ];
+  const { byId } = layoutOf(people, links);
+  const husband = byId.get('husband');
+  const wife = byId.get('wife');
+  assert.ok(husband.position.x < wife.position.x, 'муж должен стоять слева от жены');
+  assert.equal(husband.layer, wife.layer);
+  assert.ok(
+    wife.position.x - husband.position.x <= NODE_WIDTH + 26 + 0.5,
+    `супруги должны стоять вплотную (${wife.position.x - husband.position.x})`
+  );
+});

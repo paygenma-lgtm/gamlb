@@ -48,8 +48,17 @@ export const LAYER_SPACING = 56;
 /** Узел-союз крошечный: это кольцо между супругами, а не карточка. */
 export const UNION_SIZE = 24;
 
-/** Просвет между соседними узлами сверх их полуширин. */
+/** Просвет между братьями и сёстрами — соседями из одной семьи. */
 const GAP = 24;
+
+/**
+ * Просвет между чужими семьями — вдвое больше, чем между братьями.
+ *
+ * В виджете между блоками ряда лежит `.ht-gen { gap: 46px }`. Одинаковый
+ * просвет сливал детей трёх братьев в одну шеренгу, и не было видно, где
+ * кончается одна семья и начинается другая (снимок владельца 19.09).
+ */
+const FAMILY_GAP = 48;
 
 /**
  * Просвет между супругами — под кольцо и ничего больше.
@@ -123,10 +132,18 @@ function arePartners(index: Indexed, left: GraphNode, right: GraphNode): boolean
   return unions.some((id) => other.includes(id));
 }
 
+/** Родные братья и сёстры: вышли из одного союза. */
+function areSiblings(index: Indexed, left: GraphNode, right: GraphNode): boolean {
+  const origin = index.originOf.get(left.id);
+  return origin !== undefined && origin === index.originOf.get(right.id);
+}
+
 function minGap(index: Indexed, left: GraphNode, right: GraphNode, metrics: CardMetrics): number {
   const halves = widthOf(left, metrics) / 2 + widthOf(right, metrics) / 2;
-  if (!arePartners(index, left, right)) return halves + GAP;
-  return halves + (metrics === CARD_METRICS.round ? PARTNER_GAP_ROUND : PARTNER_GAP);
+  if (arePartners(index, left, right)) {
+    return halves + (metrics === CARD_METRICS.round ? PARTNER_GAP_ROUND : PARTNER_GAP);
+  }
+  return halves + (areSiblings(index, left, right) ? GAP : FAMILY_GAP);
 }
 
 /** Направленное ребро расчёта: `delta` — на сколько слоёв ниже приёмник. */
@@ -499,6 +516,41 @@ function totalCrossings(order: readonly string[][], index: Indexed): number {
  * уменьшает число пересечений. Лучший из встреченных вариантов запоминается:
  * эвристика не монотонна и может ухудшить картину на отдельном проходе.
  */
+
+/**
+ * Муж слева, жена справа — всегда (владелец 19.09). Минимизация пересечений
+ * свободно переставляет партнёров, и жена могла оказаться слева. После неё
+ * каждая пара с известным полом приводится к порядку «мужчина — кольцо —
+ * женщина»: меняются местами только двое партнёров, остальные не трогаются.
+ * Пара без пола или однополая остаётся как есть.
+ */
+function enforceHusbandLeft(order: string[][], index: Indexed): void {
+  order.forEach((layer) => {
+    layer.forEach((id) => {
+      const node = index.byId.get(id);
+      if (!node || node.kind !== 'union') return;
+      const partners = index.partnersOf.get(id) ?? [];
+      if (partners.length !== 2) return;
+      const [first, second] = partners;
+      if (first === undefined || second === undefined) return;
+      const positions = [layer.indexOf(first), layer.indexOf(second)];
+      if (positions.includes(-1)) return;
+      const leftIndex = Math.min(...positions);
+      const rightIndex = Math.max(...positions);
+      const left = index.byId.get(layer[leftIndex] ?? '');
+      const right = index.byId.get(layer[rightIndex] ?? '');
+      if (!left || !right || left.kind !== 'person' || right.kind !== 'person') return;
+      if (left.person.sex === 'female' && right.person.sex === 'male') {
+        const leftId = layer[leftIndex];
+        const rightId = layer[rightIndex];
+        if (leftId !== undefined && rightId !== undefined) {
+          layer[leftIndex] = rightId;
+          layer[rightIndex] = leftId;
+        }
+      }
+    });
+  });
+}
 function minimiseCrossings(initial: string[][], index: Indexed): string[][] {
   let current = initial.map((layer) => [...layer]);
   let best = current.map((layer) => [...layer]);
@@ -732,13 +784,42 @@ function assignPositions(
 
     sequence.forEach((layerNumber) => {
       const layer = order[layerNumber] ?? [];
-      layer.forEach((id) => {
+
+      // Порядковый номер каждого ребёнка среди детей своего союза в этом
+      // слое: по нему блок братьев ставится симметрично под кольцом.
+      const siblingIndex = new Map<string, { position: number; count: number }>();
+      if (downwards) {
+        const seen = new Map<string, string[]>();
+        layer.forEach((id) => {
+          const origin = index.originOf.get(id);
+          if (origin === undefined) return;
+          const list = seen.get(origin) ?? [];
+          list.push(id);
+          seen.set(origin, list);
+        });
+        seen.forEach((ids) =>
+          ids.forEach((id, position) => siblingIndex.set(id, { position, count: ids.length }))
+        );
+      }
+
+      // Кольцо и его партнёры лежат в одном слое, и порядок обработки важен:
+      // снизу вверх сначала кольца (к середине детей), потом люди (к своим
+      // кольцам); сверху вниз — сначала люди (к кольцу родителей), потом
+      // кольца (между партнёрами). Иначе человек берёт координату кольца
+      // с прошлого прохода и вечно отстаёт от своих детей на шаг.
+      const unionsLast = layer.filter((id) => index.byId.get(id)?.kind !== 'union');
+      const unionsOnly = layer.filter((id) => index.byId.get(id)?.kind === 'union');
+      const sequenceInLayer = downwards ? [...unionsLast, ...unionsOnly] : [...unionsOnly, ...unionsLast];
+
+      sequenceInLayer.forEach((id) => {
         const node = index.byId.get(id);
         if (!node) return;
 
-        // Союз с одним родителем отходит вбок: иначе линия к детям пойдёт
-        // прямо сквозь карточку единственного родителя.
-        if (node.kind === 'union' && node.isSingleParent) {
+        // Союз с одним родителем: сверху вниз следует за родителем, снизу
+        // вверх — как любой союз — тянется к середине детей. Раньше он шёл за
+        // родителем в обоих направлениях, и единственный родитель никогда не
+        // вставал над своими детьми (снимок владельца 19.09: дед в углу).
+        if (downwards && node.kind === 'union' && node.isSingleParent) {
           const parentId = (index.partnersOf.get(id) ?? [])[0];
           const parentX = parentId === undefined ? null : x.get(parentId);
           if (parentX !== undefined && parentX !== null) {
@@ -750,9 +831,41 @@ function assignPositions(
         const target = downwards
           ? desiredFrom(neighboursAbove(index, id))
           : desiredFrom(neighboursBelow(index, id));
-        if (target !== null) x.set(id, target);
+        if (target === null) return;
+
+        // Блок братьев центрируется под кольцом: k-й из n получает смещение
+        // от середины. Если всем дать координату кольца, разведение наложений
+        // (оно двигает только вправо) прижмёт блок к родителю левым краем,
+        // и семьи соседних братьев наедут друг на друга.
+        const sibling = siblingIndex.get(id);
+        if (sibling && node.kind === 'person') {
+          const step = metrics.width + GAP;
+          x.set(id, target + (sibling.position - (sibling.count - 1) / 2) * step);
+          return;
+        }
+        x.set(id, target);
       });
 
+      // Пара — жёсткий блок вокруг кольца. Мужа тянет к родителям, жену —
+      // к своим, и порознь они разъезжаются на полэкрана, а кольцо повисает
+      // между ними (снимок владельца 19.09). Поэтому после расчёта целей
+      // партнёры ставятся по обе стороны от цели кольца на просвет пары.
+      layer.forEach((id) => {
+        const node = index.byId.get(id);
+        if (!node || node.kind !== 'union' || node.isSingleParent) return;
+        const partners = (index.partnersOf.get(id) ?? []).filter((partnerId) => layer.includes(partnerId));
+        if (partners.length !== 2) return;
+        const ordered = [...partners].sort((a, b) => layer.indexOf(a) - layer.indexOf(b));
+        const [leftId, rightId] = ordered;
+        const left = leftId === undefined ? undefined : index.byId.get(leftId);
+        const right = rightId === undefined ? undefined : index.byId.get(rightId);
+        if (!left || !right || leftId === undefined || rightId === undefined) return;
+        const centre = x.get(id);
+        if (centre === undefined) return;
+        const half = minGap(index, left, right, metrics) / 2;
+        x.set(leftId, centre - half);
+        x.set(rightId, centre + half);
+      });
       resolveOverlaps(layer, x, index, metrics);
     });
   }
@@ -799,6 +912,7 @@ export function calculateLayout(
   const { layers, inverted } = assignLayers(nodes, layerEdges);
   const initialOrder = buildInitialOrder(index, layers, nodes);
   const order = minimiseCrossings(initialOrder, index);
+  enforceHusbandLeft(order, index);
   const x = assignPositions(order, index, metrics);
   centreCouplesOnUnions(order, x, index, metrics);
   placeUnions(order, x, index);
