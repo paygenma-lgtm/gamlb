@@ -16,8 +16,9 @@
 #   1. проверяет свободное место — на переполненном диске не начинает;
 #   2. db      — дамп базы целиком, gzip, проверка целостности `gzip -t`;
 #   3. uploads — архив каталога загрузок из тома, проверка `tar tzf`;
-#   4. чистка  — оставляет KEEP_DAILY последних копий каждого вида;
-#   5. письмо при сбое и одно письмо при первом успехе после сбоя.
+#   4. сравнение с прошлой ночью: тревога на убыль файлов или дампа;
+#   5. чистка  — оставляет KEEP_DAILY последних копий каждого вида;
+#   6. письмо при сбое и одно письмо при первом успехе после сбоя.
 #
 # Настройки почты берутся из .env проекта, как у сторожа `gamlb-check.sh`:
 # SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE, SMTP_FROM,
@@ -114,7 +115,56 @@ problems=""
 fail() {
   problems="${problems}- $1"$'\n'
   log "FAIL $1"
+  # В режиме сравнения писать надо в вывод: журнала у теста нет, а решение
+  # скрипта должно быть видно.
+  [ "${GAMLB_BACKUP_COMPARE_ONLY:-0}" = "1" ] && echo "FAIL $1"
+  return 0
 }
+
+# ---------- сравнение с прошлой ночью
+# Тревога поднимается на убыль, а не на состояние. Первая версия считала сбоем
+# сам факт пустого тома загрузок, и на боевом 24.09.2026 выяснилось, что том
+# пуст с 20.09: такая проверка слала бы письмо каждую ночь без конца, а письмо,
+# которое приходит всегда, перестают читать. Сравнение с прошлой ночью поймало
+# бы и сам случай 20.09 — было двенадцать файлов, стало ноль, — и при этом
+# молчит, когда файлов просто ещё не загружали.
+#
+# Запомненное число обновляется всегда, в том числе после тревоги: письмо
+# приходит один раз, на переходе, а не каждую ночь после него.
+compare_with_previous() {
+  local db_size="$1"
+  local uploads_count="$2"
+  local db_state="${STATE_DIR}/last_db_size"
+  local uploads_state="${STATE_DIR}/last_uploads_count"
+
+  if [ -f "$uploads_state" ]; then
+    local prev_uploads
+    prev_uploads="$(cat "$uploads_state" 2>/dev/null || echo 0)"
+    if [ "$uploads_count" -lt "$prev_uploads" ]; then
+      fail "загрузки: файлов стало меньше — было ${prev_uploads}, стало ${uploads_count}. Проверьте том до того, как копия за прошлую ночь уйдёт по сроку хранения"
+    fi
+  fi
+  echo "$uploads_count" > "$uploads_state"
+
+  if [ -f "$db_state" ]; then
+    local prev_db
+    prev_db="$(cat "$db_state" 2>/dev/null || echo 0)"
+    # Дамп вдвое меньше вчерашнего означает потерю данных. Обычные колебания
+    # объёма на такую величину не набирают.
+    if [ "$prev_db" -gt 0 ] && [ "$db_size" -lt $((prev_db / 2)) ]; then
+      fail "дамп базы вдвое меньше вчерашнего — было ${prev_db} байт, стало ${db_size}"
+    fi
+  fi
+  echo "$db_size" > "$db_state"
+}
+
+# Тестовый режим сравнения: числа подставляются, Docker и почта не нужны.
+# Нужен тесту `ops-backup-prune.test.mjs`.
+if [ "${GAMLB_BACKUP_COMPARE_ONLY:-0}" = "1" ]; then
+  compare_with_previous "${GAMLB_TEST_DB_SIZE:-0}" "${GAMLB_TEST_UPLOADS_COUNT:-0}"
+  [ -z "$problems" ]
+  exit $?
+fi
 
 # ---------- письмо (тот же способ, что у сторожа: SendGrid напрямую curl'ом,
 # минуя контейнер api — копия не должна зависеть от того, что она копирует)
@@ -212,11 +262,6 @@ if docker compose exec -T api tar czf - -C /app/data/uploads . 2>>"$LOG_FILE" > 
     uploads_count="$(tar tzf "$UPLOADS_FILE" 2>/dev/null | grep -cv '/$' || true)"
     uploads_ok=1
     log "OK загрузки: ${UPLOADS_FILE} (${uploads_size} байт, файлов: ${uploads_count})"
-    # Пустой том — не ошибка скрипта, но владелец должен об этом знать:
-    # именно так выглядел том после 20.09.
-    if [ "${uploads_count:-0}" -eq 0 ]; then
-      fail "загрузки: в томе нет ни одного файла — проверьте, на месте ли данные"
-    fi
   else
     rm -f "${UPLOADS_FILE}.part"
     fail "загрузки: архив не распаковывается (tar tzf)"
@@ -226,14 +271,21 @@ else
   fail "загрузки: не удалось прочитать /app/data/uploads в контейнере api"
 fi
 
-# ---------- 4. чистка старых копий (функция определена выше)
+# ---------- 4. сравнение с прошлой ночью (функция определена выше)
+# Считается только по тому, что действительно снялось: иначе неудачная копия
+# запомнила бы ноль и заглушила настоящую тревогу следующей ночью.
+if [ "$db_ok" -eq 1 ] && [ "$uploads_ok" -eq 1 ]; then
+  compare_with_previous "${db_size:-0}" "${uploads_count:-0}"
+fi
+
+# ---------- 5. чистка старых копий (функция определена выше)
 prune 'db-*.sql.gz'
 prune 'uploads-*.tar.gz'
 
 db_kept="$(ls -1 "$BACKUP_DIR"/db-*.sql.gz 2>/dev/null | wc -l)"
 uploads_kept="$(ls -1 "$BACKUP_DIR"/uploads-*.tar.gz 2>/dev/null | wc -l)"
 
-# ---------- 5. итог и письма
+# ---------- 6. итог и письма
 state_file="${STATE_DIR}/failed"
 if [ -n "$problems" ]; then
   log "ИТОГ FAIL (копий: база ${db_kept}, загрузки ${uploads_kept})"

@@ -1,4 +1,5 @@
-// Чистка старых копий в ops/gamlb-backup.sh.
+// Разрушающие и тревожные места ops/gamlb-backup.sh: чистка копий и сравнение
+// с прошлой ночью.
 //
 // Почему это вообще под тестом. Во всём скрипте ровно одно место, которое
 // что-то удаляет, — чистка копий старше срока хранения. Двадцатого сентября
@@ -15,7 +16,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readdirSync, utimesSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -122,6 +123,116 @@ test('срок хранения берётся из настройки, а не 
     runPrune(dir, 5);
     const files = readdirSync(dir);
     assert.equal(files.filter((f) => f.startsWith('db-')).length, 5);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── Сравнение с прошлой ночью ──────────────────────────────────────────────
+//
+// Первая версия скрипта считала сбоем сам факт пустого тома загрузок. На
+// боевом 24.09 выяснилось, что том пуст с 20.09, и такая проверка слала бы
+// письмо о сбое каждую ночь бесконечно. Письмо, которое приходит всегда,
+// перестают читать, и настоящую тревогу в нём не заметят.
+//
+// Поэтому проверка сравнивает с прошлой ночью: тревога на убыль, а не на
+// состояние. Она поймала бы 20.09 (было двенадцать файлов, стало ноль) и
+// молчит, когда файлов просто ещё нет.
+
+/** Один прогон сравнения с подставленными числами вместо настоящей копии. */
+function runCompare(dir, { dbSize, uploadsCount }) {
+  const log = join(dir, 'compare.log');
+  const res = spawnSync('bash', [script], {
+    env: {
+      ...process.env,
+      GAMLB_BACKUP_COMPARE_ONLY: '1',
+      GAMLB_BACKUP_DIR: dir,
+      GAMLB_BACKUP_STATE_DIR: join(dir, 'state'),
+      GAMLB_BACKUP_LOG: log,
+      GAMLB_TEST_DB_SIZE: String(dbSize),
+      GAMLB_TEST_UPLOADS_COUNT: String(uploadsCount)
+    },
+    encoding: 'utf8'
+  });
+  return { code: res.status, out: res.stdout ?? '' };
+}
+
+test('первая ночь только запоминает числа и не тревожит', { skip }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamlb-compare-'));
+  try {
+    const first = runCompare(dir, { dbSize: 1383651, uploadsCount: 0 });
+    assert.equal(first.code, 0, 'на первой ночи тревоги быть не должно');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('пустой том сам по себе не тревога, пока он был пуст и вчера', { skip }, () => {
+  // Положение боевого на 24.09.2026: файлов нет с 20.09, и это уже известно.
+  const dir = mkdtempSync(join(tmpdir(), 'gamlb-compare-'));
+  try {
+    runCompare(dir, { dbSize: 1383651, uploadsCount: 0 });
+    const second = runCompare(dir, { dbSize: 1383700, uploadsCount: 0 });
+    assert.equal(second.code, 0, 'повторный ноль не должен слать письмо каждую ночь');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('пропажа файлов — тревога, это случай 20.09', { skip }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamlb-compare-'));
+  try {
+    runCompare(dir, { dbSize: 1383651, uploadsCount: 12 });
+    const second = runCompare(dir, { dbSize: 1383651, uploadsCount: 0 });
+    assert.equal(second.code, 1, 'убыль файлов обязана быть сбоем');
+    assert.match(second.out, /было 12, стало 0/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('после тревоги запоминается новое число, письмо не повторяется', { skip }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamlb-compare-'));
+  try {
+    runCompare(dir, { dbSize: 1383651, uploadsCount: 12 });
+    runCompare(dir, { dbSize: 1383651, uploadsCount: 0 });
+    const third = runCompare(dir, { dbSize: 1383651, uploadsCount: 0 });
+    assert.equal(third.code, 0, 'вторая ночь подряд с тем же числом молчит');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('прибавление файлов тревогой не считается', { skip }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamlb-compare-'));
+  try {
+    runCompare(dir, { dbSize: 1383651, uploadsCount: 12 });
+    const second = runCompare(dir, { dbSize: 1383651, uploadsCount: 30 });
+    assert.equal(second.code, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('дамп базы, похудевший вдвое, — тревога', { skip }, () => {
+  // Дамп вдвое меньше вчерашнего означает, что из базы пропали данные.
+  const dir = mkdtempSync(join(tmpdir(), 'gamlb-compare-'));
+  try {
+    runCompare(dir, { dbSize: 1383651, uploadsCount: 0 });
+    const second = runCompare(dir, { dbSize: 400000, uploadsCount: 0 });
+    assert.equal(second.code, 1);
+    assert.match(second.out, /дамп базы/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('обычные колебания размера дампа тревогой не считаются', { skip }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamlb-compare-'));
+  try {
+    runCompare(dir, { dbSize: 1383651, uploadsCount: 0 });
+    const second = runCompare(dir, { dbSize: 1300000, uploadsCount: 0 });
+    assert.equal(second.code, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
