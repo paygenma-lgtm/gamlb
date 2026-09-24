@@ -66,6 +66,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
   const selectPerson = useTreeStore((state) => state.selectPerson);
   const openAddPerson = useTreeStore((state) => state.openAddPerson);
+  const openEditPerson = useTreeStore((state) => state.openEditPerson);
   const lineFor = useTreeStore((state) => state.lineFor);
   const lineMode = useTreeStore((state) => state.lineMode);
   const genUp = useTreeStore((state) => state.genUp);
@@ -163,9 +164,10 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     display,
     onAddRelative: handleAddRelative,
     onToggleLine: handlePill,
-    // Карандаш на карточке открывает панель справа, а не редактор напрямую:
-    // редактор — по кнопке «Редактировать» в панели (решение владельца 20.09).
-    onEdit: selectPerson
+    // Карандаш на карточке сразу открывает форму редактирования этого
+    // человека, без промежуточной панели (решение владельца 24.09; с 20.09
+    // карандаш открывал панель, а редактор — кнопка «Редактировать» в ней).
+    onEdit: openEditPerson
   });
 
   relationshipsRef.current = relationships;

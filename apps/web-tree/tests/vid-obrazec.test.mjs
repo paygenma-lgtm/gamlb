@@ -137,3 +137,27 @@ test('перемычка и ножка скрепки золотые у всех
   // Линии родословной того же цвета — на экране один золотой на все линии.
   assert.match(treeCanvas, /stroke: 'rgba\(217,164,65/);
 });
+
+// ── Блок 0.3 очереди, остаток (24.09.2026) ─────────────────────────────────
+
+const indexCss = readFileSync(new URL('../src/app/styles/index.css', import.meta.url), 'utf8');
+
+test('фокус на выбранной карточке: остальное дерево приглушается и размывается', () => {
+  // Раздел 5 ТЗ. Класс ставит карточка с открытым меню, правило висит на холсте.
+  assert.match(personNode, /menuOpen \? 'is-card-focused'/);
+  const others = indexCss.match(
+    /\.react-flow:has\(\.is-card-focused\) \.react-flow__node:not\(:has\(\.is-card-focused\)\)\s*\{([^}]*)\}/
+  );
+  assert.ok(others, 'нет правила для карточек не в фокусе');
+  assert.match(others[1], /opacity:\s*0\.\d+/);
+  assert.match(others[1], /filter:\s*blur\(/);
+  const edges = indexCss.match(/\.react-flow:has\(\.is-card-focused\) \.react-flow__edges\s*\{([^}]*)\}/);
+  assert.ok(edges, 'нет правила для линий не в фокусе');
+  assert.match(edges[1], /opacity:\s*0\.\d+/);
+});
+
+test('карандаш на карточке открывает редактор, а не панель (решение владельца 24.09)', () => {
+  assert.match(treeCanvas, /onEdit:\s*openEditPerson/);
+  assert.doesNotMatch(treeCanvas, /onEdit:\s*selectPerson/);
+  assert.match(personNode, /aria-label=\{`Редактировать: \$\{name\}`\}/);
+});

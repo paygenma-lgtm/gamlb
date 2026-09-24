@@ -41,7 +41,7 @@ export interface PersonNodeData {
   readonly onAddRelative?: (personId: string, ghostId: string) => void;
   /** Пилюли: раскрыть линию человека; повторно — оставить только семью. */
   readonly onToggleLine?: (personId: string) => void;
-  /** Карандаш в нижнем правом углу карточки: открыть панель человека. */
+  /** Карандаш в нижнем правом углу карточки: открыть редактор человека. */
   readonly onEdit?: (personId: string) => void;
   /** Закрыть меню добавления, не снимая выбор с человека. */
   readonly onCloseGhosts?: () => void;
@@ -457,7 +457,8 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
       {/* Карандаш встроен в карточку: вписан в нижнее правое скругление,
           внутри рамки, у всех карточек, а не только у выделенной (решение
           владельца 20.09). В круглом шаблоне — в нижнем правом краю круга
-          фотографии. Клик открывает панель справа. */}
+          фотографии. Клик открывает форму редактирования этого человека
+          (решение владельца 24.09). */}
       {display.showEditIcon && onEdit ? (
         <button
           type="button"
@@ -474,8 +475,8 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
                 }
               : { right: 3, bottom: 3 }
           }
-          aria-label={`Открыть карточку: ${name}`}
-          title="Открыть карточку"
+          aria-label={`Редактировать: ${name}`}
+          title="Редактировать"
         >
           ✎
         </button>
