@@ -53,12 +53,18 @@ cp /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master/ops/gamlb-backup.sh /usr/loca
 
 Затем расписание. Команда ниже не открывает редактор и не задваивает строку
 при повторном запуске: прежняя строка про `gamlb-backup.sh` убирается, новая
-добавляется. Время указано по часам сервера, проверить их можно командой
-`timedatectl`:
+добавляется.
 
 ```
-( crontab -l 2>/dev/null | grep -v 'gamlb-backup.sh'; echo '0 23 * * * /usr/local/bin/gamlb-backup.sh' ) | crontab - && crontab -l | grep gamlb
+( crontab -l 2>/dev/null | grep -v 'gamlb-backup.sh'; echo '0 21 * * * /usr/local/bin/gamlb-backup.sh' ) | crontab - && crontab -l | grep gamlb
 ```
+
+Почему 21 час, а не 23. Часы сервера идут по UTC, это видно по журналу, где
+время помечено `UTC`, и проверяется командой `timedatectl`. Владелец просил
+окно с 22 до 24 часов по местному времени. Двадцать один час UTC — это 23:00
+по Берлину летом и 22:00 зимой, то есть внутри окна круглый год. Если часы
+сервера когда-нибудь переведут на `Europe/Berlin`, строку надо поменять на
+`0 23`.
 
 ---
 
