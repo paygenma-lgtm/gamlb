@@ -41,8 +41,10 @@ export interface PersonNodeData {
   readonly onAddRelative?: (personId: string, ghostId: string) => void;
   /** Пилюли: раскрыть линию человека; повторно — оставить только семью. */
   readonly onToggleLine?: (personId: string) => void;
-  /** Карандаш в нижнем правом углу карточки: открыть редактор человека. */
+  /** Карандаш в нижнем левом углу карточки: открыть редактор человека. */
   readonly onEdit?: (personId: string) => void;
+  /** Шестерёнка в нижнем правом углу карточки: открыть боковую панель. */
+  readonly onOpenCard?: (personId: string) => void;
   /** Закрыть меню добавления, не снимая выбор с человека. */
   readonly onCloseGhosts?: () => void;
 }
@@ -114,6 +116,15 @@ const PILL_LINE_COLOR = '#d9a441';
  * Размер сохранён прежним, иначе сместится место, куда приходит линия.
  */
 const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
+
+/**
+ * Кнопка в углу карточки: карандаш слева, шестерёнка справа.
+ *
+ * Обе вписаны в скругление рамки, внутри неё, у всех карточек. В круглом
+ * шаблоне — по краям круга фотографии, на той же высоте.
+ */
+const CARD_ICON_CLASS =
+  'absolute z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent/85 text-[10px] leading-none text-ink shadow hover:bg-accent';
 
 function Avatar({
   person,
@@ -258,6 +269,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
     isLineRoot,
     onToggleLine,
     onEdit,
+    onOpenCard,
     onCloseGhosts
   } = data;
   const name = person.fullName || 'Без имени';
@@ -487,7 +499,34 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
             event.stopPropagation();
             onEdit(person.id);
           }}
-          className="absolute z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent/85 text-[10px] leading-none text-ink shadow hover:bg-accent"
+          className={CARD_ICON_CLASS}
+          style={
+            round
+              ? {
+                  right: (metrics.width + ROUND_AVATAR_SIZE) / 2 - 16,
+                  top: ROUND_AVATAR_SIZE - 16
+                }
+              : { left: 3, bottom: 3 }
+          }
+          aria-label={`Редактировать: ${name}`}
+          title="Редактировать"
+        >
+          ✎
+        </button>
+      ) : null}
+
+      {/* Шестерёнка открывает боковую панель человека (решение владельца
+          25.09). До неё панель открывалась двойным кликом, и перед ней успевало
+          мелькнуть меню добавления родни: браузер выдаёт двойной клик как два
+          одиночных. Отдельная кнопка убирает и мелькание, и задержку. */}
+      {display.showEditIcon && onOpenCard ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenCard(person.id);
+          }}
+          className={CARD_ICON_CLASS}
           style={
             round
               ? {
@@ -496,10 +535,10 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
                 }
               : { right: 3, bottom: 3 }
           }
-          aria-label={`Редактировать: ${name}`}
-          title="Редактировать"
+          aria-label={`Открыть карточку: ${name}`}
+          title="Открыть карточку"
         >
-          ✎
+          ⚙
         </button>
       ) : null}
     </div>

@@ -77,6 +77,8 @@ interface Options {
   /** Пилюли над карточкой: раскрыть линию человека, повторно — только семью. */
   onToggleLine?: (personId: string) => void;
   onEdit?: (personId: string) => void;
+  /** Шестерёнка на карточке: открыть боковую панель человека. */
+  onOpenCard?: (personId: string) => void;
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set<string>();
@@ -106,7 +108,8 @@ export function useFamilyTree({
   display = DEFAULT_CARD_DISPLAY,
   onAddRelative,
   onToggleLine,
-  onEdit
+  onEdit,
+  onOpenCard
 }: Options): UseFamilyTreeResult {
   const results = useQueries({
     queries: [
@@ -261,7 +264,8 @@ export function useFamilyTree({
           ...(onAddRelative ? { onAddRelative } : {}),
           ...(onCloseGhosts ? { onCloseGhosts } : {}),
           ...(onToggleLine ? { onToggleLine } : {}),
-          ...(onEdit ? { onEdit } : {})
+          ...(onEdit ? { onEdit } : {}),
+          ...(onOpenCard ? { onOpenCard } : {})
         };
         return {
           id: entry.id,
@@ -302,7 +306,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [display, ghosts, graph.anomalies, layout, lineFor, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onToggleLine, query, selectedPersonId, withKin]);
+  }, [display, ghosts, graph.anomalies, layout, lineFor, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onOpenCard, onToggleLine, query, selectedPersonId, withKin]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 

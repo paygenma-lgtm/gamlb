@@ -62,15 +62,6 @@ const CANVAS_BACKGROUND = 'linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1
  */
 const DATES_FULL_ZOOM = 0.85;
 
-/**
- * Через сколько после одиночного клика показывать меню добавления родни.
- *
- * Столько времени даётся на второй клик: браузеры считают двойным кликом
- * два нажатия примерно в этот промежуток. Меньше — меню снова будет мигать
- * перед панелью, больше — клик начнёт казаться медленным.
- */
-const GHOSTS_DELAY = 250;
-
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
 
@@ -94,7 +85,6 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const showCousins = useTreeStore((state) => state.showCousins);
   const ghostsOpen = useTreeStore((state) => state.ghostsOpen);
   const closeGhosts = useTreeStore((state) => state.closeGhosts);
-  const openGhosts = useTreeStore((state) => state.openGhosts);
   const applyPill = useTreeStore((state) => state.applyPill);
   const display = useTreeStore((state) => state.display);
 
@@ -209,7 +199,9 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     // Карандаш на карточке сразу открывает форму редактирования этого
     // человека, без промежуточной панели (решение владельца 24.09; с 20.09
     // карандаш открывал панель, а редактор — кнопка «Редактировать» в ней).
-    onEdit: openEditPerson
+    onEdit: openEditPerson,
+    // Шестерёнка в углу карточки открывает боковую панель человека.
+    onOpenCard: openDrawer
   });
 
   relationshipsRef.current = relationships;
@@ -360,27 +352,16 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   }, [display.template, getNode, selectedPersonId, setCenter]);
 
   /**
-   * Отложенный показ меню добавления родни.
+   * Клик по карточке: выбрать человека и открыть меню добавления родни.
    *
-   * Двойной клик браузер выдаёт как два одиночных плюс само событие двойного,
-   * и меню успевало выскочить перед открытием панели (замечание владельца
-   * 25.09). Выделение карточки остаётся мгновенным — рамка и пилюли работают
-   * сразу, — а меню появляется через `GHOSTS_DELAY`, и двойной клик успевает
-   * его отменить.
+   * Двойного клика на карточке нет намеренно (решение владельца 25.09). Пока
+   * панель открывалась двойным, перед ней успевало мелькнуть это меню:
+   * браузер выдаёт двойной клик как два одиночных плюс событие двойного.
+   * Панель теперь открывает шестерёнка в углу карточки, и клик снова
+   * срабатывает сразу, без задержки на ожидание второго нажатия.
    */
-  const ghostsTimer = useRef<number | null>(null);
-  const cancelPendingGhosts = useCallback(() => {
-    if (ghostsTimer.current === null) return;
-    window.clearTimeout(ghostsTimer.current);
-    ghostsTimer.current = null;
-  }, []);
-  // Таймер не должен пережить размонтирование: иначе меню откроется на уже
-  // закрытом экране.
-  useEffect(() => cancelPendingGhosts, [cancelPendingGhosts]);
-
   const handleNodeClick = useCallback<NodeMouseHandler>(
     (_event, node: Node) => {
-      cancelPendingGhosts();
       // Клик по кольцу союза ничего не выделяет: это не человек. Но открытое
       // меню он закрывает, как клик по пустому месту (замечание владельца 24.09).
       if (node.type === 'union') {
@@ -396,22 +377,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
       // Клик выделяет человека; линию раскрывают пилюли над карточкой — как в
       // виджете, где клик по карточке дерево не перестраивает.
       selectPerson(node.id);
-      ghostsTimer.current = window.setTimeout(() => {
-        ghostsTimer.current = null;
-        openGhosts();
-      }, GHOSTS_DELAY);
     },
-    [cancelPendingGhosts, closeGhosts, ghostsOpen, openGhosts, selectPerson, selectedPersonId]
-  );
-
-  /** Двойной клик открывает панель человека и отменяет отложенное меню родни. */
-  const handleNodeDoubleClick = useCallback<NodeMouseHandler>(
-    (_event, node: Node) => {
-      cancelPendingGhosts();
-      if (node.type === 'union') return;
-      openDrawer(node.id);
-    },
-    [cancelPendingGhosts, openDrawer]
+    [closeGhosts, ghostsOpen, selectPerson, selectedPersonId]
   );
 
   const handlePaneClick = useCallback(() => selectPerson(null), [selectPerson]);
@@ -460,8 +427,6 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         // Масштаб решает, что стоит в подписи карточки: полные даты или годы.
         onMove={handleMove}
         onNodeClick={handleNodeClick}
-        // Панель человека открывается двойным кликом (решение владельца 25.09).
-        onNodeDoubleClick={handleNodeDoubleClick}
         onPaneClick={handlePaneClick}
         nodesDraggable={false}
         nodesConnectable={false}

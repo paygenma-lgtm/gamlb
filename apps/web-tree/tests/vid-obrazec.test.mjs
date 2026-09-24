@@ -211,11 +211,15 @@ const metrics = readFileSync(
   'utf8'
 );
 
-test('панель человека открывается двойным кликом, а не одиночным', () => {
+test('панель человека открывает шестерёнка, а не клик по карточке', () => {
   // На снимках владельца панель висела рядом с меню добавления родни и рядом
-  // с формой правки: одиночный клик открывал всё разом.
-  assert.match(treeCanvas, /onNodeDoubleClick=\{handleNodeDoubleClick\}/);
-  assert.match(treeCanvas, /openDrawer\(node\.id\)/);
+  // с формой правки: одиночный клик открывал всё разом. Двойной клик не годился
+  // тоже — перед ним успевало мелькнуть меню, потому что браузер выдаёт его
+  // как два одиночных. Поэтому у панели своя кнопка в углу карточки.
+  assert.match(personNode, /onOpenCard\(person\.id\)/, 'нет кнопки открытия карточки');
+  assert.match(personNode, /⚙/, 'нет значка шестерёнки');
+  assert.match(treeCanvas, /onOpenCard: openDrawer/);
+  assert.doesNotMatch(treeCanvas, /onNodeDoubleClick/, 'двойного клика на карточке быть не должно');
   assert.match(app, /\{drawerOpen && selected \?/, 'панель рисуется только когда открыта');
 });
 
@@ -227,9 +231,9 @@ test('панель и меню добавления родни не показы
 
   const select = treeStore.match(/selectPerson: \(id\) => set\(\{([^}]*)\}\)/);
   assert.ok(select, 'нет действия selectPerson');
-  // Сам выбор меню не открывает: его показывает холст по таймеру, иначе меню
-  // мигало перед панелью при двойном клике (замечание владельца 25.09).
-  assert.match(select[1], /ghostsOpen: false/);
+  // Клик открывает меню сразу: ждать второго нажатия больше не нужно,
+  // панель открывает отдельная кнопка (решение владельца 25.09).
+  assert.match(select[1], /ghostsOpen: true/);
   assert.match(select[1], /drawerOpen: false/, 'одиночный клик обязан убирать панель');
 });
 
@@ -256,14 +260,15 @@ test('двойной клик открывает панель, но не при�
   assert.match(treeCanvas, /zoomOnDoubleClick=\{false\}/);
 });
 
-test('меню родни показывается с задержкой, чтобы двойной клик его отменил', () => {
-  // Браузер выдаёт двойной клик как два одиночных плюс событие двойного,
-  // поэтому меню успевало выскочить перед панелью (замечание владельца 25.09).
-  const delay = treeCanvas.match(/const GHOSTS_DELAY = (\d+);/);
-  assert.ok(delay, 'нет задержки показа меню родни');
-  assert.ok(Number(delay[1]) >= 200 && Number(delay[1]) <= 400, 'задержка вне разумных границ');
-  assert.match(treeCanvas, /window\.setTimeout\(\(\) => \{[\s\S]*?openGhosts\(\);/, 'меню должно открываться по таймеру');
-  assert.match(treeCanvas, /cancelPendingGhosts\(\);\s*\n\s*if \(node\.type === 'union'\) return;\s*\n\s*openDrawer/, 'двойной клик должен отменять таймер');
-  // Выделение остаётся мгновенным: само по себе оно меню не открывает.
-  assert.match(treeStore, /selectPerson: \(id\) => set\(\{[^}]*ghostsOpen: false/);
+
+test('карандаш стоит слева, шестерёнка справа', () => {
+  // Решение владельца 25.09. У прямоугольных шаблонов это углы рамки, у
+  // круглого — края круга фотографии на одной высоте.
+  const pencil = personNode.indexOf('aria-label={`Редактировать:');
+  const gear = personNode.indexOf('aria-label={`Открыть карточку:');
+  assert.ok(pencil !== -1 && gear !== -1, 'на карточке должны быть обе кнопки');
+  const pencilStyle = personNode.slice(pencil - 400, pencil);
+  const gearStyle = personNode.slice(gear - 400, gear);
+  assert.match(pencilStyle, /\{ left: 3, bottom: 3 \}/, 'карандаш должен стоять слева');
+  assert.match(gearStyle, /\{ right: 3, bottom: 3 \}/, 'шестерёнка должна стоять справа');
 });
