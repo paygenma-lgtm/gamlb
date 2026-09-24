@@ -164,7 +164,41 @@
     var dropdowns = [];
     var openItem = null;
 
+    /**
+     * Открытие по наведению (решение владельца 25.09).
+     *
+     * Только там, где наведение вообще есть: на телефоне и планшете
+     * `mouseenter` приходит синтетически после касания, и меню открывалось бы
+     * от первого же тычка по разделу. Клик остаётся рабочим везде — им
+     * пользуются и касание, и клавиатура.
+     */
+    var canHover = typeof window.matchMedia === 'function'
+      && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    /**
+     * Закрытие отложено: между разделом и выпавшим списком есть просвет, и по
+     * пути к пункту указатель успевает выйти за пределы обоих. Без задержки
+     * меню захлопывалось бы под рукой.
+     */
+    var CLOSE_DELAY = 220;
+    var closeTimer = null;
+
+    function cancelClose() {
+      if (closeTimer === null) return;
+      window.clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+
+    function closeLater() {
+      cancelClose();
+      closeTimer = window.setTimeout(function () {
+        closeTimer = null;
+        closeMenu();
+      }, CLOSE_DELAY);
+    }
+
     function closeMenu() {
+      cancelClose();
       if (!openItem) return;
       openItem.link.classList.remove('open');
       openItem.link.setAttribute('aria-expanded', 'false');
@@ -240,8 +274,17 @@
           var first = drop.querySelector('a');
           if (first) first.focus();
         });
-        // Наведение — дополнительное удобство: переключает уже открытое меню.
-        li.addEventListener('mouseenter', function () { if (openItem) openMenu(entry); });
+        // Наведение открывает список, уход закрывает его сам. На устройствах
+        // без указателя оба обработчика не вешаются вовсе: там работает клик.
+        if (canHover) {
+          li.addEventListener('mouseenter', function () {
+            cancelClose();
+            openMenu(entry);
+          });
+          li.addEventListener('mouseleave', closeLater);
+        } else {
+          li.addEventListener('mouseenter', function () { if (openItem) openMenu(entry); });
+        }
 
         li.appendChild(link);
         li.appendChild(drop);
