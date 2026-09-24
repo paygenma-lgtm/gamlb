@@ -191,3 +191,15 @@ test('меню добавления закрывается пятью спосо
   const before = personNode.slice(0, close.index);
   assert.match(before.slice(-700), /bg-\[#eef1f5\]/);
 });
+
+test('панель персоны стоит под строкой инструментов, а не под шапкой сайта', () => {
+  // Замечание владельца 20.09, повторено 24.09: панель живёт внутри области
+  // холста (`<main class="relative">`) и на широком экране позиционируется
+  // от неё, а не от высоты шапки сайта.
+  const drawer = readFileSync(new URL('../src/widgets/person-drawer/ui/PersonDrawer.tsx', import.meta.url), 'utf8');
+  assert.match(drawer, /md:absolute md:inset-y-0/);
+  assert.doesNotMatch(drawer, /md:top-\[var\(--hdr-height/);
+  const main = app.match(/<main id="tree-canvas"[\s\S]*?<\/main>/);
+  assert.ok(main, 'нет <main id="tree-canvas">');
+  assert.match(main[0], /<PersonDrawer/, 'панель должна быть внутри области холста');
+});

@@ -159,22 +159,25 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
             <TreeCanvas treeId={treeId} rootPersonId={rootPersonId} />
           )}
         </ErrorBoundary>
+
+        {/* Панель персоны живёт внутри области холста, а не поверх всего
+            экрана: так её верх лежит под строкой инструментов дерева, а не
+            под шапкой сайта (замечание владельца 20.09, повторено 24.09). */}
+        {selected ? (
+          <ErrorBoundary>
+            <PersonDrawer
+              person={selected}
+              people={people}
+              relationships={relationships}
+              onClose={() => selectPerson(null)}
+              onSelectPerson={selectPerson}
+              onEdit={openEditPerson}
+            />
+          </ErrorBoundary>
+        ) : null}
       </main>
 
       <SiteFooter />
-
-      {selected ? (
-        <ErrorBoundary>
-          <PersonDrawer
-            person={selected}
-            people={people}
-            relationships={relationships}
-            onClose={() => selectPerson(null)}
-            onSelectPerson={selectPerson}
-            onEdit={openEditPerson}
-          />
-        </ErrorBoundary>
-      ) : null}
 
       {mode === 'edit-person' && selected ? (
         <EditPersonModal person={selected} onClose={closeEditor} />
