@@ -114,3 +114,49 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   if (!result.ok) throw new ApiError(result.status, readErrorCode(result.parsed));
   return result.parsed as T;
 }
+
+/** Один вызов с файлом: тело уходит как есть, без упаковки в JSON. */
+async function performUpload(
+  path: string,
+  form: FormData,
+  csrfToken: string
+): Promise<RawResponse> {
+  const response = await fetch(`/api${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    // Заголовка типа содержимого здесь нет намеренно: для `FormData` его
+    // ставит браузер вместе с границей частей. Свой `multipart/form-data`
+    // без границы сервер разобрать не сможет.
+    headers: { 'X-CSRF-Token': csrfToken },
+    body: form
+  });
+
+  if (response.status === 204) return { status: 204, ok: true, parsed: null };
+  const text = await response.text();
+  return { status: response.status, ok: response.ok, parsed: text ? safeJsonParse(text) : null };
+}
+
+/**
+ * Отправляет файл на `/api` многочастным запросом.
+ *
+ * Отдельная функция, а не ключ у `apiFetch`: тот всегда упаковывает тело в
+ * JSON и ставит свой заголовок типа содержимого, а для файла нужно ровно
+ * обратное. Защита от подделки запроса та же самая, включая повтор с новым
+ * токеном: старые страницы получают её от общего перехватчика `/csrf.js`,
+ * а этот экран его не подключает и ставит заголовок сам.
+ *
+ * @throws {ApiError} при любом статусе вне 2xx.
+ */
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const token = await ensureCsrfToken(false);
+  let result = await performUpload(path, form, token);
+
+  if (!result.ok && isCsrfRejection(result.status, readErrorCode(result.parsed))) {
+    const fresh = await ensureCsrfToken(true);
+    result = await performUpload(path, form, fresh);
+  }
+
+  if (result.status === 204) return undefined as T;
+  if (!result.ok) throw new ApiError(result.status, readErrorCode(result.parsed));
+  return result.parsed as T;
+}

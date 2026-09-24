@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import { lifeSpan, privacyLabel } from '@/entities/person/model/mappers';
+import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 import { childrenOf, parentsOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
 import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButton';
@@ -154,6 +155,11 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
         >
           Редактировать
         </button>
+
+        {/* Загрузка фотографии (очередь 4.9, 25.09.2026). До неё на этом экране
+            фотографию можно было только смотреть: загружали её в старом виджете
+            на главной, куда вошедший больше не попадает. */}
+        <PersonPhotoButton person={person} className="mt-3" />
 
         {/* Удаление — только здесь, с подтверждением; на карточке корзины нет намеренно. */}
         <div className="mt-3">

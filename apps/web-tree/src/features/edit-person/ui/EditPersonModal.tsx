@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { personKeys, updatePerson } from '@/entities/person/api/personApi';
 import type { Person, PersonInput } from '@/entities/person/model/types';
 import { editPersonSchema, type EditPersonOutput, type EditPersonValues } from '../model/schema';
+import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
+import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 
 interface Props {
   readonly person: Person;
@@ -105,6 +107,13 @@ export function EditPersonModal({ person, onClose, onSaved }: Props) {
   const submit = handleSubmit((values) => mutation.mutate(values as EditPersonOutput));
   const name = person.fullName || 'Без имени';
 
+  // Фотография в окне правки берётся оригиналом, а не миниатюрой: кружок тут
+  // крупнее, чем на карточке холста. Файла может не быть на диске — тогда
+  // инициалы, как и в панели человека.
+  const avatarUrl = documentFileUrl(person.treeId, person.avatarDocumentId);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  useEffect(() => setAvatarFailed(false), [avatarUrl]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
@@ -124,6 +133,24 @@ export function EditPersonModal({ person, onClose, onSaved }: Props) {
         <p className="mb-4 text-sm text-white/60">
           №{person.number > 0 ? person.number : '—'}. Связи правятся на дереве: кнопками добавления родни и удалением.
         </p>
+
+        {/* Фотография и кнопка рядом с ней — как в окне правки старого виджета
+            (очередь 4.9). Снимок виден сразу: иначе непонятно, что заменяешь. */}
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10 text-sm">
+            {avatarUrl && !avatarFailed ? (
+              <img
+                src={avatarUrl}
+                alt=""
+                className="h-full w-full object-cover"
+                onError={() => setAvatarFailed(true)}
+              />
+            ) : (
+              <span aria-hidden="true">{initialsOf(name)}</span>
+            )}
+          </div>
+          <PersonPhotoButton person={person} className="min-w-0 flex-1" />
+        </div>
 
         {mutation.isError ? (
           <p role="alert" className="mb-3 rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-100">
