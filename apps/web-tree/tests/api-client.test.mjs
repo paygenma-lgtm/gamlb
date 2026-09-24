@@ -159,8 +159,14 @@ test('детское ребро идёт из союза в верхний по�
 });
 
 test('линии строятся своим путём, а не кривой Безье из библиотеки', () => {
+  // Сама геометрия с 25.09 живёт в `model/edgePaths.ts` — в `ui/edges.tsx`
+  // остались только компоненты. Вынесена она затем, чтобы тест геометрии мог
+  // импортировать её напрямую, без компиляции JSX на лету.
+  const pathsSource = read('../src/widgets/tree-canvas/model/edgePaths.ts');
   assert.ok(!/bezier/i.test(edgesSource), 'кривых Безье в рёбрах быть не должно');
-  assert.match(edgesSource, /roundedPolyline\(/, 'путь должен собираться своей функцией');
+  assert.ok(!/bezier/i.test(pathsSource), 'кривых Безье в геометрии быть не должно');
+  assert.match(pathsSource, /export function roundedPolyline\(/, 'путь должен собираться своей функцией');
+  assert.match(edgesSource, /childEdgePath\(/, 'ребро к ребёнку должно брать путь из геометрии');
   assert.match(canvasSource, /edgeTypes=\{EDGE_TYPES\}/, 'холст должен использовать свои типы рёбер');
 });
 
