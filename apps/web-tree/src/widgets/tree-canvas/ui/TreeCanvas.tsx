@@ -315,14 +315,24 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
 
   const handleNodeClick = useCallback<NodeMouseHandler>(
     (_event, node: Node) => {
-      // Клик по кольцу союза ничего не выделяет: это не человек.
-      if (node.type === 'union') return;
+      // Клик по кольцу союза ничего не выделяет: это не человек. Но открытое
+      // меню он закрывает, как клик по пустому месту (замечание владельца 24.09).
+      if (node.type === 'union') {
+        closeGhosts();
+        return;
+      }
+      // Повторный клик по выбранной карточке сворачивает меню; следующий —
+      // открывает снова.
+      if (node.id === selectedPersonId && ghostsOpen) {
+        closeGhosts();
+        return;
+      }
       // Клик только выделяет человека и открывает его меню; линию раскрывают
       // пилюли над карточкой — как в виджете, где клик по карточке дерево
       // не перестраивает.
       selectPerson(node.id);
     },
-    [selectPerson]
+    [closeGhosts, ghostsOpen, selectPerson, selectedPersonId]
   );
 
   const handlePaneClick = useCallback(() => selectPerson(null), [selectPerson]);

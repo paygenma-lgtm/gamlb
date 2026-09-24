@@ -136,7 +136,9 @@ export const useTreeStore = create<TreeState>((set) => ({
   openAddPerson: (anchorId = null, kind = null) =>
     set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind }),
   openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id }),
-  closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null }),
+  // Закрытие формы (сохранение или отмена) убирает и кнопки родни: иначе
+  // после отмены меню оставалось висеть на карточке (замечание владельца 24.09).
+  closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null, ghostsOpen: false }),
   setQuery: (value) => set({ query: value }),
   applyPill: (personId, relation) =>
     set((state) => ({
@@ -146,7 +148,10 @@ export const useTreeStore = create<TreeState>((set) => ({
         relation
       ),
       selectedPersonId: personId,
-      ghostsOpen: true
+      // Пилюля выделяет человека и перестраивает линию, но меню добавления
+      // родни не открывает (решение владельца 24.09): его открывает только
+      // клик по карточке.
+      ghostsOpen: false
     })),
   // Значение ползунка держим в границах: выше пятого деления смысла нет,
   // ниже первого линия схлопнулась бы в одного человека. Ползунок ставит

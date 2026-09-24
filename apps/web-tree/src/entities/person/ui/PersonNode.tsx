@@ -349,7 +349,10 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
             event.stopPropagation();
             onToggleLine(person.id);
           }}
-          className="absolute -top-[15px] right-[10px] z-10 flex items-center gap-[5px] px-1 py-[3px]"
+          // Виджет ставит скрепку на -15px; у новой карточки она прижималась к
+          // скруглённому углу, поэтому поднята на 7px (решение владельца 24.09),
+          // а ножка удлинена, чтобы по-прежнему доходить до карточки.
+          className="absolute -top-[22px] right-[10px] z-10 flex items-center gap-[5px] px-1 py-[3px]"
           aria-label={isLineRoot ? `Развернуть предков: ${name}` : `Свернуть предков: ${name}`}
           aria-pressed={isLineRoot}
           title={isLineRoot ? 'Развернуть предков' : 'Свернуть предков'}
@@ -369,7 +372,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           />
           <span
             aria-hidden="true"
-            className="absolute left-1/2 top-full block h-[9px] w-[2px] -translate-x-1/2"
+            className="absolute left-1/2 top-full block h-[16px] w-[2px] -translate-x-1/2"
             style={{ background: PILL_LINE_COLOR }}
           />
           <span
@@ -444,7 +447,9 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
             event.stopPropagation();
             onCloseGhosts();
           }}
-          className="absolute bottom-full left-full z-20 ml-3 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[13px] text-white/80 transition hover:text-white"
+          // Та же светлая пилюля, что у кнопок добавления: бледный текст без
+          // фона терялся на размытом дереве (замечание владельца 24.09).
+          className="absolute bottom-full left-full z-20 ml-3 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-[#eef1f5] px-3 py-2 text-[13px] font-medium text-[#10202e] shadow-lg transition hover:bg-white"
           aria-label="Закрыть меню добавления"
         >
           Закрыть

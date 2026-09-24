@@ -50,7 +50,9 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     openAddPerson,
     openEditPerson,
     closeEditor,
-    setTreeId
+    setTreeId,
+    ghostsOpen,
+    closeGhosts
   } = useTreeStore();
 
   useEffect(() => setTreeId(treeId), [treeId, setTreeId]);
@@ -78,12 +80,18 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     [selectPerson, setView]
   );
 
-  /** Escape закрывает панель — привычное поведение для боковых панелей. */
+  /**
+   * Escape — в два шага: сначала закрывает меню добавления родни, если оно
+   * открыто, затем снимает выбор и закрывает панель (замечание владельца
+   * 24.09: меню закрывалось плохо). Формы держат Escape сами.
+   */
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (event.key === 'Escape') selectPerson(null);
+      if (event.key !== 'Escape' || mode !== 'idle') return;
+      if (ghostsOpen && selectedPersonId) closeGhosts();
+      else selectPerson(null);
     },
-    [selectPerson]
+    [closeGhosts, ghostsOpen, mode, selectPerson, selectedPersonId]
   );
 
   useEffect(() => {

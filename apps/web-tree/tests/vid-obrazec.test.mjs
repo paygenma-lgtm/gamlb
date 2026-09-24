@@ -103,7 +103,10 @@ test('у скрепки сворачивания есть перемычка и 
   assert.equal(pixels(stem, 'height'), 9);
 
   assert.match(personNode, /h-\[2px\] w-\[7px\]/, 'нет перемычки между пилюлями');
-  assert.match(personNode, /h-\[9px\] w-\[2px\]/, 'нет ножки под пилюлями');
+  // Сознательное расхождение 24.09: скрепка поднята с -15px на -22px по слову
+  // владельца, и ножка удлинена на те же 7px (9 → 16), чтобы доходить до карточки.
+  assert.match(personNode, /-top-\[22px\] right-\[10px\]/, 'скрепка не поднята над карточкой');
+  assert.match(personNode, /h-\[16px\] w-\[2px\]/, 'нет ножки под пилюлями');
 });
 
 test('цвет пилюль взят из виджета и не выдуман', () => {
@@ -160,4 +163,31 @@ test('карандаш на карточке открывает редактор
   assert.match(treeCanvas, /onEdit:\s*openEditPerson/);
   assert.doesNotMatch(treeCanvas, /onEdit:\s*selectPerson/);
   assert.match(personNode, /aria-label=\{`Редактировать: \$\{name\}`\}/);
+});
+
+// ── Пилюли и меню добавления родни (замечания владельца 24.09) ─────────────
+
+const treeStore = readFileSync(new URL('../src/shared/model/treeStore.ts', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../src/app/App.tsx', import.meta.url), 'utf8');
+
+test('пилюля выделяет человека, но меню добавления родни не открывает', () => {
+  const applyPill = treeStore.match(/applyPill:[\s\S]*?\}\)\),/);
+  assert.ok(applyPill, 'нет applyPill в хранилище');
+  assert.match(applyPill[0], /selectedPersonId:\s*personId/);
+  assert.match(applyPill[0], /ghostsOpen:\s*false/);
+});
+
+test('меню добавления закрывается пятью способами', () => {
+  // Отмена или сохранение формы.
+  assert.match(treeStore, /closeEditor:[^\n]*ghostsOpen:\s*false/);
+  // Повторный клик по выбранной карточке и клик по кольцу брака.
+  assert.match(treeCanvas, /node\.id === selectedPersonId && ghostsOpen/);
+  assert.match(treeCanvas, /node\.type === 'union'\)\s*\{\s*closeGhosts\(\)/);
+  // Escape — сначала меню, потом выбор.
+  assert.match(app, /if \(ghostsOpen && selectedPersonId\) closeGhosts\(\);/);
+  // Кнопка «Закрыть ✕» — светлая пилюля, как кнопки добавления.
+  const close = personNode.match(/aria-label="Закрыть меню добавления"/);
+  assert.ok(close, 'нет кнопки закрытия меню');
+  const before = personNode.slice(0, close.index);
+  assert.match(before.slice(-700), /bg-\[#eef1f5\]/);
 });
