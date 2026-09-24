@@ -69,6 +69,15 @@ interface TreeState {
    * оставляет человека выбранным — панель с его данными не должна пропадать.
    */
   ghostsOpen: boolean;
+  /**
+   * Открыта ли боковая панель с данными человека.
+   *
+   * Отдельно от выбора: до 25.09.2026 панель появлялась от простого клика по
+   * карточке и висела рядом с меню добавления родни и с формой правки сразу
+   * (замечание владельца со снимками). Теперь клик выбирает человека и
+   * показывает меню родни, а панель открывается двойным кликом.
+   */
+  drawerOpen: boolean;
   /** Люди, чьи потомки свёрнуты. Новое множество на каждое изменение. */
   collapsedIds: ReadonlySet<string>;
   /** Настройки показа карточек; читаются из localStorage при старте. */
@@ -93,6 +102,10 @@ interface TreeState {
   /** Открыть схему предков для человека. */
   openAncestors: (personId: string | null) => void;
   closeGhosts: () => void;
+  /** Двойной клик по карточке: показать панель человека и убрать меню родни. */
+  openDrawer: (id: string) => void;
+  /** Закрыть панель, не снимая выбор с человека. */
+  closeDrawer: () => void;
   /** Сворачивает или раскрывает потомков человека. */
   toggleCollapse: (personId: string) => void;
   /** Забывает человека во всех местах состояния: после удаления на сервере. */
@@ -118,6 +131,7 @@ export const useTreeStore = create<TreeState>((set) => ({
   chartRootId: null,
   zoomRequest: { kind: 'fit', seq: 0 },
   ghostsOpen: true,
+  drawerOpen: false,
   collapsedIds: new Set<string>(),
   display: loadDisplaySettings(browserStorage()),
 
@@ -132,7 +146,9 @@ export const useTreeStore = create<TreeState>((set) => ({
       genDown: DEFAULT_GEN_DOWN,
       collapsedIds: new Set<string>()
     }),
-  selectPerson: (id) => set({ selectedPersonId: id, ghostsOpen: true }),
+  // Клик выбирает человека и показывает меню родни; панель при этом закрывается —
+  // она открывается только двойным кликом (решение владельца 25.09).
+  selectPerson: (id) => set({ selectedPersonId: id, ghostsOpen: true, drawerOpen: false }),
   openAddPerson: (anchorId = null, kind = null) =>
     set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind }),
   openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id }),
@@ -165,6 +181,10 @@ export const useTreeStore = create<TreeState>((set) => ({
   openAncestors: (personId) => set({ view: 'ancestors', chartRootId: personId }),
   requestZoom: (kind) => set((state) => ({ zoomRequest: { kind, seq: state.zoomRequest.seq + 1 } })),
   closeGhosts: () => set({ ghostsOpen: false }),
+  // Панель и меню родни не показываются вместе: двойной клик гасит меню,
+  // иначе кнопки добавления оставались бы под открытой панелью.
+  openDrawer: (id) => set({ selectedPersonId: id, ghostsOpen: false, drawerOpen: true }),
+  closeDrawer: () => set({ drawerOpen: false }),
   toggleCollapse: (personId) =>
     set((state) => {
       // Множество копируется: хуки замечают изменение только по новой ссылке.

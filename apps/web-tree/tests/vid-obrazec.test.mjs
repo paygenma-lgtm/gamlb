@@ -203,3 +203,47 @@ test('панель персоны стоит под строкой инстру�
   assert.ok(main, 'нет <main id="tree-canvas">');
   assert.match(main[0], /<PersonDrawer/, 'панель должна быть внутри области холста');
 });
+
+// ── Панель человека и ширина карточек (замечания владельца 25.09) ──────────
+
+const metrics = readFileSync(
+  new URL('../src/entities/person/model/displaySettings.ts', import.meta.url),
+  'utf8'
+);
+
+test('панель человека открывается двойным кликом, а не одиночным', () => {
+  // На снимках владельца панель висела рядом с меню добавления родни и рядом
+  // с формой правки: одиночный клик открывал всё разом.
+  assert.match(treeCanvas, /onNodeDoubleClick=\{handleNodeDoubleClick\}/);
+  assert.match(treeCanvas, /openDrawer\(node\.id\)/);
+  assert.match(app, /\{drawerOpen && selected \?/, 'панель рисуется только когда открыта');
+});
+
+test('панель и меню добавления родни не показываются вместе', () => {
+  const openDrawer = treeStore.match(/openDrawer: \(id\) => set\(\{([^}]*)\}\)/);
+  assert.ok(openDrawer, 'нет действия openDrawer');
+  assert.match(openDrawer[1], /ghostsOpen: false/, 'двойной клик обязан гасить меню родни');
+  assert.match(openDrawer[1], /drawerOpen: true/);
+
+  const select = treeStore.match(/selectPerson: \(id\) => set\(\{([^}]*)\}\)/);
+  assert.ok(select, 'нет действия selectPerson');
+  assert.match(select[1], /ghostsOpen: true/);
+  assert.match(select[1], /drawerOpen: false/, 'одиночный клик обязан убирать панель');
+});
+
+test('Escape закрывает по одному: панель, меню, выбор', () => {
+  assert.match(app, /if \(drawerOpen\) closeDrawer\(\);/);
+  assert.match(app, /else if \(ghostsOpen && selectedPersonId\) closeGhosts\(\);/);
+});
+
+test('в карточку помещаются имя, полная дата и место', () => {
+  // Самые длинные строки из дерева владельца при нынешних размерах шрифта:
+  // имя около 130 px, полная дата около 138 px, место около 143 px.
+  // Под текст остаётся ширина минус отступы (24), фотография и просвет (8).
+  const declared = metrics.match(/compact: \{ width: (\d+),[\s\S]*?standard: \{ width: (\d+),/);
+  assert.ok(declared, 'не удалось прочитать ширины шаблонов');
+  const compactText = Number(declared[1]) - 24 - 46 - 8;
+  const standardText = Number(declared[2]) - 24 - 36 - 8;
+  assert.ok(compactText >= 145, `в компактной карточке под текст ${compactText} px — мало для даты`);
+  assert.ok(standardText >= 150, `в обычной карточке под текст ${standardText} px — мало для места`);
+});

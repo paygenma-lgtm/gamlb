@@ -52,7 +52,9 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     closeEditor,
     setTreeId,
     ghostsOpen,
-    closeGhosts
+    closeGhosts,
+    drawerOpen,
+    closeDrawer
   } = useTreeStore();
 
   useEffect(() => setTreeId(treeId), [treeId, setTreeId]);
@@ -88,10 +90,11 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || mode !== 'idle') return;
-      if (ghostsOpen && selectedPersonId) closeGhosts();
+      if (drawerOpen) closeDrawer();
+      else if (ghostsOpen && selectedPersonId) closeGhosts();
       else selectPerson(null);
     },
-    [closeGhosts, ghostsOpen, mode, selectPerson, selectedPersonId]
+    [closeDrawer, closeGhosts, drawerOpen, ghostsOpen, mode, selectPerson, selectedPersonId]
   );
 
   useEffect(() => {
@@ -163,13 +166,15 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
         {/* Панель персоны живёт внутри области холста, а не поверх всего
             экрана: так её верх лежит под строкой инструментов дерева, а не
             под шапкой сайта (замечание владельца 20.09, повторено 24.09). */}
-        {selected ? (
+        {drawerOpen && selected ? (
           <ErrorBoundary>
             <PersonDrawer
               person={selected}
               people={people}
               relationships={relationships}
-              onClose={() => selectPerson(null)}
+              // Закрытие убирает панель, но выбор с человека не снимает:
+              // карточка остаётся выделенной, дерево не перестраивается.
+              onClose={closeDrawer}
               onSelectPerson={selectPerson}
               onEdit={openEditPerson}
             />

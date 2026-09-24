@@ -77,6 +77,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const selectPerson = useTreeStore((state) => state.selectPerson);
   const openAddPerson = useTreeStore((state) => state.openAddPerson);
   const openEditPerson = useTreeStore((state) => state.openEditPerson);
+  const openDrawer = useTreeStore((state) => state.openDrawer);
   const lineFor = useTreeStore((state) => state.lineFor);
   const lineMode = useTreeStore((state) => state.lineMode);
   const genUp = useTreeStore((state) => state.genUp);
@@ -370,6 +371,22 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     [closeGhosts, ghostsOpen, selectPerson, selectedPersonId]
   );
 
+  /**
+   * Двойной клик открывает панель человека.
+   *
+   * Одиночный клик до этого приходит дважды и успевает погасить меню родни,
+   * поэтому состояние выставляется здесь целиком: человек выбран, меню
+   * закрыто, панель открыта. Иначе конечный вид зависел бы от того, был ли
+   * человек выбран раньше.
+   */
+  const handleNodeDoubleClick = useCallback<NodeMouseHandler>(
+    (_event, node: Node) => {
+      if (node.type === 'union') return;
+      openDrawer(node.id);
+    },
+    [openDrawer]
+  );
+
   const handlePaneClick = useCallback(() => selectPerson(null), [selectPerson]);
 
   const status = useMemo(() => {
@@ -416,6 +433,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         // Масштаб решает, что стоит в подписи карточки: полные даты или годы.
         onMove={handleMove}
         onNodeClick={handleNodeClick}
+        // Панель человека открывается двойным кликом (решение владельца 25.09).
+        onNodeDoubleClick={handleNodeDoubleClick}
         onPaneClick={handlePaneClick}
         nodesDraggable={false}
         nodesConnectable={false}
