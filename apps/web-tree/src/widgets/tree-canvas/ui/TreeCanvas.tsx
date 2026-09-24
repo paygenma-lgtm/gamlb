@@ -62,6 +62,15 @@ const CANVAS_BACKGROUND = 'linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1
  */
 const DATES_FULL_ZOOM = 0.85;
 
+/**
+ * Через сколько после одиночного клика показывать меню добавления родни.
+ *
+ * Столько времени даётся на второй клик: браузеры считают двойным кликом
+ * два нажатия примерно в этот промежуток. Меньше — меню снова будет мигать
+ * перед панелью, больше — клик начнёт казаться медленным.
+ */
+const GHOSTS_DELAY = 250;
+
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
 
@@ -85,6 +94,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const showCousins = useTreeStore((state) => state.showCousins);
   const ghostsOpen = useTreeStore((state) => state.ghostsOpen);
   const closeGhosts = useTreeStore((state) => state.closeGhosts);
+  const openGhosts = useTreeStore((state) => state.openGhosts);
   const applyPill = useTreeStore((state) => state.applyPill);
   const display = useTreeStore((state) => state.display);
 
@@ -349,8 +359,28 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     });
   }, [display.template, getNode, selectedPersonId, setCenter]);
 
+  /**
+   * Отложенный показ меню добавления родни.
+   *
+   * Двойной клик браузер выдаёт как два одиночных плюс само событие двойного,
+   * и меню успевало выскочить перед открытием панели (замечание владельца
+   * 25.09). Выделение карточки остаётся мгновенным — рамка и пилюли работают
+   * сразу, — а меню появляется через `GHOSTS_DELAY`, и двойной клик успевает
+   * его отменить.
+   */
+  const ghostsTimer = useRef<number | null>(null);
+  const cancelPendingGhosts = useCallback(() => {
+    if (ghostsTimer.current === null) return;
+    window.clearTimeout(ghostsTimer.current);
+    ghostsTimer.current = null;
+  }, []);
+  // Таймер не должен пережить размонтирование: иначе меню откроется на уже
+  // закрытом экране.
+  useEffect(() => cancelPendingGhosts, [cancelPendingGhosts]);
+
   const handleNodeClick = useCallback<NodeMouseHandler>(
     (_event, node: Node) => {
+      cancelPendingGhosts();
       // Клик по кольцу союза ничего не выделяет: это не человек. Но открытое
       // меню он закрывает, как клик по пустому месту (замечание владельца 24.09).
       if (node.type === 'union') {
@@ -363,28 +393,25 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         closeGhosts();
         return;
       }
-      // Клик только выделяет человека и открывает его меню; линию раскрывают
-      // пилюли над карточкой — как в виджете, где клик по карточке дерево
-      // не перестраивает.
+      // Клик выделяет человека; линию раскрывают пилюли над карточкой — как в
+      // виджете, где клик по карточке дерево не перестраивает.
       selectPerson(node.id);
+      ghostsTimer.current = window.setTimeout(() => {
+        ghostsTimer.current = null;
+        openGhosts();
+      }, GHOSTS_DELAY);
     },
-    [closeGhosts, ghostsOpen, selectPerson, selectedPersonId]
+    [cancelPendingGhosts, closeGhosts, ghostsOpen, openGhosts, selectPerson, selectedPersonId]
   );
 
-  /**
-   * Двойной клик открывает панель человека.
-   *
-   * Одиночный клик до этого приходит дважды и успевает погасить меню родни,
-   * поэтому состояние выставляется здесь целиком: человек выбран, меню
-   * закрыто, панель открыта. Иначе конечный вид зависел бы от того, был ли
-   * человек выбран раньше.
-   */
+  /** Двойной клик открывает панель человека и отменяет отложенное меню родни. */
   const handleNodeDoubleClick = useCallback<NodeMouseHandler>(
     (_event, node: Node) => {
+      cancelPendingGhosts();
       if (node.type === 'union') return;
       openDrawer(node.id);
     },
-    [openDrawer]
+    [cancelPendingGhosts, openDrawer]
   );
 
   const handlePaneClick = useCallback(() => selectPerson(null), [selectPerson]);

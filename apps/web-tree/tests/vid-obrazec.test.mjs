@@ -227,7 +227,9 @@ test('панель и меню добавления родни не показы
 
   const select = treeStore.match(/selectPerson: \(id\) => set\(\{([^}]*)\}\)/);
   assert.ok(select, 'нет действия selectPerson');
-  assert.match(select[1], /ghostsOpen: true/);
+  // Сам выбор меню не открывает: его показывает холст по таймеру, иначе меню
+  // мигало перед панелью при двойном клике (замечание владельца 25.09).
+  assert.match(select[1], /ghostsOpen: false/);
   assert.match(select[1], /drawerOpen: false/, 'одиночный клик обязан убирать панель');
 });
 
@@ -252,4 +254,16 @@ test('двойной клик открывает панель, но не при�
   // React Flow по умолчанию масштабирует холст двойным кликом, и дерево
   // прыгало ближе при каждом открытии карточки (замечание владельца 25.09).
   assert.match(treeCanvas, /zoomOnDoubleClick=\{false\}/);
+});
+
+test('меню родни показывается с задержкой, чтобы двойной клик его отменил', () => {
+  // Браузер выдаёт двойной клик как два одиночных плюс событие двойного,
+  // поэтому меню успевало выскочить перед панелью (замечание владельца 25.09).
+  const delay = treeCanvas.match(/const GHOSTS_DELAY = (\d+);/);
+  assert.ok(delay, 'нет задержки показа меню родни');
+  assert.ok(Number(delay[1]) >= 200 && Number(delay[1]) <= 400, 'задержка вне разумных границ');
+  assert.match(treeCanvas, /window\.setTimeout\(\(\) => \{[\s\S]*?openGhosts\(\);/, 'меню должно открываться по таймеру');
+  assert.match(treeCanvas, /cancelPendingGhosts\(\);\s*\n\s*if \(node\.type === 'union'\) return;\s*\n\s*openDrawer/, 'двойной клик должен отменять таймер');
+  // Выделение остаётся мгновенным: само по себе оно меню не открывает.
+  assert.match(treeStore, /selectPerson: \(id\) => set\(\{[^}]*ghostsOpen: false/);
 });
