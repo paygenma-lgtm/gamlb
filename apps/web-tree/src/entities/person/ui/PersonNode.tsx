@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { Handle, Position } from 'reactflow';
 import type { Person } from '../model/types';
-import { lifeSpan } from '../model/mappers';
+import { lifeSpan, lifeYears } from '../model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
 import { DEFAULT_CARD_DISPLAY, metricsFor, ROUND_AVATAR_SIZE } from '../model/displaySettings';
@@ -261,7 +261,14 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
     onCloseGhosts
   } = data;
   const name = person.fullName || 'Без имени';
+  // Две подписи вместо одной: полные даты для крупного масштаба и одни годы
+  // для мелкого (решение владельца 24.09). Какую показать, решает CSS по
+  // классу масштаба на холсте — React при вращении колеса не участвует,
+  // иначе каждый щелчок перерисовывал бы все карточки дерева.
   const years = display.showLifeYears ? lifeSpan(person) : '';
+  const yearsShort = display.showLifeYears ? lifeYears(person) : '';
+  // Когда дата и так состоит из одного года, вторая строка не нужна.
+  const yearsDiffer = years !== yearsShort;
   const deceased = person.livingStatus === 'deceased';
   const template: CardTemplate = display.template;
   const completeness = display.showCompleteness ? completenessOf(person) : null;
@@ -400,7 +407,16 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           ) : null}
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold leading-tight">{name}</div>
-            {years ? <div className="truncate text-xs text-white/60">{years}</div> : null}
+            {years ? (
+              <>
+                <div className={`card-dates-full truncate text-xs text-white/60${yearsDiffer ? '' : ' card-dates-always'}`}>
+                  {years}
+                </div>
+                {yearsDiffer ? (
+                  <div className="card-dates-years truncate text-xs text-white/60">{yearsShort}</div>
+                ) : null}
+              </>
+            ) : null}
             {template !== 'compact' && display.showBirthPlace && person.birthPlace ? (
               <div className="truncate text-[11px] text-white/45">{person.birthPlace}</div>
             ) : null}

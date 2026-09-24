@@ -5,6 +5,7 @@ import ReactFlow, {
   type Edge,
   type Node,
   type NodeMouseHandler,
+  type OnMove,
   type ReactFlowInstance
 } from 'reactflow';
 import { metricsFor, PersonNode } from '@/entities/person/ui/PersonNode';
@@ -51,6 +52,15 @@ const EDGE_STYLE = {
  * светлого угла к тёмному.
  */
 const CANVAS_BACKGROUND = 'linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%)';
+
+/**
+ * Масштаб, с которого карточка показывает полные даты вместо одних годов.
+ *
+ * Ниже него «12.03.1909 – 04.07.1979» в строку карточки уже не помещается и
+ * обрезается многоточием; год при этом читается на любом масштабе, пока видна
+ * сама подпись. Значение согласовано с владельцем 24.09.
+ */
+const DATES_FULL_ZOOM = 0.85;
 
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
@@ -110,6 +120,27 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     wrapper.addEventListener('wheel', handleWheel, { passive: false });
     return () => wrapper.removeEventListener('wheel', handleWheel);
   }, [getZoom, zoomTo]);
+
+  /**
+   * Масштаб на карточках: крупно — полные даты, мелко — одни годы (решение
+   * владельца 24.09).
+   *
+   * Текущий масштаб кладётся классом прямо на обёртку, а какую подпись
+   * показать, решает `index.css`. Через состояние React это делать нельзя:
+   * каждый щелчок колеса перерисовывал бы все карточки дерева — на 2700
+   * персонах это заметная задержка. Тут же меняется один класс на одном
+   * узле, и браузер перерисовывает только текст.
+   */
+  const applyZoomClass = useCallback((zoom: number) => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    wrapper.classList.toggle('tree-zoom-near', zoom >= DATES_FULL_ZOOM);
+  }, []);
+
+  const handleMove = useCallback<OnMove>(
+    (_event, viewport) => applyZoomClass(viewport.zoom),
+    [applyZoomClass]
+  );
 
   /**
    * Нажатие кнопки вокруг карточки. Идентификатор кнопки — это вид родства;
@@ -293,8 +324,12 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         y: Math.round(viewport.y),
         zoom: viewport.zoom
       });
+      // Первое вписывание меняет масштаб до того, как пойдут события движения:
+      // класс дат ставится сразу, иначе до первого колеса карточки показывали
+      // бы подпись не по масштабу.
+      applyZoomClass(viewport.zoom);
     },
-    [treeId]
+    [applyZoomClass, treeId]
   );
 
   /** Смена выбранного человека плавно ведёт камеру к его карточке. */
@@ -378,6 +413,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         onInit={handleInit}
+        // Масштаб решает, что стоит в подписи карточки: полные даты или годы.
+        onMove={handleMove}
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
         nodesDraggable={false}
