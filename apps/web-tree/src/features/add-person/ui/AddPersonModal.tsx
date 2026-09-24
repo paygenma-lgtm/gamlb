@@ -10,6 +10,7 @@ import { wouldCreateCycle } from '@/widgets/tree-canvas/model/visibility';
 import type { Relationship } from '@/entities/relationship/model/types';
 import type { Person, PersonInput } from '@/entities/person/model/types';
 import { personFormSchema, type PersonFormOutput, type PersonFormValues } from '../model/schema';
+import { useLang } from '@/shared/i18n/useLang';
 
 interface Props {
   treeId: string;
@@ -57,6 +58,7 @@ export function AddPersonModal({
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { t } = useLang();
 
   /**
    * Вид родства и человек, от которого добавляют. Оба нужны до формы: от них
@@ -193,11 +195,11 @@ export function AddPersonModal({
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-5 text-white sm:max-w-lg sm:rounded-2xl"
       >
         <h2 id={titleId} className="mb-1 text-lg font-semibold">
-          {definition ? `Новый человек: ${definition.label.toLowerCase()}` : 'Новый человек'}
+          {definition ? `${t('add.title')}: ${t(definition.labelKey).toLowerCase()}` : t('add.title')}
         </h2>
         {definition && anchorName ? (
           <p className="mb-4 text-sm text-white/60">
-            Связь создастся сама: {definition.label.toLowerCase()} для «{anchorName}».
+            {t('add.relationHint')}: {t(definition.labelKey).toLowerCase()} — {anchorName}
             {definition.role === 'sibling' ? ' Родители будут те же, что у него.' : ''}
           </p>
         ) : (

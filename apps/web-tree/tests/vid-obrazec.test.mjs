@@ -162,7 +162,8 @@ test('фокус на выбранной карточке: остальное д
 test('карандаш на карточке открывает редактор, а не панель (решение владельца 24.09)', () => {
   assert.match(treeCanvas, /onEdit:\s*openEditPerson/);
   assert.doesNotMatch(treeCanvas, /onEdit:\s*selectPerson/);
-  assert.match(personNode, /aria-label=\{`Редактировать: \$\{name\}`\}/);
+  // Подпись кнопки идёт из словаря: на экране она зависит от языка.
+  assert.ok(personNode.includes("title={t('card.edit')}"), 'карандаш должен звать редактор');
 });
 
 // ── Пилюли и меню добавления родни (замечания владельца 24.09) ─────────────
@@ -186,9 +187,9 @@ test('меню добавления закрывается пятью спосо
   // Escape — сначала меню, потом выбор.
   assert.match(app, /if \(ghostsOpen && selectedPersonId\) closeGhosts\(\);/);
   // Кнопка «Закрыть ✕» — светлая пилюля, как кнопки добавления.
-  const close = personNode.match(/aria-label="Закрыть меню добавления"/);
-  assert.ok(close, 'нет кнопки закрытия меню');
-  const before = personNode.slice(0, close.index);
+  const closeAt = personNode.indexOf("aria-label={t('card.closeRelatives')}");
+  assert.notEqual(closeAt, -1, 'нет кнопки закрытия меню');
+  const before = personNode.slice(0, closeAt);
   assert.match(before.slice(-700), /bg-\[#eef1f5\]/);
 });
 
@@ -264,8 +265,8 @@ test('двойной клик открывает панель, но не при�
 test('карандаш стоит слева, шестерёнка справа', () => {
   // Решение владельца 25.09. У прямоугольных шаблонов это углы рамки, у
   // круглого — края круга фотографии на одной высоте.
-  const pencil = personNode.indexOf('aria-label={`Редактировать:');
-  const gear = personNode.indexOf('aria-label={`Открыть карточку:');
+  const pencil = personNode.indexOf("title={t('card.edit')}");
+  const gear = personNode.indexOf("title={t('card.openCard')}");
   assert.ok(pencil !== -1 && gear !== -1, 'на карточке должны быть обе кнопки');
   const pencilStyle = personNode.slice(pencil - 400, pencil);
   const gearStyle = personNode.slice(gear - 400, gear);

@@ -36,9 +36,10 @@ export interface RelativeKindDefinition {
   readonly role: RelativeRole;
   /** Пол новой карточки, если он следует из самого вида; иначе `null`. */
   readonly sex: Sex | null;
-  readonly label: string;
+  /** Ключ подписи в словаре: сам текст зависит от выбранного языка. */
+  readonly labelKey: string;
   /** Пояснение под названием — только там, где без него непонятно. */
-  readonly hint: string;
+  readonly hintKey: string;
   readonly group: GhostGroup;
   /**
    * Вид появляется только после того, как первая связь этой роли уже есть.
@@ -54,19 +55,19 @@ export interface RelativeKindDefinition {
  * см. `defaultSexFor`.
  */
 export const RELATIVE_KINDS: readonly RelativeKindDefinition[] = [
-  { kind: 'father', role: 'parent', sex: 'male', label: 'Отец', hint: '', group: 'top', afterFirst: false },
-  { kind: 'mother', role: 'parent', sex: 'female', label: 'Мать', hint: '', group: 'top', afterFirst: false },
-  { kind: 'son', role: 'child', sex: 'male', label: 'Сын', hint: '', group: 'bottom', afterFirst: false },
-  { kind: 'daughter', role: 'child', sex: 'female', label: 'Дочь', hint: '', group: 'bottom', afterFirst: false },
-  { kind: 'brother', role: 'sibling', sex: 'male', label: 'Брат', hint: '', group: 'left', afterFirst: false },
-  { kind: 'sister', role: 'sibling', sex: 'female', label: 'Сестра', hint: '', group: 'left', afterFirst: false },
-  { kind: 'spouse', role: 'spouse', sex: null, label: 'Супруг(а)', hint: '', group: 'right', afterFirst: false },
+  { kind: 'father', role: 'parent', sex: 'male', labelKey: 'relative.father', hintKey: '', group: 'top', afterFirst: false },
+  { kind: 'mother', role: 'parent', sex: 'female', labelKey: 'relative.mother', hintKey: '', group: 'top', afterFirst: false },
+  { kind: 'son', role: 'child', sex: 'male', labelKey: 'relative.son', hintKey: '', group: 'bottom', afterFirst: false },
+  { kind: 'daughter', role: 'child', sex: 'female', labelKey: 'relative.daughter', hintKey: '', group: 'bottom', afterFirst: false },
+  { kind: 'brother', role: 'sibling', sex: 'male', labelKey: 'relative.brother', hintKey: '', group: 'left', afterFirst: false },
+  { kind: 'sister', role: 'sibling', sex: 'female', labelKey: 'relative.sister', hintKey: '', group: 'left', afterFirst: false },
+  { kind: 'spouse', role: 'spouse', sex: null, labelKey: 'relative.spouse', hintKey: '', group: 'right', afterFirst: false },
   {
     kind: 'partner2',
     role: 'spouse',
     sex: null,
-    label: 'Другой партнёр',
-    hint: 'Жена, бывшая жена, гражданская жена, …',
+    labelKey: 'relative.partner',
+    hintKey: 'relative.partnerHint',
     group: 'right',
     afterFirst: true
   }

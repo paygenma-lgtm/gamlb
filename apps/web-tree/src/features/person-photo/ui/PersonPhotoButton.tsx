@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { personKeys } from '@/entities/person/api/personApi';
 import type { Person } from '@/entities/person/model/types';
 import { ApiError } from '@/shared/api/client';
+import { useLang } from '@/shared/i18n/useLang';
 import { setAvatar, uploadDocument } from '../api/photoApi';
 
 interface Props {
@@ -24,15 +25,15 @@ const MAX_BYTES = 25 * 1024 * 1024;
  * Молча потерянный файл — худший исход: человек не понимает, загрузилось или
  * нет, и жмёт ещё раз. Поэтому у каждой известной причины свой текст.
  */
-function errorText(error: unknown): string {
+function errorKey(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.code === 'UNSUPPORTED_FILE_TYPE') return 'Такой файл сервер не принимает. Подойдут JPEG, PNG, WebP, GIF, HEIC.';
-    if (error.code === 'FILE_REQUIRED') return 'Файл не дошёл до сервера. Попробуйте ещё раз.';
-    if (error.status === 413) return 'Файл слишком большой. Предел — 25 МБ.';
-    if (error.status === 404) return 'Человек не найден: возможно, карточку удалили в другой вкладке.';
-    if (error.status === 403) return 'Нет прав на изменение этого дерева.';
+    if (error.code === 'UNSUPPORTED_FILE_TYPE') return 'photo.badType';
+    if (error.code === 'FILE_REQUIRED') return 'photo.noFile';
+    if (error.status === 413) return 'photo.tooLarge';
+    if (error.status === 404) return 'photo.noPerson';
+    if (error.status === 403) return 'photo.noRights';
   }
-  return 'Не удалось загрузить фотографию. Попробуйте ещё раз.';
+  return 'photo.failed';
 }
 
 /**
@@ -51,6 +52,7 @@ export function PersonPhotoButton({ person, label, className }: Props) {
   const inputId = useId();
   const [error, setError] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const { t } = useLang();
 
   const mutation = useMutation({
     mutationFn: async (file: File) => {
@@ -64,20 +66,20 @@ export function PersonPhotoButton({ person, label, className }: Props) {
       // перезагрузки страницы.
       await queryClient.invalidateQueries({ queryKey: personKeys.all(person.treeId) });
     },
-    onError: (cause) => setError(errorText(cause))
+    onError: (cause) => setError(errorKey(cause))
   });
 
   const pick = (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_BYTES) {
-      setError('Файл слишком большой. Предел — 25 МБ.');
+      setError('photo.tooLarge');
       return;
     }
     setError(null);
     mutation.mutate(file);
   };
 
-  const text = label ?? (person.avatarDocumentId ? 'Заменить фото' : 'Добавить фото');
+  const text = label ?? t(person.avatarDocumentId ? 'photo.replace' : 'photo.add');
 
   return (
     <div className={className}>
@@ -101,11 +103,11 @@ export function PersonPhotoButton({ person, label, className }: Props) {
         disabled={mutation.isPending}
         className="w-full rounded-lg border border-white/15 px-3 py-2 text-sm text-white/85 transition hover:border-accent hover:text-white disabled:opacity-60"
       >
-        {mutation.isPending ? 'Загрузка…' : text}
+        {mutation.isPending ? t('photo.uploading') : text}
       </button>
       {error ? (
         <p role="alert" className="mt-1.5 text-[12px] leading-snug text-red-300">
-          {error}
+          {t(error)}
         </p>
       ) : null}
     </div>

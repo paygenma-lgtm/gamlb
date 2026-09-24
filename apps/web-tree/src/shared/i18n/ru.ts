@@ -1,0 +1,177 @@
+import type { Dictionary } from './types.ts';
+
+/**
+ * Русский словарь экрана древа.
+ *
+ * Формулировки взяты из самого экрана: до 25.09.2026 они были вписаны прямо
+ * в разметку. Ключи сгруппированы по месту, где строка видна.
+ */
+export const ru: Dictionary = {
+  // ── Панель инструментов ──────────────────────────────────────────────
+  'toolbar.search': 'Поиск по имени',
+  'toolbar.searchPlaceholder': 'Имя или фамилия',
+  'toolbar.addPerson': 'Добавить персону',
+  'toolbar.personList': 'Список персон',
+  'toolbar.ancestorChart': 'Схема предков',
+  'toolbar.export': 'Экспорт GEDCOM',
+  'toolbar.access': 'Доступ к древу',
+  'toolbar.display': 'Вид карточек',
+  'toolbar.zoomIn': 'Приблизить',
+  'toolbar.zoomOut': 'Отдалить',
+  'toolbar.zoomFit': 'Вписать в окно',
+  'toolbar.depth': 'Глубина линии',
+  'toolbar.showCousins': 'Двоюродная родня',
+  'toolbar.visibility': 'Видимость',
+  'toolbar.accessShort': 'Доступы',
+  'toolbar.appearance': 'Внешний вид',
+  'toolbar.peopleList': 'Список людей',
+  'toolbar.displaySettings': 'Настройки отображения',
+  'toolbar.openEditor': 'Открыть редактор',
+  'toolbar.cardTemplate': 'Шаблон карточки',
+
+  // ── Шаблоны карточки ─────────────────────────────────────────────────
+  'template.compact': 'Компактная',
+  'template.standard': 'Обычная',
+  'template.detailed': 'Подробная',
+  'template.round': 'Круглая',
+
+  // ── Переключатели вида ───────────────────────────────────────────────
+  'display.lifeYears': 'Отображать годы',
+  'display.birthPlace': 'Место рождения',
+  'display.avatar': 'Фотография',
+  'display.ghostButtons': 'Кнопки добавления родни',
+  'display.editIcon': 'Кнопки в углу карточки',
+  'display.dimDeceased': 'Приглушать умерших',
+  'display.completeness': 'Заполненность профиля',
+
+  // ── Карточка на холсте ───────────────────────────────────────────────
+  'card.noName': 'Без имени',
+  'card.edit': 'Редактировать',
+  'card.openCard': 'Открыть карточку',
+  'card.expandAncestors': 'Развернуть предков',
+  'card.collapseAncestors': 'Свернуть предков',
+  'card.completeness': 'Заполненность профиля',
+  'card.closeRelatives': 'Закрыть меню добавления',
+  'card.close': 'Закрыть',
+
+  // ── Кнопки добавления родни ──────────────────────────────────────────
+  'relative.father': 'Отец',
+  'relative.mother': 'Мать',
+  'relative.brother': 'Брат',
+  'relative.sister': 'Сестра',
+  'relative.son': 'Сын',
+  'relative.daughter': 'Дочь',
+  'relative.spouse': 'Супруг(а)',
+  'relative.partner': 'Другой партнёр',
+  'relative.partnerHint': 'Жена, бывшая жена, гражданская жена, …',
+
+  // ── Боковая панель человека ──────────────────────────────────────────
+  'drawer.title': 'Карточка',
+  'drawer.close': 'Закрыть карточку',
+  'drawer.sections': 'Разделы карточки',
+  'drawer.tabOverview': 'Обзор',
+  'drawer.tabEvents': 'События',
+  'drawer.tabRelations': 'Связи',
+  'drawer.number': 'Номер',
+  'drawer.numberMissing': 'не присвоен',
+  'drawer.sex': 'Пол',
+  'drawer.status': 'Статус',
+  'drawer.maidenName': 'Девичья фамилия',
+  'drawer.privacy': 'Приватность',
+  'drawer.birth': 'Рождение',
+  'drawer.death': 'Смерть',
+  'drawer.parents': 'Родители',
+  'drawer.spouses': 'Супруги',
+  'drawer.children': 'Дети',
+  'drawer.edit': 'Редактировать',
+  'drawer.noYears': 'Годы жизни не указаны',
+  'drawer.empty': '—',
+  'drawer.noneListed': 'Не указаны',
+
+  // ── Пол и статус ─────────────────────────────────────────────────────
+  'sex.male': 'Мужской',
+  'sex.female': 'Женский',
+  'sex.unknown': 'Не указан',
+  'status.livingMale': 'Жив',
+  'status.livingFemale': 'Жива',
+  'status.deceasedMale': 'Умер',
+  'status.deceasedFemale': 'Умерла',
+  'status.unknown': 'Неизвестно',
+
+  // ── Приватность ──────────────────────────────────────────────────────
+  'privacy.private': 'Приватная (только я)',
+  'privacy.treeMembers': 'Участники дерева',
+  'privacy.public': 'Публичная',
+
+  // ── Форма человека ───────────────────────────────────────────────────
+  'add.title': 'Новый человек',
+  'add.relationHint': 'Связь создастся сама',
+  'form.relationsHint': 'Связи правятся на дереве: кнопками добавления родни и удалением.',
+  'form.givenName': 'Имя',
+  'form.surname': 'Фамилия',
+  'form.sex': 'Пол',
+  'form.status': 'Статус',
+  'form.privacy': 'Приватность',
+  'form.birthDate': 'Дата рождения',
+  'form.birthPlace': 'Место рождения',
+  'form.deathDate': 'Дата смерти',
+  'form.deathPlace': 'Место смерти',
+  'form.dateHint': 'Можно неточно: 1890, ок. 1912',
+  'form.cancel': 'Отмена',
+  'form.save': 'Сохранить',
+  'form.saving': 'Сохранение…',
+  'form.saveFailed': 'Не удалось сохранить',
+  'form.statusLiving': 'Жив(а)',
+  'form.statusDeceased': 'Умер(ла)',
+  'form.nameRequired': 'Имя обязательно',
+
+  // ── Фотография ───────────────────────────────────────────────────────
+  'photo.add': 'Добавить фото',
+  'photo.replace': 'Заменить фото',
+  'photo.uploading': 'Загрузка…',
+  'photo.tooLarge': 'Файл слишком большой. Предел — 25 МБ.',
+  'photo.badType': 'Такой файл сервер не принимает. Подойдут JPEG, PNG, WebP, GIF, HEIC.',
+  'photo.noFile': 'Файл не дошёл до сервера. Попробуйте ещё раз.',
+  'photo.noPerson': 'Человек не найден: возможно, карточку удалили в другой вкладке.',
+  'photo.noRights': 'Нет прав на изменение этого дерева.',
+  'photo.failed': 'Не удалось загрузить фотографию. Попробуйте ещё раз.',
+
+  // ── Удаление ─────────────────────────────────────────────────────────
+  'delete.button': 'Удалить из дерева',
+  'delete.confirm': 'Удалить из дерева?',
+  'delete.warning':
+    'Человек и его связи пропадут с экрана. Сохраните древо файлом, прежде чем удалять: вернуть удалённое сейчас нельзя.',
+  'delete.saveTree': 'Сохранить древо в файл',
+  'delete.cancel': 'Отмена',
+  'delete.apply': 'Удалить',
+  'delete.deleting': 'Удаление…',
+  'delete.failed': 'Не удалось удалить',
+
+  // ── Список персон ────────────────────────────────────────────────────
+  'list.title': 'Список персон',
+  'list.close': 'Закрыть список',
+  'list.byKinship': 'По родству',
+  'list.byAlphabet': 'По алфавиту',
+  'list.empty': 'В дереве пока никого нет',
+  'list.count': 'Человек в списке',
+
+  // ── Схема предков ────────────────────────────────────────────────────
+  'chart.title': 'Схема предков',
+  'chart.close': 'Закрыть схему',
+  'chart.reroot': 'Сделать корнем',
+  'chart.empty': 'У этого человека нет известных предков',
+
+  // ── Холст и состояния ────────────────────────────────────────────────
+  'canvas.label': 'Схема семейного древа',
+  'canvas.peopleCount': 'человек в дереве',
+  'canvas.found': 'Найдено',
+  'canvas.of': 'из',
+  'canvas.loadFailed': 'Не удалось загрузить древо.',
+  'canvas.unknownError': 'Неизвестная ошибка',
+  'canvas.retry': 'Повторить',
+  'canvas.empty': 'В дереве пока никого нет. Добавьте первого человека.',
+
+  // ── Общее ────────────────────────────────────────────────────────────
+  'common.skipToContent': 'Перейти к содержимому',
+  'common.loading': 'Загрузка…'
+};

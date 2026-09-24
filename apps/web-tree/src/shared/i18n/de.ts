@@ -1,0 +1,187 @@
+import type { Dictionary } from './types.ts';
+
+/**
+ * Немецкий словарь экрана древа — основной язык сайта.
+ *
+ * Формулировки, которые уже были в кабинете, взяты оттуда дословно
+ * (`apps/web/src/i18n.jsx`, раздел `de`), чтобы один и тот же предмет не
+ * назывался на двух экранах по-разному: `Stammbaum`, `Personenliste`,
+ * `Geburtsort`, `Sterbedatum`, `Mitglieder des Stammbaums`, `Vater`,
+ * `Mutter`, `Bruder`, `Schwester`, `Sohn`, `Tochter`, `Ehepartner`,
+ * `Bearbeiten`, `Löschen`, `Abbrechen`, `Foto hinzufügen`.
+ *
+ * Строки, которых в кабинете не было, написаны заново. Их список для
+ * проверки владельцем — в `GAMLB-perevod-dreva.md`: немецкий у сайта
+ * основной, и формулировки в нём должен утвердить носитель, а не
+ * исполнитель.
+ */
+export const de: Dictionary = {
+  // ── Панель инструментов ──────────────────────────────────────────────
+  'toolbar.search': 'Namenssuche',
+  'toolbar.searchPlaceholder': 'Vor- oder Nachname',
+  'toolbar.addPerson': 'Person hinzufügen',
+  'toolbar.personList': 'Personenliste',
+  'toolbar.ancestorChart': 'Ahnentafel',
+  'toolbar.export': 'GEDCOM-Export',
+  'toolbar.access': 'Zugriff auf den Stammbaum',
+  'toolbar.display': 'Kartenansicht',
+  'toolbar.zoomIn': 'Vergrößern',
+  'toolbar.zoomOut': 'Verkleinern',
+  'toolbar.zoomFit': 'Ins Fenster einpassen',
+  'toolbar.depth': 'Tiefe der Linie',
+  'toolbar.showCousins': 'Cousins und Cousinen',
+  'toolbar.visibility': 'Sichtbarkeit',
+  'toolbar.accessShort': 'Zugriffe',
+  'toolbar.appearance': 'Darstellung',
+  'toolbar.peopleList': 'Personenliste',
+  'toolbar.displaySettings': 'Anzeigeeinstellungen',
+  'toolbar.openEditor': 'Editor öffnen',
+  'toolbar.cardTemplate': 'Kartenvorlage',
+
+  // ── Шаблоны карточки ─────────────────────────────────────────────────
+  'template.compact': 'Kompakt',
+  'template.standard': 'Normal',
+  'template.detailed': 'Ausführlich',
+  'template.round': 'Rund',
+
+  // ── Переключатели вида ───────────────────────────────────────────────
+  'display.lifeYears': 'Lebensjahre anzeigen',
+  'display.birthPlace': 'Geburtsort',
+  'display.avatar': 'Foto',
+  'display.ghostButtons': 'Schaltflächen zum Hinzufügen von Verwandten',
+  'display.editIcon': 'Schaltflächen in der Kartenecke',
+  'display.dimDeceased': 'Verstorbene abschwächen',
+  'display.completeness': 'Vollständigkeit des Profils',
+
+  // ── Карточка на холсте ───────────────────────────────────────────────
+  'card.noName': 'Ohne Namen',
+  'card.edit': 'Bearbeiten',
+  'card.openCard': 'Karte öffnen',
+  'card.expandAncestors': 'Vorfahren aufklappen',
+  'card.collapseAncestors': 'Vorfahren zuklappen',
+  'card.completeness': 'Vollständigkeit des Profils',
+  'card.closeRelatives': 'Menü zum Hinzufügen schließen',
+  'card.close': 'Schließen',
+
+  // ── Кнопки добавления родни ──────────────────────────────────────────
+  'relative.father': 'Vater',
+  'relative.mother': 'Mutter',
+  'relative.brother': 'Bruder',
+  'relative.sister': 'Schwester',
+  'relative.son': 'Sohn',
+  'relative.daughter': 'Tochter',
+  'relative.spouse': 'Ehepartner',
+  'relative.partner': 'Weitere Partnerin oder weiterer Partner',
+  'relative.partnerHint': 'Ehefrau, geschiedene Ehefrau, Lebensgefährtin, …',
+
+  // ── Боковая панель человека ──────────────────────────────────────────
+  'drawer.title': 'Karte',
+  'drawer.close': 'Karte schließen',
+  'drawer.sections': 'Abschnitte der Karte',
+  'drawer.tabOverview': 'Übersicht',
+  'drawer.tabEvents': 'Ereignisse',
+  'drawer.tabRelations': 'Verbindungen',
+  'drawer.number': 'Nummer',
+  'drawer.numberMissing': 'nicht vergeben',
+  'drawer.sex': 'Geschlecht',
+  'drawer.status': 'Status',
+  'drawer.maidenName': 'Geburtsname',
+  'drawer.privacy': 'Privatsphäre',
+  'drawer.birth': 'Geburt',
+  'drawer.death': 'Tod',
+  'drawer.parents': 'Eltern',
+  'drawer.spouses': 'Ehepartner',
+  'drawer.children': 'Kinder',
+  'drawer.edit': 'Bearbeiten',
+  'drawer.noYears': 'Lebensjahre nicht angegeben',
+  'drawer.empty': '—',
+  'drawer.noneListed': 'Nicht angegeben',
+
+  // ── Пол и статус ─────────────────────────────────────────────────────
+  'sex.male': 'Männlich',
+  'sex.female': 'Weiblich',
+  'sex.unknown': 'Nicht angegeben',
+  'status.livingMale': 'Lebt',
+  'status.livingFemale': 'Lebt',
+  'status.deceasedMale': 'Verstorben',
+  'status.deceasedFemale': 'Verstorben',
+  'status.unknown': 'Unbekannt',
+
+  // ── Приватность ──────────────────────────────────────────────────────
+  'privacy.private': 'Privat (nur ich)',
+  'privacy.treeMembers': 'Mitglieder des Stammbaums',
+  'privacy.public': 'Öffentlich',
+
+  // ── Форма человека ───────────────────────────────────────────────────
+  'add.title': 'Neue Person',
+  'add.relationHint': 'Die Verbindung entsteht automatisch',
+  'form.relationsHint':
+    'Verbindungen werden im Stammbaum bearbeitet: über die Schaltflächen zum Hinzufügen von Verwandten und über das Löschen.',
+  'form.givenName': 'Vorname',
+  'form.surname': 'Nachname',
+  'form.sex': 'Geschlecht',
+  'form.status': 'Status',
+  'form.privacy': 'Privatsphäre',
+  'form.birthDate': 'Geburtsjahr/-datum',
+  'form.birthPlace': 'Geburtsort',
+  'form.deathDate': 'Sterbedatum',
+  'form.deathPlace': 'Sterbeort',
+  'form.dateHint': 'Auch ungenau möglich: 1890, um 1912',
+  'form.cancel': 'Abbrechen',
+  'form.save': 'Speichern',
+  'form.saving': 'Wird gespeichert…',
+  'form.saveFailed': 'Speichern fehlgeschlagen',
+  'form.statusLiving': 'Lebt',
+  'form.statusDeceased': 'Verstorben',
+  'form.nameRequired': 'Vorname ist erforderlich',
+
+  // ── Фотография ───────────────────────────────────────────────────────
+  'photo.add': 'Foto hinzufügen',
+  'photo.replace': 'Foto ersetzen',
+  'photo.uploading': 'Wird hochgeladen…',
+  'photo.tooLarge': 'Die Datei ist zu groß. Grenze: 25 MB.',
+  'photo.badType': 'Diese Datei nimmt der Server nicht an. Geeignet sind JPEG, PNG, WebP, GIF, HEIC.',
+  'photo.noFile': 'Die Datei hat den Server nicht erreicht. Bitte erneut versuchen.',
+  'photo.noPerson': 'Person nicht gefunden: Die Karte wurde möglicherweise in einem anderen Tab gelöscht.',
+  'photo.noRights': 'Keine Berechtigung, diesen Stammbaum zu ändern.',
+  'photo.failed': 'Das Foto konnte nicht hochgeladen werden. Bitte erneut versuchen.',
+
+  // ── Удаление ─────────────────────────────────────────────────────────
+  'delete.button': 'Aus dem Stammbaum löschen',
+  'delete.confirm': 'Aus dem Stammbaum löschen?',
+  'delete.warning':
+    'Die Person und ihre Verbindungen verschwinden vom Bildschirm. Speichern Sie den Stammbaum vorher als Datei: Gelöschtes lässt sich derzeit nicht zurückholen.',
+  'delete.saveTree': 'Stammbaum als Datei speichern',
+  'delete.cancel': 'Abbrechen',
+  'delete.apply': 'Löschen',
+  'delete.deleting': 'Wird gelöscht…',
+  'delete.failed': 'Löschen fehlgeschlagen',
+
+  // ── Список персон ────────────────────────────────────────────────────
+  'list.title': 'Personenliste',
+  'list.close': 'Liste schließen',
+  'list.byKinship': 'Nach Verwandtschaft',
+  'list.byAlphabet': 'Alphabetisch',
+  'list.empty': 'Im Stammbaum ist noch niemand vorhanden',
+  'list.count': 'Personen in der Liste',
+
+  // ── Схема предков ────────────────────────────────────────────────────
+  'chart.title': 'Ahnentafel',
+  'chart.close': 'Tafel schließen',
+  'chart.reroot': 'Als Ausgangsperson festlegen',
+  'chart.empty': 'Für diese Person sind keine Vorfahren bekannt',
+
+  // ── Холст и состояния ────────────────────────────────────────────────
+  'canvas.label': 'Darstellung des Stammbaums',
+  'canvas.peopleCount': 'Personen im Stammbaum',
+  'canvas.found': 'Gefunden',
+  'canvas.of': 'von',
+  'canvas.loadFailed': 'Der Stammbaum konnte nicht geladen werden.',
+  'canvas.unknownError': 'Unbekannter Fehler',
+  'canvas.retry': 'Erneut versuchen',
+  'canvas.empty': 'Im Stammbaum ist noch niemand vorhanden. Fügen Sie die erste Person hinzu.',
+
+  // ── Общее ────────────────────────────────────────────────────────────
+  'common.skipToContent': 'Zum Inhalt springen',
+  'common.loading': 'Wird geladen…'
+};

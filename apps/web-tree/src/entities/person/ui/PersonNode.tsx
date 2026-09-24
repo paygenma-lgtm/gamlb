@@ -5,6 +5,7 @@ import { lifeSpan, lifeYears } from '../model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
 import { DEFAULT_CARD_DISPLAY, metricsFor, ROUND_AVATAR_SIZE } from '../model/displaySettings';
+import { useLang } from '@/shared/i18n/useLang';
 
 export type { CardDisplaySettings, CardMetrics, CardTemplate };
 export { DEFAULT_CARD_DISPLAY, metricsFor };
@@ -21,8 +22,8 @@ export type CardGhostSide = 'top' | 'bottom' | 'left' | 'right';
  */
 export interface CardGhostButton {
   readonly id: string;
-  readonly label: string;
-  readonly hint: string;
+  readonly labelKey: string;
+  readonly hintKey: string;
   readonly side: CardGhostSide;
 }
 
@@ -205,6 +206,7 @@ function GhostButton({
   personName: string;
   onClick: () => void;
 }) {
+  const { t } = useLang();
   return (
     <button
       type="button"
@@ -213,14 +215,14 @@ function GhostButton({
         onClick();
       }}
       className="flex max-w-[190px] items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-[#eef1f5] px-3 py-2 text-left text-[13px] font-medium text-[#10202e] shadow-lg transition hover:bg-white"
-      aria-label={`Добавить: ${ghost.label} для ${personName}`}
+      aria-label={`${t(ghost.labelKey)} — ${personName}`}
     >
       <Silhouette />
       <span className="min-w-0">
-        <span className="block leading-tight">{ghost.label}</span>
-        {ghost.hint ? (
+        <span className="block leading-tight">{t(ghost.labelKey)}</span>
+        {ghost.hintKey ? (
           <span className="block truncate text-[11px] font-normal leading-tight text-[#54687d]">
-            {ghost.hint}
+            {t(ghost.hintKey)}
           </span>
         ) : null}
       </span>
@@ -272,7 +274,8 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
     onOpenCard,
     onCloseGhosts
   } = data;
-  const name = person.fullName || 'Без имени';
+  const { t } = useLang();
+  const name = person.fullName || t('card.noName');
   // Две подписи вместо одной: полные даты для крупного масштаба и одни годы
   // для мелкого (решение владельца 24.09). Какую показать, решает CSS по
   // классу масштаба на холсте — React при вращении колеса не участвует,
@@ -372,9 +375,9 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           // скруглённому углу, поэтому поднята на 7px (решение владельца 24.09),
           // а ножка удлинена, чтобы по-прежнему доходить до карточки.
           className="absolute -top-[22px] right-[10px] z-10 flex items-center gap-[5px] px-1 py-[3px]"
-          aria-label={isLineRoot ? `Развернуть предков: ${name}` : `Свернуть предков: ${name}`}
+          aria-label={`${t(isLineRoot ? 'card.expandAncestors' : 'card.collapseAncestors')}: ${name}`}
           aria-pressed={isLineRoot}
-          title={isLineRoot ? 'Развернуть предков' : 'Свернуть предков'}
+          title={t(isLineRoot ? 'card.expandAncestors' : 'card.collapseAncestors')}
         >
           <span
             aria-hidden="true"
@@ -439,7 +442,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={completeness}
-                aria-label="Заполненность профиля"
+                aria-label={t('card.completeness')}
               >
                 <div className="h-full bg-accent" style={{ width: `${completeness}%` }} />
               </div>
@@ -478,9 +481,9 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           // Та же светлая пилюля, что у кнопок добавления: бледный текст без
           // фона терялся на размытом дереве (замечание владельца 24.09).
           className="absolute bottom-full left-full z-20 ml-3 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-[#eef1f5] px-3 py-2 text-[13px] font-medium text-[#10202e] shadow-lg transition hover:bg-white"
-          aria-label="Закрыть меню добавления"
+          aria-label={t('card.closeRelatives')}
         >
-          Закрыть
+          {t('card.close')}
           <span aria-hidden="true" className="text-base leading-none">
             ✕
           </span>
@@ -508,8 +511,8 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
                 }
               : { left: 3, bottom: 3 }
           }
-          aria-label={`Редактировать: ${name}`}
-          title="Редактировать"
+          aria-label={`${t('card.edit')}: ${name}`}
+          title={t('card.edit')}
         >
           ✎
         </button>
@@ -535,8 +538,8 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
                 }
               : { right: 3, bottom: 3 }
           }
-          aria-label={`Открыть карточку: ${name}`}
-          title="Открыть карточку"
+          aria-label={`${t('card.openCard')}: ${name}`}
+          title={t('card.openCard')}
         >
           ⚙
         </button>

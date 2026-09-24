@@ -223,8 +223,8 @@ export function useFamilyTree({
     if (!selectedPersonId || !display.showGhostButtons || !ghostsOpen) return [];
     return offeredKinds(relationships, peopleById, selectedPersonId).map((definition) => ({
       id: definition.kind,
-      label: definition.label,
-      hint: definition.hint,
+      labelKey: definition.labelKey,
+      hintKey: definition.hintKey,
       side: definition.group
     }));
   }, [display.showGhostButtons, ghostsOpen, peopleById, relationships, selectedPersonId]);

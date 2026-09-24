@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
-import { lifeSpan, privacyLabel } from '@/entities/person/model/mappers';
+import { lifeSpan } from '@/entities/person/model/mappers';
+import { useLang } from '@/shared/i18n/useLang';
 import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 import { childrenOf, parentsOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
@@ -9,10 +10,12 @@ import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButt
 
 type TabId = 'overview' | 'events' | 'relations';
 
-const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'overview', label: 'Обзор' },
-  { id: 'events', label: 'События' },
-  { id: 'relations', label: 'Связи' }
+// Список держит порядок и ключи; подписи берутся из словаря при отрисовке,
+// иначе они застынут на языке, который был при загрузке модуля.
+const TABS: Array<{ id: TabId; labelKey: string }> = [
+  { id: 'overview', labelKey: 'drawer.tabOverview' },
+  { id: 'events', labelKey: 'drawer.tabEvents' },
+  { id: 'relations', labelKey: 'drawer.tabRelations' }
 ];
 
 interface Props {
@@ -32,15 +35,36 @@ interface Props {
  * ходят стрелками влево/вправо, Home и End прыгают на первую и последнюю —
  * табом при этом фокус уходит сразу в содержимое, как и предписывает шаблон.
  */
-/** Статус словом с учётом пола: «Умерла», а не «Умер», у женщины. */
-function statusLabel(person: Person): string {
+/**
+ * Ключ статуса с учётом пола: по-русски «Умерла», а не «Умер», у женщины.
+ *
+ * В немецком и английском род здесь не различается, и оба ключа ведут к
+ * одному слову. Это не дублирование, а разные понятия, которые совпали в
+ * двух языках из трёх: объединить их значило бы сломать русский.
+ */
+function statusKey(person: Person): string {
   const female = person.sex === 'female';
-  if (person.livingStatus === 'deceased') return female ? 'Умерла' : 'Умер';
-  if (person.livingStatus === 'living') return female ? 'Жива' : 'Жив';
-  return 'Неизвестно';
+  if (person.livingStatus === 'deceased') return female ? 'status.deceasedFemale' : 'status.deceasedMale';
+  if (person.livingStatus === 'living') return female ? 'status.livingFemale' : 'status.livingMale';
+  return 'status.unknown';
+}
+
+/** Ключ пола для подписи в панели. */
+function sexKey(person: Person): string {
+  if (person.sex === 'male') return 'sex.male';
+  if (person.sex === 'female') return 'sex.female';
+  return 'sex.unknown';
+}
+
+/** Ключ уровня приватности. */
+function privacyKey(person: Person): string {
+  if (person.privacyStatus === 'private') return 'privacy.private';
+  if (person.privacyStatus === 'public') return 'privacy.public';
+  return 'privacy.treeMembers';
 }
 
 export function PersonDrawer({ person, people, relationships, onClose, onSelectPerson, onEdit }: Props) {
+  const { t } = useLang();
   const [active, setActive] = useState<TabId>('overview');
   const baseId = useId();
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
@@ -55,7 +79,7 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
   );
 
   const handleTabKeys = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const index = TABS.findIndex((t) => t.id === (event.target as HTMLElement).dataset['tabId']);
+    const index = TABS.findIndex((tab) => tab.id === (event.target as HTMLElement).dataset['tabId']);
     if (index < 0) return;
     let next = index;
     if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
@@ -74,12 +98,12 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
   // Файла может не быть на диске — тогда инициалы, а не битая картинка.
   const [avatarFailed, setAvatarFailed] = useState(false);
   useEffect(() => setAvatarFailed(false), [avatarUrl]);
-  const name = person.fullName || 'Без имени';
+  const name = person.fullName || t('card.noName');
 
   return (
     <aside
       role="complementary"
-      aria-label={`Карточка: ${name}`}
+      aria-label={`${t('drawer.title')}: ${name}`}
       // На телефоне — лист снизу поверх всего. На широком экране панель
       // вписана в область холста (`<main>` задаёт `relative`): её верх — под
       // строкой инструментов дерева, низ — над подвалом.
@@ -96,14 +120,14 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold">{name}</h2>
-          <p className="text-sm text-white/60">{lifeSpan(person) || 'Годы жизни не указаны'}</p>
+          <p className="text-sm text-white/60">{lifeSpan(person) || t('drawer.noYears')}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Закрыть карточку" className="rounded-md p-1 text-white/70 hover:text-white">
+        <button type="button" onClick={onClose} aria-label={t('drawer.close')} className="rounded-md p-1 text-white/70 hover:text-white">
           ✕
         </button>
       </header>
 
-      <div role="tablist" aria-label="Разделы карточки" className="flex border-b border-white/10" onKeyDown={handleTabKeys}>
+      <div role="tablist" aria-label={t('drawer.sections')} className="flex border-b border-white/10" onKeyDown={handleTabKeys}>
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -117,7 +141,7 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
             onClick={() => setActive(tab.id)}
             className={`flex-1 px-3 py-2 text-sm ${active === tab.id ? 'border-b-2 border-accent font-semibold' : 'text-white/60'}`}
           >
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
@@ -125,26 +149,26 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
       <div id={`${baseId}-panel-${active}`} role="tabpanel" aria-labelledby={`${baseId}-tab-${active}`} tabIndex={0} className="p-4">
         {active === 'overview' ? (
           <dl className="space-y-2 text-sm">
-            <Row label="Номер" value={person.number > 0 ? String(person.number) : 'не присвоен'} />
-            <Row label="Пол" value={{ male: 'Мужской', female: 'Женский', unknown: 'Не указан' }[person.sex]} />
-            <Row label="Статус" value={statusLabel(person)} />
-            {person.maidenName ? <Row label="Девичья фамилия" value={person.maidenName} /> : null}
-            <Row label="Приватность" value={privacyLabel(person.privacyStatus)} />
+            <Row label={t('drawer.number')} value={person.number > 0 ? String(person.number) : t('drawer.numberMissing')} />
+            <Row label={t('drawer.sex')} value={t(sexKey(person))} />
+            <Row label={t('drawer.status')} value={t(statusKey(person))} />
+            {person.maidenName ? <Row label={t('drawer.maidenName')} value={person.maidenName} /> : null}
+            <Row label={t('drawer.privacy')} value={t(privacyKey(person))} />
           </dl>
         ) : null}
 
         {active === 'events' ? (
           <dl className="space-y-2 text-sm">
-            <Row label="Рождение" value={[person.birthDate, person.birthPlace].filter(Boolean).join(', ') || '—'} />
-            <Row label="Смерть" value={[person.deathDate, person.deathPlace].filter(Boolean).join(', ') || '—'} />
+            <Row label={t('drawer.birth')} value={[person.birthDate, person.birthPlace].filter(Boolean).join(', ') || t('drawer.empty')} />
+            <Row label={t('drawer.death')} value={[person.deathDate, person.deathPlace].filter(Boolean).join(', ') || t('drawer.empty')} />
           </dl>
         ) : null}
 
         {active === 'relations' ? (
           <div className="space-y-4 text-sm">
-            <RelativeList title="Родители" ids={relatives.parents} byId={byId} onSelect={onSelectPerson} />
-            <RelativeList title="Супруги" ids={relatives.spouses} byId={byId} onSelect={onSelectPerson} />
-            <RelativeList title="Дети" ids={relatives.children} byId={byId} onSelect={onSelectPerson} />
+            <RelativeList title={t('drawer.parents')} ids={relatives.parents} byId={byId} onSelect={onSelectPerson} />
+            <RelativeList title={t('drawer.spouses')} ids={relatives.spouses} byId={byId} onSelect={onSelectPerson} />
+            <RelativeList title={t('drawer.children')} ids={relatives.children} byId={byId} onSelect={onSelectPerson} />
           </div>
         ) : null}
 
@@ -153,7 +177,7 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
           onClick={() => onEdit(person.id)}
           className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm"
         >
-          Редактировать
+          {t('drawer.edit')}
         </button>
 
         {/* Загрузка фотографии (очередь 4.9, 25.09.2026). До неё на этом экране
@@ -191,11 +215,12 @@ function RelativeList({
   byId: Map<string, Person>;
   onSelect: (id: string) => void;
 }) {
+  const { t } = useLang();
   return (
     <section>
       <h3 className="mb-1 text-white/55">{title}</h3>
       {ids.length === 0 ? (
-        <p className="text-white/40">Не указаны</p>
+        <p className="text-white/40">{t('drawer.noneListed')}</p>
       ) : (
         <ul className="space-y-1">
           {ids.map((id) => {
@@ -204,7 +229,7 @@ function RelativeList({
             return (
               <li key={id}>
                 <button type="button" onClick={() => onSelect(id)} className="w-full rounded-md px-2 py-1 text-left hover:bg-white/5">
-                  {relative.fullName || 'Без имени'}
+                  {relative.fullName || t('card.noName')}
                 </button>
               </li>
             );

@@ -1,3 +1,4 @@
+import { useLang } from '@/shared/i18n/useLang';
 import type { ReactNode } from 'react';
 import { useId, useMemo } from 'react';
 import { useTreeStore } from '@/shared/model/treeStore';
@@ -26,11 +27,12 @@ interface Props {
   readonly treeName?: string;
 }
 
-const TEMPLATE_LABELS: Record<CardTemplate, string> = {
-  compact: 'Компактная',
-  standard: 'Обычная',
-  detailed: 'Подробная',
-  round: 'Круглая'
+// Ключи, а не готовые подписи: язык выбирается при отрисовке.
+const TEMPLATE_LABEL_KEYS: Record<CardTemplate, string> = {
+  compact: 'template.compact',
+  standard: 'template.standard',
+  detailed: 'template.detailed',
+  round: 'template.round'
 };
 
 function Icon({ children, label }: { children: ReactNode; label: string }) {
@@ -117,6 +119,7 @@ export function TreeToolbar({
   relationships,
   treeName = 'GAMLB'
 }: Props) {
+  const { t } = useLang();
   const { open, toggle, rootRef } = usePanels();
   // Ползунок показывает большую из двух глубин: после пилюли они разные.
   const genLimit = useTreeStore((state) => Math.max(state.genUp, state.genDown));
@@ -139,13 +142,13 @@ export function TreeToolbar({
   const toggles = useMemo(
     () =>
       [
-        ['showGhostButtons', 'Призрачные кнопки добавления'],
-        ['showEditIcon', 'Иконка редактирования'],
-        ['showLifeYears', 'Отображать годы'],
-        ['showBirthPlace', 'Место рождения'],
-        ['showAvatar', 'Фотографии'],
-        ['dimDeceased', 'Приглушение умерших'],
-        ['showCompleteness', 'Полоса заполненности профиля']
+        ['showGhostButtons', 'display.ghostButtons'],
+        ['showEditIcon', 'display.editIcon'],
+        ['showLifeYears', 'display.lifeYears'],
+        ['showBirthPlace', 'display.birthPlace'],
+        ['showAvatar', 'display.avatar'],
+        ['dimDeceased', 'display.dimDeceased'],
+        ['showCompleteness', 'display.completeness']
       ] as const,
     []
   );
@@ -169,11 +172,11 @@ export function TreeToolbar({
       </span>
 
       <ToolButton
-        label="Список персон"
+        label={t('toolbar.personList')}
         active={view === 'persons'}
         onClick={() => setView(view === 'persons' ? 'canvas' : 'persons')}
       >
-        <Icon label="Список персон">
+        <Icon label={t('toolbar.personList')}>
           <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
         </Icon>
       </ToolButton>
@@ -182,23 +185,23 @@ export function TreeToolbar({
           для выбранного человека; без выбора — для главного лица дерева
           (его подставляет App, получив пустой корень). */}
       <ToolButton
-        label="Схема предков"
+        label={t('toolbar.ancestorChart')}
         active={view === 'ancestors'}
         onClick={() => (view === 'ancestors' ? setView('canvas') : openAncestors(selectedPersonId))}
       >
-        <Icon label="Схема предков">
+        <Icon label={t('toolbar.ancestorChart')}>
           <path d="M3 12h5M8 12V6h5M8 12v6h5M13 6h3M13 18h3M13 6V3h4M13 6v3h4M13 18v-3h4M13 18v3h4" />
         </Icon>
       </ToolButton>
 
       {panelButton(
         'visibility',
-        'Видимость',
-        <Icon label="Видимость">
+        t('toolbar.visibility'),
+        <Icon label={t('toolbar.visibility')}>
           <path d="M12 3v6M8 9h8M12 9v6M6 15h12M6 15v6M12 15v6M18 15v6" />
         </Icon>,
         <div className="w-72 text-sm">
-          <h3 className="mb-2 font-semibold text-accent">Видимость</h3>
+          <h3 className="mb-2 font-semibold text-accent">{t('toolbar.visibility')}</h3>
           <p className="mb-3 text-white/60">
             Сейчас на экране {visibleCount} из {people.length}
           </p>
@@ -239,8 +242,8 @@ export function TreeToolbar({
       {isOwner
         ? panelButton(
             'access',
-            'Доступы',
-            <Icon label="Доступы">
+            t('toolbar.accessShort'),
+            <Icon label={t('toolbar.accessShort')}>
               <circle cx="9" cy="8" r="4" />
               <path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" />
             </Icon>,
@@ -250,14 +253,14 @@ export function TreeToolbar({
 
       {panelButton(
         'appearance',
-        'Внешний вид',
-        <Icon label="Внешний вид">
+        t('toolbar.appearance'),
+        <Icon label={t('toolbar.appearance')}>
           <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
           <circle cx="12" cy="12" r="3" />
         </Icon>,
         <div className="w-56 text-sm">
-          <h3 className="mb-2 font-semibold text-accent">Шаблон карточки</h3>
-          <div role="radiogroup" aria-label="Шаблон карточки" className="flex flex-col gap-1">
+          <h3 className="mb-2 font-semibold text-accent">{t('toolbar.cardTemplate')}</h3>
+          <div role="radiogroup" aria-label={t('toolbar.cardTemplate')} className="flex flex-col gap-1">
             {CARD_TEMPLATES.map((template) => (
               <label key={template} className="flex items-center gap-2 py-1">
                 <input
@@ -268,15 +271,15 @@ export function TreeToolbar({
                   onChange={() => setDisplay({ template })}
                   className="accent-accent"
                 />
-                {TEMPLATE_LABELS[template]}
+                {t(TEMPLATE_LABEL_KEYS[template])}
               </label>
             ))}
           </div>
         </div>
       )}
 
-      <ToolLink label="Список людей" href="/app?section=persons">
-        <Icon label="Список людей">
+      <ToolLink label={t('toolbar.peopleList')} href="/app?section=persons">
+        <Icon label={t('toolbar.peopleList')}>
           <circle cx="9" cy="8" r="4" />
           <path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7" />
         </Icon>
@@ -288,15 +291,15 @@ export function TreeToolbar({
 
       {panelButton(
         'settings',
-        'Настройки отображения',
-        <Icon label="Настройки отображения">
+        t('toolbar.displaySettings'),
+        <Icon label={t('toolbar.displaySettings')}>
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
         </Icon>,
         <div className="w-64 text-sm">
-          <h3 className="mb-2 font-semibold text-accent">Настройки отображения</h3>
+          <h3 className="mb-2 font-semibold text-accent">{t('toolbar.displaySettings')}</h3>
           <div className="flex flex-col gap-1">
-            {toggles.map(([key, label]) => (
+            {toggles.map(([key, labelKey]) => (
               <label key={key} className="flex items-center gap-2 py-1">
                 <input
                   type="checkbox"
@@ -304,15 +307,15 @@ export function TreeToolbar({
                   onChange={(event) => setDisplay({ [key]: event.target.checked })}
                   className="accent-accent"
                 />
-                {label}
+                {t(labelKey)}
               </label>
             ))}
           </div>
         </div>
       )}
 
-      <ToolLink label="Открыть редактор" href="/app">
-        <Icon label="Открыть редактор">
+      <ToolLink label={t('toolbar.openEditor')} href="/app">
+        <Icon label={t('toolbar.openEditor')}>
           <path d="M4 20h4l10-10-4-4L4 16v4z" />
           <path d="M12 4l4 4M3 21h18" />
         </Icon>
@@ -321,26 +324,26 @@ export function TreeToolbar({
       {/* Масштаб и экспорт — здесь же, а не на холсте и не отдельной строкой
           под панелью (владелец 19.09: «поставь две первые картинки сзади
           третьей»). Команды масштаба уходят холсту через стор. */}
-      <ToolButton label="Приблизить" onClick={() => requestZoom('in')}>
-        <Icon label="Приблизить">
+      <ToolButton label={t('toolbar.zoomIn')} onClick={() => requestZoom('in')}>
+        <Icon label={t('toolbar.zoomIn')}>
           <path d="M12 5v14M5 12h14" />
         </Icon>
       </ToolButton>
-      <ToolButton label="Отдалить" onClick={() => requestZoom('out')}>
-        <Icon label="Отдалить">
+      <ToolButton label={t('toolbar.zoomOut')} onClick={() => requestZoom('out')}>
+        <Icon label={t('toolbar.zoomOut')}>
           <path d="M5 12h14" />
         </Icon>
       </ToolButton>
-      <ToolButton label="Вписать дерево в окно" onClick={() => requestZoom('fit')}>
-        <Icon label="Вписать дерево в окно">
+      <ToolButton label={t('toolbar.zoomFit')} onClick={() => requestZoom('fit')}>
+        <Icon label={t('toolbar.zoomFit')}>
           <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
         </Icon>
       </ToolButton>
       <ToolButton
-        label="Экспорт GEDCOM"
+        label={t('toolbar.export')}
         onClick={() => downloadGedcom(toGedcom([...people], [...relationships], treeName))}
       >
-        <Icon label="Экспорт GEDCOM">
+        <Icon label={t('toolbar.export')}>
           <path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" />
         </Icon>
       </ToolButton>
