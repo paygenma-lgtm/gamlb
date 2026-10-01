@@ -27,7 +27,9 @@ function yearOf(value) {
 
 // Базовый набор полей. Всё тяжёлое — места, точность дат, полные даты —
 // подключается флагом personDetail, чтобы обычный ответ оставался лёгким.
-async function loadPersons(db, ids, withDetail, isOwner, fields) {
+// Только люди этого дерева: связь с человеком из чужого дерева не должна
+// выдавать его данные (аудит 01.10.2026, п. 4).
+async function loadPersons(db, treeId, ids, withDetail, isOwner, fields) {
   if (!ids.length) return new Map();
 
   const { rows } = await db.query(
@@ -50,8 +52,8 @@ async function loadPersons(db, ids, withDetail, isOwner, fields) {
              where person_id = p.id and event_type = 'death'
              order by id limit 1
        ) d on true
-      where p.id = any($1::uuid[]) and p.deleted_at is null and ` + visibilityCondition('p', 2),
-    [ids, !!isOwner]
+      where p.id = any($1::uuid[]) and p.tree_id = $3 and p.deleted_at is null and ` + visibilityCondition('p', 2),
+    [ids, !!isOwner, treeId]
   );
 
   const counts = await db.query(
@@ -166,7 +168,7 @@ export async function readAncestry(db, treeId, personId, generations, options) {
   if (!rows.length) return null;
 
   const ids = rows.map(r => r.id);
-  const persons = await loadPersons(db, ids, !!opts.personDetail, !!opts.isOwner, opts.fields);
+  const persons = await loadPersons(db, treeId, ids, !!opts.personDetail, !!opts.isOwner, opts.fields);
 
   const list = [];
   rows.forEach(r => {
@@ -283,7 +285,7 @@ export async function readDescendancy(db, treeId, personId, generations, options
     couples = await loadCouples(db, treeId, allIds);
   }
 
-  const persons = await loadPersons(db, allIds, !!opts.personDetail, !!opts.isOwner, opts.fields);
+  const persons = await loadPersons(db, treeId, allIds, !!opts.personDetail, !!opts.isOwner, opts.fields);
 
   const list = [];
   allIds.forEach(id => {

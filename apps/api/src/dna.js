@@ -7,6 +7,7 @@ import { getDb } from './db.js';
 import { inspectRawDnaFile } from './dnaFile.js';
 import { enqueueProfileMatching } from './dnaQueue.js';
 import { relationKeyBetween } from './treeTools.js';
+import { assertPersonsInTree } from './treeScope.js';
 
 const router = Router();
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || './data/uploads');
@@ -57,6 +58,7 @@ router.post('/trees/:treeId/dna/profiles', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const d = profileSchema.parse(req.body);
+    await assertPersonsInTree(treeId(req), [d.personId]);
     const { rows } = await getDb().query(
       `insert into dna_profiles (tree_id, person_id, testing_company, kit_reference, tested_at, y_haplogroup, notes, created_by)
        values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
@@ -131,6 +133,7 @@ router.patch('/trees/:treeId/dna/profiles/:profileId', async (req, res, next) =>
   try {
     await assertTree(req.user.id, treeId(req));
     const d = profilePatchSchema.parse(req.body);
+    await assertPersonsInTree(treeId(req), [d.personId]);
     const cols = { person_id: 'personId', testing_company: 'testingCompany', kit_reference: 'kitReference', tested_at: 'testedAt', y_haplogroup: 'yHaplogroup', notes: 'notes', share_for_matching: 'shareForMatching' };
     const sets = [];
     const values = [];

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from './db.js';
+import { assertPersonsInTree, assertEventInTree } from './treeScope.js';
 
 const router = Router();
 
@@ -101,6 +102,8 @@ router.post('/trees/:treeId/sources/:sourceId/citations', async (req, res, next)
     const owns = (await getDb().query('select id from sources where id=$1 and tree_id=$2', [req.params.sourceId, treeId(req)])).rows[0];
     if (!owns) return res.status(404).json({ error: 'SOURCE_NOT_FOUND' });
     const d = citationSchema.parse(req.body);
+    await assertPersonsInTree(treeId(req), [d.personId]);
+    await assertEventInTree(treeId(req), d.eventId);
     const { rows } = await getDb().query(
       `insert into citations (source_id, event_id, person_id, page, record_number, image_number, transcription, quote, accessed_at)
        values ($1,$2,$3,$4,$5,$6,$7,$8, now()) returning *`,
