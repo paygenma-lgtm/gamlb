@@ -22,6 +22,15 @@
 export const CORNER = 12;
 
 /**
+ * Сдвиг меньше радиуса скругления считается погрешностью раскладки, а не
+ * поворотом. Ребёнок стоит под кольцом со сдвигом в несколько пикселей, и
+ * честный обход давал ступеньку на перекладине (замечание владельца 02.10
+ * со снимком). На карточке шириной в сотни пикселей такой сдвиг точки входа
+ * не виден, ступенька — видна.
+ */
+const ALIGN_TOLERANCE = CORNER;
+
+/**
  * Координата, посаженная на пиксельную сетку.
  *
  * Куда садиться, решает чётность толщины. Линия шириной 2 px, проведённая
@@ -116,15 +125,31 @@ export function roundedPolyline(points: readonly Point[], radius: number | reado
  * Нижний угол, поворот в колонку ребёнка, скругляется как обычно: он у
  * каждой линии свой.
  *
- * Когда ребёнок стоит прямо под кольцом, горизонтали нет вовсе и путь
- * получается прямой вертикалью.
+ * Нижний угол скругляется только у крайнего ребёнка (`outer`). Средний
+ * отходит от перекладины прямым углом, буквой «Т»: его дуга ложилась на
+ * прямую перекладину к следующим детям и давала наплыв. Так в образце
+ * владельца от 02.10.
+ *
+ * Когда ребёнок стоит под кольцом — ровно или со сдвигом меньше
+ * `ALIGN_TOLERANCE`, — горизонтали нет вовсе и путь получается прямой
+ * вертикалью от кольца.
  */
 export function childEdgePath(
   sourceX: number,
   sourceY: number,
   targetX: number,
-  targetY: number
+  targetY: number,
+  outer = true
 ): string {
+  if (Math.abs(targetX - sourceX) < ALIGN_TOLERANCE) {
+    return roundedPolyline(
+      [
+        [sourceX, sourceY],
+        [sourceX, targetY]
+      ],
+      0
+    );
+  }
   const middle = sourceY + (targetY - sourceY) / 2;
   return roundedPolyline(
     [
@@ -133,7 +158,7 @@ export function childEdgePath(
       [targetX, middle],
       [targetX, targetY]
     ],
-    [0, CORNER]
+    [0, outer ? CORNER : 0]
   );
 }
 
@@ -154,11 +179,13 @@ export function partnerEdgePath(
   targetX: number,
   targetY: number
 ): string {
-  const sameRow = Math.abs(sourceY - targetY) < 1;
+  // Разница в несколько пикселей — погрешность раскладки, а не другое
+  // поколение: черта идёт прямо на высоте кольца.
+  const sameRow = Math.abs(sourceY - targetY) < ALIGN_TOLERANCE;
   if (sameRow) {
     return roundedPolyline(
       [
-        [sourceX, sourceY],
+        [sourceX, targetY],
         [targetX, targetY]
       ],
       CORNER
