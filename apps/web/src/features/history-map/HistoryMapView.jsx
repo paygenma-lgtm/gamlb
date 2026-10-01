@@ -12,13 +12,13 @@ import { apiFetch } from '../../shared/api.js';
 import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
 import { displayName, yearOf } from '../../shared/people.js';
+import { EVENT_TYPE_KEYS, placePopupHtml } from './placePopup.js';
 
 // Vite не подхватывает пути к иконкам маркеров из CSS Leaflet — задаём явно.
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({ iconRetinaUrl: markerIcon2x, iconUrl: markerIcon, shadowUrl: markerShadow });
 
 const EVENT_TYPES = ['birth', 'death', 'marriage', 'baptism', 'immigration', 'residence', 'occupation', 'military', 'education', 'other'];
-const EVENT_TYPE_KEYS = { birth: 'ev-birth', death: 'ev-death', marriage: 'ev-marriage', baptism: 'ev-baptism', immigration: 'ev-immigration', residence: 'ev-residence', occupation: 'ev-occupation', military: 'ev-military', education: 'ev-education', other: 'ev-other' };
 
 // ---------------------------------------------------------------------------
 // Карта мест дерева
@@ -49,11 +49,7 @@ function MapView({ treeId }) {
     const markers = [];
     places.forEach(place => {
       const marker = L.marker([place.latitude, place.longitude]).addTo(map);
-      const eventsHtml = place.events.map(ev =>
-        '<div style="margin-bottom:4px"><strong>' + (EVENT_TYPE_KEYS[ev.eventType] ? t(EVENT_TYPE_KEYS[ev.eventType]) : ev.eventType) + '</strong>' +
-        (ev.date ? ' · ' + ev.date : '') + '<br/><small>' + (ev.personName || '—') + '</small></div>'
-      ).join('');
-      marker.bindPopup('<strong>' + place.name + '</strong><hr style="margin:6px 0"/>' + eventsHtml);
+      marker.bindPopup(placePopupHtml(place, t));
       markers.push(marker);
     });
     if (markers.length > 1) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2));
