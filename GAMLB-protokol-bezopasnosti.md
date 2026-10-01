@@ -262,7 +262,7 @@
 | Аккуратная остановка (`SIGTERM`) | ❌ | Обработчика нет | `server.close()` + `pool.end()` | P2 |
 | Изоляция тяжёлых задач (bulkheads) | ❌ | Очередь ДНК и OCR в процессе API | Ограничить параллельность; позже — отдельный воркер | P2 |
 | Ротация логов Docker | ❌ | Не задана | `logging: max-size/max-file` в compose | P2 |
-| Медленные запросы | 🟡 | `TASK-tree-performance.md` | `pg_stat_statements` | P2 |
+| Медленные запросы | 🟡 | `docs/archive/TASK-tree-performance.md` | `pg_stat_statements` | P2 |
 | Автоперезапуск | ✅ | `restart: unless-stopped` | — | — |
 
 ---

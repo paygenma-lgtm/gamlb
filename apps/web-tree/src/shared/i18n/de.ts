@@ -11,7 +11,7 @@ import type { Dictionary } from './types.ts';
  * `Bearbeiten`, `Löschen`, `Abbrechen`, `Foto hinzufügen`.
  *
  * Строки, которых в кабинете не было, написаны заново. Их список для
- * проверки владельцем — в `GAMLB-perevod-dreva.md`: немецкий у сайта
+ * проверки владельцем — в `docs/archive/GAMLB-perevod-dreva.md`: немецкий у сайта
  * основной, и формулировки в нём должен утвердить носитель, а не
  * исполнитель.
  */
