@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
 import { logActivity } from './home.js';
 import { PRIVACY_PRIVATE } from './privacy.js';
+import { assertPersonsInTree } from './treeScope.js';
 
 const router = Router();
 const treeId = req => req.params.treeId;
@@ -195,6 +196,9 @@ router.post('/trees/:treeId/duplicates/merge', async (req, res, next) => {
     await assertTree(req.user.id, treeId(req));
     const d = z.object({ keepId: z.string().uuid(), removeId: z.string().uuid() }).parse(req.body);
     if (d.keepId === d.removeId) return res.status(400).json({ error: 'SAME_PERSON' });
+    // Оба человека — из этого дерева: иначе запрос ниже, стирающий записи
+    // семьи без условия на дерево, задел бы чужое дерево.
+    await assertPersonsInTree(treeId(req), [d.keepId, d.removeId]);
 
     await withTransaction(async c => {
       await c.query('update relationships set from_person_id=$1 where from_person_id=$2 and tree_id=$3 and deleted_at is null', [d.keepId, d.removeId, treeId(req)]);

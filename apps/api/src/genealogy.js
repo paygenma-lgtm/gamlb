@@ -18,6 +18,7 @@ import { readAncestry, readDescendancy, clampGenerations } from './pedigree.js';
 import { readPeopleList, readRelatives, buildPageLinks, clampCount, clampOffset } from './peopleList.js';
 import { parseFields, isLiving, visibilityCondition } from './privacy.js';
 import { makeThumbnail } from './utils/thumbnail.js';
+import { assertPersonsInTree } from './treeScope.js';
 import { parseGedcom, exportGedcom } from './gedcom.js';
 
 const router = Router();
@@ -786,6 +787,7 @@ router.post('/trees/:treeId/relationships', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const d = relationSchema.parse(req.body);
+    await assertPersonsInTree(treeId(req), [d.fromPersonId, d.toPersonId]);
     const relationship = await withTransaction(async (c) => {
       const { rows } = await c.query(
         'insert into relationships(tree_id,from_person_id,to_person_id,relation_type) values($1,$2,$3,$4) returning *',
@@ -963,6 +965,7 @@ router.post('/trees/:treeId/documents', upload.single('file'), async (req, res, 
     await assertTree(req.user.id, treeId(req));
     if (!req.file) return res.status(400).json({ error: 'FILE_REQUIRED' });
     const { personId, description, takenDate } = req.body;
+    await assertPersonsInTree(treeId(req), [personId]);
     // Миниатюра делается тем же запросом: отдельный фоновый обработчик здесь
     // избыточен, а карточка персоны должна получить чёткое фото сразу.
     thumbnailPath = await makeThumbnail(req.file.path, req.file.mimetype, 'documents');
@@ -1056,6 +1059,7 @@ router.patch('/trees/:treeId/documents/:documentId', async (req, res, next) => {
         personId: z.string().uuid().nullable().optional()
       })
       .parse(req.body);
+    await assertPersonsInTree(treeId(req), [d.personId]);
     const { rows } = await getDb().query(
       'update documents set description=coalesce($1,description),taken_date=coalesce($2,taken_date),person_id=coalesce($3,person_id) where id=$4 and tree_id=$5 returning id,tree_id,person_id,original_name,mime_type,size_bytes,description,taken_date,created_at',
       [d.description, d.takenDate, d.personId, req.params.documentId, treeId(req)]
