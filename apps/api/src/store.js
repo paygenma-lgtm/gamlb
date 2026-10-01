@@ -88,7 +88,7 @@ const PATCHABLE_COLUMNS = {
   name: 'name', lastName: 'last_name', firstName: 'first_name', patronymic: 'patronymic',
   address: 'address', passwordHash: 'password_hash', avatar: 'avatar',
   avatarFile: 'avatar_file', avatarVisibility: 'avatar_visibility', role: 'role',
-  status: 'status', emailVerified: 'email_verified',
+  status: 'status', emailVerified: 'email_verified', providerId: 'provider_id',
   emailVerifyCodeHash: 'email_verify_code_hash', emailVerifyExpires: 'email_verify_expires'
 };
 
