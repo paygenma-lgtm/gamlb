@@ -236,11 +236,9 @@ app.post('/api/auth/verify-email', async (req, res, next) => {
     const data = verifyEmailSchema.parse(req.body);
     const user = await findUserByEmail(data.email.toLowerCase());
     if (!user) return res.status(400).json({ error: 'INVALID_CODE' });
-    if (user.emailVerified) {
-      const userPlan = await getUserPlan(user.id);
-      setSession(res, user);
-      return res.json({ user: publicUser(user), plan: userPlan || null });
-    }
+    // Подтверждённая почта: код уже стёрт, сессию здесь не выдаём — иначе
+    // вход в чужой аккаунт по одному e-mail (аудит 01.10.2026, п. 1).
+    if (user.emailVerified) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
     const notExpired = user.emailVerifyExpires && new Date(user.emailVerifyExpires) > new Date();
     const codeOk = notExpired && await verifyCode(data.code, user.emailVerifyCodeHash);
     if (!codeOk) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
