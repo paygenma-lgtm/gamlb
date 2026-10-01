@@ -390,7 +390,12 @@ app.post('/api/auth/google', async (req, res, next) => {
     let user = await findUserByGoogleId(googleUser.providerId);
     if (!user) user = await findUserByEmail(googleUser.email);
     if (user) {
-      user = await updateUser(user.id, { ...googleUser, emailVerified: true });
+      // Почта не была подтверждена — пароль мог задать любой, кто знал адрес.
+      // Владелец почты подтвердил её через Google, чужой пароль стираем
+      // (аудит 01.10.2026, п. 3).
+      const patch = { ...googleUser, emailVerified: true };
+      if (!user.emailVerified) patch.passwordHash = null;
+      user = await updateUser(user.id, patch);
     } else {
       user = await createUser({ ...googleUser, emailVerified: true });
       try {
@@ -425,7 +430,10 @@ app.post('/api/auth/google/code', async (req, res, next) => {
     let user = await findUserByGoogleId(googleUser.providerId);
     if (!user) user = await findUserByEmail(googleUser.email);
     if (user) {
-      user = await updateUser(user.id, { ...googleUser, emailVerified: true });
+      // Почта не была подтверждена — пароль стираем, как в /api/auth/google.
+      const patch = { ...googleUser, emailVerified: true };
+      if (!user.emailVerified) patch.passwordHash = null;
+      user = await updateUser(user.id, patch);
     } else {
       user = await createUser({ ...googleUser, emailVerified: true });
       try {
