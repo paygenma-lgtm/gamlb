@@ -22,9 +22,10 @@ function PartnerEdgeComponent({ id, sourceX, sourceY, targetX, targetY, style, m
  * Линия опускается от кольца до середины между слоями, идёт по горизонтали
  * до колонки ребёнка и опускается в его верхний порт. Все дети одной пары
  * делят общую горизонталь, поэтому получается привычная «расчёска».
+ * Дугой загибается только крайний ребёнок (`data.outer`, см. TreeCanvas).
  */
-function ChildEdgeComponent({ id, sourceX, sourceY, targetX, targetY, style, markerEnd }: EdgeProps) {
-  const path = childEdgePath(sourceX, sourceY, targetX, targetY);
+function ChildEdgeComponent({ id, sourceX, sourceY, targetX, targetY, style, markerEnd, data }: EdgeProps<{ outer?: boolean }>) {
+  const path = childEdgePath(sourceX, sourceY, targetX, targetY, data?.outer ?? true);
   return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} interactionWidth={12} />;
 }
 

@@ -216,11 +216,22 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
    *     как в виджете. Сторона выбирается по координатам — человек слева от
    *     кольца отдаёт линию справа, и наоборот;
    *   - детское ребро выходит из `children-out` союза и входит в верхний
-   *     порт ребёнка `parent-in`.
+   *     порт ребёнка `parent-in`. Крайний ребёнок с каждой стороны от кольца
+   *     получает `outer`: только его линия загибается дугой, средние отходят
+   *     от перекладины прямым «Т» (образец владельца 02.10).
    */
-  const edges = useMemo<Edge[]>(
-    () =>
-      graphEdges.flatMap((edge) => {
+  const edges = useMemo<Edge[]>(() => {
+    // Самый левый и самый правый ребёнок каждого союза.
+    const childSpan = new Map<string, { min: number; max: number }>();
+    graphEdges.forEach((edge) => {
+      if (edge.kind !== 'child') return;
+      const x = centreX.get(edge.target) ?? 0;
+      const span = childSpan.get(edge.source);
+      if (!span) childSpan.set(edge.source, { min: x, max: x });
+      else childSpan.set(edge.source, { min: Math.min(span.min, x), max: Math.max(span.max, x) });
+    });
+
+    return graphEdges.flatMap((edge) => {
         const style = edge.isBackEdge ? BACK_EDGE_STYLE : EDGE_STYLE;
 
         if (edge.kind === 'partner') {
@@ -244,6 +255,11 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           ];
         }
 
+        const childX = centreX.get(edge.target) ?? 0;
+        const unionX = centreX.get(edge.source) ?? 0;
+        const span = childSpan.get(edge.source);
+        const outer =
+          !span || (childX < unionX ? childX === span.min : childX > unionX ? childX === span.max : true);
         return [
           {
             id: edge.id,
@@ -252,12 +268,12 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
             sourceHandle: 'children-out',
             targetHandle: 'parent-in',
             type: 'child',
-            style
+            style,
+            data: { outer }
           }
         ];
-      }),
-    [centreX, graphEdges, singleParentUnions]
-  );
+      });
+  }, [centreX, graphEdges, singleParentUnions]);
 
 
   /**
