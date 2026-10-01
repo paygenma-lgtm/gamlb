@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
 import { logActivity } from './home.js';
+import { PRIVACY_PRIVATE } from './privacy.js';
 
 const router = Router();
 const treeId = req => req.params.treeId;
@@ -350,6 +351,12 @@ router.get('/trees/:treeId/stats', async (req, res, next) => {
 // ==================== Совпадения с чужими деревьями ====================
 // Ищем одного и того же человека в деревьях других пользователей: совпадение
 // по имени и фамилии, год рождения либо совпадает, либо не указан.
+//
+// Чужие люди берутся только из публичных деревьев, без скрытых владельцем
+// (privacy_status = 'private') и только умершие: у живого человека имя и год
+// рождения — это и есть то, что чужим показывать нельзя (аудит 01.10.2026,
+// п. 2). Условие «умер» то же, что в privacy.js isLiving: есть событие
+// смерти либо living_status = 'deceased'.
 router.get('/trees/:treeId/tree-matches', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
@@ -363,8 +370,13 @@ router.get('/trees/:treeId/tree-matches', async (req, res, next) => {
        join users u on u.id = t.owner_id
        left join person_names n on n.person_id = p.id and n.is_primary = true
        left join events b on b.person_id = p.id and b.event_type = 'birth'
-       where p.tree_id <> $1 and t.owner_id <> $2 and p.deleted_at is null`,
-      [treeId(req), req.user.id]
+       where p.tree_id <> $1 and t.owner_id <> $2 and p.deleted_at is null
+         and t.visibility = 'public'
+         and p.privacy_status <> $3
+         and (p.living_status = 'deceased'
+              or exists (select 1 from events d
+                         where d.person_id = p.id and d.event_type = 'death'))`,
+      [treeId(req), req.user.id, PRIVACY_PRIVATE]
     );
 
     const index = new Map();
