@@ -27,6 +27,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from './db.js';
+import { PRIVACY_PRIVATE } from './privacy.js';
+import { requireAdmin } from './admin.js';
 
 const router = Router();
 
@@ -71,6 +73,30 @@ function toTsQuery(text) {
  */
 function escapeLike(str) {
   return str.replace(/[%_\\]/g, c => `\\${c}`);
+}
+
+/**
+ * Кого из найденных можно показать (решение владельца 02.10: чужим живые не
+ * показываются нигде). Владелец дерева видит в нём всех; остальным — только
+ * умершие и не скрытые, по тому же правилу, что «Совпадения с чужими
+ * деревьями» (treeTools.js, аудит 01.10 п. 2). Удалённые в корзину не
+ * показываются никому.
+ *
+ * Условие проверяется по живой таблице persons, а не по полям индекса:
+ * индекс — материализованное представление и может отставать от данных.
+ *
+ * @param {string} alias — псевдоним search_index в запросе
+ * @param {number} userParam — номер параметра с id вошедшего
+ */
+function personVisibleSql(alias, userParam) {
+  return `exists (
+    select 1 from persons p
+     where p.id = ${alias}.person_id and p.deleted_at is null
+       and (${alias}.owner_id = $${userParam}
+            or (p.privacy_status <> '${PRIVACY_PRIVATE}'
+                and (p.living_status = 'deceased'
+                     or exists (select 1 from events d
+                                 where d.person_id = p.id and d.event_type = 'death')))))`;
 }
 
 // ── Route handler ─────────────────────────────────────────────────────────────
@@ -129,6 +155,7 @@ router.get('/search', async (req, res, next) => {
     // Запрос без сессии сюда не доходит — роутер за requireUser.
     args.push(req.user.id);
     where.push(`(si.visibility = 'public' OR si.owner_id = $${args.length})`);
+    where.push(personVisibleSql('si', args.length));
 
     // ── Full-text search ──────────────────────────────────────────────────────
     let rankExpr = '1';
@@ -295,7 +322,9 @@ router.get('/search', async (req, res, next) => {
 });
 
 // ── Refresh search index (admin only, or called after mutations) ──────────────
-router.post('/search/refresh', async (req, res, next) => {
+// Перестройка индекса — тяжёлая операция; до 02.10 её мог запустить любой
+// вошедший (план работ, п. 1.1).
+router.post('/search/refresh', requireAdmin, async (req, res, next) => {
   try {
     await getDb().query('select refresh_search_index()');
     res.json({ ok: true });
@@ -310,7 +339,7 @@ router.get('/search/counts', async (req, res, next) => {
     const db = getDb();
     // Как и выше: сессия здесь есть всегда, ветка «только публичное» убрана.
     const visArg = [req.user.id];
-    const visWhere = `(si.visibility = 'public' OR si.owner_id = $1)`;
+    const visWhere = `(si.visibility = 'public' OR si.owner_id = $1) and ${personVisibleSql('si', 1)}`;
     const treeVisWhere = `(t.visibility = 'public' OR t.owner_id = $1)`;
 
     const [all, vitals, census, immigration, trees, news] = await Promise.all([
