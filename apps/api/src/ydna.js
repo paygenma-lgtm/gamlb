@@ -5,6 +5,7 @@
 // происхождение линии, уточнения — насколько близко родство.
 import { Router } from 'express';
 import { getDb } from './db.js';
+import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
 
 const router = Router();
 const treeId = req => req.params.treeId;
@@ -107,7 +108,9 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
     if (shared.length) {
       const { rows: others } = await getDb().query(
         `select d.id, d.y_haplogroup, t.name as tree_name, u.name as owner_name,
-                n.given_name, n.surname
+                n.given_name, n.surname, p.id as person_id, p.living_status, p.privacy_status,
+                (select dd.date_original from events dd
+                  where dd.person_id = p.id and dd.event_type = 'death' limit 1) as death_date
          from dna_profiles d
          join trees t on t.id = d.tree_id
          join users u on u.id = t.owner_id
@@ -125,7 +128,11 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
             profileId: my.id,
             myHaplogroup: my.haplogroup,
             haplogroup: normalizeHaplogroup(other.y_haplogroup),
-            person: [other.given_name, other.surname].filter(Boolean).join(' ') || null,
+            // Живой или скрытый из чужого дерева — «<Private> Фамилия»
+            // (решение владельца 02.10: чужим живые не показываются нигде).
+            person: other.person_id && hiddenFromStrangers(other)
+              ? privateDisplayName(other.surname)
+              : [other.given_name, other.surname].filter(Boolean).join(' ') || null,
             treeName: other.tree_name,
             ownerName: other.owner_name,
             closeness: Math.round(closeness * 100)

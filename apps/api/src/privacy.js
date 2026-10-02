@@ -13,6 +13,21 @@
 
 export const PRIVACY_PRIVATE = 'private';
 
+// Подпись вместо имени человека, скрытого от чужих: «<Private> Фамилия», как
+// у Ancestry (образец владельца 02.10). Фамилия остаётся — по ней видно
+// ветвь, а имя, даты и места — нет.
+export const PRIVATE_NAME_LABEL = '<Private>';
+
+export function privateDisplayName(surname) {
+  return [PRIVATE_NAME_LABEL, surname].filter(Boolean).join(' ');
+}
+
+// Скрыт ли человек из чужого дерева: живой или помечен владельцем как
+// private. Поля — как в строке persons плюс дата смерти (death_date).
+export function hiddenFromStrangers(row) {
+  return row.privacy_status === PRIVACY_PRIVATE || isLiving(row);
+}
+
 // Кусок условия для where. Возвращает готовую строку с плейсхолдером,
 // который подставляется вызывающим кодом — параметр булев, а не текст,
 // поэтому подстановка имени колонки исключена.

@@ -8,6 +8,7 @@ import { inspectRawDnaFile } from './dnaFile.js';
 import { enqueueProfileMatching } from './dnaQueue.js';
 import { relationKeyBetween } from './treeTools.js';
 import { assertPersonsInTree } from './treeScope.js';
+import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
 
 const router = Router();
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || './data/uploads');
@@ -212,7 +213,9 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
               n.surname      as matched_surname,
               b.date_original as matched_birth_date,
               d.date_original as matched_death_date,
-              p2.avatar_document_id as matched_avatar_id
+              p2.avatar_document_id as matched_avatar_id,
+              p2.living_status  as matched_living_status,
+              p2.privacy_status as matched_privacy_status
        from dna_matches m
        left join dna_profiles mp on mp.id = m.matched_profile_id
        left join trees t on t.id = mp.tree_id
@@ -248,6 +251,24 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
       item.avatar_document_id = item.in_my_tree ? m.matched_avatar_id : null;
       item.age_range = ageRange(m.matched_birth_date, m.matched_death_date);
       item.is_new = !m.viewed_at && m.is_auto;
+
+      // Человек из чужого дерева, живой или скрытый владельцем: вместо имени
+      // «<Private> Фамилия», без дат и возраста (решение владельца 02.10 —
+      // чужим живые не показываются нигде). Подпись matched_name записана
+      // при сравнении и содержит имя, поэтому подменяется здесь, при выдаче.
+      if (!item.in_my_tree && m.matched_person_id && hiddenFromStrangers({
+        living_status: m.matched_living_status,
+        privacy_status: m.matched_privacy_status,
+        death_date: m.matched_death_date
+      })) {
+        item.matched_name = privateDisplayName(m.matched_surname);
+        item.matched_given_name = null;
+        item.matched_birth_date = null;
+        item.matched_death_date = null;
+        item.age_range = null;
+      }
+      delete item.matched_living_status;
+      delete item.matched_privacy_status;
 
       // Родство словами возможно, только когда оба человека в одном древе:
       // связи чужого древа нам недоступны.
