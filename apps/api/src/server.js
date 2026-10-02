@@ -46,6 +46,7 @@ import dnaRouter from './dna.js';
 import plansRouter from './plans.js';
 import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
 import searchRouter from './search.js';
+import { searchRefreshAfterChanges, refreshSearchIndexOnStart } from './searchRefresh.js';
 import homeRouter from './home.js';
 import treeToolsRouter from './treeTools.js';
 import ydnaRouter from './ydna.js';
@@ -502,6 +503,10 @@ app.patch('/api/auth/profile', requireUser, async (req, res, next) => {
 // поиск наконец видит req.user и показывает вошедшему его собственные
 // непубличные деревья, а POST /api/search/refresh (перестройка поискового
 // индекса) перестаёт быть доступным кому угодно из интернета.
+// После успешного изменяющего запроса поисковый индекс обновляется в фоне
+// (план работ, п. 1.23, src/searchRefresh.js).
+app.use('/api', searchRefreshAfterChanges);
+
 app.use('/api', requireUser, plansRouter);
 app.use('/api', requireUser, searchRouter);
 
@@ -552,6 +557,7 @@ const start = async () => {
     console.warn('Не удалось прочитать состояние миграций:', error.message);
   }
   app.listen(port, () => console.log(`GAMLB API listening on http://localhost:${port}`));
+  refreshSearchIndexOnStart();
 
   // Тесты, загруженные до появления автоматического сравнения, ставим в очередь
   // после старта. Задержка — чтобы не соревноваться за процессор с запуском.
