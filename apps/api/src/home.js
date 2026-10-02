@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from './db.js';
 import { sendMail } from './mailer.js';
+import { notLivingSql, privateDisplayName, PRIVACY_PRIVATE } from './privacy.js';
 
 const router = Router();
 
@@ -45,19 +46,39 @@ export async function logActivity({ treeId: tid, userId, action, entityType, ent
 
 router.get('/trees/:treeId/activity', async (req, res, next) => {
   try {
-    await assertRead(req.user.id, treeId(req));
+    const tree = await assertRead(req.user.id, treeId(req));
+    const isOwner = tree.owner_id === req.user.id;
     const limit = Math.min(Number(req.query.limit) || 50, 200);
+    // Подпись записи о человеке — его имя на момент добавления. Для того, кто
+    // не владеет деревом, она сверяется с тем, каков человек сейчас (решение
+    // владельца 02.10: чужим живые не показываются нигде): живой —
+    // «<Private> Фамилия», скрытый или удалённый — без подписи. Адрес почты
+    // приглашённого — тоже только владельцу. В базе записи не меняются.
     const { rows } = await getDb().query(
       `select l.id, l.action, l.entity_type, l.entity_id, l.summary, l.created_at,
-              u.name as user_name
+              u.name as user_name,
+              p.id is not null and p.deleted_at is null
+                and p.privacy_status <> '${PRIVACY_PRIVATE}' as person_open,
+              p.id is not null and ${notLivingSql('p')} as person_not_living,
+              n.surname as person_surname
        from activity_log l
        left join users u on u.id = l.user_id
+       left join persons p on l.entity_type = 'person' and p.id = l.entity_id and p.tree_id = l.tree_id
+       left join person_names n on n.person_id = p.id and n.is_primary = true
        where l.tree_id = $1
        order by l.created_at desc
        limit $2`,
       [treeId(req), limit]
     );
-    res.json({ activity: rows });
+    const activity = rows.map(({ person_open: open, person_not_living: notLiving, person_surname: surname, ...item }) => {
+      if (isOwner) return item;
+      if (item.entity_type === 'member') return { ...item, summary: null };
+      if (item.entity_type !== 'person' || !item.summary) return item;
+      if (!open) return { ...item, summary: null };
+      if (!notLiving) return { ...item, summary: privateDisplayName(surname) };
+      return item;
+    });
+    res.json({ activity });
   } catch (e) { next(e); }
 });
 
@@ -153,7 +174,11 @@ function daysUntil(month, day, today) {
 
 router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
   try {
-    await assertRead(req.user.id, treeId(req));
+    const tree = await assertRead(req.user.id, treeId(req));
+    // Тому, кто не владеет деревом, — только годовщины свадеб умерших и не
+    // скрытых; дни рождения здесь выдаются лишь живым, поэтому их нет совсем
+    // (решение владельца 02.10: чужим живые не показываются нигде).
+    const isOwner = tree.owner_id === req.user.id;
     const within = Math.min(Number(req.query.days) || 60, 366);
     const today = new Date();
 
@@ -172,6 +197,7 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
     for (const p of people) {
       // День рождения умерших не показываем — это годовщина, а не праздник.
       if (p.death_date) continue;
+      if (!isOwner) continue;
       const md = monthDay(p.birth_date);
       if (!md) continue;
       const inDays = daysUntil(md.month, md.day, today);
@@ -189,7 +215,9 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
     const { rows: marriages } = await getDb().query(
       `select r.id, r.marriage_date,
               na.given_name as a_given, na.surname as a_surname,
-              nb.given_name as b_given, nb.surname as b_surname
+              nb.given_name as b_given, nb.surname as b_surname,
+              (${notLivingSql('pa')} and pa.privacy_status <> '${PRIVACY_PRIVATE}'
+                and ${notLivingSql('pb')} and pb.privacy_status <> '${PRIVACY_PRIVATE}') as both_open
        from relationships r
        join persons pa on pa.id = r.from_person_id
        join persons pb on pb.id = r.to_person_id
@@ -200,6 +228,7 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
       [treeId(req)]
     );
     for (const r of marriages) {
+      if (!isOwner && !r.both_open) continue;
       const md = monthDay(r.marriage_date);
       if (!md) continue;
       const inDays = daysUntil(md.month, md.day, today);
