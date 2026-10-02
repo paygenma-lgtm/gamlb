@@ -17,6 +17,10 @@ import { matchRange, searchPeople } from '../model/searchPeople';
  * Выбор делает человека корнем линии и ведёт к нему камеру. Приглушение
  * карточек на экране осталось как было.
  *
+ * Список прижат к правому краю поля: поле стоит последним в панели, и
+ * длинный список тянется вниз по правой стороне экрана, а не по середине
+ * дерева (решение владельца 02.10). Высота — до низа экрана.
+ *
  * Даты и места в списке — те, что пришли с сервера: у живых для чужих глаз
  * они уже скрыты там, здесь ничего не добавляется. Текст выводится через
  * JSX, без `innerHTML`, — имена из базы экранирует React.
@@ -106,10 +110,10 @@ export function PersonSearch({ people }: { people: readonly Person[] }) {
       </span>
 
       {expanded && (
-        <div className="absolute left-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-white/15 bg-panel p-2 text-sm text-white shadow-xl">
+        <div className="absolute right-0 top-full z-30 mt-2 w-full sm:w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-white/15 bg-panel p-2 text-sm text-white shadow-xl">
           <p className="px-2 py-1 text-xs text-white/60">{summary}</p>
           {result.people.length > 0 && (
-            <ul id={listId} role="listbox" aria-label={t('toolbar.search')} className="max-h-96 overflow-y-auto">
+            <ul id={listId} role="listbox" aria-label={t('toolbar.search')} className="max-h-[calc(100dvh-12rem)] overflow-y-auto">
               {result.people.map((person, index) => (
                 <li
                   key={person.id}

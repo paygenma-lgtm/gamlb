@@ -124,3 +124,32 @@ test('подсветка совпадения: место запроса в ст
   assert.equal(matchRange('Heinrich Martens', 'Dyck'), null);
   assert.equal(matchRange('Heinrich Martens', ''), null);
 });
+
+// Решение владельца 02.10: поиск — последним в панели, список найденных
+// раскрывается по правой стороне экрана и тянется на его высоту.
+test('поле поиска стоит последним в панели, список прижат вправо', () => {
+  const toolbar = readFileSync(
+    new URL('../src/widgets/tree-toolbar/ui/TreeToolbar.tsx', import.meta.url),
+    'utf8'
+  );
+  const search = toolbar.indexOf('<PersonSearch');
+  const exportButton = toolbar.indexOf("label={t('toolbar.export')}");
+  assert.ok(search > 0 && exportButton > 0, 'в панели нет поиска или экспорта');
+  assert.ok(search > exportButton, 'поиск должен идти после кнопки экспорта');
+
+  const field = readFileSync(
+    new URL('../src/features/search-person/ui/PersonSearch.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(field, /absolute right-0 top-full/);
+  assert.doesNotMatch(field, /absolute left-0 top-full/);
+});
+
+test('поиск — в своей части панели у правого края, кнопки — отдельной частью', () => {
+  const toolbar = readFileSync(
+    new URL('../src/widgets/tree-toolbar/ui/TreeToolbar.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(toolbar, /<div className="ml-auto w-56" data-toolbar-search>\s*<PersonSearch/);
+  assert.match(toolbar, /className="flex min-w-0 grow basis-\[22rem\] flex-wrap items-center justify-center gap-2"/);
+});

@@ -163,8 +163,12 @@ export function TreeToolbar({
   return (
     <div
       ref={rootRef}
-      className="tree-toolbar flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-white/10 px-4 py-3"
+      className="tree-toolbar flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/10 px-4 py-3"
     >
+      {/* Две части (решение владельца 02.10): кнопки по центру своей части
+          и переносятся внутри неё, поиск — всегда у правого края. Если места
+          нет и на это (телефон), поиск уходит строкой ниже, но тоже вправо. */}
+      <div className="flex min-w-0 grow basis-[22rem] flex-wrap items-center justify-center gap-2">
       <span className="mr-2 text-sm text-white/70">
         <strong className="text-accent">{people.length}</strong> человек в дереве
       </span>
@@ -283,10 +287,6 @@ export function TreeToolbar({
         </Icon>
       </ToolLink>
 
-      <div className="w-56">
-        <PersonSearch people={people} />
-      </div>
-
       {panelButton(
         'settings',
         t('toolbar.displaySettings'),
@@ -345,6 +345,14 @@ export function TreeToolbar({
           <path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" />
         </Icon>
       </ToolButton>
+
+      </div>
+
+      {/* Поиск — последним: его список найденных раскрывается по правой
+          стороне экрана и не закрывает середину дерева. */}
+      <div className="ml-auto w-56" data-toolbar-search>
+        <PersonSearch people={people} />
+      </div>
     </div>
   );
 }
