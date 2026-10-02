@@ -108,3 +108,17 @@ test('клик мимо закрывает, клик внутри оставля
   assert.equal(closeIfOutside('access', true), 'access');
   assert.equal(closeIfOutside(null, false), null);
 });
+
+// Название дерева — в самом левом краю панели, перед счётчиком людей
+// (решение владельца 02.10.2026). Проверяется по исходнику: элемент с
+// названием идёт в разметке раньше счётчика, и «GAMLB» вместо названия
+// не подставляется.
+test('название дерева — первым в панели, перед счётчиком людей', () => {
+  const source = readFileSync(new URL('../src/widgets/tree-toolbar/ui/TreeToolbar.tsx', import.meta.url), 'utf8');
+  const markup = source.slice(source.indexOf('return (\n    <div\n      ref={rootRef}'));
+  const nameAt = markup.indexOf('tree-toolbar-name');
+  const countAt = markup.indexOf('человек в дереве');
+  assert.ok(nameAt > 0, 'в панели нет элемента tree-toolbar-name');
+  assert.ok(nameAt < countAt, 'название должно стоять левее счётчика людей');
+  assert.doesNotMatch(source, /treeName = 'GAMLB'/, 'без названия дерева «GAMLB» не показывается');
+});
