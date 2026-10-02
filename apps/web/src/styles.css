@@ -324,6 +324,14 @@
 .cabinet-switch button:hover { color: var(--accent, #d1a762); }
 .cabinet-switch button.active { background: var(--accent, #d1a762); color: #142b40; font-weight: 600; }
 .cabinet-tabs { margin-bottom: 18px; }
+/* Кабинет «Настройки»: списки деревьев на вкладках «Мои деревья» и «Деревья с доступом». */
+.cabinet-tree-list { display: grid; gap: 0; }
+.cabinet-tree-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.cabinet-tree-row:last-child { border-bottom: none; }
+.cabinet-tree-main { display: grid; gap: 4px; min-width: 0; }
+.cabinet-tree-main small { color: var(--text-muted); }
+.cabinet-tree-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cabinet-tree-actions a.button { text-decoration: none; }
 /* Панель администрирования встроена в кабинет: свою высоту «во весь экран» она
    здесь не занимает и живёт как обычный блок. */
 .cabinet-admin-embed .admin-shell { min-height: 0; border-radius: 12px; overflow: hidden; }

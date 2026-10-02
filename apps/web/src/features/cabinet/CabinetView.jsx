@@ -2,11 +2,11 @@
 // (профиль, приватность, сообщения, доступ, активность) и удаление аккаунта.
 // Выделен из main.jsx.
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { LogOut, ShieldCheck, X, AlertCircle, Activity, MessageCircle, Plus } from 'lucide-react';
+import { LogOut, ShieldCheck, X, AlertCircle, Activity, MessageCircle, Plus, Download, Settings, TreePine, Users } from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
 import { Button, PageTitle, EmptyState } from '../../shared/ui.jsx';
 import { initialsOf } from '../../shared/people.js';
-import { useLang } from '../../i18n.jsx';
+import { useLang, LangSwitcher } from '../../i18n.jsx';
 import AdminApp from '../../admin.jsx';
 
 
@@ -21,18 +21,23 @@ import AdminApp from '../../admin.jsx';
  * кого сервер пустит в панель (user.isAdmin считается тем же правилом, что
  * requireAdmin на сервере). При входе всегда режим «Пользователь».
  *
- * Режим «Пользователь»: вкладки с личными разделами — те же экраны, что
- * раньше открывались из списка под аватаром, — и кнопка выхода.
+ * Режим «Пользователь»: страница «Настройки» с вкладками (решение владельца
+ * 02.10.2026, макет одобрен; план работ — этап 3, п. 3, шаг 1). Порядок:
+ * учётная запись, конфиденциальность, мои деревья, деревья с доступом,
+ * предпочтения и «Тариф и использование» — последней. На этом шаге во
+ * вкладки разложено то, что уже было; новые функции — следующими шагами.
+ * Сообщения сюда не входят: они открываются значком-конвертом в шапке.
  * Режим «Админ»: на той же странице панель администрирования целиком
  * (компонент AdminApp с собственным меню); её тема — светлая, это её стиль.
  */
-const CABINET_TABS = ['profile', 'privacy', 'messages', 'access', 'activity'];
+const CABINET_TABS = ['account', 'privacy', 'trees', 'shared', 'prefs', 'plan'];
 
-function CabinetView({ user, plan, tree, treeId, onTreeChanged, onLogout }) {
+function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onLogout }) {
   const { t } = useLang();
   const [mode, setMode] = useState('user');
-  const [tab, setTab] = useState('profile');
+  const [tab, setTab] = useState('account');
   const isAdmin = Boolean(user && (user.isAdmin || user.role === 'admin'));
+  const ownsTree = Boolean(tree && tree.role === 'owner');
 
   return <div className="cabinet-view">
     <div className="cabinet-head">
@@ -52,14 +57,27 @@ function CabinetView({ user, plan, tree, treeId, onTreeChanged, onLogout }) {
         {CABINET_TABS.map(id => (
           <button key={id} type="button" role="tab" aria-selected={tab === id}
             className={tab === id ? 'dna-tab active' : 'dna-tab'}
-            onClick={() => setTab(id)}>{t('um-' + id)}</button>
+            onClick={() => setTab(id)}>{t('cab-tab-' + id)}</button>
         ))}
       </div>
-      {tab === 'profile'  && <ProfileView user={user} plan={plan}/>}
-      {tab === 'privacy'  && <PrivacyView tree={tree} user={user} onChanged={onTreeChanged}/>}
-      {tab === 'messages' && <MessagesView user={user}/>}
-      {tab === 'access'   && <MembersView treeId={treeId}/>}
-      {tab === 'activity' && <ActivityView treeId={treeId}/>}
+      {tab === 'account' && <ProfileView user={user} plan={plan} showPlan={false}/>}
+      {tab === 'privacy' && <>
+        <PrivacyView tree={tree} user={user} onChanged={onTreeChanged}/>
+        {/* Участников и приглашения сервер отдаёт только владельцу дерева. */}
+        {ownsTree && <MembersView treeId={treeId}/>}
+      </>}
+      {/* Лента текущего дерева — на вкладке, к которой дерево относится:
+          своё — «Мои деревья», чужое — «Деревья с доступом». */}
+      {tab === 'trees'   && <>
+        <MyTreesView trees={trees} onOpenTree={onOpenTree}/>
+        {ownsTree && <ActivityView treeId={treeId}/>}
+      </>}
+      {tab === 'shared'  && <>
+        <SharedTreesView trees={trees} onOpenTree={onOpenTree}/>
+        {tree && !ownsTree && <ActivityView treeId={treeId}/>}
+      </>}
+      {tab === 'prefs'   && <PreferencesView/>}
+      {tab === 'plan'    && <PlanView plan={plan}/>}
     </>}
 
     {mode === 'admin' && <div className="cabinet-admin-embed"><AdminApp/></div>}
@@ -263,7 +281,16 @@ function ComposeMessageModal({ onClose, onSent }) {
 // Профиль, удаление аккаунта, приватность
 // ---------------------------------------------------------------------------
 
-export function ProfileView({ user, plan }) {
+// Карточка тарифа: в «Личных данных» (?section=profile) и на вкладке
+// «Тариф и использование» кабинета.
+function PlanCard({ plan }) {
+  const { t } = useLang();
+  return <div className="stat-card" style={{marginBottom:16}}><span className="stat-icon gold"><ShieldCheck size={19}/></span><div><strong>{(plan && plan.plan_name) || 'Free'}</strong><span>{(plan && plan.price) ? plan.price + '€' : t('o-free')}{(plan && plan.max_people) ? (' · до ' + plan.max_people + ' персон') : ' · без ограничений'}</span></div></div>;
+}
+
+// showPlan=false — на вкладке «Учётная запись» кабинета: тариф там на
+// отдельной вкладке. Раздел ?section=profile показывает его, как раньше.
+export function ProfileView({ user, plan, showPlan = true }) {
   const { t } = useLang();
   const [avatar, setAvatar] = useState((user && user.avatar) || null);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -357,8 +384,10 @@ export function ProfileView({ user, plan }) {
       <label><span>{t('f-firstname')}</span><input value={firstName} onChange={e => setFirstName(e.target.value)}/></label>
       <label><span>{t('f-patronymic')}</span><input value={patronymic} onChange={e => setPatronymic(e.target.value)}/></label>
       <label><span>{t('f-address')}</span><input value={address} onChange={e => setAddress(e.target.value)}/></label>
-      <h3 style={{marginTop:24}}>{t('f-subscription')}</h3>
-      <div className="stat-card" style={{marginBottom:16}}><span className="stat-icon gold"><ShieldCheck size={19}/></span><div><strong>{(plan && plan.plan_name) || 'Free'}</strong><span>{(plan && plan.price) ? plan.price + '€' : t('o-free')}{(plan && plan.max_people) ? (' · до ' + plan.max_people + ' персон') : ' · без ограничений'}</span></div></div>
+      {showPlan && <>
+        <h3 style={{marginTop:24}}>{t('f-subscription')}</h3>
+        <PlanCard plan={plan}/>
+      </>}
       <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', gap:16, marginTop:8}}>
         <div>
           <Button onClick={save} disabled={saving}>{saving ? t('s-saving') : t('s-save-changes')}</Button>
@@ -547,6 +576,91 @@ export function PrivacyView({ tree, user, onChanged }) {
         <Button onClick={saveAvatarVisibility} disabled={avatarSaving}>{avatarSaving ? t('s-saving') : t('s-save')}</Button>
         {avatarSaved && <span style={{color:'#2e7d5b'}}>{t('b-saved')}</span>}
       </div>
+    </section>
+  </>;
+}
+
+// ---------------------------------------------------------------------------
+// Вкладки «Мои деревья», «Деревья с доступом», «Предпочтения», «Тариф»
+// ---------------------------------------------------------------------------
+
+const VISIBILITY_LABELS = { private: 'f-private', tree_members: 'f-members', public: 'f-public' };
+
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString() : '—';
+}
+
+// Свои деревья (роль owner из GET /trees). Настройка дерева и резервная
+// копия — существующие разделы ?section=manage и /api/trees/:id/backup.
+// Число людей и «Общие сведения» — следующий шаг плана.
+function MyTreesView({ trees, onOpenTree }) {
+  const { t } = useLang();
+  const own = (trees || []).filter(tr => tr.role === 'owner');
+  return <>
+    <PageTitle eyebrow={t('cab-tab-trees')} title={t('cab-trees-title')} description={t('cab-trees-desc')}/>
+    <section className="panel settings-card">
+      {own.length === 0
+        ? <EmptyState icon={TreePine} title={t('cab-trees-empty')} text=""/>
+        : <div className="cabinet-tree-list">{own.map(tr => (
+            <div className="cabinet-tree-row" key={tr.id}>
+              <div className="cabinet-tree-main">
+                <strong>{tr.name}</strong>
+                <small>{t(VISIBILITY_LABELS[tr.visibility] || 'f-private')} · {t('cab-col-created')}: {formatDate(tr.created_at)}</small>
+              </div>
+              <div className="cabinet-tree-actions">
+                <Button secondary onClick={() => onOpenTree(tr.id, 'manage')}><Settings size={14}/> {t('cab-open-settings')}</Button>
+                <a className="button secondary" href={'/api/trees/' + tr.id + '/backup'} download><Download size={14}/> {t('cab-backup')}</a>
+              </div>
+            </div>
+          ))}</div>}
+    </section>
+  </>;
+}
+
+// Деревья, куда пользователя пригласили (роль viewer из GET /trees).
+// Карточки с участниками и последним визитом — следующий шаг плана.
+function SharedTreesView({ trees, onOpenTree }) {
+  const { t } = useLang();
+  const shared = (trees || []).filter(tr => tr.role !== 'owner');
+  return <>
+    <PageTitle eyebrow={t('cab-tab-shared')} title={t('cab-shared-title')} description={t('cab-shared-desc')}/>
+    <section className="panel settings-card">
+      {shared.length === 0
+        ? <EmptyState icon={Users} title={t('cab-shared-empty')} text=""/>
+        : <div className="cabinet-tree-list">{shared.map(tr => (
+            <div className="cabinet-tree-row" key={tr.id}>
+              <div className="cabinet-tree-main">
+                <strong>{tr.name}</strong>
+                {tr.description && <small>{tr.description}</small>}
+              </div>
+              <div className="cabinet-tree-actions">
+                <Button secondary onClick={() => onOpenTree(tr.id, 'overview')}>{t('cab-go-tree')}</Button>
+              </div>
+            </div>
+          ))}</div>}
+    </section>
+  </>;
+}
+
+// Язык — тот же переключатель, что в приложении; часовой пояс, формат дат,
+// тема и уведомления — следующий шаг плана.
+function PreferencesView() {
+  const { t } = useLang();
+  return <>
+    <PageTitle eyebrow={t('cab-tab-prefs')} title={t('cab-prefs-title')} description={t('cab-prefs-desc')}/>
+    <section className="panel settings-card">
+      <h3>{t('cab-lang')}</h3>
+      <LangSwitcher/>
+    </section>
+  </>;
+}
+
+function PlanView({ plan }) {
+  const { t } = useLang();
+  return <>
+    <PageTitle eyebrow={t('cab-tab-plan')} title={t('cab-plan-title')} description={t('cab-plan-desc')}/>
+    <section className="panel settings-card">
+      <PlanCard plan={plan}/>
     </section>
   </>;
 }

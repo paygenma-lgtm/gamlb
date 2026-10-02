@@ -301,6 +301,8 @@ function App({ user, plan, onLogout }) {
   }, [currentTreeId, loadTreeData]);
 
   function switchTree(id) { setCurrentTreeId(id); setTreeSwitcherOpen(false); setActive('overview'); }
+  // Из кабинета: сделать дерево текущим и открыть его раздел (настройки или обзор).
+  function openTreeSection(id, section) { setCurrentTreeId(id); switchSection(section); }
 
   async function createTree(name) {
     const body = await apiFetch('/trees', { method: 'POST', body: JSON.stringify({ name }) });
@@ -391,7 +393,7 @@ function App({ user, plan, onLogout }) {
         {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
         {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
         {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
-        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} onTreeChanged={loadTrees} onLogout={onLogout}/>}
+        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onLogout={onLogout}/>}
       </div>
       <SiteFooter/>
     </main>
