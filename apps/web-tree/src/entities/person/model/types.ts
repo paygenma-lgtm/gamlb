@@ -43,6 +43,11 @@ export interface PersonDto {
   birth_place: string | null;
   death_date: string | null;
   death_place: string | null;
+  /**
+   * Сервер скрыл данные живого человека от того, кто не владеет деревом
+   * (решение владельца 02.10): из имени остались фамилия и девичья фамилия.
+   */
+  privacyMasked?: boolean;
 }
 
 /**
@@ -83,6 +88,8 @@ export interface Person {
   avatarDocumentId?: string;
   avatar: AvatarTransform;
   createdAt: string;
+  /** Данные скрыты сервером: показывается «<Скрыто> Фамилия (девичья)». */
+  privacyMasked?: boolean;
 }
 
 /** Тело POST/PATCH /api/trees/:treeId/people — camelCase, как ждёт zod-схема на сервере. */

@@ -147,6 +147,12 @@ function PersonRow({ person, onSelect }: { person: Person; onSelect: (personId: 
               transform: `scale(${person.avatar.scale / 100})`
             }}
           />
+        ) : person.privacyMasked ? (
+          // Скрытый живой — силуэт без пола, как на карточке.
+          <svg aria-hidden="true" width="60%" height="60%" viewBox="0 0 24 24" fill="currentColor" className="opacity-50">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" />
+          </svg>
         ) : (
           initialsOf(name) || '?'
         )}

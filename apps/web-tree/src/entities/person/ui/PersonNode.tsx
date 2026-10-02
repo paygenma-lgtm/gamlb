@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { Handle, Position } from 'reactflow';
 import type { Person } from '../model/types';
-import { lifeSpan, lifeYears } from '../model/mappers';
+import { lifeSpan, lifeYears, shownName } from '../model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
 import { DEFAULT_CARD_DISPLAY, metricsFor, ROUND_AVATAR_SIZE } from '../model/displaySettings';
@@ -152,7 +152,14 @@ function Avatar({
       ].join(' ')}
       style={{ width: size, height: size }}
     >
-      {url && !failed ? (
+      {person.privacyMasked ? (
+        // Скрытый живой — серый силуэт без пола, как у Ancestry (образец
+        // владельца 02.10): ни фото, ни инициалов.
+        <svg aria-hidden="true" width="60%" height="60%" viewBox="0 0 24 24" fill="currentColor" className="text-white/40">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" />
+        </svg>
+      ) : url && !failed ? (
         <img
           src={url}
           alt=""
@@ -275,7 +282,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
     onCloseGhosts
   } = data;
   const { t } = useLang();
-  const name = person.fullName || t('card.noName');
+  const name = shownName(person, { noName: t('card.noName'), hidden: t('card.hidden') });
   // Две подписи вместо одной: полные даты для крупного масштаба и одни годы
   // для мелкого (решение владельца 24.09). Какую показать, решает CSS по
   // классу масштаба на холсте — React при вращении колеса не участвует,
@@ -286,7 +293,9 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
   const yearsDiffer = years !== yearsShort;
   const deceased = person.livingStatus === 'deceased';
   const template: CardTemplate = display.template;
-  const completeness = display.showCompleteness ? completenessOf(person) : null;
+  // У скрытого от этого пользователя человека заполненность не считается:
+  // поля не пусты, а скрыты, и низкий процент вводил бы в заблуждение.
+  const completeness = display.showCompleteness && !person.privacyMasked ? completenessOf(person) : null;
   const metrics: CardMetrics = metricsFor(template);
   const round = template === 'round';
 

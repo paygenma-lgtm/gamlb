@@ -1622,6 +1622,7 @@ const translations = {
     "ht-notree": "Sie haben noch keinen Stammbaum. Öffnen Sie den Editor, um einen anzulegen.",
     "ht-error": "Der Stammbaum konnte nicht geladen werden.",
     "ht-noname": "Ohne Namen",
+    "ht-private": "<Privat>",
     "tariffs-title": "Tarife",
     "tariff1-name": "Free", "tariff1-desc": "100 Personen im Familienstammbaum · Forum · Suche",
     "tariff2-name": "Pro", "tariff2-desc": "500 Personen im Familienstammbaum · Forum · Suche · Archivansicht",
@@ -1743,6 +1744,7 @@ const translations = {
     "ht-notree": "У вас пока нет дерева. Откройте редактор, чтобы создать его.",
     "ht-error": "Не удалось загрузить дерево.",
     "ht-noname": "Без имени",
+    "ht-private": "<Скрыто>",
     "tariffs-title": "Тарифы",
     "tariff1-name": "Free", "tariff1-desc": "100 человек в семейном древе · форум · поиск",
     "tariff2-name": "Pro", "tariff2-desc": "500 человек в семейном древе · форум · поиск · просмотр архива",
@@ -1864,6 +1866,7 @@ const translations = {
     "ht-notree": "You do not have a tree yet. Open the editor to create one.",
     "ht-error": "The tree could not be loaded.",
     "ht-noname": "Unnamed",
+    "ht-private": "<Private>",
     "tariffs-title": "Plans",
     "tariff1-name": "Free", "tariff1-desc": "100 people in the family tree · forum · search",
     "tariff2-name": "Pro", "tariff2-desc": "500 people in the family tree · forum · search · archive view",
@@ -2612,6 +2615,14 @@ function homeLifeRowsFull(p) {
 // склеиваются и разбиваются по пробелам, поэтому составное имя «Johann Peter»
 // тоже встаёт в две строки, а не в одну.
 function homeNameLines(p, fallback) {
+  // Скрытый от этого пользователя живой: «<метка> Фамилия (девичья)», как у
+  // Ancestry (решение владельца 02.10) — имени и отчества сервер не отдал.
+  if (p.privacyMasked) {
+    const hidden = [t('ht-private'), p.surname, p.maiden_name ? '(' + p.maiden_name + ')' : '']
+      .map(v => String(v || '').trim())
+      .filter(Boolean);
+    return hidden.map(w => '<span class="ht-name">' + escapeHtml(w) + '</span>').join('');
+  }
   // Три строки: имя, отчество, фамилия — каждая на своей строке.
   const lines = [p.given_name, p.patronymic, p.surname]
     .map(v => String(v || '').trim())
@@ -2621,6 +2632,10 @@ function homeNameLines(p, fallback) {
 }
 
 function homePersonName(p) {
+  if (p.privacyMasked) {
+    const base = [t('ht-private'), p.surname].filter(Boolean).join(' ').trim();
+    return p.maiden_name ? base + ' (' + p.maiden_name + ')' : base;
+  }
   return [p.given_name, p.surname].filter(Boolean).join(' ').trim();
 }
 

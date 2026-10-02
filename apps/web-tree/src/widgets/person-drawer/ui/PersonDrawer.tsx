@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
-import { lifeSpan } from '@/entities/person/model/mappers';
+import { lifeSpan, shownName } from '@/entities/person/model/mappers';
 import { useLang } from '@/shared/i18n/useLang';
 import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
@@ -98,7 +98,7 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
   // Файла может не быть на диске — тогда инициалы, а не битая картинка.
   const [avatarFailed, setAvatarFailed] = useState(false);
   useEffect(() => setAvatarFailed(false), [avatarUrl]);
-  const name = person.fullName || t('card.noName');
+  const name = shownName(person, { noName: t('card.noName'), hidden: t('card.hidden') });
 
   return (
     <aside
@@ -114,13 +114,19 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
         <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10">
           {avatarUrl && !avatarFailed ? (
             <img src={avatarUrl} alt="" className="h-full w-full object-cover" onError={() => setAvatarFailed(true)} />
+          ) : person.privacyMasked ? (
+            // Скрытый живой — силуэт без пола, как на карточке.
+            <svg aria-hidden="true" width="60%" height="60%" viewBox="0 0 24 24" fill="currentColor" className="text-white/40">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" />
+            </svg>
           ) : (
             <span aria-hidden="true">{initialsOf(name)}</span>
           )}
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold">{name}</h2>
-          <p className="text-sm text-white/60">{lifeSpan(person) || t('drawer.noYears')}</p>
+          <p className="text-sm text-white/60">{person.privacyMasked ? t('drawer.hiddenData') : lifeSpan(person) || t('drawer.noYears')}</p>
         </div>
         <button type="button" onClick={onClose} aria-label={t('drawer.close')} className="rounded-md p-1 text-white/70 hover:text-white">
           ✕
@@ -229,7 +235,7 @@ function RelativeList({
             return (
               <li key={id}>
                 <button type="button" onClick={() => onSelect(id)} className="w-full rounded-md px-2 py-1 text-left hover:bg-white/5">
-                  {relative.fullName || t('card.noName')}
+                  {shownName(relative, { noName: t('card.noName'), hidden: t('card.hidden') })}
                 </button>
               </li>
             );
