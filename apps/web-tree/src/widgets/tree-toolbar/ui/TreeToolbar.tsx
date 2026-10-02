@@ -19,7 +19,6 @@ interface Props {
   readonly people: readonly Person[];
   /** Сколько человек сейчас на экране. */
   readonly visibleCount: number;
-  readonly matchedCount: number;
   /** Роль в дереве: доступы открыты только владельцу. */
   readonly role: string;
   /** Связи — для экспорта GEDCOM из панели. */
@@ -114,7 +113,6 @@ export function TreeToolbar({
   treeId,
   people,
   visibleCount,
-  matchedCount,
   role,
   relationships,
   treeName = 'GAMLB'
@@ -286,7 +284,7 @@ export function TreeToolbar({
       </ToolLink>
 
       <div className="w-56">
-        <PersonSearch resultCount={matchedCount} />
+        <PersonSearch people={people} />
       </div>
 
       {panelButton(

@@ -10,6 +10,9 @@ export const ru: Dictionary = {
   // ── Панель инструментов ──────────────────────────────────────────────
   'toolbar.search': 'Поиск по имени',
   'toolbar.searchPlaceholder': 'Имя или фамилия',
+  'toolbar.searchFound': 'Найдено',
+  'toolbar.searchNone': 'Никого не найдено',
+  'toolbar.searchRefine': 'Показаны первые — уточните запрос',
   'toolbar.addPerson': 'Добавить персону',
   'toolbar.personList': 'Список персон',
   'toolbar.ancestorChart': 'Схема предков',
