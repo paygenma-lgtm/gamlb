@@ -13,6 +13,7 @@
  */
 
 import type { Person } from '@/entities/person/model/types';
+import { shownName } from '../../../entities/person/model/mappers.ts';
 import type { Relationship } from '@/entities/relationship/model/types';
 
 /** Чем сортировать список. */
@@ -20,7 +21,7 @@ export type PersonSortMode = 'kinship' | 'alpha';
 
 /** Имя для показа и сравнения: пустое имя не должно ломать сортировку. */
 export function displayName(person: Person): string {
-  return person.fullName.trim() || 'Без имени';
+  return shownName(person, { noName: 'Без имени', hidden: '<Скрыто>' });
 }
 
 /**

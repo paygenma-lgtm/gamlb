@@ -9,7 +9,23 @@
 // Строка списка несёт имена родителей и супруга: без них человека не
 // опознать среди однофамильцев, а таких в меннонитских родах много.
 
-import { visibilityCondition, isLiving, maskPerson, pickFields } from './privacy.js';
+import {
+  visibilityCondition, isLiving, maskPerson, maskCouple, notLivingSql, pickFields,
+  PRIVACY_PRIVATE, PRIVATE_NAME_LABEL
+} from './privacy.js';
+
+// Имя родственника в строке списка. Чужому живой родственник показывается
+// как «<Private> Фамилия», скрытый (private) не показывается вовсе —
+// иначе список выдал бы то, что маскирует сама строка этого родственника
+// (решение владельца 02.10). Параметр $2 — владелец ли текущий пользователь.
+function relativeNameSql(nameAlias, personAlias) {
+  return "case when $2::boolean or " + notLivingSql(personAlias) +
+    " then trim(coalesce(" + nameAlias + ".given_name,'') || ' ' || coalesce(" + nameAlias + ".surname,''))" +
+    " else trim('" + PRIVATE_NAME_LABEL + " ' || coalesce(" + nameAlias + ".surname,'')) end";
+}
+function relativeVisibleSql(personAlias) {
+  return "($2::boolean or " + personAlias + ".privacy_status <> '" + PRIVACY_PRIVATE + "')";
+}
 
 export const MAX_COUNT = 100;
 export const DEFAULT_COUNT = 25;
@@ -49,6 +65,10 @@ function yearOf(value) {
 export async function readPeopleList(db, treeId, isOwner, query) {
   const params = [treeId, isOwner];
   const where = ['p.tree_id = $1', 'p.deleted_at is null', visibilityCondition('p', 2)];
+  // Поиск по имени, фильтры по году рождения и полу не должны работать по
+  // скрытым полям живых: иначе чужой подбором выяснил бы имя, год или пол
+  // (решение владельца 02.10). Фамилия у живого видна — по ней искать можно.
+  const onlyNotLivingForStranger = isOwner ? null : notLivingSql('p');
 
   const addParam = value => {
     params.push(value);
@@ -69,6 +89,7 @@ export async function readPeopleList(db, treeId, isOwner, query) {
   }
 
   if (query.givenName) {
+    if (onlyNotLivingForStranger) where.push(onlyNotLivingForStranger);
     const ph = addParam(query.givenName);
     if (query.givenNameExact) {
       where.push('lower(n.given_name) = lower(' + ph + ')');
@@ -77,6 +98,9 @@ export async function readPeopleList(db, treeId, isOwner, query) {
     }
   }
 
+  if (onlyNotLivingForStranger && (query.birthFrom != null || query.birthTo != null || query.sex)) {
+    where.push(onlyNotLivingForStranger);
+  }
   if (query.birthFrom !== null && query.birthFrom !== undefined) {
     where.push('coalesce(b.date_from, ' +
       "to_date(substring(b.date_original from '\\d{4}'), 'YYYY')) >= " +
@@ -114,7 +138,12 @@ export async function readPeopleList(db, treeId, isOwner, query) {
   const totalRes = await db.query('select count(*)::int as total ' + fromSql, params);
   const total = totalRes.rows[0] ? totalRes.rows[0].total : 0;
 
-  const sortCol = SORT_COLUMNS[query.sort] || SORT_COLUMNS.surname;
+  let sortCol = SORT_COLUMNS[query.sort] || SORT_COLUMNS.surname;
+  // Порядок по имени или дате рождения выдал бы скрытое у живых — для
+  // чужого они уходят в конец списка, как люди без этих данных.
+  if (!isOwner && (sortCol === SORT_COLUMNS.givenName || sortCol === SORT_COLUMNS.birth)) {
+    sortCol = '(case when ' + notLivingSql('p') + ' then ' + sortCol + ' end)';
+  }
   const direction = query.order === 'desc' ? 'desc' : 'asc';
 
   const countPh = addParam(query.count);
@@ -127,19 +156,23 @@ export async function readPeopleList(db, treeId, isOwner, query) {
             d.date_original as death_date, d.description as death_place,
             (select count(*) from parent_edges e where e.child_id = p.id) as parents_count,
             (select count(*) from parent_edges e where e.parent_id = p.id) as children_count,
-            (select string_agg(trim(coalesce(pn.given_name,'') || ' ' || coalesce(pn.surname,'')), ', ')
+            (select string_agg(` + relativeNameSql('pn', 'pp') + `, ', ')
                from parent_edges e
+               join persons pp on pp.id = e.parent_id and pp.deleted_at is null
                join person_names pn on pn.person_id = e.parent_id and pn.is_primary = true
-              where e.child_id = p.id) as parent_names,
-            (select string_agg(trim(coalesce(sn.given_name,'') || ' ' || coalesce(sn.surname,'')), ', ')
+              where e.child_id = p.id and ` + relativeVisibleSql('pp') + `) as parent_names,
+            (select string_agg(` + relativeNameSql('sn', 'sp') + `, ', ')
                from relationships r
-               join person_names sn on sn.person_id =
+               join persons sp on sp.id =
                     case when r.from_person_id = p.id then r.to_person_id else r.from_person_id end
+                and sp.deleted_at is null
+               join person_names sn on sn.person_id = sp.id
                 and sn.is_primary = true
               where r.tree_id = p.tree_id
                 and r.deleted_at is null
                 and lower(r.relation_type) = 'spouse'
-                and (r.from_person_id = p.id or r.to_person_id = p.id)) as spouse_names
+                and (r.from_person_id = p.id or r.to_person_id = p.id)
+                and ` + relativeVisibleSql('sp') + `) as spouse_names
      ` + fromSql + `
       order by ` + sortCol + ' ' + direction + ` nulls last, p.id
       limit ` + countPh + ' offset ' + offsetPh,
@@ -268,6 +301,7 @@ export async function readRelatives(db, treeId, isOwner, personId, direction, fi
   });
 
   const visible = new Set(persons.map(p => p.id));
+  const masked = new Set(persons.filter(p => p.privacyMasked).map(p => p.id));
 
   const relationships = [];
   bloodIds.forEach(id => {
@@ -278,14 +312,14 @@ export async function readRelatives(db, treeId, isOwner, personId, direction, fi
   });
   spouseRes.rows.forEach(r => {
     if (!visible.has(r.from_person_id) || !visible.has(r.to_person_id)) return;
-    relationships.push({
+    relationships.push(maskCouple({
       type: 'Couple',
       person1: r.from_person_id,
       person2: r.to_person_id,
       marriageDate: r.marriage_date,
       marriagePlace: r.marriage_place,
       status: r.status
-    });
+    }, masked));
   });
 
   return { persons: persons, relationships: relationships };

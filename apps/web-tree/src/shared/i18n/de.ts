@@ -58,6 +58,7 @@ export const de: Dictionary = {
 
   // ── Карточка на холсте ───────────────────────────────────────────────
   'card.noName': 'Ohne Namen',
+  'card.hidden': '<Privat>',
   'card.edit': 'Bearbeiten',
   'card.openCard': 'Karte öffnen',
   'card.expandAncestors': 'Vorfahren aufklappen',
@@ -97,6 +98,7 @@ export const de: Dictionary = {
   'drawer.children': 'Kinder',
   'drawer.edit': 'Bearbeiten',
   'drawer.noYears': 'Lebensjahre nicht angegeben',
+  'drawer.hiddenData': 'Daten lebender Personen sieht nur der Baumbesitzer',
   'drawer.empty': '—',
   'drawer.noneListed': 'Nicht angegeben',
 

@@ -384,3 +384,20 @@ test('карточка при сильном уменьшении не оста�
   assert.ok(!css.includes('.ht-canvas.zoom-far .ht-person > *'),
     'скрытие всего содержимого карточки при уменьшении удалено намеренно');
 });
+
+// ── Живой человек, скрытый от участника дерева (задача 2б, 02.10) ─────────
+// Сервер отдаёт участнику у живого только фамилию, девичью фамилию и пометку
+// privacyMasked. Виджет показывает «<метка> Фамилия (девичья)», как у Ancestry
+// (образец владельца), а не «Без имени». В тестах t(key) возвращает сам ключ.
+test('скрытый живой в виджете: метка вместо имени, фамилия и девичья остаются', () => {
+  const w = loadWidget({ functions: ['homePersonName', 'homeNameLines'] });
+  const masked = { privacyMasked: true, given_name: null, surname: 'Fott', maiden_name: 'Voth' };
+  assert.equal(w.homePersonName(masked), 'ht-private Fott (Voth)');
+  assert.equal(w.homePersonName({ privacyMasked: true, surname: 'Kinast' }), 'ht-private Kinast');
+  assert.equal(
+    w.homeNameLines(masked, 'нет'),
+    '<span class="ht-name">ht-private</span><span class="ht-name">Fott</span><span class="ht-name">(Voth)</span>'
+  );
+  // Открытый человек — как раньше.
+  assert.equal(w.homePersonName({ given_name: 'Johann', surname: 'Martens' }), 'Johann Martens');
+});

@@ -3,7 +3,7 @@ import type { FocusEvent, KeyboardEvent } from 'react';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useLang } from '@/shared/i18n/useLang';
 import type { Person } from '@/entities/person/model/types';
-import { lifeYears } from '@/entities/person/model/mappers';
+import { lifeYears, shownName } from '@/entities/person/model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import { matchRange, searchPeople } from '../model/searchPeople';
 
@@ -132,8 +132,8 @@ export function PersonSearch({ people }: { people: readonly Person[] }) {
                   <SearchAvatar person={person} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">
-                      <Highlighted text={person.fullName.trim() || t('card.noName')} query={query} />
-                      {person.maidenName && (
+                      <Highlighted text={shownName(person, { noName: t('card.noName'), hidden: t('card.hidden') })} query={query} />
+                      {person.maidenName && !person.privacyMasked && (
                         <span className="text-white/60">
                           {' ('}
                           <Highlighted text={person.maidenName} query={query} />
@@ -182,6 +182,17 @@ function SearchAvatar({ person }: { person: Person }) {
   const url = documentThumbnailUrl(person.treeId, person.avatarDocumentId);
   const [broken, setBroken] = useState(false);
   const initials = initialsOf(person.fullName) || '?';
+  if (person.privacyMasked) {
+    // Скрытый живой — силуэт без пола, как на карточке.
+    return (
+      <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10">
+        <svg width="60%" height="60%" viewBox="0 0 24 24" fill="currentColor" className="text-white/40">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" />
+        </svg>
+      </span>
+    );
+  }
   if (url && !broken) {
     return (
       <img

@@ -51,6 +51,7 @@ export const en: Dictionary = {
 
   // ── Карточка на холсте ───────────────────────────────────────────────
   'card.noName': 'No name',
+  'card.hidden': '<Private>',
   'card.edit': 'Edit',
   'card.openCard': 'Open card',
   'card.expandAncestors': 'Expand ancestors',
@@ -90,6 +91,7 @@ export const en: Dictionary = {
   'drawer.children': 'Children',
   'drawer.edit': 'Edit',
   'drawer.noYears': 'Life years not given',
+  'drawer.hiddenData': 'Only the tree owner can see details of living people',
   'drawer.empty': '—',
   'drawer.noneListed': 'Not given',
 

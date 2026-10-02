@@ -94,3 +94,34 @@ test('без кадрирования берётся середина кадра
   const person = toPerson(makeDto({}));
   assert.deepEqual(person.avatar, { offsetX: 50, offsetY: 50, scale: 100 });
 });
+
+// ── Живой человек, скрытый от участника дерева (задача 2б) ─────────────────
+// Решение владельца 02.10 (образец Ancestry): сервер отдаёт участнику у живого
+// только фамилию, девичью фамилию и пометку privacyMasked. Экран показывает
+// «<Скрыто> Фамилия (девичья)» — а не «Без имени», как было бы, потеряй
+// маппер эту пометку.
+
+const LABELS = { noName: 'Без имени', hidden: '<Скрыто>' };
+
+test('пометка privacyMasked доходит от API до карточки', () => {
+  const masked = toPerson(makeDto({ given_name: null, sex: null, birth_date: null, privacyMasked: true }));
+  assert.equal(masked.privacyMasked, true);
+  const open = toPerson(makeDto({}));
+  assert.equal(open.privacyMasked, undefined);
+});
+
+test('скрытый: «<Скрыто> Фамилия (девичья)»', async () => {
+  const { shownName } = await import('../src/entities/person/model/mappers.ts');
+  const masked = toPerson(makeDto({ given_name: null, surname: 'Fott', maiden_name: 'Voth', privacyMasked: true }));
+  assert.equal(shownName(masked, LABELS), '<Скрыто> Fott (Voth)');
+  const noMaiden = toPerson(makeDto({ given_name: null, surname: 'Kinast', privacyMasked: true }));
+  assert.equal(shownName(noMaiden, LABELS), '<Скрыто> Kinast');
+  const noSurname = toPerson(makeDto({ given_name: null, surname: null, privacyMasked: true }));
+  assert.equal(shownName(noSurname, LABELS), '<Скрыто>');
+});
+
+test('открытый человек — как раньше: полное имя или «Без имени»', async () => {
+  const { shownName } = await import('../src/entities/person/model/mappers.ts');
+  assert.equal(shownName(toPerson(makeDto({})), LABELS), 'Иоганн Мартенс');
+  assert.equal(shownName(toPerson(makeDto({ given_name: null, surname: null })), LABELS), 'Без имени');
+});

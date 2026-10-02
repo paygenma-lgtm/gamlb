@@ -57,8 +57,32 @@ export function toPerson(dto: PersonDto): Person {
       offsetY: dto.avatar_offset_y ?? 50,
       scale: dto.avatar_scale ?? 100
     },
-    createdAt: dto.created_at
+    createdAt: dto.created_at,
+    ...(dto.privacyMasked ? { privacyMasked: true } : {})
   };
+}
+
+/** Подписи, которые зависят от языка: передаёт тот, кто показывает имя. */
+export interface NameLabels {
+  /** Человек без имени и фамилии. */
+  readonly noName: string;
+  /** Метка вместо имени скрытого человека: «<Скрыто>». */
+  readonly hidden: string;
+}
+
+/**
+ * Имя для показа.
+ *
+ * Скрытый от этого пользователя живой человек — «<Скрыто> Фамилия
+ * (девичья)», как у Ancestry (образец владельца 02.10). Остальные — полное
+ * имя, а если его нет — «Без имени».
+ */
+export function shownName(person: Person, labels: NameLabels): string {
+  if (person.privacyMasked) {
+    const base = [labels.hidden, person.surname].filter(Boolean).join(' ');
+    return person.maidenName ? `${base} (${person.maidenName})` : base;
+  }
+  return person.fullName.trim() || labels.noName;
 }
 
 /** Годы жизни одной строкой: «1939 – 2024», «1966», либо пусто. */

@@ -30,6 +30,7 @@ test('размер страницы ограничен, смещение не б
 test('живой человек скрыт от чужого, но не от владельца', () => {
   const person = {
     id: 'p1', sex: 'male', givenName: 'Gennadi', surname: 'Martens',
+    patronymic: 'Petrowitsch', maidenName: 'Wiebe', avatarDocumentId: 'doc1',
     birthYear: 1966, birthPlace: 'Sowjetskoe', deathYear: null,
     living: true, parentsCount: 2, childrenCount: 4
   };
@@ -37,11 +38,18 @@ test('живой человек скрыт от чужого, но не от в�
   const forOwner = maskPerson(person, true);
   assert.equal(forOwner.birthYear, 1966);
   assert.equal(forOwner.birthPlace, 'Sowjetskoe');
+  assert.equal(forOwner.givenName, 'Gennadi');
 
   const forGuest = maskPerson(person, false);
   assert.equal(forGuest.birthYear, undefined, 'год рождения живого скрыт');
   assert.equal(forGuest.birthPlace, undefined, 'место рождения живого скрыто');
-  assert.equal(forGuest.givenName, 'Gennadi', 'имя остаётся');
+  // Решение владельца 02.10 (образец Ancestry): «<Private> Фамилия (девичья)».
+  assert.equal(forGuest.givenName, undefined, 'имя живого скрыто');
+  assert.equal(forGuest.patronymic, undefined, 'отчество живого скрыто');
+  assert.equal(forGuest.sex, undefined, 'пол живого скрыт');
+  assert.equal(forGuest.avatarDocumentId, undefined, 'фото живого скрыто');
+  assert.equal(forGuest.surname, 'Martens', 'фамилия остаётся');
+  assert.equal(forGuest.maidenName, 'Wiebe', 'девичья фамилия остаётся');
   assert.equal(forGuest.living, true);
   assert.equal(forGuest.privacyMasked, true, 'факт скрытия помечен явно');
   assert.equal(forGuest.parentsCount, 2, 'счётчики связей не скрываются');

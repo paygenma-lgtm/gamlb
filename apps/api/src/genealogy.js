@@ -16,7 +16,7 @@ import {
 } from './familyProjection.js';
 import { readAncestry, readDescendancy, clampGenerations } from './pedigree.js';
 import { readPeopleList, readRelatives, buildPageLinks, clampCount, clampOffset } from './peopleList.js';
-import { parseFields, isLiving, visibilityCondition } from './privacy.js';
+import { parseFields, isLiving, notLivingSql, visibilityCondition } from './privacy.js';
 import { makeThumbnail } from './utils/thumbnail.js';
 import { assertPersonsInTree } from './treeScope.js';
 import { parseGedcom, exportGedcom } from './gedcom.js';
@@ -287,8 +287,10 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
 
     const people = rows.map((row) => {
       if (isOwner || !isLiving(row)) return row;
-      // У живого человека остаются имя, пол и признак «жив»; даты и места
-      // не показываются. Пометка privacyMasked говорит клиенту, что данные
+      // Живой для чужого — «<Private> Фамилия (девичья)» (решение владельца
+      // 02.10, образец Ancestry): остаются фамилия, девичья фамилия и
+      // признак «жив»; имя, отчество, пол, фото, даты и места не
+      // показываются. Пометка privacyMasked говорит клиенту, что данные
       // скрыты намеренно, а не отсутствуют.
       return {
         id: row.id,
@@ -296,15 +298,8 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
         tree_id: row.tree_id,
         living_status: row.living_status,
         privacy_status: row.privacy_status,
-        sex: row.sex,
-        avatar_document_id: row.avatar_document_id,
-        avatar_offset_x: row.avatar_offset_x,
-        avatar_offset_y: row.avatar_offset_y,
-        avatar_scale: row.avatar_scale,
         created_at: row.created_at,
-        given_name: row.given_name,
         surname: row.surname,
-        patronymic: row.patronymic,
         maiden_name: row.maiden_name,
         privacyMasked: true
       };
@@ -763,8 +758,11 @@ router.get('/trees/:treeId/descendancy', async (req, res, next) => {
 router.get('/trees/:treeId/relationships', async (req, res, next) => {
   try {
     const tree = await assertTreeRead(req.user.id, treeId(req));
+    // Дата и место свадьбы, если в паре есть живой, — не для чужих (решение
+    // владельца 02.10). Связь остаётся: линии дерева должны быть видны.
     const { rows } = await getDb().query(
-      `select r.* from relationships r
+      `select r.*, (` + notLivingSql('a') + ` and ` + notLivingSql('b') + `) as both_not_living
+         from relationships r
          join persons a on a.id = r.from_person_id
          join persons b on b.id = r.to_person_id
         where r.tree_id = $1
@@ -778,7 +776,12 @@ router.get('/trees/:treeId/relationships', async (req, res, next) => {
         order by r.created_at`,
       [treeId(req), !!tree.is_owner]
     );
-    res.json({ relationships: rows });
+    const relationships = rows.map((row) => {
+      const { both_not_living: bothNotLiving, ...relationship } = row;
+      if (tree.is_owner || bothNotLiving) return relationship;
+      return { ...relationship, marriage_date: null, marriage_place: null };
+    });
+    res.json({ relationships });
   } catch (e) {
     next(e);
   }
