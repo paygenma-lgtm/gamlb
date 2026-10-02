@@ -9,7 +9,18 @@
 // д'Абовиль для потомков (корень «1», дети «1.1», «1.2», …), супруги
 // получают суффикс -S к номеру своего партнёра.
 
-import { visibilityCondition, isLiving, maskPerson, pickFields } from './privacy.js';
+import { visibilityCondition, isLiving, maskPerson, maskCouple, pickFields } from './privacy.js';
+
+// Связи только между теми, кого этот пользователь видит, а у пар со
+// скрытым (живым) человеком — без даты и места свадьбы (решение владельца
+// 02.10). Иначе ответ выдал бы id скрытых людей и даты свадеб живых.
+function visibleRelationships(relationships, list) {
+  const visible = new Set(list.map(p => p.id));
+  const masked = new Set(list.filter(p => p.privacyMasked).map(p => p.id));
+  return relationships
+    .filter(r => visible.has(r.person1) && visible.has(r.person2))
+    .map(r => (r.type === 'Couple' ? maskCouple(r, masked) : r));
+}
 
 export const MAX_GENERATIONS = 9;
 export const DEFAULT_GENERATIONS = 4;
@@ -204,7 +215,7 @@ export async function readAncestry(db, treeId, personId, generations, options) {
     root: personId,
     generations: depth,
     persons: list,
-    relationships: relationships
+    relationships: visibleRelationships(relationships, list)
   };
 }
 
@@ -321,6 +332,6 @@ export async function readDescendancy(db, treeId, personId, generations, options
     root: personId,
     generations: depth,
     persons: list,
-    relationships: relationships
+    relationships: visibleRelationships(relationships, list)
   };
 }

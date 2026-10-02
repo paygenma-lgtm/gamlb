@@ -42,17 +42,35 @@ export function isLiving(row) {
   return true;
 }
 
+// То же правило, что isLiving, но кусок SQL: человек не живой, если помечен
+// умершим или у его первого события смерти есть дата. Нужен там, где
+// фильтр или сортировка не должны работать по скрытым полям живых.
+export function notLivingSql(alias) {
+  return '(' + alias + ".living_status = 'deceased' or (" +
+    "select dl.date_original from events dl where dl.person_id = " + alias +
+    ".id and dl.event_type = 'death' order by dl.id limit 1) is not null)";
+}
+
+// Дата и место свадьбы, если в паре есть скрытый от этого пользователя
+// человек, — тоже не для чужих глаз. Сама связь остаётся: линии в дереве
+// должны быть видны.
+export function maskCouple(couple, maskedIds) {
+  if (!maskedIds.has(couple.person1) && !maskedIds.has(couple.person2)) return couple;
+  return Object.assign({}, couple, { marriageDate: null, marriagePlace: null });
+}
+
 // Возвращает копию персоны без чувствительных полей. Объект не мутируется:
 // один и тот же ряд может попасть в несколько мест ответа.
+//
+// Решение владельца 02.10 (образец Ancestry): живой для чужого — это
+// «<Private> Фамилия (девичья)». Остаются фамилия, девичья фамилия и
+// счётчики связей; имя, отчество, пол, фото, даты и места скрыты.
 export function maskPerson(person, isOwner) {
   if (isOwner || !person.living) return person;
 
   const masked = {
     id: person.id,
-    sex: person.sex,
-    givenName: person.givenName,
     surname: person.surname,
-    patronymic: person.patronymic,
     maidenName: person.maidenName,
     living: true,
     privacyMasked: true,
@@ -60,7 +78,6 @@ export function maskPerson(person, isOwner) {
     childrenCount: person.childrenCount
   };
   if (person.display) masked.display = person.display;
-  if (person.avatarDocumentId) masked.avatarDocumentId = person.avatarDocumentId;
   return masked;
 }
 
