@@ -5,6 +5,7 @@ import {
   DEFAULT_GEN_UP,
   MAX_GEN_LIMIT,
   MIN_GEN_LIMIT,
+  focusState,
   nextPillState
 } from '@/widgets/tree-canvas/model/visibility';
 import type { CardDisplaySettings } from '@/entities/person/model/displaySettings';
@@ -96,6 +97,11 @@ interface TreeState {
    * решает холст — у хранилища нет связей.
    */
   applyPill: (personId: string, relation: LineRelation) => void;
+  /**
+   * Выбор человека в поиске: он становится выбранным и корнем линии, чтобы
+   * его карточка гарантированно оказалась на экране, где бы он ни был.
+   */
+  focusPerson: (personId: string) => void;
   setGenLimit: (value: number) => void;
   setShowCousins: (value: boolean) => void;
   setView: (value: TreeView) => void;
@@ -170,6 +176,17 @@ export const useTreeStore = create<TreeState>((set) => ({
       // клик по карточке.
       ghostsOpen: false
     })),
+  // Свёрнутые ветви раскрываются: человек мог быть потомком свёрнутого, и
+  // тогда его карточка осталась бы скрытой. Меню родни не открывается — как
+  // у пилюли, выбор из списка только показывает человека.
+  focusPerson: (personId) =>
+    set({
+      ...focusState(personId),
+      selectedPersonId: personId,
+      collapsedIds: new Set<string>(),
+      ghostsOpen: false,
+      drawerOpen: false
+    }),
   // Значение ползунка держим в границах: выше пятого деления смысла нет,
   // ниже первого линия схлопнулась бы в одного человека. Ползунок ставит
   // обе стороны разом — несимметрию задают только пилюли.

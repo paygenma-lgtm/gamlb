@@ -12,6 +12,9 @@ export const en: Dictionary = {
   // ── Панель инструментов ──────────────────────────────────────────────
   'toolbar.search': 'Search by name',
   'toolbar.searchPlaceholder': 'Given name or surname',
+  'toolbar.searchFound': 'Found',
+  'toolbar.searchNone': 'No one found',
+  'toolbar.searchRefine': 'Showing the first matches — refine your search',
   'toolbar.addPerson': 'Add person',
   'toolbar.personList': 'People',
   'toolbar.ancestorChart': 'Ancestor chart',

@@ -304,6 +304,15 @@ export interface PillState {
   readonly genDown: number;
 }
 
+/**
+ * Линия человека, выбранного в поиске: он корень, глубина — как при
+ * открытии дерева. Выбор из поиска не чередует режимы, как пилюля корня:
+ * повторный выбор того же человека снова показывает его линию.
+ */
+export function focusState(personId: string): PillState {
+  return { lineFor: personId, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
+}
+
 /** Сколько поколений открывает пилюля в выбранную сторону. */
 export const PILL_REACH = 3;
 
