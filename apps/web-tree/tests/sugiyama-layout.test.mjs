@@ -461,3 +461,30 @@ test('дети двух братьев не перемешиваются, ког
   assert.ok(Math.abs(xOf('Johann') - middle(johannKids)) < 1, 'Johann над своими детьми');
   assert.ok(Math.abs(xOf('Jacob') - middle(jacobKids)) < 1, 'Jacob над своими детьми');
 });
+
+test('отец без записанной матери детей стоит по центру над детьми, а не там, где его бездетное кольцо', () => {
+  // Замечание владельца 03.10 (№10), образец — MyHeritage: один ребёнок —
+  // прямая линия вниз, двое — родитель посередине над обоими. У Peter жена
+  // Helena записана только супругой, дети — за ним одним. Бездетное кольцо
+  // пары держало Peter в левом краю, и линия к детям уходила вбок.
+  const people = ['heinrich', 'susanna', 'peter', 'helena', 'johann', 'alexandra', 'jacob',
+    'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'].map((id) => person(id, '1900-01-01'));
+  const relationships = [
+    link('s1', 'heinrich', 'susanna', 'spouse'),
+    link('s2', 'peter', 'helena', 'spouse'),
+    link('s3', 'johann', 'alexandra', 'spouse'),
+    link('p1', 'heinrich', 'peter', 'parent'),
+    link('p2', 'peter', 'johann', 'parent'),
+    link('p3', 'peter', 'jacob', 'parent'),
+    ...['k1', 'k2', 'k3'].flatMap((k, i) => [link(`a${i}`, 'johann', k, 'parent'), link(`b${i}`, 'alexandra', k, 'parent')]),
+    ...['k4', 'k5', 'k6', 'k7'].map((k, i) => link(`c${i}`, 'jacob', k, 'parent'))
+  ];
+  const { byId } = layoutOf(people, relationships);
+  const x = (id) => byId.get(id).position.x;
+
+  const middle = (x('johann') + x('jacob')) / 2;
+  assert.ok(Math.abs(x('peter') - middle) < 1, `Peter над серединой сыновей: ${x('peter')} против ${middle}`);
+  assert.ok(Math.abs(x('heinrich') - x('peter')) < 1, 'один сын — Heinrich прямо над Peter');
+  assert.ok(Math.abs(x('helena') - x('peter')) <= CARD_METRICS.standard.width + 60, 'Helena рядом с мужем');
+  assert.ok(Math.abs(x('susanna') - x('heinrich')) <= CARD_METRICS.standard.width + 60, 'Susanna рядом с мужем');
+});

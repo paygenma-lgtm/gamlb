@@ -471,7 +471,30 @@ function neighboursBelow(index: Indexed, id: string): string[] {
   const node = index.byId.get(id);
   if (!node) return [];
   if (node.kind === 'union') return index.childrenOf.get(id) ?? [];
-  return index.unionsOf.get(id) ?? [];
+  // Человека тянут вниз только союзы с детьми. Бездетное кольцо (жена
+  // записана супругой, но не матерью) иначе держало бы его вдали от детей —
+  // Peter в левом краю над сыновьями справа (замечание владельца 03.10).
+  // Если детей нет ни в одном союзе, остаются все: человеку нужна опора.
+  const unions = index.unionsOf.get(id) ?? [];
+  const withChildren = unions.filter((unionId) => hasChildren(index, unionId));
+  return withChildren.length > 0 ? withChildren : unions;
+}
+
+/** Есть ли у союза дети на картинке. */
+function hasChildren(index: Indexed, unionId: string): boolean {
+  return (index.childrenOf.get(unionId) ?? []).length > 0;
+}
+
+/**
+ * Партнёр бездетного союза, у которого есть дети в другом союзе: по нему
+ * выравнивается пара (решение владельца 03.10, образец MyHeritage —
+ * родитель по центру над детьми). `undefined` — такого партнёра нет.
+ */
+function parentPartnerOf(index: Indexed, unionId: string, partners: readonly string[]): string | undefined {
+  if (hasChildren(index, unionId)) return undefined;
+  return partners.find((partnerId) =>
+    (index.unionsOf.get(partnerId) ?? []).some((other) => other !== unionId && hasChildren(index, other))
+  );
 }
 
 /** Медиана позиций соседей; -1, если соседей нет — такой узел остаётся на месте. */
@@ -869,9 +892,21 @@ function assignPositions(
         const left = leftId === undefined ? undefined : index.byId.get(leftId);
         const right = rightId === undefined ? undefined : index.byId.get(rightId);
         if (!left || !right || leftId === undefined || rightId === undefined) return;
+        const half = minGap(index, left, right, metrics) / 2;
+        // Бездетная пара, где у одного из супругов дети в другом союзе: этот
+        // супруг стоит над своими детьми, второй — вплотную к нему, кольцо —
+        // между ними. Иначе бездетное кольцо уводило бы родителя от детей.
+        const parentId = parentPartnerOf(index, id, partners);
+        const parentX = parentId === undefined ? undefined : x.get(parentId);
+        if (parentX !== undefined) {
+          const centre = parentId === leftId ? parentX + half : parentX - half;
+          x.set(leftId, centre - half);
+          x.set(rightId, centre + half);
+          x.set(id, centre);
+          return;
+        }
         const centre = x.get(id);
         if (centre === undefined) return;
-        const half = minGap(index, left, right, metrics) / 2;
         x.set(leftId, centre - half);
         x.set(rightId, centre + half);
       });
