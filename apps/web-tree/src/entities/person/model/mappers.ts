@@ -48,6 +48,9 @@ export function toPerson(dto: PersonDto): Person {
     ...(dto.birth_place ? { birthPlace: dto.birth_place } : {}),
     ...(dto.death_date ? { deathDate: dto.death_date } : {}),
     ...(dto.death_place ? { deathPlace: dto.death_place } : {}),
+    ...(dto.death_date_precision ? { deathDatePrecision: dto.death_date_precision } : {}),
+    ...(dto.patronymic ? { patronymic: dto.patronymic } : {}),
+    ...(dto.burial_place ? { burialPlace: dto.burial_place } : {}),
     ...(dto.avatar_document_id ? { avatarDocumentId: dto.avatar_document_id } : {}),
     // Значения по умолчанию те же, что у колонок в базе: середина кадра и
     // масштаб без увеличения. Прежние 0/0/1 означали бы левый верхний угол и

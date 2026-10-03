@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type UseFormRegisterReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { personKeys, updatePerson } from '@/entities/person/api/personApi';
@@ -7,6 +7,7 @@ import type { Person, PersonInput } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import { relationshipKeys, updateRelationship, type MarriagePatch } from '@/entities/relationship/api/relationshipApi';
 import { editPersonSchema, type EditPersonOutput, type EditPersonValues } from '../model/schema';
+import { composeDate, parseDateParts } from '../model/dateParts';
 import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 
@@ -52,6 +53,13 @@ const MARRIAGE_STATUS: readonly { value: MarriageDraft['status']; label: string 
 
 export function EditPersonModal({ person, relationships = [], people = [], onClose, onSaved }: Props) {
   const titleId = useId();
+
+  // Дата по частям (этап Б, 03.10). Запись, которую не разобрать
+  // («ок. 1912»), остаётся текстом как есть — форма её не угадывает.
+  const birthParts = parseDateParts(person.birthDate ?? '');
+  const deathParts = parseDateParts(person.deathDate ?? '');
+  const toPrecision = (value: string | undefined): 'exact' | 'approx' | 'before' | 'after' =>
+    value === 'approx' || value === 'before' || value === 'after' ? value : 'exact';
   const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
@@ -66,6 +74,17 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
     defaultValues: {
       givenName: person.givenName,
       surname: person.surname,
+      patronymic: person.patronymic ?? '',
+      maidenName: person.maidenName ?? '',
+      birthDatePrecision: toPrecision(person.birthDatePrecision),
+      birthDay: birthParts?.day ?? '',
+      birthMonth: birthParts?.month ?? '',
+      birthYear: birthParts?.year ?? '',
+      deathDatePrecision: toPrecision(person.deathDatePrecision),
+      deathDay: deathParts?.day ?? '',
+      deathMonth: deathParts?.month ?? '',
+      deathYear: deathParts?.year ?? '',
+      burialPlace: person.burialPlace ?? '',
       sex: person.sex,
       livingStatus: person.livingStatus,
       privacyStatus: person.privacyStatus,
@@ -137,12 +156,17 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
       const patch: PersonPatch = {
         givenName: values.givenName,
         surname: values.surname,
+        patronymic: values.patronymic,
+        maidenName: values.maidenName,
+        birthDatePrecision: values.birthDatePrecision,
+        deathDatePrecision: values.deathDatePrecision,
+        burialPlace: values.burialPlace,
         sex: values.sex === 'unknown' ? null : values.sex,
         livingStatus: values.livingStatus,
         privacyStatus: values.privacyStatus,
-        birthDate: values.birthDate,
+        birthDate: birthParts ? composeDate({ day: values.birthDay, month: values.birthMonth, year: values.birthYear }) : values.birthDate,
         birthPlace: values.birthPlace,
-        deathDate: values.deathDate,
+        deathDate: deathParts ? composeDate({ day: values.deathDay, month: values.deathMonth, year: values.deathYear }) : values.deathDate,
         deathPlace: values.deathPlace
       };
       await updatePerson(person.treeId, person.id, patch as Partial<PersonInput>);
@@ -234,6 +258,12 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             <Field label="Фамилия" error={errors.surname?.message}>
               <input {...register('surname')} className={inputClass} autoComplete="off" />
             </Field>
+            <Field label="Отчество" error={errors.patronymic?.message}>
+              <input {...register('patronymic')} className={inputClass} autoComplete="off" />
+            </Field>
+            <Field label="Девичья фамилия" error={errors.maidenName?.message}>
+              <input {...register('maidenName')} className={inputClass} autoComplete="off" />
+            </Field>
           </div>
 
           <fieldset className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -260,9 +290,16 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Дата рождения" error={errors.birthDate?.message} hint="Можно неточно: 1890, ок. 1912">
-              <input {...register('birthDate')} className={inputClass} autoComplete="off" />
-            </Field>
+            <DateField
+              label="Дата рождения"
+              parsed={birthParts !== null}
+              precision={register('birthDatePrecision')}
+              day={register('birthDay')}
+              month={register('birthMonth')}
+              year={register('birthYear')}
+              raw={register('birthDate')}
+              error={errors.birthYear?.message ?? errors.birthDay?.message ?? errors.birthMonth?.message ?? errors.birthDate?.message}
+            />
             <Field label="Место рождения" error={errors.birthPlace?.message}>
               <input {...register('birthPlace')} className={inputClass} autoComplete="off" />
             </Field>
@@ -283,11 +320,21 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
 
           {livingStatus !== 'living' ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Дата смерти" error={errors.deathDate?.message}>
-                <input {...register('deathDate')} className={inputClass} autoComplete="off" />
-              </Field>
+              <DateField
+                label="Дата смерти"
+                parsed={deathParts !== null}
+                precision={register('deathDatePrecision')}
+                day={register('deathDay')}
+                month={register('deathMonth')}
+                year={register('deathYear')}
+                raw={register('deathDate')}
+                error={errors.deathYear?.message ?? errors.deathDay?.message ?? errors.deathMonth?.message ?? errors.deathDate?.message}
+              />
               <Field label="Место смерти" error={errors.deathPlace?.message}>
                 <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
+              </Field>
+              <Field label="Место захоронения или кладбище" error={errors.burialPlace?.message}>
+                <input {...register('burialPlace')} className={inputClass} autoComplete="off" />
               </Field>
             </div>
           ) : null}
@@ -358,6 +405,77 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
         </form>
       </div>
     </div>
+  );
+}
+
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+/**
+ * Дата как в форме MyHeritage: точность (точно / около / до / после), день,
+ * месяц, год. Если записанную дату разобрать нельзя («ок. 1912»), вместо
+ * частей — поле с записью как есть: правится текстом, ничего не теряется.
+ */
+function DateField({
+  label,
+  parsed,
+  precision,
+  day,
+  month,
+  year,
+  raw,
+  error
+}: {
+  label: string;
+  parsed: boolean;
+  precision: UseFormRegisterReturn;
+  day: UseFormRegisterReturn;
+  month: UseFormRegisterReturn;
+  year: UseFormRegisterReturn;
+  raw: UseFormRegisterReturn;
+  error?: string | undefined;
+}) {
+  return (
+    <Field label={label} error={error} hint={parsed ? undefined : 'Записано не по частям — правится как есть'}>
+      <div className="flex gap-1.5">
+        <select {...precision} aria-label={`${label}: точность`} className={`${inputClass} !w-auto`}>
+          <option value="exact">Точно</option>
+          <option value="approx">Около</option>
+          <option value="before">До</option>
+          <option value="after">После</option>
+        </select>
+        {parsed ? (
+          <>
+            <select {...day} aria-label={`${label}: день`} className={`${inputClass} !w-auto`}>
+              <option value="">—</option>
+              {Array.from({ length: 31 }, (_unused, index) => String(index + 1).padStart(2, '0')).map((value) => (
+                <option key={value} value={value}>
+                  {Number(value)}
+                </option>
+              ))}
+            </select>
+            <select {...month} aria-label={`${label}: месяц`} className={`${inputClass} !w-auto`}>
+              <option value="">—</option>
+              {MONTHS.map((name, index) => (
+                <option key={name} value={String(index + 1).padStart(2, '0')}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <input
+              {...year}
+              aria-label={`${label}: год`}
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="год"
+              className={`${inputClass} !w-20`}
+              autoComplete="off"
+            />
+          </>
+        ) : (
+          <input {...raw} aria-label={label} className={inputClass} autoComplete="off" />
+        )}
+      </div>
+    </Field>
   );
 }
 
