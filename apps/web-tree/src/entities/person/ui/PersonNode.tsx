@@ -121,6 +121,16 @@ const PILL_LINE_COLOR = '#d9a441';
 const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
 
 /**
+ * Язычок «+» над карточкой — по образцу MyHeritage (снимок владельца 03.10),
+ * только сверху, на входе линии: плавный выступ шириной 44 и высотой 16,
+ * нижний край прилегает к карточке. Заливка непрозрачная — в тон карточки
+ * на холсте, чтобы линия от родителей уходила под язычок, а не сквозь него.
+ */
+const ADD_TAB_PATH = 'M0 16 C9 16 10 1 19 1 H25 C34 1 35 16 44 16 Z';
+const ADD_TAB_FILL = '#22394f';
+const ADD_TAB_STROKE = 'rgba(255,255,255,0.18)';
+
+/**
  * Кнопка в углу карточки: карандаш слева, шестерёнка справа.
  *
  * Обе вписаны в скругление рамки, внутри неё, у всех карточек. В круглом
@@ -405,12 +415,20 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
             event.stopPropagation();
             onOpenMenu(person.id);
           }}
-          className="absolute -top-[9px] left-1/2 z-10 flex h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-accent/85 text-[13px] font-bold leading-none text-ink shadow hover:bg-accent"
+          className="group absolute -top-[16px] left-1/2 z-10 h-[16px] w-[44px] -translate-x-1/2"
           aria-label={`${t('card.addRelatives')}: ${name}`}
           aria-expanded={menuOpen}
           title={t('card.addRelatives')}
         >
-          +
+          <svg aria-hidden="true" width="44" height="16" viewBox="0 0 44 16" className="absolute inset-0">
+            <path d={ADD_TAB_PATH} fill={ADD_TAB_FILL} stroke={ADD_TAB_STROKE} strokeWidth="1" />
+          </svg>
+          <span
+            aria-hidden="true"
+            className="relative block pt-[1px] text-center text-[15px] font-semibold leading-[15px] text-accent group-hover:text-white"
+          >
+            +
+          </span>
         </button>
       ) : null}
 

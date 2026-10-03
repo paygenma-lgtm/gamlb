@@ -325,8 +325,11 @@ test('«+» над карточкой открывает меню родни; щ
   // открывается меню»; прежнее открытие щелчком по карточке неудобно.
   assert.ok(personNode.includes("t('card.addRelatives')"), 'нет кнопки «+»');
   assert.ok(personNode.includes('onOpenMenu(person.id)'), '«+» не открывает меню');
-  // Уточнение 03.10: «+» — на входе линии в карточку, сверху по центру.
-  assert.ok(personNode.includes('-top-[9px] left-1/2'), '«+» — на входе линии, сверху по центру');
+  // Уточнение 03.10: «+» — на входе линии в карточку, сверху по центру, и
+  // в виде язычка, как у MyHeritage (а не круглой кнопки).
+  assert.ok(personNode.includes('-top-[16px] left-1/2'), '«+» — на входе линии, сверху по центру');
+  assert.ok(personNode.includes('ADD_TAB_PATH'), '«+» — язычок, а не круг');
+  assert.ok(!personNode.includes('h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-accent'), 'круглой кнопки больше нет');
   const start = treeCanvas.indexOf('const handleNodeClick');
   const body = treeCanvas.slice(start, treeCanvas.indexOf('\n  );', start));
   assert.ok(start > 0, 'нет обработчика щелчка по карточке');
