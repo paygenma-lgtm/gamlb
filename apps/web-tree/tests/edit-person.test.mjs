@@ -65,3 +65,19 @@ test('в форме: отчество, девичья фамилия, точно
     assert.ok(modal.includes(`register('${field}')`), `поле ${field} не в форме`);
   }
 });
+
+test('в схеме формы нет служебных байтов, правило дат работает как прежде', async () => {
+  // 03.10: в правиле дат стояли настоящие байты с кодами 0 и 31, и git считал
+  // файл двоичным («Bin»). Теперь — экранированная запись \u0000-\u001f.
+  const raw = readFileSync(new URL('../src/features/edit-person/model/schema.ts', import.meta.url));
+  assert.ok(!raw.some((byte) => byte < 0x09 || (byte > 0x0d && byte < 0x20)), 'в файле остались служебные байты');
+  const { editPersonSchema } = await import('../src/features/edit-person/model/schema.ts');
+  const base = {
+    givenName: 'Test', surname: '', patronymic: '', maidenName: '', sex: 'unknown', livingStatus: 'unknown',
+    privacyStatus: 'tree_members', birthDatePrecision: 'exact', birthDay: '', birthMonth: '', birthYear: '',
+    deathDatePrecision: 'exact', deathDay: '', deathMonth: '', deathYear: '', burialPlace: '',
+    birthDate: '', birthPlace: '', deathDate: '', deathPlace: ''
+  };
+  assert.equal(editPersonSchema.safeParse({ ...base, birthDate: 'ок. 1912' }).success, true, 'обычная дата проходит');
+  assert.equal(editPersonSchema.safeParse({ ...base, birthDate: 'ок.\u00011912' }).success, false, 'управляющий символ отклоняется');
+});
