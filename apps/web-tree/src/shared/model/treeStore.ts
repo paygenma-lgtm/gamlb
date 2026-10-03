@@ -94,9 +94,10 @@ interface TreeState {
   /**
    * Клик по пилюле: человек становится выбранным и корнем линии, глубина —
    * по правилам `nextPillState`. Где он относительно прежнего корня,
-   * решает холст — у хранилища нет связей.
+   * решает холст — у хранилища нет связей. `anchorId` — главное лицо дерева:
+   * пока линия не выбрана, корнем считается он.
    */
-  applyPill: (personId: string, relation: LineRelation) => void;
+  applyPill: (personId: string, relation: LineRelation, anchorId: string | null) => void;
   /**
    * Выбор человека в поиске: он становится выбранным и корнем линии, чтобы
    * его карточка гарантированно оказалась на экране, где бы он ни был.
@@ -163,12 +164,13 @@ export const useTreeStore = create<TreeState>((set) => ({
   // после отмены меню оставалось висеть на карточке (замечание владельца 24.09).
   closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null, ghostsOpen: false }),
   setQuery: (value) => set({ query: value }),
-  applyPill: (personId, relation) =>
+  applyPill: (personId, relation, anchorId) =>
     set((state) => ({
       ...nextPillState(
         { lineFor: state.lineFor, lineMode: state.lineMode, genUp: state.genUp, genDown: state.genDown },
         personId,
-        relation
+        relation,
+        anchorId
       ),
       selectedPersonId: personId,
       // Пилюля выделяет человека и перестраивает линию, но меню добавления

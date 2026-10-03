@@ -328,9 +328,20 @@ export const PILL_REACH = 3;
  *   - пилюля самого корня: чередование. Первый клик оставляет только семью,
  *     каждый следующий раскрывает на одно поколение вверх и вниз, после
  *     пятого деления — снова только семья.
+ *
+ * `anchorId` — главное лицо дерева. Пока корень линии не выбран
+ * (`lineFor = null`), корнем считается он: иначе первый клик по его пилюле
+ * давал ту же линию, что уже на экране, и ничего не менял (замечание
+ * владельца 03.10).
  */
-export function nextPillState(current: PillState, personId: string, relation: LineRelation): PillState {
-  if (current.lineFor !== personId) {
+export function nextPillState(
+  current: PillState,
+  personId: string,
+  relation: LineRelation,
+  anchorId: string | null = null
+): PillState {
+  const lineRoot = current.lineFor ?? anchorId;
+  if (lineRoot !== personId) {
     if (relation === 'ancestor') return { lineFor: personId, lineMode: 'line', genUp: PILL_REACH, genDown: 0 };
     if (relation === 'descendant') return { lineFor: personId, lineMode: 'line', genUp: 0, genDown: PILL_REACH };
     return { lineFor: personId, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
