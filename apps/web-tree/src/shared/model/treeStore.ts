@@ -3,6 +3,7 @@ import type { LineMode, LineRelation } from '@/widgets/tree-canvas/model/visibil
 import {
   MAX_GEN_LIMIT,
   MIN_GEN_LIMIT,
+  FAMILY_DEPTH,
   OPEN_STATE,
   focusState,
   nextPillState
@@ -103,6 +104,11 @@ interface TreeState {
    * его карточка гарантированно оказалась на экране, где бы он ни был.
    */
   focusPerson: (personId: string) => void;
+  /**
+   * Кнопка «Показать семью» в боковой панели: человек, его дети и внуки
+   * с супругами (решение владельца 03.10, №9). Панель остаётся открытой.
+   */
+  showFamily: (id: string) => void;
   setGenLimit: (value: number) => void;
   setShowCousins: (value: boolean) => void;
   setView: (value: TreeView) => void;
@@ -187,6 +193,16 @@ export const useTreeStore = create<TreeState>((set) => ({
       collapsedIds: new Set<string>(),
       ghostsOpen: false,
       drawerOpen: false
+    }),
+  showFamily: (id) =>
+    set({
+      lineFor: id,
+      lineMode: 'descendants',
+      genUp: 0,
+      genDown: FAMILY_DEPTH,
+      selectedPersonId: id,
+      ghostsOpen: false,
+      collapsedIds: new Set<string>()
     }),
   // Значение ползунка держим в границах 1…5. Ползунок показывает род: 1 —
   // прадед корня линии и все его потомки, каждое деление — на поколение

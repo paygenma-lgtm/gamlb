@@ -97,6 +97,7 @@ export const de: Dictionary = {
   'drawer.spouses': 'Ehepartner',
   'drawer.children': 'Kinder',
   'drawer.edit': 'Bearbeiten',
+  'drawer.showFamily': 'Familie anzeigen',
   'drawer.noYears': 'Lebensjahre nicht angegeben',
   'drawer.hiddenData': 'Daten lebender Personen sieht nur der Baumbesitzer',
   'drawer.empty': '—',

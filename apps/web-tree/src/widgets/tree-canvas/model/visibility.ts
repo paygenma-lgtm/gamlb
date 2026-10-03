@@ -31,10 +31,17 @@ import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 
 /**
- * Что показывает экран: линию человека, только его семью или род — предка
- * и всех его потомков (режим ползунка, решение владельца 03.10).
+ * Что показывает экран: линию человека, только его семью, род — предка
+ * и всех его потомков (режим ползунка) — или семью с потомками: человека,
+ * детей и внуков с супругами (кнопка панели). Оба — решения владельца 03.10.
  */
-export type LineMode = 'line' | 'family' | 'clan';
+export type LineMode = 'line' | 'family' | 'clan' | 'descendants';
+
+/**
+ * Сколько поколений вниз показывает «Показать семью» в боковой панели: дети
+ * и внуки (решение владельца 03.10, №9).
+ */
+export const FAMILY_DEPTH = 2;
 
 /** Положения ползунка. Пятое снимает ограничение глубины. */
 export const MIN_GEN_LIMIT = 1;
@@ -320,6 +327,15 @@ export function visiblePersonIds(
 
   if (options.lineMode === 'clan') {
     return clanPersonIds(lineRootId, options.genUp ?? options.genLimit, people, { parentsUp, childrenDown, spouses });
+  }
+
+  if (options.lineMode === 'descendants') {
+    // Человек, дети и внуки; у каждого — супруг: «с их семьями» (№9, 03.10).
+    walk(lineRootId, FAMILY_DEPTH, childrenDown, visible);
+    [...visible].forEach((id) => {
+      (spouses.get(id) ?? new Set<string>()).forEach((spouseId) => visible.add(spouseId));
+    });
+    return visible;
   }
 
   if (options.lineMode === 'family') {

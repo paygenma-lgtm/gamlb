@@ -90,6 +90,7 @@ export const en: Dictionary = {
   'drawer.spouses': 'Spouses',
   'drawer.children': 'Children',
   'drawer.edit': 'Edit',
+  'drawer.showFamily': 'Show family',
   'drawer.noYears': 'Life years not given',
   'drawer.hiddenData': 'Only the tree owner can see details of living people',
   'drawer.empty': '—',
