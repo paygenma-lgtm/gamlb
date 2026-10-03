@@ -162,9 +162,14 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
    */
   const relationshipsRef = useRef<readonly Relationship[]>([]);
   const lineRootRef = useRef<string | null>(null);
+  const anchorRef = useRef<string | null>(null);
   const handlePill = useCallback(
     (personId: string) => {
-      applyPill(personId, relationToLineRoot(relationshipsRef.current, lineRootRef.current, personId));
+      applyPill(
+        personId,
+        relationToLineRoot(relationshipsRef.current, lineRootRef.current, personId),
+        anchorRef.current
+      );
     },
     [applyPill]
   );
@@ -205,7 +210,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   });
 
   relationshipsRef.current = relationships;
-  lineRootRef.current = lineFor ?? anchorPersonId(people, rootPersonId);
+  anchorRef.current = anchorPersonId(people, rootPersonId);
+  lineRootRef.current = lineFor ?? anchorRef.current;
 
   /**
    * Рёбра графа превращаются в рёбра React Flow здесь, а не в загрузке

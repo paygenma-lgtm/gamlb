@@ -18,9 +18,10 @@
  *     раскрытие линии тянуло бы за собой семьи всех братьев целиком;
  *   - двоюродная родня по умолчанию не показывается; галочка в панели
  *     добавляет её, см. `showCousins`;
- *   - супруг показывается только у корня линии. Раньше супруг добавлялся
- *     к каждому видимому человеку, и жена всплывала там, где муж попал
- *     в кадр лишь как чей-то брат.
+ *   - супруг показывается у корня линии и у его прямых предков (с 03.10:
+ *     жена предка видна, даже если не записана матерью детей). У боковых
+ *     супругов нет: раньше супруг добавлялся к каждому видимому человеку,
+ *     и жена всплывала там, где муж попал в кадр лишь как чей-то брат.
  *
  * Функция чистая: те же аргументы дают тот же результат, входные массивы
  * не изменяются.
@@ -334,6 +335,13 @@ export function visiblePersonIds(
     if (options.showCousins === true) {
       addCousinBranches(ancestorLevels, parentsUp, childrenDown, visible);
     }
+    // Супруг прямого предка — рядом с ним, даже если он не записан
+    // родителем детей (замечание владельца 03.10: жёны Peter и Heinrich
+    // Martens пропадали). У боковых — братьев, дядей — супругов нет: иначе
+    // жена всплывала бы там, где муж попал в кадр лишь как чей-то брат.
+    ancestorLevels.flat().forEach((ancestorId) => {
+      (spouses.get(ancestorId) ?? new Set<string>()).forEach((spouseId) => visible.add(spouseId));
+    });
   }
 
   (spouses.get(lineRootId) ?? new Set<string>()).forEach((spouseId) => visible.add(spouseId));
@@ -452,16 +460,29 @@ export const PILL_REACH = 3;
  *   - пилюля самого корня: чередование. Первый клик оставляет только семью,
  *     каждый следующий раскрывает на одно поколение вверх и вниз, после
  *     пятого деления — снова только семья.
+ *
+ * `anchorId` — главное лицо дерева. Пока корень линии не выбран
+ * (`lineFor = null`), корнем считается он: иначе первый клик по его пилюле
+ * давал ту же линию, что уже на экране, и ничего не менял (замечание
+ * владельца 03.10).
  */
-export function nextPillState(current: PillState, personId: string, relation: LineRelation): PillState {
-  if (current.lineFor !== personId) {
+export function nextPillState(
+  current: PillState,
+  personId: string,
+  relation: LineRelation,
+  anchorId: string | null = null
+): PillState {
+  const lineRoot = current.lineFor ?? anchorId;
+  if (lineRoot !== personId) {
     if (relation === 'ancestor') return { lineFor: personId, lineMode: 'line', genUp: PILL_REACH, genDown: 0 };
     if (relation === 'descendant') return { lineFor: personId, lineMode: 'line', genUp: 0, genDown: PILL_REACH };
     return { lineFor: personId, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
   }
   if (current.lineMode === 'family') return { lineFor: personId, lineMode: 'line', genUp: 1, genDown: 1 };
   // Симметричная глубина — мы внутри цикла раскрытия: ещё по поколению.
-  if (current.genUp === current.genDown && current.genUp < MAX_GEN_LIMIT) {
+  // Режим ползунка «род» в цикл не входит: его положение лежит в genUp/genDown
+  // симметрично, но первый щелчок по пилюле корня — только семья (03.10).
+  if (current.lineMode !== 'clan' && current.genUp === current.genDown && current.genUp < MAX_GEN_LIMIT) {
     return { lineFor: personId, lineMode: 'line', genUp: current.genUp + 1, genDown: current.genDown + 1 };
   }
   // Несимметричная (после открытия или чужой пилюли) либо предельная — только семья.

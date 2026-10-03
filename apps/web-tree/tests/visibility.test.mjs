@@ -431,3 +431,46 @@ test('при открытии — род от прадеда: ползунок �
   const uses = store.match(/\.\.\.OPEN_STATE/g) ?? [];
   assert.equal(uses.length, 2, 'хранилище берёт OPEN_STATE и при старте, и при смене дерева');
 });
+
+test('супруг прямого предка виден, даже если не записан родителем; у брата — нет', () => {
+  // Замечание владельца 03.10 (№6): жёны Peter и Heinrich Martens записаны
+  // супругами, но не матерями детей — и пропадали с экрана: супруг
+  // показывался только у корня линии. Теперь супруг виден у каждого прямого
+  // предка; у боковых (брат, дядя) — по-прежнему нет (решение 20.09).
+  const people = [...PEOPLE, { id: 'babka' }, { id: 'nevestka' }];
+  const rel = [
+    ...REL,
+    { id: 's1', fromPersonId: 'ded', toPersonId: 'babka', type: 'spouse' },
+    { id: 's2', fromPersonId: 'brat', toPersonId: 'nevestka', type: 'spouse' }
+  ];
+  const shown = visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'line', genLimit: 2, anchorId: 'ya' });
+  assert.ok(shown.has('ded'));
+  assert.ok(shown.has('babka'), 'жена деда видна рядом с ним');
+  assert.ok(shown.has('brat'));
+  assert.ok(!shown.has('nevestka'), 'жена брата не всплывает');
+  // Деда на экране нет — нет и его жены.
+  const near = visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'line', genLimit: 1, anchorId: 'ya' });
+  assert.ok(!near.has('babka'));
+});
+
+test('пилюля главного лица сразу после открытия: первый клик — только семья', () => {
+  // Замечание владельца 03.10 (№3): при открытии дерева корень линии в
+  // хранилище пуст (lineFor = null), им считается главное лицо. Первый клик
+  // по его пилюле давал ту же линию 3 вверх / 1 вниз — на экране ничего не
+  // менялось, и только второй клик сворачивал до семьи.
+  const opened = { lineFor: null, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
+  const next = nextPillState(opened, 'ya', 'other', 'ya');
+  assert.deepEqual(next, { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 });
+  // Пилюли остальных при пустом корне ведут себя как прежде.
+  assert.deepEqual(nextPillState(opened, 'ded', 'ancestor', 'ya'), { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
+  assert.deepEqual(nextPillState(opened, 'brat', 'other', 'ya'), { lineFor: 'brat', lineMode: 'line', genUp: 3, genDown: 1 });
+});
+
+test('пилюля главного лица из режима «род» (открытие): первый клик — только семья', async () => {
+  // Решение владельца 03.10: дерево открывается в режиме «род», и первый
+  // щелчок по пилюле главного лица должен, как и прежде, оставить семью,
+  // а не раскрывать линию на 2 поколения (род 1/1 симметричен).
+  const { OPEN_STATE } = await import(`file://${join(outDir, 'visibility.js')}`);
+  const opened = { lineFor: null, ...OPEN_STATE };
+  assert.deepEqual(nextPillState(opened, 'ya', 'other', 'ya'), { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 });
+});
