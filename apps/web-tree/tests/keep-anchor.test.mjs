@@ -54,3 +54,30 @@ test('контейнер холста не прокручивается: фок�
   assert.ok(rule, 'в index.css нет правила для .react-flow');
   assert.match(rule[1], /overflow:\s*clip\s*!important/);
 });
+
+test('окно меняет размер: середина остаётся серединой, масштаб — по меньшему из отношений сторон', async () => {
+  // Замечание владельца 03.10 (№1, вариант А): при уменьшении страницы
+  // дерево оставалось крупным. Что было в середине экрана, там и остаётся.
+  const { viewportOnResize } = await import(`file://${join(outDir, 'keepAnchor.js')}`);
+  const before = { x: 100, y: 50, zoom: 1 };
+  const next = viewportOnResize(before, { width: 1400, height: 800 }, { width: 700, height: 800 });
+  assert.equal(next.zoom, 0.5, 'вдвое уже — вдвое мельче');
+  // Точка холста в середине старого окна: ((700 - 100) / 1, (400 - 50) / 1) = (600, 350).
+  assert.equal(next.x, 350 - 600 * 0.5);
+  assert.equal(next.y, 400 - 350 * 0.5);
+  // Пределы масштаба React Flow не нарушаются.
+  assert.equal(viewportOnResize({ x: 0, y: 0, zoom: 0.12 }, { width: 1000, height: 600 }, { width: 200, height: 600 }).zoom, 0.1);
+  assert.equal(viewportOnResize({ x: 0, y: 0, zoom: 1.8 }, { width: 500, height: 300 }, { width: 1000, height: 600 }).zoom, 2);
+  // Окно стало шире, высота та же — дерево не раздувается за верх и низ.
+  assert.equal(viewportOnResize({ x: 0, y: 0, zoom: 0.7 }, { width: 1000, height: 800 }, { width: 1400, height: 800 }).zoom, 0.7);
+  // Нулевая ширина (окно свёрнуто) окно не трогает.
+  assert.equal(viewportOnResize(before, { width: 0, height: 0 }, { width: 700, height: 800 }), null);
+});
+
+test('холст следит за своим размером и пересчитывает окно', () => {
+  const canvas = readFileSync(new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url), 'utf8');
+  assert.match(canvas, /new ResizeObserver/, 'холст не следит за размером');
+  assert.match(canvas, /viewportOnResize\(/, 'размер меняется, а окно не пересчитывается');
+  assert.match(canvas, /minZoom=\{MIN_ZOOM\}/);
+  assert.match(canvas, /maxZoom=\{MAX_ZOOM\}/);
+});
