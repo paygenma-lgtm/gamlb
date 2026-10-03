@@ -62,6 +62,12 @@ const CANVAS_BACKGROUND = 'linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1
  */
 const DATES_FULL_ZOOM = 0.85;
 
+/**
+ * Второй и следующий брак: линия к кольцу — черточками (решение владельца
+ * 03.10, №12). Шаг крупнее, чем у цикла в данных, чтобы их не путать.
+ */
+const LATER_MARRIAGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '8 6' } as const;
+
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
 
@@ -213,6 +219,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     graphEdges,
     centreX,
     singleParentUnions,
+    laterMarriageUnions,
     isLoading,
     isError,
     error,
@@ -279,6 +286,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           // штрихом от карточки в пустоту. Дети такого родителя получают
           // линию сверху вниз прямо из-под карточки.
           if (singleParentUnions.has(edge.target)) return [];
+          const partnerStyle = laterMarriageUnions.has(edge.target) && !edge.isBackEdge ? LATER_MARRIAGE_STYLE : style;
 
           const personX = centreX.get(edge.source) ?? 0;
           const unionX = centreX.get(edge.target) ?? 0;
@@ -290,7 +298,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
               sourceHandle: personX <= unionX ? 'marriage-right' : 'marriage-left',
               targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
               type: 'partner',
-              style
+              style: partnerStyle
             }
           ];
         }
@@ -313,7 +321,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           }
         ];
       });
-  }, [centreX, graphEdges, singleParentUnions]);
+  }, [centreX, graphEdges, laterMarriageUnions, singleParentUnions]);
 
 
   /**
