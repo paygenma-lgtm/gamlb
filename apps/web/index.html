@@ -2103,7 +2103,6 @@ async function submitLogin() {
       showError('login', msgs[body.error] || ('Fehler: ' + (body.error || res.status)));
       return;
     }
-    applySession(body.user);
     await goAfterLogin();
   } catch(e) {
     showError('login', translations[currentLang]['err-network'] || 'Netzwerkfehler. Ist der Server erreichbar?');
@@ -2236,7 +2235,6 @@ async function submitVerifyEmail() {
       showVerifyMessage('error', msgs[body.error] || ('Fehler: ' + (body.error || res.status)));
       return;
     }
-    applySession(body.user);
     pendingVerifyEmail = null;
     await goAfterLogin();
   } catch(e) {
@@ -2365,7 +2363,6 @@ async function handleGoogleCredential(response) {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || 'GOOGLE_LOGIN_FAILED');
-    applySession(body.user);
     await goAfterLogin();
   } catch(err) {
     showError('register', 'Google-Anmeldung fehlgeschlagen: ' + err.message);
@@ -2373,76 +2370,6 @@ async function handleGoogleCredential(response) {
 }
 
 // ── СЕССИЯ ────────────────────────────────────────────────────────────────────
-
-// Попап входящих сообщений в верхней навигации — только получение, без отправки.
-let navMessagesBound = false;
-function navInitMessages() {
-  const btn    = document.getElementById('navMessagesBtn');
-  const panel  = document.getElementById('navMessagesPanel');
-  const badge  = document.getElementById('navMessagesBadge');
-  const listEl = document.getElementById('navMessagesList');
-  if (!btn || !panel || !listEl) return;
-
-  async function fetchMessages() {
-    try {
-      const res = await fetch('/api/messages', { credentials: 'include' });
-      if (!res.ok) return [];
-      const body = await res.json();
-      return body.messages || [];
-    } catch (e) { return []; }
-  }
-
-  function updateBadge(messages) {
-    const unread = messages.filter(m => !m.read_at).length;
-    if (unread > 0) { badge.textContent = unread > 99 ? '99+' : String(unread); badge.hidden = false; }
-    else { badge.hidden = true; }
-  }
-
-  function renderList(messages) {
-    if (!messages.length) {
-      listEl.innerHTML = '<p class="nav-msg-empty">' + escapeHtml(t('nav-msg-empty')) + '</p>';
-      return;
-    }
-    listEl.innerHTML = messages.map(m => {
-      const who  = m.sender_name ? escapeHtml(m.sender_name) : escapeHtml(t('nav-msg-system'));
-      const when = new Date(m.created_at).toLocaleDateString();
-      return '<div class="nav-msg-item' + (m.read_at ? '' : ' unread') + '">' +
-               '<span class="nav-msg-title">' + escapeHtml(m.title) + '</span>' +
-               (m.body ? '<span class="nav-msg-body">' + escapeHtml(m.body) + '</span>' : '') +
-               '<span class="nav-msg-meta">' + who + ' · ' + when + '</span>' +
-             '</div>';
-    }).join('');
-  }
-
-  fetchMessages().then(updateBadge);
-
-  if (navMessagesBound) return;
-  navMessagesBound = true;
-  btn.addEventListener('click', async e => {
-    e.stopPropagation();
-    const willOpen = panel.hidden;
-    panel.hidden = !willOpen;
-    if (!willOpen) return;
-    const messages = await fetchMessages();
-    renderList(messages);
-    const unread = messages.filter(m => !m.read_at);
-    unread.forEach(m => { fetch('/api/messages/' + m.id + '/read', { method: 'PATCH', credentials: 'include' }).catch(() => {}); });
-    if (unread.length) badge.hidden = true;
-  });
-  document.addEventListener('click', e => { if (!e.target.closest('.nav-popover-wrap')) panel.hidden = true; });
-}
-
-function applySession(user) {
-  if (!user) return;
-  // Сессия есть — включаем автовыход по бездействию и проверку возврата
-  // из кэша браузера (кнопка «назад» после выхода).
-  if (window.gamlbSessionGuard) window.gamlbSessionGuard.start();
-  // Шапке нужны роль и признак администратора, а не только имя с аватаром:
-  // иначе на главной она не знает, показывать ли вход в панель.
-  loginUser({ name: user.name || user.email || 'Nutzer', email: user.email || '', avatar: user.avatar || null, role: user.role || 'user', isAdmin: Boolean(user.isAdmin) });
-  loadHomeTree();
-  navInitMessages();
-}
 
 // ── Семейное дерево на главной странице ────────────────────────────────
 // Показываем дерево вошедшего пользователя. Редактирование — в /app,
@@ -5215,33 +5142,30 @@ window.addEventListener('load', () => {
 document.querySelector('script[src*="accounts.google.com"]')
   ?.addEventListener('load', () => renderGoogleButton('googleBtnContainer'));
 
-function loginUser(user) {
-  // Успешный вход/регистрация — снимаем полноэкранный шлюз, если он был активен
-  document.getElementById('modal').classList.remove('gate-mode');
-
-  // Имя, аватар и видимость блока профиля рисует общая шапка: у неё для этого
-  // есть update({ user }). Раньше это делалось здесь вручную, из-за чего
-  // фотография показывалась только на этой странице, а в кабинете пропадала.
-  if (window.gamlbHeader) window.gamlbHeader.update({ user: user });
-}
-
 // Куда вести человека после входа. Если в его древах есть хотя бы один
 // человек, открываем главную с древом — он продолжает работу с того места,
 // где остановился. Если древо пустое или его нет, ведём в кабинет: там есть
 // обзор и кнопка добавления, а пустое древо на главной выглядит как пустая
 // страница с одной кнопкой.
+// Вход уводит со страницы сразу: главную перед уходом не перерисовываем и не
+// грузим — ни виджет древа, ни сообщения (замечание владельца 03.10, №4:
+// после пароля всё зависало, потом белый экран). Окно входа остаётся тёмным
+// до перехода; новая страница сама поднимет сессию и шапку.
 async function goAfterLogin() {
   try {
     const response = await fetch('/api/trees', { credentials: 'include' });
     if (response.ok) {
       const body = await response.json();
       const trees = (body && body.trees) || [];
+      // Есть ли в дереве люди — достаточно одного человека и общего числа
+      // (people-list?count=1). Раньше здесь грузился весь список, около
+      // 2800 человек, и после ввода пароля страница висела (№4, 03.10).
       for (const tree of trees) {
-        const people = await fetch('/api/trees/' + encodeURIComponent(tree.id) + '/people',
+        const people = await fetch('/api/trees/' + encodeURIComponent(tree.id) + '/people-list?count=1',
           { credentials: 'include' });
         if (!people.ok) continue;
         const list = await people.json();
-        if (list && Array.isArray(list.people) && list.people.length > 0) {
+        if (list && Number(list.total) > 0) {
           // Древо с людьми открывается на новом экране (решение владельца 20.09.2026).
           window.location.href = '/tree/';
           return;
