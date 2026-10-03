@@ -74,3 +74,40 @@ export function viewportKeepingAnchor(
     zoom: viewport.zoom
   };
 }
+
+/** Размер холста на экране. */
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Пределы масштаба холста — те же, что заданы React Flow в `TreeCanvas`. */
+export const MIN_ZOOM = 0.1;
+export const MAX_ZOOM = 2;
+
+/**
+ * Окно холста поменяло размер: дерево масштабируется вместе с ним.
+ *
+ * Замечание владельца 03.10 (№1, вариант А): при уменьшении страницы дерево
+ * оставалось крупным и уходило за край. Теперь то, что было в середине экрана,
+ * остаётся в середине, а масштаб меняется по меньшему из двух отношений —
+ * ширины и высоты: сужение окна уменьшает дерево, а расширение только в
+ * ширину не раздувает его за верхний и нижний край. Выбор
+ * человека и приближение, выставленное вручную, сохраняются (в отличие от
+ * повторного вписывания всего дерева).
+ *
+ * @returns новое окно или null, если старый размер нулевой (окно было
+ *   свёрнуто) — тогда пересчитывать не от чего
+ */
+export function viewportOnResize(viewport: Viewport, before: Size, after: Size): Viewport | null {
+  if (before.width <= 0 || before.height <= 0 || after.width <= 0 || after.height <= 0) return null;
+  const centreX = (before.width / 2 - viewport.x) / viewport.zoom;
+  const centreY = (before.height / 2 - viewport.y) / viewport.zoom;
+  const ratio = Math.min(after.width / before.width, after.height / before.height);
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, viewport.zoom * ratio));
+  return {
+    x: after.width / 2 - centreX * zoom,
+    y: after.height / 2 - centreY * zoom,
+    zoom
+  };
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
   ReactFlowProvider,
   useReactFlow,
@@ -16,8 +16,8 @@ import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
 import { anchorPersonId, relationToLineRoot } from '../model/visibility';
 import type { Relationship } from '@/entities/relationship/model/types';
-import { viewportKeepingAnchor } from '../model/keepAnchor';
-import type { Point } from '../model/keepAnchor';
+import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
+import type { Point, Size } from '../model/keepAnchor';
 import { ChildEdge, PartnerEdge } from './edges';
 
 /**
@@ -109,6 +109,16 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
    * бы вместе с масштабом.
    */
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * Та же обёртка, но как состояние: пока дерево грузится, её нет, и эффект,
+   * запущенный при монтировании, увидел бы пустую ссылку. Наблюдатель за
+   * размером подключается, когда обёртка появилась.
+   */
+  const [wrapperEl, setWrapperEl] = useState<HTMLDivElement | null>(null);
+  const attachWrapper = useCallback((element: HTMLDivElement | null) => {
+    wrapperRef.current = element;
+    setWrapperEl(element);
+  }, []);
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
@@ -121,6 +131,30 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     wrapper.addEventListener('wheel', handleWheel, { passive: false });
     return () => wrapper.removeEventListener('wheel', handleWheel);
   }, [getZoom, zoomTo]);
+
+  /**
+   * Окно браузера меняет размер — дерево масштабируется вместе с ним
+   * (замечание владельца 03.10, №1, вариант А): середина экрана остаётся
+   * серединой, масштаб — пропорционально ширине. Первое измерение только
+   * запоминается: вписывание при открытии делает `onInit`.
+   */
+  const sizeRef = useRef<Size | null>(null);
+  useEffect(() => {
+    const wrapper = wrapperEl;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (!box) return;
+      const next: Size = { width: box.width, height: box.height };
+      const before = sizeRef.current;
+      sizeRef.current = next;
+      if (!before || (before.width === next.width && before.height === next.height)) return;
+      const viewport = viewportOnResize(getViewport(), before, next);
+      if (viewport) setViewport(viewport);
+    });
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, [getViewport, setViewport, wrapperEl]);
 
   /**
    * Масштаб на карточках: крупно — полные даты, мелко — одни годы (решение
@@ -449,7 +483,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     // Фон холста — тот же градиент, что у секции древа на главной
     // (`.home-tree` в `apps/web/index.html`). Он не едет вместе с холстом,
     // поэтому висит на обёртке, а не на полотне React Flow.
-    <div ref={wrapperRef} className="h-full w-full" style={{ background: CANVAS_BACKGROUND }}>
+    <div ref={attachWrapper} className="h-full w-full" style={{ background: CANVAS_BACKGROUND }}>
       <p className="sr-only" aria-live="polite">
         {status}
       </p>
@@ -471,8 +505,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         nodesConnectable={false}
         nodesFocusable
         edgesFocusable={false}
-        minZoom={0.1}
-        maxZoom={2}
+        minZoom={MIN_ZOOM}
+        maxZoom={MAX_ZOOM}
         // Колесо обрабатывает обёртка (см. `wrapperRef`): масштаб вокруг центра.
         zoomOnScroll={false}
         // Двойной клик открывает панель человека (решение владельца 25.09), и
