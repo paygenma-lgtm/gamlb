@@ -357,3 +357,24 @@ test('пилюля корня: сначала только семья, зате�
   const other = nextPillState(state, 'ded', 'ancestor');
   assert.deepEqual(other, { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
 });
+
+test('супруг прямого предка виден, даже если не записан родителем; у брата — нет', () => {
+  // Замечание владельца 03.10 (№6): жёны Peter и Heinrich Martens записаны
+  // супругами, но не матерями детей — и пропадали с экрана: супруг
+  // показывался только у корня линии. Теперь супруг виден у каждого прямого
+  // предка; у боковых (брат, дядя) — по-прежнему нет (решение 20.09).
+  const people = [...PEOPLE, { id: 'babka' }, { id: 'nevestka' }];
+  const rel = [
+    ...REL,
+    { id: 's1', fromPersonId: 'ded', toPersonId: 'babka', type: 'spouse' },
+    { id: 's2', fromPersonId: 'brat', toPersonId: 'nevestka', type: 'spouse' }
+  ];
+  const shown = visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'line', genLimit: 2, anchorId: 'ya' });
+  assert.ok(shown.has('ded'));
+  assert.ok(shown.has('babka'), 'жена деда видна рядом с ним');
+  assert.ok(shown.has('brat'));
+  assert.ok(!shown.has('nevestka'), 'жена брата не всплывает');
+  // Деда на экране нет — нет и его жены.
+  const near = visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'line', genLimit: 1, anchorId: 'ya' });
+  assert.ok(!near.has('babka'));
+});
