@@ -59,7 +59,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
 
   useEffect(() => setTreeId(treeId), [treeId, setTreeId]);
 
-  const { people, relationships, visiblePeople } = useFamilyTree({
+  const { people, relationships } = useFamilyTree({
     treeId,
     query,
     selectedPersonId,
@@ -116,7 +116,6 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
       <TreeToolbar
         treeId={treeId}
         people={people}
-        visibleCount={visiblePeople.length}
         role={role}
         relationships={relationships}
         {...(treeName ? { treeName } : {})}

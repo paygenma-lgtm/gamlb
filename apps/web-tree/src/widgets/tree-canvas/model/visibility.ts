@@ -29,12 +29,34 @@
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 
-/** Что показывает экран: линию человека или только его семью. */
-export type LineMode = 'line' | 'family';
+/**
+ * Что показывает экран: линию человека, только его семью или род — предка
+ * и всех его потомков (режим ползунка, решение владельца 03.10).
+ */
+export type LineMode = 'line' | 'family' | 'clan';
 
 /** Положения ползунка. Пятое снимает ограничение глубины. */
 export const MIN_GEN_LIMIT = 1;
 export const MAX_GEN_LIMIT = 5;
+
+/**
+ * На сколько поколений вверх от корня стоит предок рода в первом положении
+ * ползунка: три — прадед (решение владельца 03.10). Каждое следующее
+ * положение поднимает его ещё на одно поколение.
+ */
+export const CLAN_FIRST_UP = 3;
+
+/**
+ * Что видно при открытии дерева (решение владельца 03.10, отменяет «три
+ * вверх и одно вниз» от 20.09): ползунок на положении 1 — прадед главного
+ * лица и все его потомки. `DEFAULT_GEN_UP/DOWN` ниже остаются для пилюль и
+ * поиска.
+ */
+export const OPEN_STATE: { readonly lineMode: LineMode; readonly genUp: number; readonly genDown: number } = {
+  lineMode: 'clan',
+  genUp: 1,
+  genDown: 1
+};
 
 /**
  * Глубина при открытии дерева (решение владельца 20.09.2026): от главного
@@ -172,6 +194,104 @@ function addCousinBranches(
 }
 
 /**
+ * Верхи рода: предки `startId` не выше `levels` поколений над ним.
+ *
+ * Верхом становится предок на последнем уровне и предок, на котором его
+ * ветвь обрывается раньше: иначе неполная родословная одной ветви теряла
+ * бы всю её родню (решение владельца 03.10: «ветка не теряется»). Если у
+ * самого `startId` предков нет, верх — он сам.
+ */
+function clanTops(startId: string, levels: number, parentsUp: ReadonlyMap<string, string[]>): string[] {
+  const tops: string[] = [];
+  const seen = new Set<string>([startId]);
+  let level: string[] = [startId];
+  for (let step = 0; step < levels && level.length > 0; step += 1) {
+    const next: string[] = [];
+    level.forEach((id) => {
+      const parents = (parentsUp.get(id) ?? []).filter((parentId) => !seen.has(parentId));
+      if (parents.length === 0) {
+        tops.push(id);
+        return;
+      }
+      parents.forEach((parentId) => {
+        seen.add(parentId);
+        next.push(parentId);
+      });
+    });
+    level = next;
+  }
+  return [...tops, ...level];
+}
+
+/**
+ * Род: верхи трёх линий корня и все их потомки по всем ветвям, с супругами.
+ *
+ * Линии (решение владельца 03.10): отца, матери и жены. Для каждой верх —
+ * прадед (`CLAN_FIRST_UP` поколений вверх от корня, а для жены — от неё).
+ *
+ *   1 — род отца;
+ *   2 — плюс род матери;
+ *   3 — плюс род жены;
+ *   4 — во всех трёх линиях на поколение выше;
+ *   5 — во всех трёх без ограничения вверх.
+ *
+ * Отец и мать различаются по полу; если пол не указан, первый такой родитель
+ * считается отцом, второй — матерью. Нет отца — его линия начинается
+ * с самого корня: тогда положение 1 показывает корня и его потомков.
+ *
+ * Потомки собираются отдельным обходом, а не `walk`: тот пропускает уже
+ * видимых, и спуск остановился бы на предках прямой линии, отмеченных при
+ * подъёме, — их братья и сёстры с детьми не попали бы на экран.
+ */
+function clanPersonIds(
+  rootId: string,
+  position: number,
+  people: readonly Person[],
+  links: Links
+): Set<string> {
+  const { parentsUp, childrenDown, spouses } = links;
+  const slot = Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(position)));
+  const up = slot >= MAX_GEN_LIMIT ? people.length : CLAN_FIRST_UP + (slot === 4 ? 1 : 0);
+
+  const sexById = new Map(people.map((person) => [person.id, person.sex]));
+  const parents = parentsUp.get(rootId) ?? [];
+  const father =
+    parents.find((id) => sexById.get(id) === 'male') ?? parents.find((id) => sexById.get(id) !== 'female');
+  const mother = parents.find((id) => id !== father);
+
+  // Начало линии и сколько поколений над ним искать верх.
+  const lines: { start: string; levels: number }[] = [
+    father ? { start: father, levels: up - 1 } : { start: rootId, levels: 0 }
+  ];
+  if (slot >= 2 && mother) lines.push({ start: mother, levels: up - 1 });
+  if (slot >= 3) (spouses.get(rootId) ?? new Set<string>()).forEach((spouseId) => lines.push({ start: spouseId, levels: up }));
+
+  const top = lines.flatMap((line) => clanTops(line.start, line.levels, parentsUp));
+
+  // Спуск: все потомки верхов рода без ограничения глубины.
+  // Корень не кладётся сюда заранее: спуск остановился бы на нём, и его
+  // дети с внуками не попали бы на экран. Он сам — потомок верха своей линии.
+  const clan = new Set<string>(top);
+  const stack = [...top];
+  while (stack.length > 0) {
+    const id = stack.pop();
+    if (id === undefined) break;
+    (childrenDown.get(id) ?? []).forEach((childId) => {
+      if (clan.has(childId)) return;
+      clan.add(childId);
+      stack.push(childId);
+    });
+  }
+
+  // Супруги всех, кто в роду: род показывается семьями, а не одиночками.
+  [...clan].forEach((id) => {
+    (spouses.get(id) ?? new Set<string>()).forEach((spouseId) => clan.add(spouseId));
+  });
+  clan.add(rootId);
+  return clan;
+}
+
+/**
  * Возвращает идентификаторы людей, которые должны остаться на экране.
  *
  * Если ни линия, ни главное лицо не заданы, ограничивать нечего — видно всех.
@@ -196,6 +316,10 @@ export function visiblePersonIds(
     value >= MAX_GEN_LIMIT ? people.length : Math.max(0, Math.round(value));
   const depthUp = toDepth(options.genUp ?? Math.max(1, options.genLimit));
   const depthDown = toDepth(options.genDown ?? Math.max(1, options.genLimit));
+
+  if (options.lineMode === 'clan') {
+    return clanPersonIds(lineRootId, options.genUp ?? options.genLimit, people, { parentsUp, childrenDown, spouses });
+  }
 
   if (options.lineMode === 'family') {
     // Только своя семья: человек, супруг и дети. Родители не показываются.
