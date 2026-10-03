@@ -58,6 +58,11 @@ export interface UnionNode {
   readonly marriage: MarriageInfo | null;
   /** Партнёр один: родитель-одиночка либо второй родитель не внесён в дерево. */
   readonly isSingleParent: boolean;
+  /**
+   * Второй, третий и следующий брак одного из супругов: линия к такому
+   * кольцу рисуется пунктиром (решение владельца 03.10, №12).
+   */
+  readonly isLaterMarriage: boolean;
 }
 
 export type GraphNode = PersonNode | UnionNode;

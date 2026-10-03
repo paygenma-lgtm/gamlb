@@ -205,3 +205,48 @@ test('граф детерминирован: порядок входных да�
   );
   assert.deepEqual(unionOf(reversed, ['f', 'm']).children, unionOf(straight, ['f', 'm']).children);
 });
+
+test('муж и жена — родители: ребёнок с одним записанным отцом идёт в союз пары', () => {
+  // Решение владельца 03.10 (№12): «если они муж и жена, то естественно
+  // родители детей». Helena записана женой Peter, но не матерью его детей —
+  // на схеме линия к детям идёт из кольца пары. Данные не меняются.
+  const people = ['peter', 'helena', 'johann', 'jacob'].map(person);
+  const relationships = [
+    link('s1', 'peter', 'helena', 'spouse'),
+    link('p1', 'peter', 'johann', 'parent'),
+    link('p2', 'peter', 'jacob', 'parent')
+  ];
+  const graph = buildTreeGraph(people, relationships);
+  const couple = unionOf(graph, ['peter', 'helena']);
+  assert.deepEqual([...couple.children].sort(), ['jacob', 'johann']);
+  assert.equal(unionOf(graph, ['peter']), undefined, 'отдельного союза «Peter один» нет');
+});
+
+test('две жены: ребёнок — в браке, заключённом не позже его рождения; без дат — у отца одного', () => {
+  const people = [person('man'), person('w1'), person('w2'),
+    { ...person('a'), birthDate: '1950' }, { ...person('b'), birthDate: '12.05.1965' }, person('c')];
+  const relationships = [
+    link('s1', 'man', 'w1', 'spouse', { marriageDate: '1948' }),
+    link('s2', 'man', 'w2', 'spouse', { marriageDate: '03.03.1960' }),
+    link('p1', 'man', 'a', 'parent'),
+    link('p2', 'man', 'b', 'parent'),
+    link('p3', 'man', 'c', 'parent')
+  ];
+  const graph = buildTreeGraph(people, relationships);
+  assert.deepEqual([...unionOf(graph, ['man', 'w1']).children], ['a'], '1950 — первый брак (1948)');
+  assert.deepEqual([...unionOf(graph, ['man', 'w2']).children], ['b'], '1965 — второй брак (1960)');
+  assert.deepEqual([...unionOf(graph, ['man']).children], ['c'], 'без даты рождения — от отца');
+});
+
+test('второй и последующие браки помечены — к ним линия пунктиром', () => {
+  const people = ['man', 'w1', 'w2', 'w3'].map(person);
+  const relationships = [
+    link('s1', 'man', 'w1', 'spouse', { marriageDate: '1950' }),
+    link('s2', 'man', 'w2', 'spouse', { marriageDate: '1960' }),
+    link('s3', 'man', 'w3', 'spouse', { marriageDate: '1970' })
+  ];
+  const graph = buildTreeGraph(people, relationships);
+  assert.equal(unionOf(graph, ['man', 'w1']).isLaterMarriage, false);
+  assert.equal(unionOf(graph, ['man', 'w2']).isLaterMarriage, true);
+  assert.equal(unionOf(graph, ['man', 'w3']).isLaterMarriage, true);
+});

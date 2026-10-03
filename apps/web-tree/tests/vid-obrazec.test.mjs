@@ -309,3 +309,10 @@ test('боковая панель: кнопки одного размера, «�
   assert.match(show[1], /lineMode: 'descendants'/);
   assert.match(show[1], /lineFor: id/);
 });
+
+test('линия ко второй и третьей жене — пунктиром (№12)', () => {
+  // Решение владельца 03.10: если мужчина был женат 2–3 раза, линия ко второй
+  // и третьей жене — черточками.
+  assert.match(treeCanvas, /laterMarriageUnions\.has\(edge\.target\)/, 'холст не различает повторные браки');
+  assert.match(treeCanvas, /LATER_MARRIAGE_STYLE = \{[^}]*strokeDasharray/, 'нет пунктирного стиля');
+});

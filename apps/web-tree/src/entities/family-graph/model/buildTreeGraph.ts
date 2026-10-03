@@ -72,6 +72,17 @@ function promote(origin: UnionOrigin, added: 'marriage' | 'coparent'): UnionOrig
 }
 
 /**
+ * Год из записанной даты: последнее четырёхзначное число («12.05.1939»,
+ * «25 AUG 1939», «1939»). null — года в записи нет.
+ */
+function yearOf(date: string | null | undefined): number | null {
+  if (!date) return null;
+  const years = date.match(/\d{4}/g);
+  const last = years?.[years.length - 1];
+  return last === undefined ? null : Number(last);
+}
+
+/**
  * Строит граф древа.
  *
  * @param people люди выборки; связи на тех, кого здесь нет, отбрасываются
@@ -159,6 +170,33 @@ export function buildTreeGraph(
       });
     }
 
+    // Муж и жена — родители (решение владельца 03.10, №12). Если записан
+    // только один родитель, вторым на схеме становится его супруг: при одном
+    // браке — он, при нескольких — брак, заключённый не позже рождения
+    // ребёнка (самый поздний из таких). Без дат угадывать не беремся: союз
+    // остаётся неполным. Данные не меняются — это только раскладка картинки.
+    if (parents.length === 1) {
+      const parentId = parents[0] as string;
+      const spouses = marriagePairs
+        .filter((pair) => pair.partners.includes(parentId))
+        .map((pair) => ({
+          spouseId: pair.partners.find((id) => id !== parentId) as string,
+          year: yearOf(pair.marriage.date)
+        }));
+      let chosen: string | undefined;
+      if (spouses.length === 1) chosen = spouses[0]?.spouseId;
+      else if (spouses.length > 1) {
+        const born = yearOf(child.birthDate);
+        if (born !== null && spouses.every((spouse) => spouse.year !== null)) {
+          chosen = spouses
+            .filter((spouse) => (spouse.year as number) <= born)
+            .sort((left, right) => (right.year as number) - (left.year as number))[0]?.spouseId;
+        }
+      }
+      if (chosen !== undefined && chosen !== child.id) parents.push(chosen);
+      parents.sort();
+    }
+
     // Шаг 4. Неполная семья: союз создаётся всё равно, с одним партнёром.
     // Однородность важнее экономии узлов — иначе у раскладки появляются два
     // правила вместо одного, а карточка ребёнка прыгает в тот момент, когда
@@ -169,6 +207,27 @@ export function buildTreeGraph(
   });
 
   // ── Шаг 5. Замораживание союзов ─────────────────────────────────────────
+  // Повторные браки: у каждого человека браки по году заключения (без года —
+  // после датированных, затем по ключу); все, кроме первого, — «повторные».
+  const laterMarriageKeys = new Set<string>();
+  const marriagesByPerson = new Map<string, Array<{ key: string; year: number | null }>>();
+  marriagePairs.forEach(({ partners, marriage }) => {
+    const key = unionKeyOf(partners);
+    partners.forEach((personId) => {
+      const list = marriagesByPerson.get(personId) ?? [];
+      if (!list.some((entry) => entry.key === key)) list.push({ key, year: yearOf(marriage.date) });
+      marriagesByPerson.set(personId, list);
+    });
+  });
+  marriagesByPerson.forEach((list) => {
+    [...list]
+      .sort((left, right) =>
+        (left.year ?? Number.MAX_SAFE_INTEGER) - (right.year ?? Number.MAX_SAFE_INTEGER) || left.key.localeCompare(right.key)
+      )
+      .slice(1)
+      .forEach((entry) => laterMarriageKeys.add(entry.key));
+  });
+
   const unions = new Map<UnionId, UnionNode>();
   const unionsByPartner = new Map<string, UnionId[]>();
   const originUnionOf = new Map<string, UnionId>();
@@ -184,7 +243,8 @@ export function buildTreeGraph(
         children: children.map(asPersonId),
         origin: draft.origin,
         marriage: draft.marriage,
-        isSingleParent: draft.partners.length === 1
+        isSingleParent: draft.partners.length === 1,
+        isLaterMarriage: laterMarriageKeys.has(unionKeyOf(draft.partners))
       });
 
       draft.partners.forEach((partnerId) => {

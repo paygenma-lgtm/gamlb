@@ -41,6 +41,8 @@ export interface UseFamilyTreeResult {
   graphEdges: readonly RelationshipEdge[];
   /** Союзы неполных семей: у них нет второго партнёра и нет видимого кольца. */
   singleParentUnions: ReadonlySet<string>;
+  /** Кольца второго и следующих браков: линия к ним — пунктиром (№12, 03.10). */
+  laterMarriageUnions: ReadonlySet<string>;
   /** Координата центра каждого узла — по ней холст выбирает порт союза. */
   centreX: ReadonlyMap<string, number>;
   /** Люди, прошедшие фильтр поиска; подсвечиваются, остальные приглушаются. */
@@ -233,6 +235,14 @@ export function useFamilyTree({
    * Союзы неполных семей. Холст пропускает их партнёрские линии: рисовать
    * нечего — кольца не видно, и линия вышла бы коротким штрихом в пустоту.
    */
+  const laterMarriageUnions = useMemo(() => {
+    const set = new Set<string>();
+    graph.unions.forEach((union) => {
+      if (union.isLaterMarriage) set.add(union.id);
+    });
+    return set;
+  }, [graph]);
+
   const singleParentUnions = useMemo(() => {
     const set = new Set<string>();
     graph.unions.forEach((union) => {
@@ -323,6 +333,7 @@ export function useFamilyTree({
     nodes,
     graphEdges: graph.edges,
     singleParentUnions,
+    laterMarriageUnions,
     centreX,
     matchedIds,
     anomalies: graph.anomalies.length,

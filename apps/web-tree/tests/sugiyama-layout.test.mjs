@@ -462,7 +462,11 @@ test('дети двух братьев не перемешиваются, ког
   assert.ok(Math.abs(xOf('Jacob') - middle(jacobKids)) < 1, 'Jacob над своими детьми');
 });
 
-test('отец без записанной матери детей стоит по центру над детьми, а не там, где его бездетное кольцо', () => {
+test('муж и жена над детьми: кольцо пары по центру, один ребёнок — прямо под кольцом', () => {
+  // С 03.10 (№12) жена — мать детей мужа на схеме, даже если матерью не
+  // записана: «муж и жена — естественно родители». Поэтому над сыновьями
+  // Peter по центру стоит кольцо пары Peter + Helena, а Peter у Heinrich и
+  // Susanna — единственный ребёнок, и линия из их кольца идёт прямо вниз.
   // Замечание владельца 03.10 (№10), образец — MyHeritage: один ребёнок —
   // прямая линия вниз, двое — родитель посередине над обоими. У Peter жена
   // Helena записана только супругой, дети — за ним одним. Бездетное кольцо
@@ -479,12 +483,13 @@ test('отец без записанной матери детей стоит п
     ...['k1', 'k2', 'k3'].flatMap((k, i) => [link(`a${i}`, 'johann', k, 'parent'), link(`b${i}`, 'alexandra', k, 'parent')]),
     ...['k4', 'k5', 'k6', 'k7'].map((k, i) => link(`c${i}`, 'jacob', k, 'parent'))
   ];
-  const { byId } = layoutOf(people, relationships);
+  const { byId, graph } = layoutOf(people, relationships);
+  const ring = (a, b) => byId.get([...graph.unions.values()].find((u) => [...u.partners].sort().join() === [a, b].sort().join()).id).position.x;
   const x = (id) => byId.get(id).position.x;
 
   const middle = (x('johann') + x('jacob')) / 2;
-  assert.ok(Math.abs(x('peter') - middle) < 1, `Peter над серединой сыновей: ${x('peter')} против ${middle}`);
-  assert.ok(Math.abs(x('heinrich') - x('peter')) < 1, 'один сын — Heinrich прямо над Peter');
+  assert.ok(Math.abs(ring('peter', 'helena') - middle) < 1, `кольцо Peter + Helena над серединой сыновей: ${ring('peter', 'helena')} против ${middle}`);
+  assert.ok(Math.abs(ring('heinrich', 'susanna') - x('peter')) < 1, 'один сын — кольцо Heinrich + Susanna прямо над Peter');
   assert.ok(Math.abs(x('helena') - x('peter')) <= CARD_METRICS.standard.width + 60, 'Helena рядом с мужем');
   assert.ok(Math.abs(x('susanna') - x('heinrich')) <= CARD_METRICS.standard.width + 60, 'Susanna рядом с мужем');
 });
