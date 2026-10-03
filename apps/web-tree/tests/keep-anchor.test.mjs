@@ -40,3 +40,17 @@ test('без общих карточек или без смещения окно
   assert.equal(viewportKeepingAnchor(pts({ a: { x: 7, y: 7 } }), pts({ a: { x: 7, y: 7 } }), ['a'], viewport), null);
   assert.equal(viewportKeepingAnchor(new Map(), pts({ a: { x: 7, y: 7 } }), ['a'], viewport), null);
 });
+
+test('контейнер холста не прокручивается: фокус карточки не сдвигает дерево', () => {
+  // Замечание владельца 03.10: «при клике на карточку выбранная персона всегда
+  // уезжает в сторону». Щелчок даёт карточке фокус, и браузер прокручивал
+  // `.react-flow` (у него `overflow: hidden`, но программно он прокручивается),
+  // чтобы показать её: на домашней копии scrollTop стал 86 px. Камера при этом
+  // целилась верно, а весь холст уже съехал. `overflow: clip` запрещает любую
+  // прокрутку контейнера. Без `!important` правило не действует: React Flow
+  // ставит `overflow: hidden` во встроенный стиль обёртки.
+  const css = readFileSync(new URL('../src/app/styles/index.css', import.meta.url), 'utf8');
+  const rule = css.match(/^\.react-flow\s*\{([^}]*)\}/m);
+  assert.ok(rule, 'в index.css нет правила для .react-flow');
+  assert.match(rule[1], /overflow:\s*clip\s*!important/);
+});
