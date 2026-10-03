@@ -211,25 +211,23 @@ function fatherOf(id: string, parentsUp: ReadonlyMap<string, string[]>, sexById:
 }
 
 /**
- * Род по фамилии: предок корня по отцовской линии и все его потомки, с
- * супругами.
+ * Линия по фамилии для ползунка (решение владельца 03.10, образец MyHeritage).
  *
- * Решение владельца 03.10: «семейное древо — это показ семьи по фамилии, всё
- * остальное — в общем списке; другое направление — только при выборе другой
- * карточки». Поэтому подъём идёт строго по отцам (отец, его отец, …): род
- * матери, жены и бабушки по отцу на дерево сам не попадает — его открывает
- * пилюля их карточки.
+ * Положение — сколько поколений вверх по мужской линии и столько же вниз
+ * от выбранного («и так наверх и вниз»):
+ *   1 — семья отца: выбранный с супругом, родители, братья и сёстры, дети;
+ *       дети братьев не показываются;
+ *   2 — линия деда и внуки, 3 — прадеда и правнуки, 4 — прапрадеда:
+ *       предок по отцу и все его потомки до поколения выбранного
+ *       (двоюродные — да, их дети — нет), плюс свои потомки на столько же
+ *       поколений вниз;
+ *   5 — вся мужская линия: все потомки самого дальнего предка по отцу без
+ *       ограничения вниз.
  *
- *   1 — прадед по отцу (`CLAN_FIRST_UP` поколений вверх);
- *   2, 3, 4 — на одно, два, три поколения выше по той же линии;
- *   5 — самый дальний предок по отцу.
- *
- * Если линия обрывается раньше, род начинается с самого дальнего отца,
- * какой есть; нет и отца — с самого корня.
- *
- * Потомки собираются отдельным обходом, а не `walk`: тот пропускает уже
- * видимых, и спуск остановился бы на предках прямой линии, отмеченных при
- * подъёме, — их братья и сёстры с детьми не попали бы на экран.
+ * Подъём строго по отцам: род матери, жены и бабушки на дерево сам не
+ * попадает — «другое направление только при выборе другой карточки». Если
+ * отцов меньше, чем просит положение, линия начинается с самого дальнего;
+ * нет и отца — с самого выбранного. Супруги всех показанных — рядом с ними.
  */
 function clanPersonIds(
   rootId: string,
@@ -239,39 +237,56 @@ function clanPersonIds(
 ): Set<string> {
   const { parentsUp, childrenDown, spouses } = links;
   const slot = Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(position)));
-  const up = slot >= MAX_GEN_LIMIT ? people.length : CLAN_FIRST_UP + slot - 1;
+  const up = slot >= MAX_GEN_LIMIT ? people.length : slot;
 
   const sexById = new Map(people.map((person) => [person.id, person.sex]));
   let topId = rootId;
+  let climbed = 0;
   const seen = new Set<string>([rootId]);
-  for (let step = 0; step < up; step += 1) {
+  while (climbed < up) {
     const father = fatherOf(topId, parentsUp, sexById);
     if (father === undefined || seen.has(father)) break;
     seen.add(father);
     topId = father;
+    climbed += 1;
   }
-  const top = [topId];
 
-  // Спуск: все потомки верхов рода без ограничения глубины.
-  // Корень не кладётся сюда заранее: спуск остановился бы на нём, и его
-  // дети с внуками не попали бы на экран. Он сам — потомок верха своей линии.
-  const clan = new Set<string>(top);
-  const stack = [...top];
-  while (stack.length > 0) {
-    const id = stack.pop();
-    if (id === undefined) break;
-    (childrenDown.get(id) ?? []).forEach((childId) => {
+  // Спуск от верха линии: до поколения выбранного (`climbed` шагов), на
+  // пятом положении — без ограничения. Отдельный обход, а не `walk`: тот
+  // пропускает уже видимых и остановился бы на предках прямой линии.
+  const depth = slot >= MAX_GEN_LIMIT ? people.length : climbed;
+  const clan = new Set<string>([topId]);
+  let level = [topId];
+  for (let step = 0; step < depth && level.length > 0; step += 1) {
+    const next: string[] = [];
+    level.forEach((id) => {
+      (childrenDown.get(id) ?? []).forEach((childId) => {
+        if (clan.has(childId)) return;
+        clan.add(childId);
+        next.push(childId);
+      });
+    });
+    level = next;
+  }
+
+  // Свои потомки выбранного — на столько же поколений вниз, сколько вверх
+  // (на пятом все они уже попали в линию выше).
+  clan.add(rootId);
+  let own = [rootId];
+  for (let step = 0; step < up && own.length > 0; step += 1) {
+    const next: string[] = [];
+    own.forEach((id) => (childrenDown.get(id) ?? []).forEach((childId) => {
       if (clan.has(childId)) return;
       clan.add(childId);
-      stack.push(childId);
-    });
+      next.push(childId);
+    }));
+    own = next;
   }
 
-  // Супруги всех, кто в роду: род показывается семьями, а не одиночками.
+  // Супруги всех, кто на экране: линия показывается семьями.
   [...clan].forEach((id) => {
     (spouses.get(id) ?? new Set<string>()).forEach((spouseId) => clan.add(spouseId));
   });
-  clan.add(rootId);
   return clan;
 }
 

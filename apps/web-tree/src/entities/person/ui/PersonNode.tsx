@@ -133,12 +133,15 @@ function Avatar({
   person,
   name,
   size,
-  selected = false
+  selected = false,
+  focus = false
 }: {
   person: Person;
   name: string;
   size: number;
   selected?: boolean;
+  /** Главная персона — вокруг фото золото со свечением (№13, 03.10). */
+  focus?: boolean;
 }) {
   const url = documentThumbnailUrl(person.treeId, person.avatarDocumentId);
   // Файл фотографии может отсутствовать на диске (боевой, 20.09.2026: том
@@ -150,7 +153,11 @@ function Avatar({
     <div
       className={[
         'flex shrink-0 items-center justify-center overflow-hidden rounded-full border bg-accent/10 text-xs',
-        selected ? 'border-2 border-accent ring-2 ring-accent/30' : 'border-accent/40'
+        focus
+          ? 'border-2 border-accent ring-2 ring-accent/60 shadow-[0_0_16px_rgba(217,164,65,0.45)]'
+          : selected
+            ? 'border-2 border-white/70'
+            : 'border-accent/40'
       ].join(' ')}
       style={{ width: size, height: size }}
     >
@@ -341,7 +348,18 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         // показал владелец 19.09. Полупрозрачная заливка всегда светлее того,
         // что под ней, на одну и ту же величину.
         round ? 'items-center' : 'rounded-xl border bg-white/5 px-3 py-2 shadow-sm',
-        round ? '' : selected ? 'border-accent ring-2 ring-accent/50' : 'border-white/[0.12]',
+        // Главная персона — тот, вокруг кого построена линия (при открытии —
+        // главное лицо, дальше — выбранный пилюлей, поиском или «Показать
+        // семью»): золото со свечением, как голубая рамка у MyHeritage.
+        // Выбранный щелчком — светлая рамка, чтобы два выделения не путались
+        // (решение владельца 03.10, №13).
+        round
+          ? ''
+          : isLineRoot
+            ? 'border-accent ring-2 ring-accent/60 shadow-[0_0_16px_rgba(217,164,65,0.45)]'
+            : selected
+              ? 'border-white/70 ring-1 ring-white/40'
+              : 'border-white/[0.12]',
         opacity
       ].join(' ')}
       style={{
@@ -440,7 +458,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
       {round ? (
         <div className="flex w-full flex-col items-center">
           {display.showAvatar ? (
-            <Avatar person={person} name={name} size={ROUND_AVATAR_SIZE} selected={selected} />
+            <Avatar person={person} name={name} size={ROUND_AVATAR_SIZE} selected={selected} focus={isLineRoot} />
           ) : null}
           <div className="mt-1.5 w-full text-center text-[12px] leading-tight text-white/90">{name}</div>
         </div>
