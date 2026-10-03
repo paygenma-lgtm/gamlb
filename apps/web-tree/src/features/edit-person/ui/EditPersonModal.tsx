@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { personKeys, updatePerson } from '@/entities/person/api/personApi';
 import type { Person, PersonInput } from '@/entities/person/model/types';
+import type { Relationship } from '@/entities/relationship/model/types';
+import { relationshipKeys, updateRelationship, type MarriagePatch } from '@/entities/relationship/api/relationshipApi';
 import { editPersonSchema, type EditPersonOutput, type EditPersonValues } from '../model/schema';
 import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 
 interface Props {
   readonly person: Person;
+  /** Связи дерева: из них берутся браки человека для блока супругов. */
+  readonly relationships?: readonly Relationship[];
+  /** Люди дерева: имя супруга в блоке брака. */
+  readonly people?: readonly Person[];
   readonly onClose: () => void;
   readonly onSaved?: (personId: string) => void;
 }
@@ -28,7 +34,23 @@ type PersonPatch = Partial<Omit<PersonInput, 'sex'>> & { sex?: 'male' | 'female'
  * Доступность как у формы добавления: `role="dialog"`, фокус на первом
  * поле, Escape закрывает, Tab не выпускает фокус наружу.
  */
-export function EditPersonModal({ person, onClose, onSaved }: Props) {
+/** Брак в блоке супругов: связь, супруг и правимые поля. */
+interface MarriageDraft {
+  readonly relationshipId: string;
+  readonly spouse: Person | undefined;
+  readonly marriageDate: string;
+  readonly marriagePlace: string;
+  readonly status: NonNullable<MarriagePatch['status']> | '';
+}
+
+const MARRIAGE_STATUS: readonly { value: MarriageDraft['status']; label: string }[] = [
+  { value: '', label: 'Не указано' },
+  { value: 'married', label: 'Женаты / замужем' },
+  { value: 'divorced', label: 'Разведены' },
+  { value: 'widowed', label: 'Вдовство' }
+];
+
+export function EditPersonModal({ person, relationships = [], people = [], onClose, onSaved }: Props) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -37,6 +59,7 @@ export function EditPersonModal({ person, onClose, onSaved }: Props) {
     register,
     handleSubmit,
     setFocus,
+    watch,
     formState: { errors, isSubmitting }
   } = useForm<EditPersonValues>({
     resolver: zodResolver(editPersonSchema),
@@ -54,6 +77,34 @@ export function EditPersonModal({ person, onClose, onSaved }: Props) {
   });
 
   useEffect(() => setFocus('givenName'), [setFocus]);
+
+  // Пол и «жив / умер» — радиокнопки (этап А формы по образцу MyHeritage,
+  // 03.10); у живого поля смерти скрыты, как на образце.
+  const livingStatus = watch('livingStatus');
+
+  /**
+   * Браки человека — по связям `spouse`, где он с любой стороны. Правятся
+   * здесь же, под данными смерти, как блок «Жена: …» на образце.
+   */
+  const initialMarriages = useMemo<MarriageDraft[]>(() => {
+    const byId = new Map(people.map((entry) => [entry.id, entry]));
+    return relationships
+      .filter((link) => link.type === 'spouse' && (link.fromPersonId === person.id || link.toPersonId === person.id))
+      .map((link) => {
+        const status: MarriageDraft['status'] =
+          link.status === 'married' || link.status === 'divorced' || link.status === 'widowed' ? link.status : '';
+        return {
+          relationshipId: link.id,
+          spouse: byId.get(link.fromPersonId === person.id ? link.toPersonId : link.fromPersonId),
+          marriageDate: link.marriageDate ?? '',
+          marriagePlace: link.marriagePlace ?? '',
+          status
+        };
+      });
+  }, [people, person.id, relationships]);
+  const [marriages, setMarriages] = useState<MarriageDraft[]>(initialMarriages);
+  const changeMarriage = (index: number, patch: Partial<MarriageDraft>) =>
+    setMarriages((list) => list.map((entry, at) => (at === index ? { ...entry, ...patch } : entry)));
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -95,10 +146,27 @@ export function EditPersonModal({ person, onClose, onSaved }: Props) {
         deathPlace: values.deathPlace
       };
       await updatePerson(person.treeId, person.id, patch as Partial<PersonInput>);
+      // Браки — только изменённые, каждый своим PATCH связи.
+      for (const [index, draft] of marriages.entries()) {
+        const before = initialMarriages[index];
+        if (
+          before &&
+          before.marriageDate === draft.marriageDate &&
+          before.marriagePlace === draft.marriagePlace &&
+          before.status === draft.status
+        )
+          continue;
+        await updateRelationship(person.treeId, draft.relationshipId, {
+          marriageDate: draft.marriageDate.trim(),
+          marriagePlace: draft.marriagePlace.trim(),
+          ...(draft.status ? { status: draft.status } : {})
+        });
+      }
       return person.id;
     },
     onSuccess: async (personId) => {
       await queryClient.invalidateQueries({ queryKey: personKeys.all(person.treeId) });
+      await queryClient.invalidateQueries({ queryKey: relationshipKeys.all(person.treeId) });
       onSaved?.(personId);
       onClose();
     }
@@ -168,21 +236,20 @@ export function EditPersonModal({ person, onClose, onSaved }: Props) {
             </Field>
           </div>
 
+          <fieldset className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <legend className="sr-only">Пол</legend>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" value="male" {...register('sex')} className="accent-accent" /> Мужчина
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" value="female" {...register('sex')} className="accent-accent" /> Женщина
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" value="unknown" {...register('sex')} className="accent-accent" /> Неизвестно
+            </label>
+          </fieldset>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field label="Пол">
-              <select {...register('sex')} className={inputClass}>
-                <option value="unknown">Не указан</option>
-                <option value="male">Мужской</option>
-                <option value="female">Женский</option>
-              </select>
-            </Field>
-            <Field label="Статус">
-              <select {...register('livingStatus')} className={inputClass}>
-                <option value="unknown">Неизвестно</option>
-                <option value="living">Жив(а)</option>
-                <option value="deceased">Умер(ла)</option>
-              </select>
-            </Field>
             <Field label="Приватность">
               <select {...register('privacyStatus')} className={inputClass}>
                 <option value="tree_members">Участники дерева</option>
@@ -201,14 +268,80 @@ export function EditPersonModal({ person, onClose, onSaved }: Props) {
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Дата смерти" error={errors.deathDate?.message}>
-              <input {...register('deathDate')} className={inputClass} autoComplete="off" />
-            </Field>
-            <Field label="Место смерти" error={errors.deathPlace?.message}>
-              <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
-            </Field>
-          </div>
+          <fieldset className="flex flex-wrap gap-x-5 gap-y-1 border-t border-white/10 pt-3 text-sm">
+            <legend className="sr-only">Жив или умер</legend>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" value="living" {...register('livingStatus')} className="accent-accent" /> Жив
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" value="deceased" {...register('livingStatus')} className="accent-accent" /> Умер
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" value="unknown" {...register('livingStatus')} className="accent-accent" /> Неизвестно
+            </label>
+          </fieldset>
+
+          {livingStatus !== 'living' ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Дата смерти" error={errors.deathDate?.message}>
+                <input {...register('deathDate')} className={inputClass} autoComplete="off" />
+              </Field>
+              <Field label="Место смерти" error={errors.deathPlace?.message}>
+                <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
+              </Field>
+            </div>
+          ) : null}
+
+          {marriages.map((marriage, index) => {
+            const spouseName = marriage.spouse?.fullName || 'Без имени';
+            const spouseLabel =
+              marriage.spouse?.sex === 'female' ? 'Жена' : marriage.spouse?.sex === 'male' ? 'Муж' : 'Супруг(а)';
+            return (
+              <section
+                key={marriage.relationshipId}
+                className="space-y-3 border-t border-white/10 pt-3"
+                aria-label={`${spouseLabel}: ${spouseName}`}
+              >
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-white/70">
+                  {spouseLabel}: {spouseName}
+                  {marriage.spouse && marriage.spouse.number > 0 ? `, №${marriage.spouse.number}` : ''}
+                </h3>
+                <Field label="Отношения">
+                  <select
+                    value={marriage.status}
+                    onChange={(event) => changeMarriage(index, { status: event.target.value as MarriageDraft['status'] })}
+                    className={inputClass}
+                  >
+                    {MARRIAGE_STATUS.map((option) => (
+                      <option key={option.value || 'none'} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="Дата свадьбы">
+                    <input
+                      value={marriage.marriageDate}
+                      onChange={(event) => changeMarriage(index, { marriageDate: event.target.value })}
+                      maxLength={60}
+                      className={inputClass}
+                      autoComplete="off"
+                    />
+                  </Field>
+                  <Field label="Место бракосочетания">
+                    <input
+                      value={marriage.marriagePlace}
+                      onChange={(event) => changeMarriage(index, { marriagePlace: event.target.value })}
+                      maxLength={200}
+                      className={inputClass}
+                      autoComplete="off"
+                    />
+                  </Field>
+                </div>
+              </section>
+            );
+          })}
 
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="rounded-lg border border-white/20 px-4 py-2">
