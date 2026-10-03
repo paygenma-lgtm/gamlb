@@ -316,3 +316,13 @@ test('линия ко второй и третьей жене — пунктир
   assert.match(treeCanvas, /laterMarriageUnions\.has\(edge\.target\)/, 'холст не различает повторные браки');
   assert.match(treeCanvas, /LATER_MARRIAGE_STYLE = \{[^}]*strokeDasharray/, 'нет пунктирного стиля');
 });
+
+test('главная персона выделена золотом со свечением, выбранная щелчком — светлой рамкой (№13)', () => {
+  // Решение владельца 03.10: «главная персона должна быть выделена, и также та,
+  // которая будет выбрана дальше» — выделение у корня линии и переходит с ним.
+  const FOCUS = 'border-accent ring-2 ring-accent/60 shadow-[0_0_16px_rgba(217,164,65,0.45)]';
+  assert.ok(personNode.includes(FOCUS), 'нет выделения главной персоны');
+  assert.match(personNode, /isLineRoot\s*\?\s*'border-accent ring-2 ring-accent\/60/, 'карточка: золото — у корня линии');
+  assert.match(personNode, /selected\s*\?\s*'border-white\/70/, 'выбранная щелчком — светлая рамка');
+  assert.match(personNode, /<Avatar[^>]*focus=\{isLineRoot\}/, 'круглый шаблон: выделение вокруг фото');
+});
