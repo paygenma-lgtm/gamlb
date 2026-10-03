@@ -56,6 +56,7 @@ export const en: Dictionary = {
   'card.openCard': 'Open card',
   'card.expandAncestors': 'Expand ancestors',
   'card.collapseAncestors': 'Collapse ancestors',
+  'card.addRelatives': 'Add relative',
   'card.completeness': 'Profile completeness',
   'card.closeRelatives': 'Close the add menu',
   'card.close': 'Close',

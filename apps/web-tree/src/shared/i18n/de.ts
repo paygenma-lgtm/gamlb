@@ -63,6 +63,7 @@ export const de: Dictionary = {
   'card.openCard': 'Karte öffnen',
   'card.expandAncestors': 'Vorfahren aufklappen',
   'card.collapseAncestors': 'Vorfahren zuklappen',
+  'card.addRelatives': 'Verwandten hinzufügen',
   'card.completeness': 'Vollständigkeit des Profils',
   'card.closeRelatives': 'Menü zum Hinzufügen schließen',
   'card.close': 'Schließen',

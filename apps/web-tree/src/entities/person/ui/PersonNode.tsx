@@ -42,6 +42,8 @@ export interface PersonNodeData {
   readonly onAddRelative?: (personId: string, ghostId: string) => void;
   /** Пилюли: раскрыть линию человека; повторно — оставить только семью. */
   readonly onToggleLine?: (personId: string) => void;
+  /** «+» над карточкой: открыть меню добавления родни (№14, 03.10). */
+  readonly onOpenMenu?: (personId: string) => void;
   /** Карандаш в нижнем левом углу карточки: открыть редактор человека. */
   readonly onEdit?: (personId: string) => void;
   /** Шестерёнка в нижнем правом углу карточки: открыть боковую панель. */
@@ -284,6 +286,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
     hasPills,
     isLineRoot,
     onToggleLine,
+    onOpenMenu,
     onEdit,
     onOpenCard,
     onCloseGhosts
@@ -391,6 +394,26 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
 
       {/* Пилюли сворачивания ветви — над карточкой, цвет по полу. Так же в
           виджете (`.ht-collapse`): под карточкой они перекрывали бы имя. */}
+      {/* «+» на входе линии в карточку — сверху по центру, там же, где
+          порт `parent-in`: открывает прежнее меню родни; щелчок по самой
+          карточке только выбирает человека (решения владельца 03.10, №14).
+          Пилюли — справа, «+» им не мешает. */}
+      {onOpenMenu && onAddRelative ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenMenu(person.id);
+          }}
+          className="absolute -top-[9px] left-1/2 z-10 flex h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-accent/85 text-[13px] font-bold leading-none text-ink shadow hover:bg-accent"
+          aria-label={`${t('card.addRelatives')}: ${name}`}
+          aria-expanded={menuOpen}
+          title={t('card.addRelatives')}
+        >
+          +
+        </button>
+      ) : null}
+
       {onToggleLine && hasPills ? (
         <button
           type="button"
