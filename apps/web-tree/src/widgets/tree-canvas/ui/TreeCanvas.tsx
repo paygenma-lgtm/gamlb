@@ -197,6 +197,21 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   );
 
   /**
+   * «+» над карточкой: открыть меню добавления родни — прежнее, вокруг
+   * карточки (№14, 03.10). Повторный «+» у того же человека меню закрывает.
+   */
+  const handleOpenMenu = useCallback(
+    (personId: string) => {
+      if (personId === selectedPersonId && ghostsOpen) {
+        closeGhosts();
+        return;
+      }
+      selectPerson(personId, true);
+    },
+    [closeGhosts, ghostsOpen, selectPerson, selectedPersonId]
+  );
+
+  /**
    * Пилюля: куда раскрывать, зависит от того, где человек относительно
    * нынешнего корня линии. Корень без выбора — главное лицо дерева.
    */
@@ -242,6 +257,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     display,
     onAddRelative: handleAddRelative,
     onToggleLine: handlePill,
+    // «+» над карточкой открывает меню родни (№14, 03.10).
+    onOpenMenu: handleOpenMenu,
     // Карандаш на карточке сразу открывает форму редактирования этого
     // человека, без промежуточной панели (решение владельца 24.09; с 20.09
     // карандаш открывал панель, а редактор — кнопка «Редактировать» в ней).
@@ -416,13 +433,12 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   }, [display.template, getNode, selectedPersonId, setCenter]);
 
   /**
-   * Клик по карточке: выбрать человека и открыть меню добавления родни.
+   * Клик по карточке только выбирает человека (решение владельца 03.10, №14:
+   * открывать меню щелчком по карточке неудобно). Меню родни открывает «+»
+   * над карточкой, см. `handleOpenMenu`.
    *
-   * Двойного клика на карточке нет намеренно (решение владельца 25.09). Пока
-   * панель открывалась двойным, перед ней успевало мелькнуть это меню:
-   * браузер выдаёт двойной клик как два одиночных плюс событие двойного.
-   * Панель теперь открывает шестерёнка в углу карточки, и клик снова
-   * срабатывает сразу, без задержки на ожидание второго нажатия.
+   * Двойного клика на карточке нет намеренно (решение владельца 25.09):
+   * панель открывает шестерёнка в углу карточки.
    */
   const handleNodeClick = useCallback<NodeMouseHandler>(
     (_event, node: Node) => {
@@ -432,19 +448,11 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         closeGhosts();
         return;
       }
-      // Повторный клик по выбранной карточке сворачивает меню; следующий —
-      // открывает снова.
-      if (node.id === selectedPersonId && ghostsOpen) {
-        closeGhosts();
-        return;
-      }
-      // Клик выделяет человека и открывает меню родни — единственный путь,
-      // которым оно открывается (№5, 03.10); линию раскрывают пилюли над
-      // карточкой — как в виджете, где клик по карточке дерево не перестраивает.
-      selectPerson(node.id, true);
+      selectPerson(node.id);
     },
-    [closeGhosts, ghostsOpen, selectPerson, selectedPersonId]
+    [closeGhosts, selectPerson]
   );
+
 
   /**
    * Сдвиг холста рукой закрывает меню родни (№5, 03.10). Только рукой: у

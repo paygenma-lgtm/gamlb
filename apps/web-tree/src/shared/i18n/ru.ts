@@ -54,6 +54,7 @@ export const ru: Dictionary = {
   'card.openCard': 'Открыть карточку',
   'card.expandAncestors': 'Развернуть предков',
   'card.collapseAncestors': 'Свернуть предков',
+  'card.addRelatives': 'Добавить родственника',
   'card.completeness': 'Заполненность профиля',
   'card.closeRelatives': 'Закрыть меню добавления',
   'card.close': 'Закрыть',

@@ -181,8 +181,9 @@ test('пилюля выделяет человека, но меню добавл
 test('меню добавления закрывается пятью способами', () => {
   // Отмена или сохранение формы.
   assert.match(treeStore, /closeEditor:[^\n]*ghostsOpen:\s*false/);
-  // Повторный клик по выбранной карточке и клик по кольцу брака.
-  assert.match(treeCanvas, /node\.id === selectedPersonId && ghostsOpen/);
+  // Повторный «+» у выбранного (с 03.10, №14 — вместо повторного клика по
+  // карточке) и клик по кольцу брака.
+  assert.match(treeCanvas, /personId === selectedPersonId && ghostsOpen/);
   assert.match(treeCanvas, /node\.type === 'union'\)\s*\{\s*closeGhosts\(\)/);
   // Escape — сначала меню, потом выбор.
   assert.match(app, /if \(ghostsOpen && selectedPersonId\) closeGhosts\(\);/);
@@ -237,7 +238,9 @@ test('панель и меню добавления родни не показы
   // Клик открывает меню сразу — без ожидания второго нажатия (25.09).
   assert.match(select[1], /ghostsOpen: withMenu/);
   assert.match(select[1], /drawerOpen: false/, 'одиночный клик обязан убирать панель');
-  assert.match(treeCanvas, /selectPerson\(node\.id, true\)/, 'щелчок по карточке открывает меню');
+  // С 03.10 (№14) меню открывает «+» над карточкой, а не щелчок по ней.
+  assert.match(treeCanvas, /selectPerson\(personId, true\)/, '«+» над карточкой открывает меню');
+  assert.doesNotMatch(treeCanvas, /selectPerson\(node\.id, true\)/, 'щелчок по карточке меню не открывает');
   assert.doesNotMatch(app, /selectPerson\(personId, true\)/, 'выбор из списка меню не открывает');
 });
 
@@ -315,4 +318,18 @@ test('линия ко второй и третьей жене — пунктир
   // и третьей жене — черточками.
   assert.match(treeCanvas, /laterMarriageUnions\.has\(edge\.target\)/, 'холст не различает повторные браки');
   assert.match(treeCanvas, /LATER_MARRIAGE_STYLE = \{[^}]*strokeDasharray/, 'нет пунктирного стиля');
+});
+
+test('«+» над карточкой открывает меню родни; щелчок по карточке — только выбор (№14)', () => {
+  // Решение владельца 03.10: «не под, а над, и визуально как раньше,
+  // открывается меню»; прежнее открытие щелчком по карточке неудобно.
+  assert.ok(personNode.includes("t('card.addRelatives')"), 'нет кнопки «+»');
+  assert.ok(personNode.includes('onOpenMenu(person.id)'), '«+» не открывает меню');
+  // Уточнение 03.10: «+» — на входе линии в карточку, сверху по центру.
+  assert.ok(personNode.includes('-top-[9px] left-1/2'), '«+» — на входе линии, сверху по центру');
+  const start = treeCanvas.indexOf('const handleNodeClick');
+  const body = treeCanvas.slice(start, treeCanvas.indexOf('\n  );', start));
+  assert.ok(start > 0, 'нет обработчика щелчка по карточке');
+  assert.ok(body.includes('selectPerson(node.id)'), 'щелчок только выбирает');
+  assert.ok(!body.includes('ghostsOpen'), 'щелчок по карточке меню не переключает');
 });

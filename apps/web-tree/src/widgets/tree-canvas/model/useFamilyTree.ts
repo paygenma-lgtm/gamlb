@@ -78,6 +78,8 @@ interface Options {
   onAddRelative?: (personId: string, ghostId: string) => void;
   /** Пилюли над карточкой: раскрыть линию человека, повторно — только семью. */
   onToggleLine?: (personId: string) => void;
+  /** «+» над карточкой: открыть меню добавления родни (№14, 03.10). */
+  onOpenMenu?: (personId: string) => void;
   onEdit?: (personId: string) => void;
   /** Шестерёнка на карточке: открыть боковую панель человека. */
   onOpenCard?: (personId: string) => void;
@@ -110,6 +112,7 @@ export function useFamilyTree({
   display = DEFAULT_CARD_DISPLAY,
   onAddRelative,
   onToggleLine,
+  onOpenMenu,
   onEdit,
   onOpenCard
 }: Options): UseFamilyTreeResult {
@@ -280,6 +283,7 @@ export function useFamilyTree({
           ...(onAddRelative ? { onAddRelative } : {}),
           ...(onCloseGhosts ? { onCloseGhosts } : {}),
           ...(onToggleLine ? { onToggleLine } : {}),
+          ...(onOpenMenu ? { onOpenMenu } : {}),
           ...(onEdit ? { onEdit } : {}),
           ...(onOpenCard ? { onOpenCard } : {})
         };
@@ -322,7 +326,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [display, ghosts, graph.anomalies, layout, lineRoot, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onOpenCard, onToggleLine, query, selectedPersonId, withKin]);
+  }, [display, ghosts, graph.anomalies, layout, lineRoot, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onOpenCard, onOpenMenu, onToggleLine, query, selectedPersonId, withKin]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
