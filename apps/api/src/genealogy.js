@@ -46,10 +46,17 @@ const personSchema = z.object({
   surname: z.string().trim().max(100).optional().default(''),
   patronymic: z.string().trim().max(100).optional(),
   birthDate: z.string().max(40).optional(),
-  birthDatePrecision: z.enum(['exact', 'approx']).optional(),
+  // Точность даты, как в форме MyHeritage (этап Б, 03.10): точно, около, до,
+  // после. Хранится в events.date_precision, колонка уже есть.
+  birthDatePrecision: z.enum(['exact', 'approx', 'before', 'after']).optional(),
   birthPlace: z.string().max(200).optional(),
   deathDate: z.string().max(40).optional(),
+  deathDatePrecision: z.enum(['exact', 'approx', 'before', 'after']).optional(),
   deathPlace: z.string().max(200).optional(),
+  maidenName: z.string().trim().max(100).optional(),
+  // Место захоронения — событие 'burial' (description + place_id), без
+  // новых колонок.
+  burialPlace: z.string().max(200).optional(),
   sex: z.enum(['male', 'female']).nullable().optional(),
   livingStatus: z.enum(['living', 'deceased', 'unknown']).optional(),
   privacyStatus: z.enum(['private', 'tree_members', 'public']).optional()
@@ -267,7 +274,8 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
               n.given_name,n.surname,n.patronymic,n.maiden_name,
               b.date_original as birth_date, b.date_precision as birth_date_precision,
               b.description as birth_place,
-              d.date_original as death_date, d.description as death_place
+              d.date_original as death_date, d.date_precision as death_date_precision,
+              d.description as death_place, bu.description as burial_place
          from persons p
          left join person_names n on n.person_id=p.id and n.is_primary=true
          left join lateral (
@@ -275,9 +283,13 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
                where person_id=p.id and event_type='birth' order by id limit 1
          ) b on true
          left join lateral (
-              select date_original, description from events
+              select date_original, date_precision, description from events
                where person_id=p.id and event_type='death' order by id limit 1
          ) d on true
+         left join lateral (
+              select description from events
+               where person_id=p.id and event_type='burial' order by id limit 1
+         ) bu on true
         where p.tree_id=$1 and p.deleted_at is null and ` +
         visibilityCondition('p', 2) +
         `
@@ -331,6 +343,13 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
           [d.givenName, d.surname, d.patronymic, req.params.personId]
         );
       }
+      // Девичья фамилия (этап Б, 03.10): переданная — как есть, пустая очищает.
+      if (d.maidenName !== undefined) {
+        await c.query('update person_names set maiden_name=$1 where person_id=$2 and is_primary=true', [
+          d.maidenName || null,
+          req.params.personId
+        ]);
+      }
       if (d.sex !== undefined) {
         await c.query('update persons set sex=$1 where id=$2', [d.sex, req.params.personId]);
       }
@@ -383,7 +402,7 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
             ]
           );
       }
-      if (d.deathDate !== undefined || d.deathPlace !== undefined) {
+      if (d.deathDate !== undefined || d.deathPlace !== undefined || d.deathDatePrecision !== undefined) {
         const exists = (
           await c.query("select id from events where person_id=$1 and event_type='death'", [
             req.params.personId
@@ -392,7 +411,7 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
         if (exists)
           await c.query(
             // Как у рождения: переданное — как есть, в том числе пустым.
-            'update events set date_original=case when $1 then $2 else date_original end,date_from=case when $1 then $3::date else date_from end,description=case when $4 then $5 else description end,place_id=case when $4 then $6::uuid else place_id end where id=$7',
+            'update events set date_original=case when $1 then $2 else date_original end,date_from=case when $1 then $3::date else date_from end,description=case when $4 then $5 else description end,place_id=case when $4 then $6::uuid else place_id end,date_precision=coalesce($7,date_precision) where id=$8',
             [
               d.deathDate !== undefined,
               d.deathDate || null,
@@ -400,20 +419,43 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
               d.deathPlace !== undefined,
               d.deathPlace || null,
               deathPlace ? deathPlace.id : null,
+              d.deathDatePrecision,
               exists.id
             ]
           );
         else
           await c.query(
-            "insert into events(tree_id,person_id,event_type,date_original,date_from,description,place_id) values($1,$2,'death',$3,$4,$5,$6)",
+            "insert into events(tree_id,person_id,event_type,date_original,date_from,description,place_id,date_precision) values($1,$2,'death',$3,$4,$5,$6,$7)",
             [
               treeId(req),
               req.params.personId,
               d.deathDate || null,
               d.deathDate ? parseDate(d.deathDate) : null,
               d.deathPlace || null,
-              deathPlace ? deathPlace.id : null
+              deathPlace ? deathPlace.id : null,
+              d.deathDatePrecision || 'exact'
             ]
+          );
+      }
+      // Место захоронения — событие 'burial' (этап Б, 03.10). Пустое значение
+      // очищает место, само событие остаётся: данные не удаляются.
+      if (d.burialPlace !== undefined) {
+        const burialPlace = d.burialPlace ? await geocodeAndUpsertPlace(d.burialPlace) : null;
+        const exists = (
+          await c.query("select id from events where person_id=$1 and event_type='burial' order by id limit 1", [
+            req.params.personId
+          ])
+        ).rows[0];
+        if (exists)
+          await c.query('update events set description=$1, place_id=$2 where id=$3', [
+            d.burialPlace || null,
+            burialPlace ? burialPlace.id : null,
+            exists.id
+          ]);
+        else if (d.burialPlace)
+          await c.query(
+            "insert into events(tree_id,person_id,event_type,description,place_id) values($1,$2,'burial',$3,$4)",
+            [treeId(req), req.params.personId, d.burialPlace, burialPlace ? burialPlace.id : null]
           );
       }
     });
@@ -438,11 +480,14 @@ router.patch('/trees/:treeId/relationships/:relationshipId', async (req, res, ne
     const d = relationshipUpdateSchema.parse(req.body);
     const relationship = await withTransaction(async (c) => {
       const { rows } = await c.query(
-        'update relationships set marriage_date=coalesce($1,marriage_date),marriage_place=coalesce($2,marriage_place),status=coalesce($3,status) where id=$4 and tree_id=$5 and deleted_at is null returning *',
+        // Переданное поле записывается как есть, статус null — снимает его
+        // (этап Б, 03.10: до этого coalesce не давал снять статус).
+        'update relationships set marriage_date=coalesce($1,marriage_date),marriage_place=coalesce($2,marriage_place),status=case when $3 then $4 else status end where id=$5 and tree_id=$6 and deleted_at is null returning *',
         [
           d.marriageDate ?? null,
           d.marriagePlace ?? null,
-          d.status === undefined ? null : d.status,
+          d.status !== undefined,
+          d.status ?? null,
           req.params.relationshipId,
           treeId(req)
         ]

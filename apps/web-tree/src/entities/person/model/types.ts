@@ -38,11 +38,16 @@ export interface PersonDto {
   given_name: string | null;
   surname: string | null;
   maiden_name: string | null;
+  /** Отчество; сервер отдаёт его владельцу (этап Б формы, 03.10). */
+  patronymic?: string | null;
   birth_date: string | null;
   birth_date_precision: string | null;
   birth_place: string | null;
   death_date: string | null;
+  death_date_precision?: string | null;
   death_place: string | null;
+  /** Место захоронения — событие 'burial'. */
+  burial_place?: string | null;
   /**
    * Сервер скрыл данные живого человека от того, кто не владеет деревом
    * (решение владельца 02.10): из имени остались фамилия и девичья фамилия.
@@ -84,7 +89,10 @@ export interface Person {
   birthDatePrecision?: string;
   birthPlace?: string;
   deathDate?: string;
+  deathDatePrecision?: string;
   deathPlace?: string;
+  patronymic?: string;
+  burialPlace?: string;
   avatarDocumentId?: string;
   avatar: AvatarTransform;
   createdAt: string;
@@ -103,5 +111,9 @@ export interface PersonInput {
   birthDatePrecision?: string;
   birthPlace?: string;
   deathDate?: string;
+  deathDatePrecision?: string;
   deathPlace?: string;
+  patronymic?: string;
+  maidenName?: string;
+  burialPlace?: string;
 }

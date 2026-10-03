@@ -92,6 +92,36 @@ async function run() {
   check('дата записана заново', again?.date_original === '1951', again);
   check('приватность не сбросилась', still === 'private', still);
 
+  console.log('Этап Б: отчество, девичья фамилия, точность дат, захоронение');
+  r = await request('PATCH', `/trees/${treeId}/people/${personId}`, {
+    patronymic: 'Petrowitsch', maidenName: 'Geborene', birthDatePrecision: 'after',
+    deathDate: '1999', deathDatePrecision: 'before', burialPlace: place ? place.name : 'Testfriedhof'
+  });
+  check('PATCH этапа Б — 200', r.status === 200, r.body);
+  r = await request('GET', `/trees/${treeId}/people`);
+  const row = (r.body?.people || []).find((p) => p.id === personId);
+  check('отчество отдаётся', row?.patronymic === 'Petrowitsch', row);
+  check('девичья фамилия сохранена', row?.maiden_name === 'Geborene', row);
+  check('точность рождения «после»', row?.birth_date_precision === 'after', row);
+  check('точность смерти «до»', row?.death_date_precision === 'before', row);
+  check('место захоронения сохранено и отдаётся', row?.burial_place === (place ? place.name : 'Testfriedhof'), row);
+  r = await request('PATCH', `/trees/${treeId}/people/${personId}`, { burialPlace: '' });
+  r = await request('GET', `/trees/${treeId}/people`);
+  const cleared = (r.body?.people || []).find((p) => p.id === personId);
+  check('место захоронения очищается', !cleared?.burial_place, cleared);
+
+  console.log('Брак: статус снимается');
+  r = await request('POST', `/trees/${treeId}/people`, { givenName: 'Testgattin', surname: 'Bearbeitet' });
+  const spouseId = r.body?.person?.id ?? r.body?.id;
+  r = await request('POST', `/trees/${treeId}/relationships`, { fromPersonId: personId, toPersonId: spouseId, relationType: 'spouse' });
+  check('брак создан', r.status === 201, r.body);
+  const relationshipId = r.body?.relationship?.id ?? r.body?.id;
+  r = await request('PATCH', `/trees/${treeId}/relationships/${relationshipId}`, { status: 'married', marriageDate: '1970' });
+  check('статус поставлен', r.body?.relationship?.status === 'married', r.body);
+  r = await request('PATCH', `/trees/${treeId}/relationships/${relationshipId}`, { status: null });
+  check('статус снят', r.status === 200 && r.body?.relationship?.status === null, r.body);
+  check('дата свадьбы не тронута', r.body?.relationship?.marriage_date === '1970', r.body);
+
   console.log('Удаление своего дерева');
   r = await request('DELETE', `/trees/${treeId}`);
   check('дерево удалено', r.status === 204, r.body);

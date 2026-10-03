@@ -35,3 +35,33 @@ test('блок супругов: отношения, дата и место св
   assert.match(modal, /Место бракосочетания/);
   assert.match(app, /<EditPersonModal[^>]*relationships=\{relationships\}/, 'форма не получает связи');
 });
+
+// ── Этап Б (03.10): дата по частям, точность, отчество, девичья, захоронение ──
+
+const { parseDateParts, composeDate } = await import('../src/features/edit-person/model/dateParts.ts');
+
+test('дата разбирается на день, месяц, год; непонятная остаётся как есть', () => {
+  assert.deepEqual(parseDateParts('12.05.1939'), { day: '12', month: '05', year: '1939' });
+  assert.deepEqual(parseDateParts('05.1939'), { day: '', month: '05', year: '1939' });
+  assert.deepEqual(parseDateParts('1939'), { day: '', month: '', year: '1939' });
+  assert.deepEqual(parseDateParts('25 AUG 1939'), { day: '25', month: '08', year: '1939' }, 'дата из GEDCOM');
+  assert.deepEqual(parseDateParts(''), { day: '', month: '', year: '' });
+  assert.equal(parseDateParts('ок. 1912'), null, 'неразборчивая запись не угадывается');
+});
+
+test('дата собирается обратно в тот же вид, что хранится в базе', () => {
+  assert.equal(composeDate({ day: '12', month: '05', year: '1939' }), '12.05.1939');
+  assert.equal(composeDate({ day: '', month: '05', year: '1939' }), '05.1939');
+  assert.equal(composeDate({ day: '', month: '', year: '1939' }), '1939');
+  assert.equal(composeDate({ day: '', month: '', year: '' }), '');
+  assert.equal(composeDate({ day: '7', month: '3', year: '1901' }), '07.03.1901');
+});
+
+test('в форме: отчество, девичья фамилия, точность дат, место захоронения', () => {
+  for (const text of ['Отчество', 'Девичья фамилия', 'Место захоронения', 'Точно', 'Около', 'До', 'После']) {
+    assert.ok(modal.includes(text), `в форме нет «${text}»`);
+  }
+  for (const field of ['patronymic', 'maidenName', 'birthDatePrecision', 'deathDatePrecision', 'burialPlace']) {
+    assert.ok(modal.includes(`register('${field}')`), `поле ${field} не в форме`);
+  }
+});
