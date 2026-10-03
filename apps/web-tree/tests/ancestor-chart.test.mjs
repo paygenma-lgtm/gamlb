@@ -137,3 +137,19 @@ test('нет выбранного или он не из этого дерева 
 test('глубина по умолчанию — три поколения предков', () => {
   assert.equal(DEFAULT_ANCESTOR_DEPTH, 3);
 });
+
+test('ветку можно свернуть: предки свёрнутого скрыты, сам он остаётся с «›»', () => {
+  // Решение владельца 03.10 (№11): схема предков разворачивается и
+  // сворачивается, как дерево пилюлями.
+  const open = calculateAncestorLayout(people, links, 'me', DEFAULT_ANCESTOR_DEPTH);
+  assert.equal(slotOf(open, 'f').hasShownParents, true, 'у отца предки показаны — можно свернуть');
+  assert.equal(slotOf(open, 'ff').hasShownParents, false, 'у деда предков нет — сворачивать нечего');
+
+  const folded = calculateAncestorLayout(people, links, 'me', DEFAULT_ANCESTOR_DEPTH, new Set(), ANCESTOR_METRICS, new Set(['f']));
+  assert.ok(slotOf(folded, 'f'), 'сам отец на схеме');
+  assert.equal(slotOf(folded, 'ff'), undefined, 'его отец скрыт');
+  assert.equal(slotOf(folded, 'fm'), undefined, 'его мать скрыта');
+  assert.ok(slotOf(folded, 'mf') && slotOf(folded, 'mm'), 'ветка матери не тронута');
+  assert.equal(slotOf(folded, 'f').hasHiddenParents, true, 'у свёрнутого — кнопка «›»');
+  assert.equal(slotOf(folded, 'f').hasShownParents, false);
+});

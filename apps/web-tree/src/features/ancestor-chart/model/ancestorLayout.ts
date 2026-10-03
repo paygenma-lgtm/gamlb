@@ -31,6 +31,8 @@ export interface AncestorSlot {
   readonly y: number;
   /** Есть ли у человека родители, которые сейчас не показаны. */
   readonly hasHiddenParents: boolean;
+  /** Показан ли на схеме хоть один его родитель: тогда ветку можно свернуть. */
+  readonly hasShownParents: boolean;
   /** Ребёнок, от которого к этому узлу идёт линия; у выбранного — нет. */
   readonly childId: string | null;
 }
@@ -112,6 +114,7 @@ interface TreeNode {
   readonly father: TreeNode | null;
   readonly mother: TreeNode | null;
   readonly hasHiddenParents: boolean;
+  readonly hasShownParents: boolean;
   /** Высота блока в строках. */
   readonly rows: number;
 }
@@ -133,6 +136,8 @@ function lineageFor(parentLineage: AncestorLineage, generation: number, isFather
  *
  * `depth` — сколько поколений показывать от выбранного; у человека из
  * `expanded` отсчёт начинается заново, так кнопка «›» раскрывает ветвь дальше.
+ * У человека из `collapsed` ветвь обрывается на нём самом: кнопка «‹»
+ * сворачивает его предков (решение владельца 03.10).
  * Человек, уже стоящий на пути к корню, второй раз не берётся: цикл в данных
  * (кто-то записан собственным предком) не должен зациклить обход.
  */
@@ -146,10 +151,11 @@ function buildTree(
   budget: number,
   depth: number,
   expanded: ReadonlySet<string>,
+  collapsed: ReadonlySet<string>,
   path: ReadonlySet<string>
 ): TreeNode {
   const { father, mother } = parentsOf(people, parentIds, person.id);
-  const remaining = expanded.has(person.id) ? Math.max(budget, depth) : budget;
+  const remaining = collapsed.has(person.id) ? 0 : expanded.has(person.id) ? Math.max(budget, depth) : budget;
   const nextPath = new Set(path);
   nextPath.add(person.id);
 
@@ -165,6 +171,7 @@ function buildTree(
       remaining - 1,
       depth,
       expanded,
+      collapsed,
       nextPath
     );
   };
@@ -183,6 +190,7 @@ function buildTree(
     father: fatherNode,
     mother: motherNode,
     hasHiddenParents: hasParents && !shownParents,
+    hasShownParents: shownParents,
     rows
   };
 }
@@ -193,6 +201,7 @@ function buildTree(
  * @param rootId выбранный человек; если его нет среди людей — пустая раскладка
  * @param depth поколений предков от выбранного
  * @param expanded люди, у которых раскрыто дальше глубины
+ * @param collapsed люди, чьи предки свёрнуты
  */
 export function calculateAncestorLayout(
   peopleList: readonly Person[],
@@ -200,14 +209,15 @@ export function calculateAncestorLayout(
   rootId: string | null,
   depth: number = DEFAULT_ANCESTOR_DEPTH,
   expanded: ReadonlySet<string> = new Set<string>(),
-  metrics: AncestorMetrics = ANCESTOR_METRICS
+  metrics: AncestorMetrics = ANCESTOR_METRICS,
+  collapsed: ReadonlySet<string> = new Set<string>()
 ): AncestorLayout {
   const people = new Map(peopleList.map((person) => [person.id, person]));
   const root = rootId === null ? undefined : people.get(rootId);
   if (!root) return { slots: [], width: 0, height: 0 };
 
   const parentIds = indexParents(relationships);
-  const tree = buildTree(people, parentIds, root, 0, 'self', null, depth, depth, expanded, new Set());
+  const tree = buildTree(people, parentIds, root, 0, 'self', null, depth, depth, expanded, collapsed, new Set());
 
   const rowHeight = metrics.cardHeight + metrics.rowGap;
   const columnWidth = metrics.cardWidth + metrics.columnGap;
@@ -227,6 +237,7 @@ export function calculateAncestorLayout(
       // Центр блока минус полстроки: узел в одну строку ложится ровно на неё.
       y: Math.round(centre * rowHeight - rowHeight / 2),
       hasHiddenParents: node.hasHiddenParents,
+      hasShownParents: node.hasShownParents,
       childId: node.childId
     });
     let cursor = top;
