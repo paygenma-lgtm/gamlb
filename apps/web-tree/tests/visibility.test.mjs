@@ -378,3 +378,16 @@ test('супруг прямого предка виден, даже если н�
   const near = visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'line', genLimit: 1, anchorId: 'ya' });
   assert.ok(!near.has('babka'));
 });
+
+test('пилюля главного лица сразу после открытия: первый клик — только семья', () => {
+  // Замечание владельца 03.10 (№3): при открытии дерева корень линии в
+  // хранилище пуст (lineFor = null), им считается главное лицо. Первый клик
+  // по его пилюле давал ту же линию 3 вверх / 1 вниз — на экране ничего не
+  // менялось, и только второй клик сворачивал до семьи.
+  const opened = { lineFor: null, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
+  const next = nextPillState(opened, 'ya', 'other', 'ya');
+  assert.deepEqual(next, { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 });
+  // Пилюли остальных при пустом корне ведут себя как прежде.
+  assert.deepEqual(nextPillState(opened, 'ded', 'ancestor', 'ya'), { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
+  assert.deepEqual(nextPillState(opened, 'brat', 'other', 'ya'), { lineFor: 'brat', lineMode: 'line', genUp: 3, genDown: 1 });
+});
