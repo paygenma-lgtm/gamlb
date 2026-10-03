@@ -241,6 +241,12 @@ export function useFamilyTree({
     return set;
   }, [graph]);
 
+  /**
+   * Корень линии для подсветки пилюли: пока линия не выбрана, это главное
+   * лицо дерева — так же его понимает и `nextPillState`.
+   */
+  const lineRoot = useMemo(() => lineFor ?? anchorPersonId(people, anchorId), [anchorId, lineFor, people]);
+
   const nodes = useMemo<Node<PersonNodeData | UnionNodeData>[]>(() => {
     const isFiltering = query.trim().length > 0;
     const collapsed = new Set(
@@ -259,7 +265,7 @@ export function useFamilyTree({
           dimmed: isFiltering && !matchedIds.has(entry.node.person.id),
           display,
           hasPills: withKin.has(entry.node.person.id),
-          isLineRoot: entry.node.person.id === lineFor,
+          isLineRoot: entry.node.person.id === lineRoot,
           ghosts: entry.node.person.id === selectedPersonId ? ghosts : EMPTY_GHOSTS,
           ...(onAddRelative ? { onAddRelative } : {}),
           ...(onCloseGhosts ? { onCloseGhosts } : {}),
@@ -306,7 +312,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [display, ghosts, graph.anomalies, layout, lineFor, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onOpenCard, onToggleLine, query, selectedPersonId, withKin]);
+  }, [display, ghosts, graph.anomalies, layout, lineRoot, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onOpenCard, onToggleLine, query, selectedPersonId, withKin]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
