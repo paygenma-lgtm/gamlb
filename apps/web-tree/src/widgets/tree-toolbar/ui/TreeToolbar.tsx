@@ -115,7 +115,7 @@ export function TreeToolbar({
   visibleCount,
   role,
   relationships,
-  treeName = 'GAMLB'
+  treeName
 }: Props) {
   const { t } = useLang();
   const { open, toggle, rootRef } = usePanels();
@@ -168,6 +168,17 @@ export function TreeToolbar({
       {/* Две части (решение владельца 02.10): кнопки по центру своей части
           и переносятся внутри неё, поиск — всегда у правого края. Если места
           нет и на это (телефон), поиск уходит строкой ниже, но тоже вправо. */}
+      {/* Название дерева — в самом левом краю, отдельно от счётчика
+          (решение владельца 02.10). Длинное обрезается, целиком — в подсказке.
+          Без названия ничего не выводится; GEDCOM сам подставит «GAMLB». */}
+      {treeName && (
+        <span
+          className="tree-toolbar-name max-w-[16rem] shrink-0 truncate font-serif text-lg font-bold text-accent"
+          title={treeName}
+        >
+          {treeName}
+        </span>
+      )}
       <div className="flex min-w-0 grow basis-[22rem] flex-wrap items-center justify-center gap-2">
       <span className="mr-2 text-sm text-white/70">
         <strong className="text-accent">{people.length}</strong> человек в дереве
