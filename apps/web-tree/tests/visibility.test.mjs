@@ -389,17 +389,20 @@ test('ползунок, положение 1: прадед корня и все 
   assert.ok(fromFather.has('praded') && fromFather.has('troyurodnyj') && fromFather.has('vnuk'));
 });
 
-test('ползунок через обе линии: 1 — род отца, 2 — плюс род матери, 3 — плюс род жены', () => {
-  // Решение владельца 03.10: положения 2–5 добавляют родню по матери и по
-  // жене. 4 — во всех трёх линиях на поколение выше, 5 — без ограничения.
+test('ползунок — только линия фамилии: род матери, жены и бабушки не попадает ни в одном положении', () => {
+  // Решение владельца 03.10 (исправление №7): «семейное древо — это показ
+  // семьи по фамилии, всё остальное — в общем списке; другое направление —
+  // только при выборе другой карточки». Подъём к прадеду — строго по отцам;
+  // 2–5 — выше по той же линии. Род матери, жены и бабушки по отцу — нет.
   const sexes = {
-    praded: 'male', ded: 'male', babka: 'female', otec: 'male', mat: 'female', ya: 'male', zhena: 'female',
-    matOtec: 'male', matMat: 'female', tetya: 'female', kuzen: 'male',
-    test: 'male', svoyachenica: 'female', syn: 'male'
+    praprad: 'male', praded: 'male', ded: 'male', babka: 'female', babkaOtec: 'male', otec: 'male', mat: 'female',
+    ya: 'male', zhena: 'female', matOtec: 'male', matMat: 'female', tetya: 'female', kuzen: 'male',
+    test: 'male', svoyachenica: 'female', syn: 'male', dyadya: 'male'
   };
   const people = Object.entries(sexes).map(([id, sex]) => ({ id, sex }));
   const rel = [
-    ['parent', 'praded', 'ded'], ['parent', 'ded', 'otec'], ['parent', 'babka', 'otec'],
+    ['parent', 'praprad', 'praded'], ['parent', 'praded', 'ded'], ['parent', 'ded', 'otec'], ['parent', 'babka', 'otec'],
+    ['parent', 'ded', 'dyadya'], ['parent', 'babkaOtec', 'babka'],
     ['parent', 'otec', 'ya'], ['parent', 'mat', 'ya'], ['parent', 'ya', 'syn'], ['parent', 'zhena', 'syn'],
     ['parent', 'matOtec', 'mat'], ['parent', 'matMat', 'mat'], ['parent', 'matOtec', 'tetya'], ['parent', 'tetya', 'kuzen'],
     ['parent', 'test', 'zhena'], ['parent', 'test', 'svoyachenica'],
@@ -408,18 +411,16 @@ test('ползунок через обе линии: 1 — род отца, 2 �
   const clan = (position) =>
     visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'clan', genLimit: position, genUp: position, genDown: position, anchorId: 'ya' });
 
-  const one = clan(1);
-  assert.ok(one.has('praded') && one.has('ya') && one.has('syn') && one.has('mat') && one.has('zhena'));
-  assert.ok(!one.has('tetya') && !one.has('kuzen'), 'род матери — со второго положения');
-  assert.ok(!one.has('test') && !one.has('svoyachenica'), 'род жены — с третьего');
-
-  const two = clan(2);
-  assert.ok(two.has('matOtec') && two.has('matMat') && two.has('tetya') && two.has('kuzen'), 'род матери');
-  assert.ok(!two.has('test'));
-
-  const three = clan(3);
-  assert.ok(three.has('test') && three.has('svoyachenica'), 'род жены');
-  assert.ok(three.has('tetya') && three.has('praded'));
+  for (const position of [1, 2, 3, 4, 5]) {
+    const shown = clan(position);
+    assert.ok(shown.has('praded') && shown.has('dyadya') && shown.has('syn'), `линия фамилии видна (${position})`);
+    assert.ok(shown.has('mat') && shown.has('zhena') && shown.has('babka'), `жёны — рядом с мужьями (${position})`);
+    for (const stranger of ['matOtec', 'matMat', 'tetya', 'kuzen', 'test', 'svoyachenica', 'babkaOtec']) {
+      assert.ok(!shown.has(stranger), `${stranger} — чужая линия, не на дереве (${position})`);
+    }
+  }
+  assert.ok(!clan(1).has('praprad'), '1 — от прадеда, прапрадед выше');
+  assert.ok(clan(2).has('praprad'), '2 — на поколение выше по отцам');
 });
 
 test('при открытии — род от прадеда: ползунок на положении 1', async () => {
