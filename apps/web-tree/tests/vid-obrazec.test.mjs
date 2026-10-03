@@ -291,3 +291,21 @@ test('карандаш стоит слева, шестерёнка справа'
   assert.match(pencilStyle, /\{ left: 3, bottom: 3 \}/, 'карандаш должен стоять слева');
   assert.match(gearStyle, /\{ right: 3, bottom: 3 \}/, 'шестерёнка должна стоять справа');
 });
+
+test('боковая панель: кнопки одного размера, «Показать семью» (№9)', () => {
+  // Решение владельца 03.10: все кнопки панели во всю ширину, «Удалить из
+  // дерева» — того же размера, но красной надписью; новая «Показать семью».
+  const drawer = readFileSync(new URL('../src/widgets/person-drawer/ui/PersonDrawer.tsx', import.meta.url), 'utf8');
+  const remove = readFileSync(new URL('../src/features/delete-person/ui/DeletePersonButton.tsx', import.meta.url), 'utf8');
+  assert.match(drawer, /t\('drawer\.showFamily'\)/, 'нет кнопки «Показать семью»');
+  assert.match(drawer, /onShowFamily\(person\.id\)/);
+  const armed = remove.match(/onClick=\{\(\) => setArmed\(true\)\}[\s\S]*?className="([^"]*)"/);
+  assert.ok(armed, 'нет кнопки удаления');
+  assert.match(armed[1], /w-full/, 'кнопка удаления во всю ширину');
+  assert.match(armed[1], /rounded-lg/, 'скругление как у остальных');
+  assert.match(armed[1], /text-red/, 'надпись красная');
+  const show = treeStore.match(/showFamily: \(id\) =>\s*set\(\{([^}]*)\}\)/);
+  assert.ok(show, 'нет действия showFamily');
+  assert.match(show[1], /lineMode: 'descendants'/);
+  assert.match(show[1], /lineFor: id/);
+});

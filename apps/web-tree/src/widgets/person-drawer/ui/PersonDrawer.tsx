@@ -25,6 +25,8 @@ interface Props {
   onClose: () => void;
   onSelectPerson: (id: string) => void;
   onEdit: (id: string) => void;
+  /** «Показать семью»: человек, дети и внуки с супругами (№9, 03.10). */
+  onShowFamily: (id: string) => void;
 }
 
 /**
@@ -63,7 +65,7 @@ function privacyKey(person: Person): string {
   return 'privacy.treeMembers';
 }
 
-export function PersonDrawer({ person, people, relationships, onClose, onSelectPerson, onEdit }: Props) {
+export function PersonDrawer({ person, people, relationships, onClose, onSelectPerson, onEdit, onShowFamily }: Props) {
   const { t } = useLang();
   const [active, setActive] = useState<TabId>('overview');
   const baseId = useId();
@@ -190,6 +192,17 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
             фотографию можно было только смотреть: загружали её в старом виджете
             на главной, куда вошедший больше не попадает. */}
         <PersonPhotoButton person={person} className="mt-3" />
+
+        {/* «Показать семью» — того же размера, что соседние кнопки (решение
+            владельца 03.10, №9): на дереве остаются человек, его дети и внуки
+            с супругами. */}
+        <button
+          type="button"
+          onClick={() => onShowFamily(person.id)}
+          className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2 text-sm text-white/85 transition hover:border-accent hover:text-white"
+        >
+          {t('drawer.showFamily')}
+        </button>
 
         {/* Удаление — только здесь, с подтверждением; на карточке корзины нет намеренно. */}
         <div className="mt-3">

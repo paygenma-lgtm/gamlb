@@ -475,3 +475,16 @@ test('пилюля главного лица из режима «род» (от�
   const opened = { lineFor: null, ...OPEN_STATE };
   assert.deepEqual(nextPillState(opened, 'ya', 'other', 'ya'), { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 });
 });
+
+test('«Показать семью»: человек, дети и внуки — все с супругами; без родителей и братьев', () => {
+  // Решение владельца 03.10 (№9): кнопка в боковой панели показывает детей и
+  // внуков с их семьями. Режим `descendants`, корень — lineFor.
+  const people = [...PEOPLE, { id: 'nevestka' }, { id: 'pravnuk' }];
+  const rel = [
+    ...REL,
+    { id: 'd1', fromPersonId: 'syn', toPersonId: 'nevestka', type: 'spouse' },
+    { id: 'd2', fromPersonId: 'vnuk', toPersonId: 'pravnuk', type: 'parent' }
+  ];
+  const shown = visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'descendants', genLimit: 2, genUp: 0, genDown: 2, anchorId: 'ya' });
+  assert.deepEqual([...shown].sort(), ['nevestka', 'syn', 'vnuk', 'ya', 'zhena'].sort());
+});

@@ -88,6 +88,7 @@ export const ru: Dictionary = {
   'drawer.spouses': 'Супруги',
   'drawer.children': 'Дети',
   'drawer.edit': 'Редактировать',
+  'drawer.showFamily': 'Показать семью',
   'drawer.noYears': 'Годы жизни не указаны',
   'drawer.hiddenData': 'Данные живых людей видит только владелец дерева',
   'drawer.empty': '—',

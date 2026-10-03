@@ -49,6 +49,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     selectPerson,
     openAddPerson,
     openEditPerson,
+    showFamily,
     closeEditor,
     setTreeId,
     ghostsOpen,
@@ -175,6 +176,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
               onClose={closeDrawer}
               onSelectPerson={selectPerson}
               onEdit={openEditPerson}
+              onShowFamily={showFamily}
             />
           </ErrorBoundary>
         ) : null}
