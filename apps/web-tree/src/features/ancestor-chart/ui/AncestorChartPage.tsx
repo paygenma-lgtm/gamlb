@@ -45,12 +45,14 @@ function AncestorCard({
   slot,
   selected,
   onSelect,
-  onExpand
+  onExpand,
+  onCollapse
 }: {
   slot: AncestorSlot;
   selected: boolean;
   onSelect: (personId: string) => void;
   onExpand: (personId: string) => void;
+  onCollapse: (personId: string) => void;
 }) {
   const { person } = slot;
   const name = displayName(person);
@@ -123,6 +125,20 @@ function AncestorCard({
           ›
         </button>
       ) : null}
+
+      {/* «‹» сворачивает показанных предков (решение владельца 03.10): та же
+          кнопка, на том же месте, что «›», — на карточке всегда одна из двух. */}
+      {slot.hasShownParents ? (
+        <button
+          type="button"
+          onClick={() => onCollapse(person.id)}
+          aria-label={`Свернуть предков: ${name}`}
+          title="Свернуть предков"
+          className="absolute -right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 translate-x-full items-center justify-center rounded-full border border-white/30 bg-ink text-sm text-white/80 shadow hover:border-accent hover:text-accent"
+        >
+          ‹
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -147,17 +163,39 @@ export function AncestorChartPage({
 }: Props) {
   const titleId = useId();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set<string>());
 
   const layout = useMemo(
-    () => calculateAncestorLayout(people, relationships, rootId, DEFAULT_ANCESTOR_DEPTH, expanded),
-    [expanded, people, relationships, rootId]
+    () =>
+      calculateAncestorLayout(people, relationships, rootId, DEFAULT_ANCESTOR_DEPTH, expanded, ANCESTOR_METRICS, collapsed),
+    [collapsed, expanded, people, relationships, rootId]
   );
   const byId = useMemo(() => new Map(layout.slots.map((slot) => [slot.person.id, slot])), [layout]);
   const root = rootId === null ? undefined : people.find((person) => person.id === rootId);
 
-  /** Кнопка «›»: раскрыть ветвь этого человека ещё на глубину по умолчанию. */
-  const expand = (personId: string) =>
+  /**
+   * Кнопка «›»: свёрнутую ветвь — развернуть как была, иначе раскрыть ветвь
+   * этого человека ещё на глубину по умолчанию.
+   */
+  const expand = (personId: string) => {
+    if (collapsed.has(personId)) {
+      setCollapsed((current) => {
+        const next = new Set(current);
+        next.delete(personId);
+        return next;
+      });
+      return;
+    }
     setExpanded((current) => {
+      const next = new Set(current);
+      next.add(personId);
+      return next;
+    });
+  };
+
+  /** Кнопка «‹»: свернуть предков этого человека. */
+  const collapse = (personId: string) =>
+    setCollapsed((current) => {
       const next = new Set(current);
       next.add(personId);
       return next;
@@ -243,6 +281,7 @@ export function AncestorChartPage({
                   selected={slot.person.id === selectedPersonId}
                   onSelect={onSelect}
                   onExpand={expand}
+                  onCollapse={collapse}
                 />
               ))}
             </div>
