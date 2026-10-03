@@ -1,10 +1,9 @@
 import { create } from 'zustand';
 import type { LineMode, LineRelation } from '@/widgets/tree-canvas/model/visibility';
 import {
-  DEFAULT_GEN_DOWN,
-  DEFAULT_GEN_UP,
   MAX_GEN_LIMIT,
   MIN_GEN_LIMIT,
+  OPEN_STATE,
   focusState,
   nextPillState
 } from '@/widgets/tree-canvas/model/visibility';
@@ -130,9 +129,8 @@ export const useTreeStore = create<TreeState>((set) => ({
   relativeKind: null,
   query: '',
   lineFor: null,
-  lineMode: 'line',
-  genUp: DEFAULT_GEN_UP,
-  genDown: DEFAULT_GEN_DOWN,
+  // Открытие — род от прадеда, ползунок на 1 (решение владельца 03.10).
+  ...OPEN_STATE,
   showCousins: false,
   view: 'canvas',
   chartRootId: null,
@@ -148,9 +146,7 @@ export const useTreeStore = create<TreeState>((set) => ({
       selectedPersonId: null,
       chartRootId: null,
       lineFor: null,
-      lineMode: 'line',
-      genUp: DEFAULT_GEN_UP,
-      genDown: DEFAULT_GEN_DOWN,
+      ...OPEN_STATE,
       collapsedIds: new Set<string>()
     }),
   // Клик по карточке выбирает человека и сразу открывает меню добавления родни.
@@ -189,12 +185,12 @@ export const useTreeStore = create<TreeState>((set) => ({
       ghostsOpen: false,
       drawerOpen: false
     }),
-  // Значение ползунка держим в границах: выше пятого деления смысла нет,
-  // ниже первого линия схлопнулась бы в одного человека. Ползунок ставит
-  // обе стороны разом — несимметрию задают только пилюли.
+  // Значение ползунка держим в границах 1…5. Ползунок показывает род: 1 —
+  // прадед корня линии и все его потомки, каждое деление — на поколение
+  // выше (решение владельца 03.10). Положение лежит в genUp и genDown.
   setGenLimit: (value) => {
     const limit = Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(value)));
-    set({ genUp: limit, genDown: limit });
+    set({ lineMode: 'clan', genUp: limit, genDown: limit });
   },
   setShowCousins: (value) => set({ showCousins: value }),
   setView: (value) => set({ view: value }),

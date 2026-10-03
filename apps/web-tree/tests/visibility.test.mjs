@@ -358,6 +358,80 @@ test('пилюля корня: сначала только семья, зате�
   assert.deepEqual(other, { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
 });
 
+test('ползунок, положение 1: прадед корня и все его потомки по всем ветвям, с супругами', () => {
+  // Решение владельца 03.10 (№7): «1 положение ползунка показывает всех от
+  // прадеда вниз». Каждое следующее положение — на поколение выше, 5 — от
+  // самого дальнего предка. Режим ползунка — `clan`, положение — в genUp.
+  const ids = ['praded', 'prababka', 'ded', 'babka', 'dedBrat', 'dedBratZhena', 'troyurodnyj', 'otec', 'mat', 'ya', 'zhena', 'syn', 'vnuk', 'dyadya', 'dvoyurodnyj'];
+  const people = ids.map((id) => ({ id }));
+  const rel = [
+    ['parent', 'praded', 'ded'], ['parent', 'praded', 'dedBrat'],
+    ['parent', 'dedBrat', 'troyurodnyj'],
+    ['parent', 'ded', 'otec'], ['parent', 'ded', 'dyadya'],
+    ['parent', 'dyadya', 'dvoyurodnyj'],
+    ['parent', 'otec', 'ya'], ['parent', 'mat', 'ya'],
+    ['parent', 'ya', 'syn'], ['parent', 'syn', 'vnuk'],
+    ['spouse', 'praded', 'prababka'], ['spouse', 'ded', 'babka'],
+    ['spouse', 'dedBrat', 'dedBratZhena'], ['spouse', 'otec', 'mat'], ['spouse', 'ya', 'zhena']
+  ].map(([type, from, to], index) => ({ id: `c${index}`, fromPersonId: from, toPersonId: to, type }));
+  const clan = (position) =>
+    visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'clan', genLimit: position, genUp: position, genDown: position, anchorId: 'ya' });
+
+  const first = clan(1);
+  assert.deepEqual([...first].sort(), [...ids].sort(), 'от прадеда вниз видны все, вместе с супругами');
+
+  // Над прадедом никого нет: положения выше показывают то же самое.
+  assert.deepEqual([...clan(5)].sort(), [...first].sort());
+
+  // Без прадеда (корень — отец): положение 1 упирается в самого дальнего
+  // предка, какой есть: у отца прадеда нет, значит род начинается с praded.
+  const fromFather = visiblePersonIds(people, rel, { lineFor: 'otec', lineMode: 'clan', genLimit: 1, genUp: 1, genDown: 1, anchorId: 'ya' });
+  assert.ok(fromFather.has('praded') && fromFather.has('troyurodnyj') && fromFather.has('vnuk'));
+});
+
+test('ползунок через обе линии: 1 — род отца, 2 — плюс род матери, 3 — плюс род жены', () => {
+  // Решение владельца 03.10: положения 2–5 добавляют родню по матери и по
+  // жене. 4 — во всех трёх линиях на поколение выше, 5 — без ограничения.
+  const sexes = {
+    praded: 'male', ded: 'male', babka: 'female', otec: 'male', mat: 'female', ya: 'male', zhena: 'female',
+    matOtec: 'male', matMat: 'female', tetya: 'female', kuzen: 'male',
+    test: 'male', svoyachenica: 'female', syn: 'male'
+  };
+  const people = Object.entries(sexes).map(([id, sex]) => ({ id, sex }));
+  const rel = [
+    ['parent', 'praded', 'ded'], ['parent', 'ded', 'otec'], ['parent', 'babka', 'otec'],
+    ['parent', 'otec', 'ya'], ['parent', 'mat', 'ya'], ['parent', 'ya', 'syn'], ['parent', 'zhena', 'syn'],
+    ['parent', 'matOtec', 'mat'], ['parent', 'matMat', 'mat'], ['parent', 'matOtec', 'tetya'], ['parent', 'tetya', 'kuzen'],
+    ['parent', 'test', 'zhena'], ['parent', 'test', 'svoyachenica'],
+    ['spouse', 'ded', 'babka'], ['spouse', 'otec', 'mat'], ['spouse', 'ya', 'zhena'], ['spouse', 'matOtec', 'matMat']
+  ].map(([type, from, to], index) => ({ id: `b${index}`, fromPersonId: from, toPersonId: to, type }));
+  const clan = (position) =>
+    visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'clan', genLimit: position, genUp: position, genDown: position, anchorId: 'ya' });
+
+  const one = clan(1);
+  assert.ok(one.has('praded') && one.has('ya') && one.has('syn') && one.has('mat') && one.has('zhena'));
+  assert.ok(!one.has('tetya') && !one.has('kuzen'), 'род матери — со второго положения');
+  assert.ok(!one.has('test') && !one.has('svoyachenica'), 'род жены — с третьего');
+
+  const two = clan(2);
+  assert.ok(two.has('matOtec') && two.has('matMat') && two.has('tetya') && two.has('kuzen'), 'род матери');
+  assert.ok(!two.has('test'));
+
+  const three = clan(3);
+  assert.ok(three.has('test') && three.has('svoyachenica'), 'род жены');
+  assert.ok(three.has('tetya') && three.has('praded'));
+});
+
+test('при открытии — род от прадеда: ползунок на положении 1', async () => {
+  // Решение владельца 03.10 (отменяет «3 вверх и 1 вниз» от 20.09): дерево
+  // открывается в положении 1 — прадед главного лица и все его потомки.
+  const { OPEN_STATE } = await import(`file://${join(outDir, 'visibility.js')}`);
+  assert.deepEqual(OPEN_STATE, { lineMode: 'clan', genUp: 1, genDown: 1 });
+  const store = readFileSync(new URL('../src/shared/model/treeStore.ts', import.meta.url), 'utf8');
+  const uses = store.match(/\.\.\.OPEN_STATE/g) ?? [];
+  assert.equal(uses.length, 2, 'хранилище берёт OPEN_STATE и при старте, и при смене дерева');
+});
+
 test('супруг прямого предка виден, даже если не записан родителем; у брата — нет', () => {
   // Замечание владельца 03.10 (№6): жёны Peter и Heinrich Martens записаны
   // супругами, но не матерями детей — и пропадали с экрана: супруг
@@ -390,4 +464,13 @@ test('пилюля главного лица сразу после открыт�
   // Пилюли остальных при пустом корне ведут себя как прежде.
   assert.deepEqual(nextPillState(opened, 'ded', 'ancestor', 'ya'), { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
   assert.deepEqual(nextPillState(opened, 'brat', 'other', 'ya'), { lineFor: 'brat', lineMode: 'line', genUp: 3, genDown: 1 });
+});
+
+test('пилюля главного лица из режима «род» (открытие): первый клик — только семья', async () => {
+  // Решение владельца 03.10: дерево открывается в режиме «род», и первый
+  // щелчок по пилюле главного лица должен, как и прежде, оставить семью,
+  // а не раскрывать линию на 2 поколения (род 1/1 симметричен).
+  const { OPEN_STATE } = await import(`file://${join(outDir, 'visibility.js')}`);
+  const opened = { lineFor: null, ...OPEN_STATE };
+  assert.deepEqual(nextPillState(opened, 'ya', 'other', 'ya'), { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 });
 });

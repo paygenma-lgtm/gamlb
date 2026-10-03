@@ -17,8 +17,6 @@ interface Props {
   readonly treeId: string;
   /** Все люди дерева — счётчик показывает полное число до фильтров. */
   readonly people: readonly Person[];
-  /** Сколько человек сейчас на экране. */
-  readonly visibleCount: number;
   /** Роль в дереве: доступы открыты только владельцу. */
   readonly role: string;
   /** Связи — для экспорта GEDCOM из панели. */
@@ -112,7 +110,6 @@ function Popover({ open, children }: { open: boolean; children: ReactNode }) {
 export function TreeToolbar({
   treeId,
   people,
-  visibleCount,
   role,
   relationships,
   treeName
@@ -214,12 +211,11 @@ export function TreeToolbar({
           <path d="M12 3v6M8 9h8M12 9v6M6 15h12M6 15v6M12 15v6M18 15v6" />
         </Icon>,
         <div className="w-72 text-sm">
-          <h3 className="mb-2 font-semibold text-accent">{t('toolbar.visibility')}</h3>
-          <p className="mb-3 text-white/60">
-            Сейчас на экране {visibleCount} из {people.length}
-          </p>
-          <label htmlFor={sliderId} className="mb-1 block text-white/70">
-            Поколения ниже и выше основной персоны
+          {/* Один заголовок, а не два: «Видимость» сверху повторяла подпись
+              ползунка, а счётчик людей на экране владелец попросил убрать
+              (оба замечания 03.10). Золотой стала сама подпись. */}
+          <label htmlFor={sliderId} className="mb-1 block font-semibold text-accent">
+            Видимость древа
           </label>
           <div className="flex items-center gap-2">
             <input
