@@ -340,6 +340,11 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
           req.params.personId
         ]);
       }
+      // Приватность из формы правки: до 03.10 поле проходило проверку, но не
+      // записывалось — выбор владельца молча терялся.
+      if (d.privacyStatus !== undefined) {
+        await c.query('update persons set privacy_status=$1 where id=$2', [d.privacyStatus, req.params.personId]);
+      }
       if (d.birthDate !== undefined || d.birthPlace !== undefined || d.birthDatePrecision !== undefined) {
         const exists = (
           await c.query("select id from events where person_id=$1 and event_type='birth'", [
@@ -348,11 +353,17 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
         ).rows[0];
         if (exists)
           await c.query(
-            'update events set date_original=coalesce($1,date_original),date_from=coalesce($2,date_from),description=coalesce($3,description),place_id=coalesce($4,place_id),date_precision=coalesce($5,date_precision) where id=$6',
+            // Переданное поле записывается как есть, в том числе пустым: очищенная
+            // в форме дата очищает и date_from, место — и place_id (до 03.10
+            // coalesce оставлял в базе прежние значения). Не переданное — не
+            // трогается.
+            'update events set date_original=case when $1 then $2 else date_original end,date_from=case when $1 then $3::date else date_from end,description=case when $4 then $5 else description end,place_id=case when $4 then $6::uuid else place_id end,date_precision=coalesce($7,date_precision) where id=$8',
             [
-              d.birthDate,
+              d.birthDate !== undefined,
+              d.birthDate || null,
               d.birthDate ? parseDate(d.birthDate) : null,
-              d.birthPlace,
+              d.birthPlace !== undefined,
+              d.birthPlace || null,
               birthPlace ? birthPlace.id : null,
               d.birthDatePrecision,
               exists.id
@@ -380,11 +391,14 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
         ).rows[0];
         if (exists)
           await c.query(
-            'update events set date_original=coalesce($1,date_original),date_from=coalesce($2,date_from),description=coalesce($3,description),place_id=coalesce($4,place_id) where id=$5',
+            // Как у рождения: переданное — как есть, в том числе пустым.
+            'update events set date_original=case when $1 then $2 else date_original end,date_from=case when $1 then $3::date else date_from end,description=case when $4 then $5 else description end,place_id=case when $4 then $6::uuid else place_id end where id=$7',
             [
-              d.deathDate,
+              d.deathDate !== undefined,
+              d.deathDate || null,
               d.deathDate ? parseDate(d.deathDate) : null,
-              d.deathPlace,
+              d.deathPlace !== undefined,
+              d.deathPlace || null,
               deathPlace ? deathPlace.id : null,
               exists.id
             ]
