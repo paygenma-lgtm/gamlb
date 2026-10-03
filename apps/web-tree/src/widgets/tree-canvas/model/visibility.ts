@@ -195,50 +195,30 @@ function addCousinBranches(
 }
 
 /**
- * Верхи рода: предки `startId` не выше `levels` поколений над ним.
- *
- * Верхом становится предок на последнем уровне и предок, на котором его
- * ветвь обрывается раньше: иначе неполная родословная одной ветви теряла
- * бы всю её родню (решение владельца 03.10: «ветка не теряется»). Если у
- * самого `startId` предков нет, верх — он сам.
+ * Отец человека: родитель-мужчина; если пол не указан — первый родитель не
+ * женщина. `undefined` — отца в базе нет.
  */
-function clanTops(startId: string, levels: number, parentsUp: ReadonlyMap<string, string[]>): string[] {
-  const tops: string[] = [];
-  const seen = new Set<string>([startId]);
-  let level: string[] = [startId];
-  for (let step = 0; step < levels && level.length > 0; step += 1) {
-    const next: string[] = [];
-    level.forEach((id) => {
-      const parents = (parentsUp.get(id) ?? []).filter((parentId) => !seen.has(parentId));
-      if (parents.length === 0) {
-        tops.push(id);
-        return;
-      }
-      parents.forEach((parentId) => {
-        seen.add(parentId);
-        next.push(parentId);
-      });
-    });
-    level = next;
-  }
-  return [...tops, ...level];
+function fatherOf(id: string, parentsUp: ReadonlyMap<string, string[]>, sexById: ReadonlyMap<string, string>): string | undefined {
+  const parents = parentsUp.get(id) ?? [];
+  return parents.find((parentId) => sexById.get(parentId) === 'male') ?? parents.find((parentId) => sexById.get(parentId) !== 'female');
 }
 
 /**
- * Род: верхи трёх линий корня и все их потомки по всем ветвям, с супругами.
+ * Род по фамилии: предок корня по отцовской линии и все его потомки, с
+ * супругами.
  *
- * Линии (решение владельца 03.10): отца, матери и жены. Для каждой верх —
- * прадед (`CLAN_FIRST_UP` поколений вверх от корня, а для жены — от неё).
+ * Решение владельца 03.10: «семейное древо — это показ семьи по фамилии, всё
+ * остальное — в общем списке; другое направление — только при выборе другой
+ * карточки». Поэтому подъём идёт строго по отцам (отец, его отец, …): род
+ * матери, жены и бабушки по отцу на дерево сам не попадает — его открывает
+ * пилюля их карточки.
  *
- *   1 — род отца;
- *   2 — плюс род матери;
- *   3 — плюс род жены;
- *   4 — во всех трёх линиях на поколение выше;
- *   5 — во всех трёх без ограничения вверх.
+ *   1 — прадед по отцу (`CLAN_FIRST_UP` поколений вверх);
+ *   2, 3, 4 — на одно, два, три поколения выше по той же линии;
+ *   5 — самый дальний предок по отцу.
  *
- * Отец и мать различаются по полу; если пол не указан, первый такой родитель
- * считается отцом, второй — матерью. Нет отца — его линия начинается
- * с самого корня: тогда положение 1 показывает корня и его потомков.
+ * Если линия обрывается раньше, род начинается с самого дальнего отца,
+ * какой есть; нет и отца — с самого корня.
  *
  * Потомки собираются отдельным обходом, а не `walk`: тот пропускает уже
  * видимых, и спуск остановился бы на предках прямой линии, отмеченных при
@@ -252,22 +232,18 @@ function clanPersonIds(
 ): Set<string> {
   const { parentsUp, childrenDown, spouses } = links;
   const slot = Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(position)));
-  const up = slot >= MAX_GEN_LIMIT ? people.length : CLAN_FIRST_UP + (slot === 4 ? 1 : 0);
+  const up = slot >= MAX_GEN_LIMIT ? people.length : CLAN_FIRST_UP + slot - 1;
 
   const sexById = new Map(people.map((person) => [person.id, person.sex]));
-  const parents = parentsUp.get(rootId) ?? [];
-  const father =
-    parents.find((id) => sexById.get(id) === 'male') ?? parents.find((id) => sexById.get(id) !== 'female');
-  const mother = parents.find((id) => id !== father);
-
-  // Начало линии и сколько поколений над ним искать верх.
-  const lines: { start: string; levels: number }[] = [
-    father ? { start: father, levels: up - 1 } : { start: rootId, levels: 0 }
-  ];
-  if (slot >= 2 && mother) lines.push({ start: mother, levels: up - 1 });
-  if (slot >= 3) (spouses.get(rootId) ?? new Set<string>()).forEach((spouseId) => lines.push({ start: spouseId, levels: up }));
-
-  const top = lines.flatMap((line) => clanTops(line.start, line.levels, parentsUp));
+  let topId = rootId;
+  const seen = new Set<string>([rootId]);
+  for (let step = 0; step < up; step += 1) {
+    const father = fatherOf(topId, parentsUp, sexById);
+    if (father === undefined || seen.has(father)) break;
+    seen.add(father);
+    topId = father;
+  }
+  const top = [topId];
 
   // Спуск: все потомки верхов рода без ограничения глубины.
   // Корень не кладётся сюда заранее: спуск остановился бы на нём, и его
