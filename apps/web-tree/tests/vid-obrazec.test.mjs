@@ -230,12 +230,30 @@ test('панель и меню добавления родни не показы
   assert.match(openDrawer[1], /ghostsOpen: false/, 'двойной клик обязан гасить меню родни');
   assert.match(openDrawer[1], /drawerOpen: true/);
 
-  const select = treeStore.match(/selectPerson: \(id\) => set\(\{([^}]*)\}\)/);
+  const select = treeStore.match(/selectPerson: \(id, withMenu = false\) => set\(\{([^}]*)\}\)/);
   assert.ok(select, 'нет действия selectPerson');
-  // Клик открывает меню сразу: ждать второго нажатия больше не нужно,
-  // панель открывает отдельная кнопка (решение владельца 25.09).
-  assert.match(select[1], /ghostsOpen: true/);
+  // Меню открывает только щелчок по самой карточке (замечание владельца
+  // 03.10, №5): выбор из списка, схемы предков и панели его не открывает.
+  // Клик открывает меню сразу — без ожидания второго нажатия (25.09).
+  assert.match(select[1], /ghostsOpen: withMenu/);
   assert.match(select[1], /drawerOpen: false/, 'одиночный клик обязан убирать панель');
+  assert.match(treeCanvas, /selectPerson\(node\.id, true\)/, 'щелчок по карточке открывает меню');
+  assert.doesNotMatch(app, /selectPerson\(personId, true\)/, 'выбор из списка меню не открывает');
+});
+
+test('меню родни закрывается формой, щелчком по линии и сдвигом холста (№5)', () => {
+  // Замечание владельца 03.10: меню выбора родни не всегда закрывалось.
+  const openAdd = treeStore.match(/openAddPerson: \([^)]*\) =>\s*set\(\{([^}]*)\}\)/);
+  assert.ok(openAdd, 'нет действия openAddPerson');
+  assert.match(openAdd[1], /ghostsOpen: false/, 'форма добавления закрывает меню');
+  const openEdit = treeStore.match(/openEditPerson: \(id\) => set\(\{([^}]*)\}\)/);
+  assert.ok(openEdit, 'нет действия openEditPerson');
+  assert.match(openEdit[1], /ghostsOpen: false/, 'форма правки закрывает меню');
+  assert.match(treeCanvas, /onEdgeClick=\{closeGhosts\}/, 'щелчок по линии закрывает меню');
+  // Сдвиг рукой — есть событие; программный (камера к карточке) — без него
+  // и меню не трогает, иначе оно гасло бы сразу после открытия.
+  assert.match(treeCanvas, /onMoveStart=\{handleMoveStart\}/);
+  assert.match(treeCanvas, /if \(event\) closeGhosts\(\)/);
 });
 
 test('Escape закрывает по одному: панель, меню, выбор', () => {

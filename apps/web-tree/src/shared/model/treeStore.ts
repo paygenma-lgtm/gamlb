@@ -85,7 +85,8 @@ interface TreeState {
 
   setTreeId: (id: string | null) => void;
   requestZoom: (kind: ZoomKind) => void;
-  selectPerson: (id: string | null) => void;
+  /** `withMenu` — открыть меню родни; так делает только щелчок по карточке. */
+  selectPerson: (id: string | null, withMenu?: boolean) => void;
   openAddPerson: (anchorId?: string | null, kind?: RelativeKind | null) => void;
   openEditPerson: (id: string) => void;
   closeEditor: () => void;
@@ -150,12 +151,14 @@ export const useTreeStore = create<TreeState>((set) => ({
       collapsedIds: new Set<string>()
     }),
   // Клик по карточке выбирает человека и сразу открывает меню добавления родни.
-  // Панель при этом закрывается: её открывает шестерёнка в углу карточки
-  // (решение владельца 25.09), двойного клика на карточке больше нет.
-  selectPerson: (id) => set({ selectedPersonId: id, ghostsOpen: true, drawerOpen: false }),
+  // Выбор из списка, схемы предков и панели меню не открывает — только
+  // показывает человека (замечание владельца 03.10, №5). Панель при этом
+  // закрывается: её открывает шестерёнка в углу карточки (решение 25.09).
+  selectPerson: (id, withMenu = false) => set({ selectedPersonId: id, ghostsOpen: withMenu, drawerOpen: false }),
+  // Открытая форма убирает меню: иначе оно висело под ней (№5, 03.10).
   openAddPerson: (anchorId = null, kind = null) =>
-    set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind }),
-  openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id }),
+    set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind, ghostsOpen: false }),
+  openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id, ghostsOpen: false }),
   // Закрытие формы (сохранение или отмена) убирает и кнопки родни: иначе
   // после отмены меню оставалось висеть на карточке (замечание владельца 24.09).
   closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null, ghostsOpen: false }),

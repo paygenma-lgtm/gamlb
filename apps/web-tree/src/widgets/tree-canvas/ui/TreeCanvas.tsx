@@ -396,11 +396,24 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         closeGhosts();
         return;
       }
-      // Клик выделяет человека; линию раскрывают пилюли над карточкой — как в
-      // виджете, где клик по карточке дерево не перестраивает.
-      selectPerson(node.id);
+      // Клик выделяет человека и открывает меню родни — единственный путь,
+      // которым оно открывается (№5, 03.10); линию раскрывают пилюли над
+      // карточкой — как в виджете, где клик по карточке дерево не перестраивает.
+      selectPerson(node.id, true);
     },
     [closeGhosts, ghostsOpen, selectPerson, selectedPersonId]
+  );
+
+  /**
+   * Сдвиг холста рукой закрывает меню родни (№5, 03.10). Только рукой: у
+   * программного движения (камера плывёт к выбранной карточке) события нет,
+   * и иначе меню гасло бы сразу после открытия.
+   */
+  const handleMoveStart = useCallback<OnMove>(
+    (event) => {
+      if (event) closeGhosts();
+    },
+    [closeGhosts]
   );
 
   const handlePaneClick = useCallback(() => selectPerson(null), [selectPerson]);
@@ -450,6 +463,10 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         onMove={handleMove}
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
+        // Щелчок по линии и сдвиг рукой закрывают меню родни: щелчок мимо
+        // карточки по линии или с лёгким сдвигом мыши раньше его не закрывал.
+        onEdgeClick={closeGhosts}
+        onMoveStart={handleMoveStart}
         nodesDraggable={false}
         nodesConnectable={false}
         nodesFocusable
