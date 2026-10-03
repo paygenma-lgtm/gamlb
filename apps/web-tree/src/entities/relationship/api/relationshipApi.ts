@@ -23,3 +23,18 @@ export async function createRelationship(treeId: string, input: RelationshipInpu
 export async function deleteRelationship(treeId: string, relationshipId: string): Promise<void> {
   await apiFetch(`/trees/${treeId}/relationships/${relationshipId}`, { method: 'DELETE' });
 }
+
+/** Детали брака на связи `spouse`: дата и место свадьбы, отношения. */
+export interface MarriagePatch {
+  marriageDate?: string;
+  marriagePlace?: string;
+  status?: 'married' | 'divorced' | 'widowed';
+}
+
+/**
+ * PATCH /api/trees/:treeId/relationships/:id — детали брака (форма правки
+ * человека, этап А, 03.10). Сервер сам переносит их в событие свадьбы семьи.
+ */
+export async function updateRelationship(treeId: string, relationshipId: string, patch: MarriagePatch): Promise<void> {
+  await apiFetch(`/trees/${treeId}/relationships/${relationshipId}`, { method: 'PATCH', body: patch });
+}

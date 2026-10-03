@@ -185,7 +185,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
       <SiteFooter />
 
       {mode === 'edit-person' && selected ? (
-        <EditPersonModal person={selected} onClose={closeEditor} />
+        <EditPersonModal person={selected} relationships={relationships} people={people} onClose={closeEditor} />
       ) : null}
 
       {mode === 'add-person' ? (
