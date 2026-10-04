@@ -21,7 +21,6 @@ export const de: Dictionary = {
   'toolbar.searchPlaceholder': 'Vor- oder Nachname',
   'toolbar.searchFound': 'Gefunden',
   'toolbar.searchNone': 'Niemand gefunden',
-  'toolbar.searchRefine': 'Nur die ersten Treffer — bitte Suche verfeinern',
   'toolbar.addPerson': 'Person hinzufügen',
   'toolbar.personList': 'Personenliste',
   'toolbar.ancestorChart': 'Ahnentafel',

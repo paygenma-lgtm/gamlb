@@ -12,7 +12,6 @@ export const ru: Dictionary = {
   'toolbar.searchPlaceholder': 'Имя или фамилия',
   'toolbar.searchFound': 'Найдено',
   'toolbar.searchNone': 'Никого не найдено',
-  'toolbar.searchRefine': 'Показаны первые — уточните запрос',
   'toolbar.addPerson': 'Добавить персону',
   'toolbar.personList': 'Список персон',
   'toolbar.ancestorChart': 'Схема предков',

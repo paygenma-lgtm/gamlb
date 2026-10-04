@@ -72,3 +72,33 @@
 .tree-zoom-near .card-dates-years {
   display: none;
 }
+
+/* ── Тонкая полоса прокрутки ────────────────────────────────────────────────
+   Просьба владельца 04.10: в списке найденных справа полоса прокрутки
+   Windows слишком широкая. Тонкая, полупрозрачная, при наведении — цвета
+   акцента. `::-webkit-…` — Chrome, Edge и Safari (6 px); `scrollbar-width` —
+   только там, где их нет (Firefox): если задать его и Chrome, тот берёт
+   свою «тонкую» полосу в 10 px и про 6 px забывает. */
+@supports not selector(::-webkit-scrollbar) {
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  }
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: #d9a441;
+}

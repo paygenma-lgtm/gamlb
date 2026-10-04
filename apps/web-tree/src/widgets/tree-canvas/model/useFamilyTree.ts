@@ -45,8 +45,6 @@ export interface UseFamilyTreeResult {
   laterMarriageUnions: ReadonlySet<string>;
   /** Координата центра каждого узла — по ней холст выбирает порт союза. */
   centreX: ReadonlyMap<string, number>;
-  /** Люди, прошедшие фильтр поиска; подсвечиваются, остальные приглушаются. */
-  matchedIds: Set<string>;
   /** Данные, которые граф пережил, но которые стоит показать человеку. */
   anomalies: number;
   isLoading: boolean;
@@ -57,7 +55,6 @@ export interface UseFamilyTreeResult {
 
 interface Options {
   treeId: string | null;
-  query?: string;
   selectedPersonId?: string | null;
   /** Человек, чья линия раскрыта. */
   lineFor?: string | null;
@@ -93,12 +90,12 @@ const EMPTY_SET: ReadonlySet<string> = new Set<string>();
  *
  * Оба запроса идут параллельно: связи не зависят от людей. Тяжёлая часть —
  * построение графа и раскладка — пересчитывается только при изменении самих
- * данных; подсветка поиска и выделение приклеиваются отдельным проходом,
- * чтобы набор текста в поиске не запускал пересчёт координат.
+ * данных; выделение приклеивается отдельным проходом, чтобы оно не
+ * запускало пересчёт координат. Поиск древо не приглушает (решение
+ * владельца 04.10): он — список под полем, `PersonSearch`.
  */
 export function useFamilyTree({
   treeId,
-  query = '',
   selectedPersonId = null,
   lineFor = null,
   lineMode = 'line',
@@ -185,16 +182,6 @@ export function useFamilyTree({
     return map;
   }, [layout]);
 
-  const matchedIds = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return new Set(shown.people.map((person) => person.id));
-    return new Set(
-      shown.people
-        .filter((person) => `${person.fullName} ${person.maidenName ?? ''}`.toLowerCase().includes(trimmed))
-        .map((person) => person.id)
-    );
-  }, [query, shown.people]);
-
   /**
    * У кого есть родители или дети во всём дереве — по полным данным, а не по
    * видимым. Только у них есть пилюли, как в виджете (`hasParents || hasChildren`):
@@ -261,7 +248,6 @@ export function useFamilyTree({
   const lineRoot = useMemo(() => lineFor ?? anchorPersonId(people, anchorId), [anchorId, lineFor, people]);
 
   const nodes = useMemo<Node<PersonNodeData | UnionNodeData>[]>(() => {
-    const isFiltering = query.trim().length > 0;
     const collapsed = new Set(
       graph.anomalies
         .filter((anomaly) => anomaly.type === 'pedigree-collapse')
@@ -275,7 +261,6 @@ export function useFamilyTree({
         const data: PersonNodeData = {
           person: entry.node.person,
           selected: entry.node.person.id === selectedPersonId,
-          dimmed: isFiltering && !matchedIds.has(entry.node.person.id),
           display,
           hasPills: withKin.has(entry.node.person.id),
           isLineRoot: entry.node.person.id === lineRoot,
@@ -326,7 +311,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [display, ghosts, graph.anomalies, layout, lineRoot, matchedIds, metrics, onAddRelative, onCloseGhosts, onEdit, onOpenCard, onOpenMenu, onToggleLine, query, selectedPersonId, withKin]);
+  }, [display, ghosts, graph.anomalies, layout, lineRoot, metrics, onAddRelative, onCloseGhosts, onEdit, onOpenCard, onOpenMenu, onToggleLine, selectedPersonId, withKin]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
@@ -339,7 +324,6 @@ export function useFamilyTree({
     singleParentUnions,
     laterMarriageUnions,
     centreX,
-    matchedIds,
     anomalies: graph.anomalies.length,
     isLoading: peopleQuery.isLoading || relationshipsQuery.isLoading,
     isError: peopleQuery.isError || relationshipsQuery.isError,

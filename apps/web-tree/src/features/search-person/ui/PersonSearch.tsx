@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import type { FocusEvent, KeyboardEvent } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useLang } from '@/shared/i18n/useLang';
 import type { Person } from '@/entities/person/model/types';
 import { lifeYears, shownName } from '@/entities/person/model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
-import { matchRange, searchPeople } from '../model/searchPeople';
+import { matchRanges, searchPeople } from '../model/searchPeople';
 
 /**
  * Поиск по имени во всём дереве — как «Найти в дереве» у MyHeritage и Ancestry.
@@ -14,8 +14,14 @@ import { matchRange, searchPeople } from '../model/searchPeople';
  * человек из свёрнутого поколения не находился вовсе: владелец вводил
  * фамилию, и «ничего не происходило». Теперь под полем — список найденных с
  * фото, годами жизни и местом рождения; стрелки листают его, Enter выбирает.
- * Выбор делает человека корнем линии и ведёт к нему камеру. Приглушение
- * карточек на экране осталось как было.
+ * Выбор делает человека корнем линии и ведёт к нему камеру.
+ *
+ * С 04.10.2026 (замечание владельца) поиск древо не приглушает: раньше,
+ * пока в поле оставался текст, все несовпавшие карточки гасли, а при «ничего
+ * не найдено» мутнело всё древо. Теперь поиск — только список; после выбора
+ * поле очищается, а найденный выделен рамкой, как после щелчка. Список
+ * показывает всех найденных и прокручивается. Esc закрывает список, второй
+ * Esc очищает поле.
  *
  * Список прижат к правому краю поля: поле стоит последним в панели, и
  * длинный список тянется вниз по правой стороне экрана, а не по середине
@@ -45,6 +51,7 @@ export function PersonSearch({ people }: { people: readonly Person[] }) {
 
   const pick = (personId: string) => {
     focusPerson(personId);
+    setQuery('');
     setOpen(false);
   };
 
@@ -56,7 +63,12 @@ export function PersonSearch({ people }: { people: readonly Person[] }) {
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const count = result.people.length;
     if (event.key === 'Escape') {
-      setOpen(false);
+      // Первый Esc закрывает список, второй — очищает поле. Своё стирание
+      // поля `type="search"` у браузера отключено, иначе первый же Esc
+      // стирал бы текст.
+      event.preventDefault();
+      if (expanded) setOpen(false);
+      else setQuery('');
       return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -113,7 +125,7 @@ export function PersonSearch({ people }: { people: readonly Person[] }) {
         <div className="absolute right-0 top-full z-30 mt-2 w-full sm:w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-white/15 bg-panel p-2 text-sm text-white shadow-xl">
           <p className="px-2 py-1 text-xs text-white/60">{summary}</p>
           {result.people.length > 0 && (
-            <ul id={listId} role="listbox" aria-label={t('toolbar.search')} className="max-h-[calc(100dvh-12rem)] overflow-y-auto">
+            <ul id={listId} role="listbox" aria-label={t('toolbar.search')} className="thin-scroll max-h-[calc(100dvh-12rem)] overflow-y-auto">
               {result.people.map((person, index) => (
                 <li
                   key={person.id}
@@ -147,27 +159,29 @@ export function PersonSearch({ people }: { people: readonly Person[] }) {
               ))}
             </ul>
           )}
-          {result.total > result.people.length && (
-            <p className="px-2 py-1 text-xs text-white/60">{t('toolbar.searchRefine')}</p>
-          )}
         </div>
       )}
     </div>
   );
 }
 
-/** Совпавшая часть имени — жирным, как в подсказках MyHeritage. */
+/** Совпавшие части имени — жирным, как в подсказках MyHeritage. */
 function Highlighted({ text, query }: { text: string; query: string }) {
-  const range = matchRange(text, query);
-  if (!range) return <>{text}</>;
-  const [start, end] = range;
-  return (
-    <>
-      {text.slice(0, start)}
-      <mark className="bg-transparent font-semibold text-accent">{text.slice(start, end)}</mark>
-      {text.slice(end)}
-    </>
-  );
+  const ranges = matchRanges(text, query);
+  if (ranges.length === 0) return <>{text}</>;
+  const parts: ReactNode[] = [];
+  let from = 0;
+  ranges.forEach(([start, end]) => {
+    parts.push(text.slice(from, start));
+    parts.push(
+      <mark key={start} className="bg-transparent font-semibold text-accent">
+        {text.slice(start, end)}
+      </mark>
+    );
+    from = end;
+  });
+  parts.push(text.slice(from));
+  return <>{parts}</>;
 }
 
 /** Годы жизни и место рождения второй строкой; пусто — строки нет. */

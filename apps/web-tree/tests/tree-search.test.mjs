@@ -21,7 +21,7 @@ import ts from 'typescript';
 const searchModule = await import(
   '../src/features/search-person/model/searchPeople.ts'
 );
-const { searchPeople, SEARCH_LIST_LIMIT } = searchModule;
+const { searchPeople, matchRanges } = searchModule;
 
 const outDir = mkdtempSync(join(tmpdir(), 'gamlb-tree-search-'));
 const source = readFileSync(new URL('../src/widgets/tree-canvas/model/visibility.ts', import.meta.url), 'utf8');
@@ -35,7 +35,7 @@ const { visiblePersonIds, focusState, DEFAULT_GEN_UP, DEFAULT_GEN_DOWN } = await
   `file://${join(outDir, 'visibility.js')}`
 );
 
-function person(id, givenName, surname, { maidenName = undefined } = {}) {
+function person(id, givenName, surname, { maidenName = undefined, patronymic = undefined } = {}) {
   return {
     id,
     number: 1,
@@ -47,6 +47,7 @@ function person(id, givenName, surname, { maidenName = undefined } = {}) {
     livingStatus: 'deceased',
     privacyStatus: 'tree_members',
     ...(maidenName ? { maidenName } : {}),
+    ...(patronymic ? { patronymic } : {}),
     avatar: { offsetX: 50, offsetY: 50, scale: 100 },
     createdAt: '2026-01-01'
   };
@@ -89,13 +90,85 @@ test('ничего не найдено — ноль', () => {
   assert.deepEqual(searchPeople(PEOPLE, 'Dyck'), { total: 0, people: [] });
 });
 
-test('список ограничен, но общее число — полное', () => {
-  const many = Array.from({ length: SEARCH_LIST_LIMIT + 7 }, (_, i) =>
+// Замечание владельца 04.10: список обрезался на 20 строках.
+test('список показывает всех найденных, а не первые 20', () => {
+  const many = Array.from({ length: 27 }, (_, i) =>
     person(`p${String(i).padStart(3, '0')}`, `Name${String(i).padStart(3, '0')}`, 'Martens')
   );
   const found = searchPeople(many, 'Martens');
-  assert.equal(found.total, SEARCH_LIST_LIMIT + 7);
-  assert.equal(found.people.length, SEARCH_LIST_LIMIT);
+  assert.equal(found.total, 27);
+  assert.equal(found.people.length, 27);
+});
+
+// Замечание владельца 04.10: «если задаёшь имя и фамилию — находит, а если
+// фамилию, а потом имя — нет»; «люди в древе есть, но поиск их не находит».
+test('слова запроса — в любом порядке, лишние пробелы не мешают', () => {
+  const ids = (q) => searchPeople(PEOPLE, q).people.map((p) => p.id);
+  assert.deepEqual(ids('Peter Martens'), ['ded']);
+  assert.deepEqual(ids('Martens Peter'), ['ded']);
+  assert.deepEqual(ids('  martens   PETER '), ['ded']);
+  assert.deepEqual(ids('Peter Mar'), ['ded']);
+  assert.deepEqual(ids('Martens Pet'), ['ded']);
+  assert.deepEqual(ids('Anna Wiebe'), ['zhena']);
+  assert.deepEqual(ids('Martens Dyck'), []);
+});
+
+// Решение владельца 04.10: несколько слов — «строго по заданным именам и
+// фамилиям, не всех подряд»; одно слово — все с таким именем или фамилией;
+// последнее слово, пока его печатают, — по началу.
+test('несколько слов — строго по именам и фамилии, одно слово — все', () => {
+  const people = [
+    person('p', 'Peter', 'Martens'),
+    person('jp', 'Johann Peter', 'Martens'),
+    person('ph', 'Peter Heinrich', 'Martens'),
+    person('pm', 'Peter Heinrich', 'Mahntz'),
+    person('ps', 'Peterson', 'Martens'),
+    person('iv', 'Ivan', 'Martens', { patronymic: 'Petrowitsch' }),
+    person('an', 'Anna', 'Martens', { maidenName: 'Wiebe' })
+  ];
+  const ids = (q) => searchPeople(people, q).people.map((p) => p.id).sort();
+  assert.deepEqual(ids('Peter Martens'), ['p']);
+  assert.deepEqual(ids('Martens Peter'), ['p']);
+  assert.deepEqual(ids('Peter Heinrich Mahntz'), ['pm']);
+  assert.deepEqual(ids('Heinrich peter Martens'), ['ph']);
+  assert.deepEqual(ids('Johann Martens'), []);
+  assert.deepEqual(ids('Johann Peter Martens'), ['jp']);
+  assert.deepEqual(ids('Martens'), ['an', 'iv', 'jp', 'p', 'ph', 'ps']);
+  assert.deepEqual(ids('Peter'), ['jp', 'p', 'ph', 'pm']);
+  assert.deepEqual(ids('Pete'), ['jp', 'p', 'ph', 'pm', 'ps']);
+  assert.deepEqual(ids('Martens Pet'), ['p', 'ps']);
+  assert.deepEqual(ids('Petrowitsch'), []);
+  assert.deepEqual(ids('Anna Wiebe'), ['an']);
+  assert.deepEqual(ids('Anna Martens'), ['an']);
+  assert.deepEqual(ids('Peter Heinrich Mah'), ['pm']);
+});
+
+// Решение владельца 04.10: искать можно и кириллицей.
+test('запрос кириллицей находит имя латиницей', () => {
+  const people = [
+    ...PEOPLE,
+    person('jak', 'Jacob', 'Janzen'),
+    person('sie', 'Helena', 'Siemens'),
+    person('sch', 'Dennis', 'Schmidt'),
+    person('vik', 'Viktoria', 'Martens'),
+    person('ale', 'Alexandra', 'Manachos'),
+    person('sot', 'Elena', 'Sotnikova'),
+    person('neu', 'Ilja', 'Neufeld')
+  ];
+  const ids = (q) => searchPeople(people, q).people.map((p) => p.id).sort();
+  assert.equal(searchPeople(people, 'Мартенс').total, 6);
+  assert.deepEqual(ids('Петер Мартенс'), ['ded']);
+  assert.deepEqual(ids('Мартенс Петер'), ['ded']);
+  assert.deepEqual(ids('Якоб Янзен'), ['jak']);
+  assert.deepEqual(ids('Сименс'), ['sie']);
+  assert.deepEqual(ids('Деннис Шмидт'), ['sch']);
+  assert.deepEqual(ids('Виктория'), ['vik']);
+  assert.deepEqual(ids('Александра Манахос'), ['ale']);
+  assert.deepEqual(ids('Елена Сотникова'), ['sot']);
+  assert.deepEqual(ids('Илья Нойфельд'), ['neu']);
+  assert.deepEqual(ids('Вибе'), ['zhena']);
+  assert.deepEqual(ids('Классен'), ['sosed']);
+  assert.deepEqual(ids('Иванов'), []);
 });
 
 test('прадед вне видимой линии находится и после выбора виден на экране', () => {
@@ -117,12 +190,27 @@ test('прадед вне видимой линии находится и пос
   assert.equal(after.has('ur'), true);
 });
 
-test('подсветка совпадения: место запроса в строке', () => {
-  const { matchRange } = searchModule;
-  assert.deepEqual(matchRange('Heinrich Martens', 'mart'), [9, 13]);
-  assert.deepEqual(matchRange('Heinrich Martens', '  HEIN '), [0, 4]);
-  assert.equal(matchRange('Heinrich Martens', 'Dyck'), null);
-  assert.equal(matchRange('Heinrich Martens', ''), null);
+test('подсветка совпадения: места слов запроса в строке', () => {
+  assert.deepEqual(matchRanges('Heinrich Martens', 'mart'), [[9, 13]]);
+  assert.deepEqual(matchRanges('Heinrich Martens', '  HEIN '), [[0, 4]]);
+  assert.deepEqual(matchRanges('Heinrich Martens', 'martens heinrich'), [[0, 8], [9, 16]]);
+  assert.deepEqual(matchRanges('Heinrich Martens', 'Dyck'), []);
+  assert.deepEqual(matchRanges('Heinrich Martens', ''), []);
+  assert.deepEqual(matchRanges('Heinrich Martens', 'Мартенс'), []);
+});
+
+// Замечание владельца 04.10: при введённой фамилии древо «уходит на второй
+// план и становится мутным». Поиск больше не приглушает карточки.
+test('поиск не приглушает древо; после выбора поле очищается', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const node = read('../src/entities/person/ui/PersonNode.tsx');
+  assert.doesNotMatch(node, /dimmed/);
+  assert.doesNotMatch(node, /opacity-30/);
+  const hook = read('../src/widgets/tree-canvas/model/useFamilyTree.ts');
+  assert.doesNotMatch(hook, /dimmed|matchedIds/);
+  const field = read('../src/features/search-person/ui/PersonSearch.tsx');
+  assert.match(field, /focusPerson\(personId\);\s*setQuery\(''\);/);
+  assert.doesNotMatch(field, /searchRefine/);
 });
 
 // Решение владельца 02.10: поиск — последним в панели, список найденных

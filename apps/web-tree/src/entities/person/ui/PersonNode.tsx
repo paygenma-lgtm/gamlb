@@ -30,7 +30,6 @@ export interface CardGhostButton {
 export interface PersonNodeData {
   readonly person: Person;
   readonly selected: boolean;
-  readonly dimmed: boolean;
   readonly display: CardDisplaySettings;
   /** Есть ли что раскрывать — родители или дети; без них пилюль нет, как в виджете. */
   readonly hasPills: boolean;
@@ -289,7 +288,6 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
   const {
     person,
     selected,
-    dimmed,
     display,
     ghosts,
     onAddRelative,
@@ -321,10 +319,8 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
 
   const menuOpen = display.showGhostButtons && Boolean(onAddRelative) && (ghosts?.length ?? 0) > 0;
 
-  // Найденный поиском остаётся ярким, остальные гаснут. Прозрачность
-  // наследуется потомками, а кнопки меню лежат внутри карточки: пока меню
-  // открыто, карточка показывается в полную силу.
-  const opacity = menuOpen ? 'opacity-100' : dimmed ? 'opacity-30' : 'opacity-100';
+  // До 04.10.2026 карточки, не совпавшие с поиском, гасли до 30 %; владелец
+  // решил: поиск древо не приглушает, он — список под полем.
 
   /**
    * Умерший приглушается обесцвечиванием, а не прозрачностью — как
@@ -369,8 +365,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
             ? 'border-accent ring-2 ring-accent/60 shadow-[0_0_16px_rgba(217,164,65,0.45)]'
             : selected
               ? 'border-white/70 ring-1 ring-white/40'
-              : 'border-white/[0.12]',
-        opacity
+              : 'border-white/[0.12]'
       ].join(' ')}
       style={{
         width: metrics.width,

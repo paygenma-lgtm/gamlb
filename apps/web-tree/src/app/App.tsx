@@ -37,7 +37,6 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     mode,
     relativeAnchorId,
     relativeKind,
-    query,
     genUp,
     genDown,
     lineFor,
@@ -62,7 +61,6 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
 
   const { people, relationships } = useFamilyTree({
     treeId,
-    query,
     selectedPersonId,
     lineFor,
     lineMode,

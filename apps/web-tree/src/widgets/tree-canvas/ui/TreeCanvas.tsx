@@ -14,6 +14,7 @@ import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
+import { filterByName } from '@/features/person-list/model/ordering';
 import { anchorPersonId, relationToLineRoot } from '../model/visibility';
 import type { Relationship } from '@/entities/relationship/model/types';
 import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
@@ -240,11 +241,9 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     error,
     refetch,
     people,
-    relationships,
-    matchedIds
+    relationships
   } = useFamilyTree({
     treeId,
-    query,
     selectedPersonId,
     lineFor,
     lineMode,
@@ -468,10 +467,12 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
 
   const handlePaneClick = useCallback(() => selectPerson(null), [selectPerson]);
 
+  // «Найдено N из M» — по всему дереву, по тому же правилу, что список под
+  // полем поиска (до 04.10 считались только карточки на экране).
   const status = useMemo(() => {
     if (!query.trim()) return `${people.length} человек в дереве`;
-    return `Найдено ${matchedIds.size} из ${people.length}`;
-  }, [matchedIds.size, people.length, query]);
+    return `Найдено ${filterByName(people, query).length} из ${people.length}`;
+  }, [people, query]);
 
   if (isLoading) return <TreeSkeleton />;
 

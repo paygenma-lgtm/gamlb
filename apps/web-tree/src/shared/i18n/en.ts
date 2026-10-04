@@ -14,7 +14,6 @@ export const en: Dictionary = {
   'toolbar.searchPlaceholder': 'Given name or surname',
   'toolbar.searchFound': 'Found',
   'toolbar.searchNone': 'No one found',
-  'toolbar.searchRefine': 'Showing the first matches — refine your search',
   'toolbar.addPerson': 'Add person',
   'toolbar.personList': 'People',
   'toolbar.ancestorChart': 'Ancestor chart',

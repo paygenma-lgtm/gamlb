@@ -15,6 +15,7 @@
 import type { Person } from '@/entities/person/model/types';
 import { shownName } from '../../../entities/person/model/mappers.ts';
 import type { Relationship } from '@/entities/relationship/model/types';
+import { filterPeopleByName } from '../../../shared/lib/nameMatch.ts';
 
 /** Чем сортировать список. */
 export type PersonSortMode = 'kinship' | 'alpha';
@@ -212,6 +213,15 @@ export function sortByKinship(
   return ordered;
 }
 
+/**
+ * Люди, совпавшие с запросом: одно слово — по началу имени или фамилии,
+ * несколько — строго по именам и фамилии, в любом порядке, можно
+ * кириллицей (`shared/lib/nameMatch.ts`). Пустой запрос — все.
+ */
+export function filterByName(people: readonly Person[], query: string): readonly Person[] {
+  return filterPeopleByName(people, query);
+}
+
 /** Список в выбранном порядке, отфильтрованный по строке поиска. */
 export function orderedPeople(
   people: readonly Person[],
@@ -219,13 +229,7 @@ export function orderedPeople(
   mode: PersonSortMode,
   query: string
 ): Person[] {
-  const trimmed = query.trim().toLowerCase();
-  const filtered =
-    trimmed.length === 0
-      ? people
-      : people.filter((person) =>
-          `${person.fullName} ${person.maidenName ?? ''}`.toLowerCase().includes(trimmed)
-        );
+  const filtered = filterByName(people, query);
 
   return mode === 'alpha' ? sortAlphabetically(filtered) : sortByKinship(filtered, relationships);
 }
