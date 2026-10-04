@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPerson, personKeys, updatePerson } from '@/entities/person/api/personApi';
 import { createRelationship, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
 import type { RelativeKind } from '@/entities/relationship/model/relativeKinds';
-import { defaultSexFor, kindByName, linksForNewRelative } from '@/entities/relationship/model/relativeKinds';
+import { defaultSexFor, kindByName, linksForNewRelative, relativesOf } from '@/entities/relationship/model/relativeKinds';
 import { wouldCreateCycle } from '@/widgets/tree-canvas/model/visibility';
 import type { Relationship } from '@/entities/relationship/model/types';
 import type { Person, PersonInput } from '@/entities/person/model/types';
@@ -249,6 +249,42 @@ export function AddPersonModal({
     [people]
   );
 
+  /**
+   * Какие поля связей нужны (решения владельца 04.10: «слишком много „не
+   * указан“»). Раньше у каждого вида родни были четыре общих списка на всё
+   * дерево. Теперь:
+   * - «Мать» и «Отец» — только при добавлении без «+»;
+   * - брат и сестра — без полей: родители подставляются те же, что у человека;
+   * - отец и мать — одно поле «Супруг(а)»: второй родитель человека, если он
+   *   уже записан (один — подставлен);
+   * - супруг — поле «Дети»: только дети человека, общие дети пары;
+   * - сын и дочь — поле второго родителя (выше).
+   */
+  const role = definition?.role;
+  const showParentFields = !definition;
+  const anchorParents = useMemo(
+    () => (anchorId && role === 'parent' ? relativesOf(relationships, anchorId, 'parent') : []),
+    [anchorId, relationships, role]
+  );
+  const spouseOptions = useMemo(
+    () =>
+      role === 'parent'
+        ? options.filter((option) => anchorParents.includes(option.id) || option.id === spouseOfId)
+        : options,
+    [anchorParents, options, role, spouseOfId]
+  );
+  const childOptions = useMemo(() => {
+    if (role !== 'spouse' || !anchorId) return options;
+    const children = relativesOf(relationships, anchorId, 'child');
+    return options.filter((option) => children.includes(option.id));
+  }, [anchorId, options, relationships, role]);
+  const showSpouseField = !definition || role === 'parent';
+  const showChildrenField = !definition || (role === 'spouse' && childOptions.length > 0);
+  const spouseDefault =
+    spouseOfId ??
+    (role === 'parent' ? (anchorParents.length === 1 ? (anchorParents[0] as string) : '') : definition ? '' : anchorId ?? '');
+  const showLinks = childMode || showParentFields || showSpouseField || showChildrenField;
+
   const submit = handleSubmit((values) => mutation.mutate(values as PersonFormOutput));
 
   return (
@@ -341,80 +377,78 @@ export function AddPersonModal({
             </Field>
           </div>
 
-          <fieldset className="space-y-3 rounded-lg border border-white/10 p-3">
-            <legend className="px-1 text-sm text-white/70">Связи</legend>
-            {childMode ? (
-              <>
-                <p className="text-sm">
-                  <span className="text-white/70">
-                    {secondRole === 'mother' ? 'Отец' : secondRole === 'father' ? 'Мать' : 'Родитель'}:{' '}
-                  </span>
-                  {anchorName}
-                </p>
-                <Field
-                  label={secondRole === 'mother' ? 'Мать' : secondRole === 'father' ? 'Отец' : 'Второй родитель'}
-                  error={errors.secondParentId?.message}
-                  {...(spouses.length > 1 ? { hint: 'Браков несколько — выберите, от какого брака ребёнок' } : {})}
-                >
-                  <select {...register('secondParentId')} className={inputClass}>
+          {showLinks ? (
+            <fieldset className="space-y-3 rounded-lg border border-white/10 p-3">
+              <legend className="px-1 text-sm text-white/70">Связи</legend>
+              {childMode ? (
+                <>
+                  <p className="text-sm">
+                    <span className="text-white/70">
+                      {secondRole === 'mother' ? 'Отец' : secondRole === 'father' ? 'Мать' : 'Родитель'}:{' '}
+                    </span>
+                    {anchorName}
+                  </p>
+                  <Field
+                    label={secondRole === 'mother' ? 'Мать' : secondRole === 'father' ? 'Отец' : 'Второй родитель'}
+                    error={errors.secondParentId?.message}
+                    {...(spouses.length > 1 ? { hint: 'Браков несколько — выберите, от какого брака ребёнок' } : {})}
+                  >
+                    <select {...register('secondParentId')} className={inputClass}>
+                      <option value="">— не указан —</option>
+                      {spouses.map((spouse) => (
+                        <option key={spouse.id} value={spouse.id}>
+                          {spouse.fullName || 'Без имени'}
+                        </option>
+                      ))}
+                      <option value={NEW_PARENT}>+ Добавить нового</option>
+                    </select>
+                  </Field>
+                </>
+              ) : showParentFields ? (
+                <>
+                  <Field label="Мать" error={errors.motherId?.message}>
+                    <select {...register('motherId')} className={inputClass} defaultValue="">
+                      <option value="">— не указана —</option>
+                      {options.map((o) => (
+                        <option key={o.id} value={o.id}>{o.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Отец" error={errors.fatherId?.message}>
+                    <select {...register('fatherId')} className={inputClass} defaultValue="">
+                      <option value="">— не указан —</option>
+                      {options.map((o) => (
+                        <option key={o.id} value={o.id}>{o.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+                </>
+              ) : null}
+              {/* У сына и дочери нет полей «Супруг(а)» и «Дети» (решения владельца
+                  04.10): новорождённому их не указывают; в форме одно поле второго
+                  родителя. Остальные виды — по таблице выше (`showSpouseField`,
+                  `showChildrenField`). */}
+              {showSpouseField ? (
+                <Field label="Супруг(а)" error={errors.spouseId?.message}>
+                  <select {...register('spouseId')} className={inputClass} defaultValue={spouseDefault}>
                     <option value="">— не указан —</option>
-                    {spouses.map((spouse) => (
-                      <option key={spouse.id} value={spouse.id}>
-                        {spouse.fullName || 'Без имени'}
-                      </option>
-                    ))}
-                    <option value={NEW_PARENT}>+ Добавить нового</option>
-                  </select>
-                </Field>
-              </>
-            ) : (
-              <>
-                <Field label="Мать" error={errors.motherId?.message}>
-                  <select {...register('motherId')} className={inputClass} defaultValue="">
-                    <option value="">— не указана —</option>
-                    {options.map((o) => (
+                    {spouseOptions.map((o) => (
                       <option key={o.id} value={o.id}>{o.label}</option>
                     ))}
                   </select>
                 </Field>
-                <Field label="Отец" error={errors.fatherId?.message}>
-                  <select {...register('fatherId')} className={inputClass} defaultValue="">
-                    <option value="">— не указан —</option>
-                    {options.map((o) => (
+              ) : null}
+              {showChildrenField ? (
+                <Field label="Дети" hint="Удерживайте Ctrl или Cmd для выбора нескольких">
+                  <select {...register('childIds')} multiple size={4} className={`${inputClass} h-auto`}>
+                    {childOptions.map((o) => (
                       <option key={o.id} value={o.id}>{o.label}</option>
                     ))}
                   </select>
                 </Field>
-              </>
-            )}
-            {/* У сына и дочери нет полей «Супруг(а)» и «Дети» (решения владельца
-                04.10): новорождённому их не указывают, а списки — всё дерево; в
-                форме остаётся одно поле второго родителя. В остальных случаях
-                поля есть. */}
-            {childMode ? null : (
-              <Field label="Супруг(а)" error={errors.spouseId?.message}>
-                <select
-                  {...register('spouseId')}
-                  className={inputClass}
-                  defaultValue={spouseOfId ?? (definition ? '' : anchorId ?? '')}
-                >
-                  <option value="">— не указан —</option>
-                  {options.map((o) => (
-                    <option key={o.id} value={o.id}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            {childMode ? null : (
-              <Field label="Дети" hint="Удерживайте Ctrl или Cmd для выбора нескольких">
-                <select {...register('childIds')} multiple size={4} className={`${inputClass} h-auto`}>
-                  {options.map((o) => (
-                    <option key={o.id} value={o.id}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-            )}
-          </fieldset>
+              ) : null}
+            </fieldset>
+          ) : null}
 
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="rounded-lg border border-white/20 px-4 py-2">

@@ -108,10 +108,18 @@ test('форма: в режиме «сын/дочь» — супруги, «+ Д
   assert.match(modal, /isDaughter && !typedByHand\.current\.maidenName/);
   assert.match(modal, /register\('surname', \{ onChange: \(\) => \(typedByHand\.current\.surname = true\) \}\)/);
   assert.doesNotMatch(modal, /formState: \{[^}]*dirtyFields/);
-  // Решение владельца 04.10: у сына и дочери поля «Дети» нет, в остальных случаях есть.
-  assert.match(modal, /\{childMode \? null : \(\s*<Field label="Дети"/);
-  // Решение владельца 04.10: и «Супруг(а)» у сына и дочери нет — одно поле родителя.
-  assert.match(modal, /\{childMode \? null : \(\s*<Field label="Супруг\(а\)"/);
+  // Решения владельца 04.10 — «слишком много „не указан“»: поля связей по
+  // виду родни. Сын и дочь — одно поле второго родителя; брат и сестра — без
+  // полей; отец и мать — «Супруг(а)» из родителей человека; супруг — «Дети»
+  // из детей человека; без «+» — все поля, как раньше.
+  assert.match(modal, /const showParentFields = !definition;/);
+  assert.match(modal, /const showSpouseField = !definition \|\| role === 'parent';/);
+  assert.match(modal, /const showChildrenField = !definition \|\| \(role === 'spouse' && childOptions\.length > 0\);/);
+  assert.match(modal, /const showLinks = childMode \|\| showParentFields \|\| showSpouseField \|\| showChildrenField;/);
+  assert.match(modal, /anchorParents\.includes\(option\.id\) \|\| option\.id === spouseOfId/);
+  assert.match(modal, /\{showSpouseField \? \(\s*<Field label="Супруг\(а\)"/);
+  assert.match(modal, /\{showChildrenField \? \(\s*<Field label="Дети"/);
+  assert.match(modal, /\) : showParentFields \? \(\s*<>\s*<Field label="Мать"/);
   assert.match(modal, /updatePerson\(treeId, personId, \{ maidenName \}\)/);
   // Пол первого родителя не указан — новым вторым предлагается мать.
   assert.match(modal, /onAddSecondParent\?\.\(personId, anchorId, secondRole === 'father' \? 'father' : 'mother'\)/);
