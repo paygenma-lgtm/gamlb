@@ -9,6 +9,8 @@ import ReactFlow, {
   type ReactFlowInstance
 } from 'reactflow';
 import { metricsFor, PersonNode } from '@/entities/person/ui/PersonNode';
+import { ROUND_AVATAR_SIZE } from '@/entities/person/model/displaySettings';
+import type { CardTemplate } from '@/entities/person/model/displaySettings';
 import { kindByName } from '@/entities/relationship/model/relativeKinds';
 import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
@@ -76,6 +78,25 @@ interface Props {
   treeId: string;
   /** Главное лицо дерева; null — первый внесённый человек, как в виджете. */
   rootPersonId?: string | null;
+}
+
+/**
+ * Сколько от начала линии к детям (низ кольца + точка выхода, 16 px от
+ * центра кольца) до низа родителей вместе с подписью. По этому числу
+ * перекладина встаёт посередине свободного места между рядами, а не
+ * посередине между кольцом и ребёнком (замечания владельца 04.10: «линии
+ * слились с карточками», перекладина шла по подписям).
+ *
+ * Прямоугольная карточка: кольцо — на середине высоты, низ — край карточки.
+ * Круглая: кольцо — на середине фото, низ — конец узла (имя в одну-две
+ * строки помещается в него); в «Альбоме» под именем ещё строка годов —
+ * она выходит за узел примерно на 14 px.
+ */
+function busDrop(template: CardTemplate, album: boolean): number {
+  const OUT = 16;
+  const height = metricsFor(template).height;
+  if (template === 'round') return height - ROUND_AVATAR_SIZE / 2 - OUT + (album ? 14 : 0);
+  return height / 2 - OUT;
 }
 
 function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
@@ -360,11 +381,13 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
             targetHandle: 'parent-in',
             type: 'child',
             style,
-            data: { outer }
+            // Перекладина — посередине между низом родителей (с подписью)
+            // и рядом значков ребёнка, см. `busDrop`.
+            data: { outer, drop: busDrop(display.template, album) }
           }
         ];
       });
-  }, [centreX, graphEdges, laterMarriageUnions, singleParentUnions]);
+  }, [album, centreX, display.template, graphEdges, laterMarriageUnions, singleParentUnions]);
 
 
   /**

@@ -45,6 +45,15 @@ export const NODE_HEIGHT = DEFAULT_CARD_METRICS.height;
  */
 export const LAYER_SPACING = 56;
 
+/**
+ * Просвет между поколениями в «Древе» (решение владельца 04.10, вариант «а»):
+ * над каждой карточкой теперь ряд значков ⚙ ✎ + ▭▭ высотой около 24 px, и в
+ * прежних 56 px перекладина к детям ложилась на нижний край родителей
+ * («линии слились с карточками»). 56 + 24 = 80. В «Альбоме» значков нет —
+ * там остаётся `LAYER_SPACING`.
+ */
+export const LAYER_SPACING_WITH_ICONS = LAYER_SPACING + 24;
+
 /** Узел-союз крошечный: это кольцо между супругами, а не карточка. */
 export const UNION_SIZE = 24;
 
@@ -769,6 +778,93 @@ function placeUnions(order: readonly string[][], x: Map<string, number>, index: 
 }
 
 /**
+ * Сдвигает ветви людей целиком: самого человека, его браки, супругов и всех
+ * потомков. Каждый узел — один раз.
+ */
+function shiftBranches(roots: readonly string[], delta: number, x: Map<string, number>, index: Indexed): void {
+  const seen = new Set<string>();
+  const queue = [...roots];
+  while (queue.length > 0) {
+    const id = queue.pop();
+    if (id === undefined || seen.has(id)) continue;
+    seen.add(id);
+    const value = x.get(id);
+    if (value !== undefined) x.set(id, value + delta);
+    const node = index.byId.get(id);
+    if (node?.kind === 'person') {
+      (index.unionsOf.get(id) ?? []).forEach((unionId) => queue.push(unionId));
+    } else if (node?.kind === 'union') {
+      (index.partnersOf.get(id) ?? []).forEach((partnerId) => queue.push(partnerId));
+      (index.childrenOf.get(id) ?? []).forEach((childId) => queue.push(childId));
+    }
+  }
+}
+
+/**
+ * Сколько раз повторять выравнивание: разведение наложений сдвигает соседей,
+ * и их кольца тоже надо выровнять. Обычно хватает нескольких проходов;
+ * предел — защита от бесконечного цикла на испорченных данных.
+ */
+const ALIGN_PASSES = 40;
+
+/**
+ * Последний шаг: кольцо ровно над детьми (правило владельца 03.10
+ * «родитель по центру над детьми»; замечание 04.10 со снимками — линия от
+ * кольца к среднему ребёнку уходила вбок на 16–30 px).
+ *
+ * Притягивание в `assignPositions` ставит пару над детьми «почти»: после
+ * разведения наложений пара оказывается в стороне. Здесь под кольцом
+ * должен стоять средний ребёнок (при нечётном числе детей) или середина
+ * между крайними (при чётном).
+ *
+ * Сдвиг — только вправо: разведение наложений тоже толкает только вправо,
+ * и сдвиг влево оно возвращало бы назад. Если кольцо правее цели — вправо
+ * едут ветви детей целиком, со своими семьями и потомками. Если левее —
+ * вправо едет пара родителей; их собственные родители выравниваются на
+ * следующем проходе. Потом наложения разводятся заново, и шаг повторяется,
+ * пока сдвигать нечего.
+ */
+function alignChildrenUnderUnions(
+  order: readonly string[][],
+  x: Map<string, number>,
+  index: Indexed,
+  metrics: CardMetrics
+): void {
+  for (let pass = 0; pass < ALIGN_PASSES; pass += 1) {
+    let moved = false;
+    order.forEach((layer) => {
+      layer.forEach((id) => {
+        const node = index.byId.get(id);
+        if (!node || node.kind !== 'union') return;
+        const unionX = x.get(id);
+        if (unionX === undefined) return;
+        const children = (index.childrenOf.get(id) ?? []).filter((childId) => x.has(childId));
+        if (children.length === 0) return;
+        const xs = children.map((childId) => x.get(childId) as number).sort((a, b) => a - b);
+        const first = xs[0] as number;
+        const last = xs[xs.length - 1] as number;
+        const target = xs.length % 2 === 1 ? (xs[(xs.length - 1) / 2] as number) : (first + last) / 2;
+        const delta = unionX - target;
+        if (Math.abs(delta) < 0.5) return;
+        if (delta > 0) {
+          shiftBranches(children, delta, x, index);
+        } else {
+          (index.partnersOf.get(id) ?? []).forEach((partnerId) => {
+            const value = x.get(partnerId);
+            if (value !== undefined) x.set(partnerId, value - delta);
+          });
+          x.set(id, unionX - delta);
+        }
+        moved = true;
+      });
+    });
+    order.forEach((layer) => resolveOverlaps(layer, x, index, metrics));
+    placeUnions(order, x, index);
+    if (!moved) return;
+  }
+}
+
+/**
  * Шаг 4. Координаты X.
  *
  * Несколько проходов притягивания: сверху вниз узел тянется к середине своих
@@ -929,7 +1025,8 @@ function assignPositions(
 export function calculateLayout(
   nodes: readonly GraphNode[],
   edges: readonly RelationshipEdge[],
-  metrics: CardMetrics = DEFAULT_CARD_METRICS
+  metrics: CardMetrics = DEFAULT_CARD_METRICS,
+  layerSpacing: number = LAYER_SPACING
 ): LayoutResult {
   if (nodes.length === 0) {
     return { nodes: [], invertedEdges: [], width: 0, height: 0 };
@@ -960,6 +1057,7 @@ export function calculateLayout(
   const x = assignPositions(order, index, metrics);
   centreCouplesOnUnions(order, x, index, metrics);
   placeUnions(order, x, index);
+  alignChildrenUnderUnions(order, x, index, metrics);
 
   // Левый край приводится к нулю: холст не должен начинаться с отрицательных
   // координат, иначе React Flow покажет дерево со сдвигом.
@@ -974,7 +1072,7 @@ export function calculateLayout(
       layer,
       position: {
         x: (x.get(node.id) ?? 0) - shift,
-        y: layer * (metrics.height + LAYER_SPACING)
+        y: layer * (metrics.height + layerSpacing)
       }
     };
   });
@@ -995,6 +1093,6 @@ export function calculateLayout(
     nodes: positioned,
     invertedEdges: inverted,
     width: maxX,
-    height: maxLayer * (metrics.height + LAYER_SPACING) + metrics.height
+    height: maxLayer * (metrics.height + layerSpacing) + metrics.height
   };
 }

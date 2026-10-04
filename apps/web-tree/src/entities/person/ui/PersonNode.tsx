@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { Handle, Position } from 'reactflow';
+import { Handle, Position, useUpdateNodeInternals } from 'reactflow';
 import type { Person } from '../model/types';
 import { lifeSpan, lifeYears, shownName } from '../model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
@@ -215,6 +215,18 @@ export function iconSpots(round: boolean, width: number): {
   return { plus: { x: cx, y }, pencil: { x: cx - 22, y }, gear: { x: cx - 42, y }, pill: { x: cx + 33, y }, arc: null };
 }
 
+/**
+ * На сколько пикселей выше верхнего края карточки кончается линия от
+ * родителей, когда над карточкой стоит «+» (решение владельца 04.10: линия
+ * кончается над «+»). Это же число берёт линия к ребёнку, чтобы перекладина
+ * между рядами осталась посередине между карточками, а не поднялась к
+ * нижнему краю родителей (замечание владельца 04.10: «линии слились с
+ * карточками»).
+ */
+export function parentInLift(round: boolean, width: number): number {
+  return -(iconSpots(round, width).plus.y - PLUS_HALF_HEIGHT);
+}
+
 /** Контур изогнутой пилюли: дуга шириной 7 px от угла a1 до a2, концы скруглены. */
 function arcCapsulePath(arc: IconArc, a1: number, a2: number): string {
   const h = 3.5;
@@ -379,7 +391,7 @@ const GHOST_SIDE_CLASS: Record<CardGhostSide, string> = {
  *
  * Шаблон и переключатели приходят из настроек: одна карточка, четыре вида.
  */
-function PersonNodeComponent({ data }: { data: PersonNodeData }) {
+function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData }) {
   const {
     person,
     selected,
@@ -416,6 +428,17 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
   const metrics: CardMetrics = metricsFor(template);
   const round = template === 'round';
   const spots = iconSpots(round, metrics.width);
+
+  // Точка входа линии от родителей в «Древе» поднята к «+», в «Альбоме» —
+  // на краю карточки. React Flow замеряет точки только при смене размера
+  // карточки, а размер при переключении вида не меняется: без нового замера
+  // линия в «Альбоме» обрывалась над фото, где раньше стоял «+» (найдено
+  // при проверке 04.10).
+  const lifted = Boolean(onOpenMenu && onAddRelative);
+  const updateNodeInternals = useUpdateNodeInternals();
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [id, lifted, template, updateNodeInternals]);
 
   const menuOpen = display.showGhostButtons && Boolean(onAddRelative) && (ghosts?.length ?? 0) > 0;
 
@@ -483,7 +506,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         position={Position.Top}
         id="parent-in"
         className={HANDLE_CLASS}
-        {...(onOpenMenu && onAddRelative ? { style: { top: spots.plus.y - PLUS_HALF_HEIGHT } } : {})}
+        {...(lifted ? { style: { top: -parentInLift(round, metrics.width) } } : {})}
       />
       {/* Линия брака выходит вбок, на высоте середины карточки: кольцо союза
           стоит на той же высоте, и линия получается строго горизонтальной.
