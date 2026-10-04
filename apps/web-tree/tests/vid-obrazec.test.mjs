@@ -102,11 +102,11 @@ test('у скрепки сворачивания есть перемычка и 
   assert.equal(pixels(stem, 'width'), 2);
   assert.equal(pixels(stem, 'height'), 9);
 
-  assert.match(personNode, /h-\[2px\] w-\[7px\]/, 'нет перемычки между пилюлями');
-  // Сознательное расхождение 24.09: скрепка поднята с -15px на -22px по слову
-  // владельца, и ножка удлинена на те же 7px (9 → 16), чтобы доходить до карточки.
-  assert.match(personNode, /-top-\[22px\] right-\[10px\]/, 'скрепка не поднята над карточкой');
-  assert.match(personNode, /h-\[16px\] w-\[2px\]/, 'нет ножки под пилюлями');
+  // Решение владельца 04.10: перемычка остаётся, ножки к карточке больше
+  // нет — пилюля стоит в ряду значков над карточкой (см. тест ниже).
+  assert.match(personNode, /h-\[2px\] w-\[5px\]/, 'нет перемычки между пилюлями');
+  assert.doesNotMatch(personNode, /h-\[16px\] w-\[2px\]/, 'ножки под пилюлями быть не должно');
+  assert.doesNotMatch(personNode, /-top-\[22px\] right-\[10px\]/, 'пилюля больше не в правом углу');
 });
 
 test('цвет пилюль взят из виджета и не выдуман', () => {
@@ -132,10 +132,15 @@ test('перемычка и ножка скрепки золотые у всех
 
   // По полу красятся ровно две плашки — сами пилюли. Перемычка и ножка
   // берут общий золотой: их тоже ровно две.
-  const bySex = personNode.match(/background: pillColor\(person, isLineRoot\)/g) ?? [];
-  const byLine = personNode.match(/background: PILL_LINE_COLOR/g) ?? [];
+  // С 04.10 пилюли — только обводка (решение владельца): у прямоугольной
+  // карточки две рамки, у круглой — контур дуг. Перемычка — общий золотой.
+  const bySex = personNode.match(/borderColor: pillColor\(person, isLineRoot\)/g) ?? [];
+  const arcBySex = personNode.match(/stroke=\{pillColor\(person, isLineRoot\)\}/g) ?? [];
+  const byLine = personNode.match(/(background: PILL_LINE_COLOR|stroke=\{PILL_LINE_COLOR\})/g) ?? [];
   assert.equal(bySex.length, 2, 'по полу должны краситься только две пилюли');
-  assert.equal(byLine.length, 2, 'перемычка и ножка должны брать общий цвет линий');
+  assert.equal(arcBySex.length, 1, 'у круглого шаблона пилюли — обводка по полу');
+  assert.equal(byLine.length, 2, 'перемычка (у обоих видов) берёт общий цвет линий');
+  assert.doesNotMatch(personNode, /background: pillColor\(person, isLineRoot\)/, 'пилюли без заливки');
 
   // Линии родословной того же цвета — на экране один золотой на все линии.
   assert.match(treeCanvas, /stroke: 'rgba\(217,164,65/);
@@ -219,7 +224,8 @@ test('панель человека открывает шестерёнка, а 
   // тоже — перед ним успевало мелькнуть меню, потому что браузер выдаёт его
   // как два одиночных. Поэтому у панели своя кнопка в углу карточки.
   assert.match(personNode, /onOpenCard\(person\.id\)/, 'нет кнопки открытия карточки');
-  assert.match(personNode, /⚙/, 'нет значка шестерёнки');
+  // С 04.10 шестерёнка — текстовый знак U+2699 U+FE0E (без цветного эмодзи).
+  assert.match(personNode, /\{GEAR_GLYPH\}/, 'нет значка шестерёнки');
   assert.match(treeCanvas, /onOpenCard: openDrawer/);
   assert.doesNotMatch(treeCanvas, /onNodeDoubleClick/, 'двойного клика на карточке быть не должно');
   assert.match(app, /\{drawerOpen && selected \?/, 'панель рисуется только когда открыта');
@@ -283,16 +289,23 @@ test('двойной клик открывает панель, но не при�
 });
 
 
-test('карандаш стоит слева, шестерёнка справа', () => {
-  // Решение владельца 25.09. У прямоугольных шаблонов это углы рамки, у
-  // круглого — края круга фотографии на одной высоте.
-  const pencil = personNode.indexOf("title={t('card.edit')}");
-  const gear = personNode.indexOf("title={t('card.openCard')}");
-  assert.ok(pencil !== -1 && gear !== -1, 'на карточке должны быть обе кнопки');
-  const pencilStyle = personNode.slice(pencil - 400, pencil);
-  const gearStyle = personNode.slice(gear - 400, gear);
-  assert.match(pencilStyle, /\{ left: 3, bottom: 3 \}/, 'карандаш должен стоять слева');
-  assert.match(gearStyle, /\{ right: 3, bottom: 3 \}/, 'шестерёнка должна стоять справа');
+// Решение владельца 04.10 (заменяет 20.09 и 25.09: карандаш и шестерёнка
+// в нижних углах): все значки — над карточкой, без подложек, «+» точно по
+// центру, слева шестерёнка и карандаш, справа пилюля — симметрично.
+test('значки над карточкой: шестерёнка, карандаш, «+» по центру, пилюля', () => {
+  assert.ok(personNode.includes("title={t('card.edit')}"), 'нет карандаша');
+  assert.ok(personNode.includes("title={t('card.openCard')}"), 'нет шестерёнки');
+  // Прямоугольная карточка: ряд над верхним краем, «+» — в центре.
+  assert.match(personNode, /plus: \{ x: cx, y \}, pencil: \{ x: cx - 22, y \}, gear: \{ x: cx - 42, y \}, pill: \{ x: cx \+ 33, y \}/);
+  // Круглая: дуга вокруг фото, «+» на вершине, карандаш и пилюля зеркально.
+  assert.match(personNode, /plus: onArc\(arc, arc\.r, 0\)/);
+  assert.match(personNode, /const ARC_PENCIL = -28;/);
+  assert.match(personNode, /const ARC_PILL_PARTS[^=]*= \[\s*\[27, 40\],\s*\[44, 57\]\s*\];/);
+  // Без подложек: золотых кружков у значков больше нет; цель нажатия 24×24.
+  assert.doesNotMatch(personNode, /CARD_ICON_CLASS/);
+  assert.match(personNode, /const ICON_BUTTON_CLASS =\s*'nopan nodrag absolute z-20 flex h-6 w-6/);
+  // Шестерёнка — текстовый знак, иначе Windows рисует цветной эмодзи.
+  assert.match(personNode, /const GEAR_GLYPH = '\\u2699\\uFE0E';/);
 });
 
 test('боковая панель: кнопки одного размера, «Показать семью» (№9)', () => {
@@ -325,11 +338,10 @@ test('«+» над карточкой открывает меню родни; щ
   // открывается меню»; прежнее открытие щелчком по карточке неудобно.
   assert.ok(personNode.includes("t('card.addRelatives')"), 'нет кнопки «+»');
   assert.ok(personNode.includes('onOpenMenu(person.id)'), '«+» не открывает меню');
-  // Уточнение 03.10: «+» — на входе линии в карточку, сверху по центру, и
-  // в виде язычка, как у MyHeritage (а не круглой кнопки).
-  assert.ok(personNode.includes('-top-[16px] left-1/2'), '«+» — на входе линии, сверху по центру');
-  assert.ok(personNode.includes('ADD_TAB_PATH'), '«+» — язычок, а не круг');
-  assert.ok(!personNode.includes('h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-accent'), 'круглой кнопки больше нет');
+  // «+» — на входе линии в карточку, сверху по центру (03.10). С 04.10 —
+  // без язычка и без кружка, просто золотой знак (решение владельца).
+  assert.ok(personNode.includes('style={{ left: spots.plus.x, top: spots.plus.y }}'), '«+» — на входе линии, сверху по центру');
+  assert.ok(!personNode.includes('ADD_TAB_PATH'), 'язычка больше нет');
   const start = treeCanvas.indexOf('const handleNodeClick');
   const body = treeCanvas.slice(start, treeCanvas.indexOf('\n  );', start));
   assert.ok(start > 0, 'нет обработчика щелчка по карточке');
@@ -364,11 +376,11 @@ test('выпадающие списки древа — тёмные, в цвет
   assert.match(indexCss, /select option:checked\s*\{\s*background-color:\s*#d9a441;/);
 });
 
-// Замечание владельца 04.10: в круглом шаблоне язычок «+» над фото выглядел
-// треуголкой. Там «+» — золотой кружок, как карандаш и шестерёнка; в
-// прямоугольной карточке язычок остаётся.
-test('круглый шаблон: «+» — золотой кружок на верхнем краю фото', () => {
-  assert.match(personNode, /\{onOpenMenu && onAddRelative && round \? \(/);
-  assert.match(personNode, /className=\{`\$\{CARD_ICON_CLASS\} -top-\[9px\] left-1\/2 -translate-x-1\/2/);
-  assert.match(personNode, /\{onOpenMenu && onAddRelative && !round \? \(/);
+// Замечание владельца 04.10: в круглом шаблоне язычок «+» выглядел
+// треуголкой, а золотые кружки закрывали фото. Решение: значки по дуге
+// вокруг фото без подложек, пилюля — изогнутая обводка по краю.
+test('круглый шаблон: значки по дуге, пилюля — изогнутая обводка', () => {
+  assert.match(personNode, /const arc = \{ cx, cy: ROUND_AVATAR_SIZE \/ 2, r: ROUND_AVATAR_SIZE \/ 2 \+ 11 \};/);
+  assert.match(personNode, /d=\{arcCapsulePath\(spots\.arc as IconArc, a1, a2\)\}\s*fill="none"/);
+  assert.match(personNode, /pointer-events-none absolute left-0 top-0 z-10 overflow-visible/);
 });

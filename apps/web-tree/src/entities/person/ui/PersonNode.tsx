@@ -120,23 +120,103 @@ const PILL_LINE_COLOR = '#d9a441';
 const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
 
 /**
- * Язычок «+» над карточкой — по образцу MyHeritage (снимок владельца 03.10),
- * только сверху, на входе линии: плавный выступ шириной 44 и высотой 16,
- * нижний край прилегает к карточке. Заливка непрозрачная — в тон карточки
- * на холсте, чтобы линия от родителей уходила под язычок, а не сквозь него.
+ * Значки над карточкой: «+», карандаш, шестерёнка и пилюля предков.
+ *
+ * Решение владельца 04.10.2026 (со снимками и набросками): все значки — без
+ * подложек, золотые; «+» — точно по центру карточки, там же, куда сверху
+ * приходит линия от родителей; слева от него шестерёнка и карандаш, справа
+ * — пилюля, на том же расстоянии, что карандаш; пилюля — только обводка,
+ * без ножки к карточке. У прямоугольных шаблонов значки стоят в ряд над
+ * верхним краем, у круглого — по дуге вокруг фото, пилюля изогнута по краю.
+ *
+ * До этого «+» был язычком (03.10), карандаш и шестерёнка — золотыми
+ * кружками в нижних углах (20.09, 25.09), пилюля — сплошной скрепкой с
+ * ножкой (19.09, 24.09); в круглом шаблоне это закрывало фото.
  */
-const ADD_TAB_PATH = 'M0 16 C9 16 10 1 19 1 H25 C34 1 35 16 44 16 Z';
-const ADD_TAB_FILL = '#22394f';
-const ADD_TAB_STROKE = 'rgba(255,255,255,0.18)';
+const ICON_BUTTON_CLASS =
+  'nopan nodrag absolute z-20 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center leading-none text-accent hover:text-white';
+
+/** Точка значка относительно левого верхнего угла узла. */
+interface IconSpot {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Дуга вокруг фото круглого шаблона: центр и радиус. */
+interface IconArc {
+  readonly cx: number;
+  readonly cy: number;
+  readonly r: number;
+}
 
 /**
- * Кнопка в углу карточки: карандаш слева, шестерёнка справа.
- *
- * Обе вписаны в скругление рамки, внутри неё, у всех карточек. В круглом
- * шаблоне — по краям круга фотографии, на той же высоте.
+ * Угол на дуге отсчитывается от вершины круга по часовой стрелке, в
+ * градусах: 0 — над фото, где «+», минус — влево, плюс — вправо.
  */
-const CARD_ICON_CLASS =
-  'absolute z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent/85 text-[10px] leading-none text-ink shadow hover:bg-accent';
+function onArc(arc: IconArc, radius: number, degrees: number): IconSpot {
+  const rad = (degrees * Math.PI) / 180;
+  return { x: arc.cx + radius * Math.sin(rad), y: arc.cy - radius * Math.cos(rad) };
+}
+
+/**
+ * Шестерёнка — текстовый знак: без U+FE0E Windows рисует его цветной
+ * картинкой-эмодзи, и он не красится в золото.
+ */
+const GEAR_GLYPH = '\u2699\uFE0E';
+
+/** Углы значков на дуге круглого шаблона. Пилюля — две дуги и перемычка. */
+const ARC_PENCIL = -28;
+const ARC_GEAR = -54;
+const ARC_PILL = 42;
+const ARC_PILL_PARTS: readonly (readonly [number, number])[] = [
+  [27, 40],
+  [44, 57]
+];
+
+/**
+ * Где стоят значки. Прямоугольная карточка — ряд над верхним краем, по
+ * центру; круглая — дуга в 11 px от края фото. Чистая функция: только от
+ * шаблона и ширины узла.
+ */
+export function iconSpots(round: boolean, width: number): {
+  plus: IconSpot;
+  pencil: IconSpot;
+  gear: IconSpot;
+  pill: IconSpot;
+  arc: IconArc | null;
+} {
+  const cx = width / 2;
+  if (round) {
+    const arc = { cx, cy: ROUND_AVATAR_SIZE / 2, r: ROUND_AVATAR_SIZE / 2 + 11 };
+    return {
+      plus: onArc(arc, arc.r, 0),
+      pencil: onArc(arc, arc.r, ARC_PENCIL),
+      gear: onArc(arc, arc.r, ARC_GEAR),
+      pill: onArc(arc, arc.r, ARC_PILL),
+      arc
+    };
+  }
+  const y = -13;
+  return { plus: { x: cx, y }, pencil: { x: cx - 22, y }, gear: { x: cx - 42, y }, pill: { x: cx + 33, y }, arc: null };
+}
+
+/** Контур изогнутой пилюли: дуга шириной 7 px от угла a1 до a2, концы скруглены. */
+function arcCapsulePath(arc: IconArc, a1: number, a2: number): string {
+  const h = 3.5;
+  const outerStart = onArc(arc, arc.r + h, a1);
+  const outerEnd = onArc(arc, arc.r + h, a2);
+  const innerEnd = onArc(arc, arc.r - h, a2);
+  const innerStart = onArc(arc, arc.r - h, a1);
+  const f = (point: IconSpot) => `${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+  return [
+    `M ${f(outerStart)}`,
+    `A ${arc.r + h} ${arc.r + h} 0 0 1 ${f(outerEnd)}`,
+    `A ${h} ${h} 0 0 1 ${f(innerEnd)}`,
+    `A ${arc.r - h} ${arc.r - h} 0 0 0 ${f(innerStart)}`,
+    `A ${h} ${h} 0 0 1 ${f(outerStart)}`,
+    'Z'
+  ].join(' ');
+}
 
 function Avatar({
   person,
@@ -316,6 +396,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
   const completeness = display.showCompleteness && !person.privacyMasked ? completenessOf(person) : null;
   const metrics: CardMetrics = metricsFor(template);
   const round = template === 'round';
+  const spots = iconSpots(round, metrics.width);
 
   const menuOpen = display.showGhostButtons && Boolean(onAddRelative) && (ghosts?.length ?? 0) > 0;
 
@@ -397,23 +478,19 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         style={round ? { right: (metrics.width - ROUND_AVATAR_SIZE) / 2, top: ROUND_AVATAR_SIZE / 2 } : undefined}
       />
 
-      {/* Пилюли сворачивания ветви — над карточкой, цвет по полу. Так же в
-          виджете (`.ht-collapse`): под карточкой они перекрывали бы имя. */}
-      {/* «+» на входе линии в карточку — сверху по центру, там же, где
-          порт `parent-in`: открывает прежнее меню родни; щелчок по самой
-          карточке только выбирает человека (решения владельца 03.10, №14).
-          Пилюли — справа, «+» им не мешает. */}
-      {/* В круглом шаблоне язычок над фото выглядел треуголкой (замечание
-          владельца 04.10): там «+» — золотой кружок, как карандаш и
-          шестерёнка по краям фото, на верхнем краю круга, где входит линия. */}
-      {onOpenMenu && onAddRelative && round ? (
+      {/* Значки над карточкой — «+», шестерёнка, карандаш, пилюля; где и
+          почему — у `iconSpots` (решение владельца 04.10). «+» открывает
+          меню родни, карандаш — правку, шестерёнка — панель, пилюля —
+          линию предков. */}
+      {onOpenMenu && onAddRelative ? (
         <button
           type="button"
           onClick={(event) => {
             event.stopPropagation();
             onOpenMenu(person.id);
           }}
-          className={`${CARD_ICON_CLASS} -top-[9px] left-1/2 -translate-x-1/2 !text-[14px] font-bold`}
+          className={`${ICON_BUTTON_CLASS} text-[18px] font-bold`}
+          style={{ left: spots.plus.x, top: spots.plus.y }}
           aria-label={`${t('card.addRelatives')}: ${name}`}
           aria-expanded={menuOpen}
           title={t('card.addRelatives')}
@@ -421,30 +498,67 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           <span aria-hidden="true">+</span>
         </button>
       ) : null}
-      {onOpenMenu && onAddRelative && !round ? (
+      {display.showEditIcon && onEdit ? (
         <button
           type="button"
           onClick={(event) => {
             event.stopPropagation();
-            onOpenMenu(person.id);
+            onEdit(person.id);
           }}
-          className="group absolute -top-[16px] left-1/2 z-10 h-[16px] w-[44px] -translate-x-1/2"
-          aria-label={`${t('card.addRelatives')}: ${name}`}
-          aria-expanded={menuOpen}
-          title={t('card.addRelatives')}
+          className={`${ICON_BUTTON_CLASS} text-[15px]`}
+          style={{ left: spots.pencil.x, top: spots.pencil.y }}
+          aria-label={`${t('card.edit')}: ${name}`}
+          title={t('card.edit')}
         >
-          <svg aria-hidden="true" width="44" height="16" viewBox="0 0 44 16" className="absolute inset-0">
-            <path d={ADD_TAB_PATH} fill={ADD_TAB_FILL} stroke={ADD_TAB_STROKE} strokeWidth="1" />
-          </svg>
-          <span
-            aria-hidden="true"
-            className="relative block pt-[1px] text-center text-[15px] font-semibold leading-[15px] text-accent group-hover:text-white"
-          >
-            +
-          </span>
+          <span aria-hidden="true">✎</span>
         </button>
       ) : null}
-
+      {display.showEditIcon && onOpenCard ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenCard(person.id);
+          }}
+          className={`${ICON_BUTTON_CLASS} text-[15px]`}
+          style={{ left: spots.gear.x, top: spots.gear.y }}
+          aria-label={`${t('card.openCard')}: ${name}`}
+          title={t('card.openCard')}
+        >
+          <span aria-hidden="true">{GEAR_GLYPH}</span>
+        </button>
+      ) : null}
+      {onToggleLine && hasPills && spots.arc ? (
+        // Круглый шаблон: пилюля изогнута по краю фото — две дуги-обводки и
+        // перемычка. Рисунок не ловит щелчки, их ловит кнопка поверх.
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 z-10 overflow-visible"
+          width={metrics.width}
+          height={ROUND_AVATAR_SIZE}
+        >
+          {ARC_PILL_PARTS.map(([a1, a2]) => (
+            <path
+              key={a1}
+              d={arcCapsulePath(spots.arc as IconArc, a1, a2)}
+              fill="none"
+              stroke={pillColor(person, isLineRoot)}
+              strokeWidth="1.6"
+            />
+          ))}
+          <path
+            d={(() => {
+              const arc = spots.arc as IconArc;
+              const from = onArc(arc, arc.r, (ARC_PILL_PARTS[0] as readonly [number, number])[1] + 1);
+              const to = onArc(arc, arc.r, (ARC_PILL_PARTS[1] as readonly [number, number])[0] - 1);
+              return `M ${from.x.toFixed(2)} ${from.y.toFixed(2)} A ${arc.r} ${arc.r} 0 0 1 ${to.x.toFixed(2)} ${to.y.toFixed(2)}`;
+            })()}
+            fill="none"
+            stroke={PILL_LINE_COLOR}
+            strokeWidth="2"
+          />
+        </svg>
+      ) : null}
       {onToggleLine && hasPills ? (
         <button
           type="button"
@@ -452,37 +566,33 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
             event.stopPropagation();
             onToggleLine(person.id);
           }}
-          // Виджет ставит скрепку на -15px; у новой карточки она прижималась к
-          // скруглённому углу, поэтому поднята на 7px (решение владельца 24.09),
-          // а ножка удлинена, чтобы по-прежнему доходить до карточки.
-          className="absolute -top-[22px] right-[10px] z-10 flex items-center gap-[5px] px-1 py-[3px]"
+          className={`${ICON_BUTTON_CLASS} !w-10 gap-[5px]`}
+          style={{ left: spots.pill.x, top: spots.pill.y }}
           aria-label={`${t(isLineRoot ? 'card.expandAncestors' : 'card.collapseAncestors')}: ${name}`}
           aria-pressed={isLineRoot}
           title={t(isLineRoot ? 'card.expandAncestors' : 'card.collapseAncestors')}
         >
-          <span
-            aria-hidden="true"
-            className="block h-[10px] w-[15px] rounded-[3px]"
-            style={{ background: pillColor(person, isLineRoot) }}
-          />
-          {/* Перемычка между пилюлями и ножка вниз — `.ht-collapse::before`
-              и `::after` в виджете. Без них скрепка читается как две
-              оторванные плашки, а не как одна метка на карточке. */}
-          <span
-            aria-hidden="true"
-            className="absolute left-1/2 top-1/2 block h-[2px] w-[7px] -translate-x-1/2 -translate-y-1/2"
-            style={{ background: PILL_LINE_COLOR }}
-          />
-          <span
-            aria-hidden="true"
-            className="absolute left-1/2 top-full block h-[16px] w-[2px] -translate-x-1/2"
-            style={{ background: PILL_LINE_COLOR }}
-          />
-          <span
-            aria-hidden="true"
-            className="block h-[10px] w-[15px] rounded-[3px]"
-            style={{ background: pillColor(person, isLineRoot) }}
-          />
+          {round ? null : (
+            <>
+              <span
+                aria-hidden="true"
+                className="block h-[10px] w-[13px] rounded-[3px] border-[1.6px]"
+                style={{ borderColor: pillColor(person, isLineRoot) }}
+              />
+              {/* Перемычка между пилюлями — золотая у всех (решение 19.09);
+                  ножки к карточке больше нет (решение 04.10). */}
+              <span
+                aria-hidden="true"
+                className="absolute left-1/2 top-1/2 block h-[2px] w-[5px] -translate-x-1/2 -translate-y-1/2"
+                style={{ background: PILL_LINE_COLOR }}
+              />
+              <span
+                aria-hidden="true"
+                className="block h-[10px] w-[13px] rounded-[3px] border-[1.6px]"
+                style={{ borderColor: pillColor(person, isLineRoot) }}
+              />
+            </>
+          )}
         </button>
       ) : null}
 
@@ -576,60 +686,6 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         </button>
       ) : null}
 
-      {/* Карандаш встроен в карточку: вписан в нижнее правое скругление,
-          внутри рамки, у всех карточек, а не только у выделенной (решение
-          владельца 20.09). В круглом шаблоне — в нижнем правом краю круга
-          фотографии. Клик открывает форму редактирования этого человека
-          (решение владельца 24.09). */}
-      {display.showEditIcon && onEdit ? (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onEdit(person.id);
-          }}
-          className={CARD_ICON_CLASS}
-          style={
-            round
-              ? {
-                  right: (metrics.width + ROUND_AVATAR_SIZE) / 2 - 16,
-                  top: ROUND_AVATAR_SIZE - 16
-                }
-              : { left: 3, bottom: 3 }
-          }
-          aria-label={`${t('card.edit')}: ${name}`}
-          title={t('card.edit')}
-        >
-          ✎
-        </button>
-      ) : null}
-
-      {/* Шестерёнка открывает боковую панель человека (решение владельца
-          25.09). До неё панель открывалась двойным кликом, и перед ней успевало
-          мелькнуть меню добавления родни: браузер выдаёт двойной клик как два
-          одиночных. Отдельная кнопка убирает и мелькание, и задержку. */}
-      {display.showEditIcon && onOpenCard ? (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenCard(person.id);
-          }}
-          className={CARD_ICON_CLASS}
-          style={
-            round
-              ? {
-                  left: (metrics.width + ROUND_AVATAR_SIZE) / 2 - 16,
-                  top: ROUND_AVATAR_SIZE - 16
-                }
-              : { right: 3, bottom: 3 }
-          }
-          aria-label={`${t('card.openCard')}: ${name}`}
-          title={t('card.openCard')}
-        >
-          ⚙
-        </button>
-      ) : null}
     </div>
   );
 }
