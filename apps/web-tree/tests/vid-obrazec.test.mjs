@@ -363,3 +363,12 @@ test('выпадающие списки древа — тёмные, в цвет
   assert.match(indexCss, /select option,\s*select optgroup\s*\{\s*background-color:\s*#12293c;\s*color:\s*#fff;/);
   assert.match(indexCss, /select option:checked\s*\{\s*background-color:\s*#d9a441;/);
 });
+
+// Замечание владельца 04.10: в круглом шаблоне язычок «+» над фото выглядел
+// треуголкой. Там «+» — золотой кружок, как карандаш и шестерёнка; в
+// прямоугольной карточке язычок остаётся.
+test('круглый шаблон: «+» — золотой кружок на верхнем краю фото', () => {
+  assert.match(personNode, /\{onOpenMenu && onAddRelative && round \? \(/);
+  assert.match(personNode, /className=\{`\$\{CARD_ICON_CLASS\} -top-\[9px\] left-1\/2 -translate-x-1\/2/);
+  assert.match(personNode, /\{onOpenMenu && onAddRelative && !round \? \(/);
+});

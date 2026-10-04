@@ -403,7 +403,25 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           порт `parent-in`: открывает прежнее меню родни; щелчок по самой
           карточке только выбирает человека (решения владельца 03.10, №14).
           Пилюли — справа, «+» им не мешает. */}
-      {onOpenMenu && onAddRelative ? (
+      {/* В круглом шаблоне язычок над фото выглядел треуголкой (замечание
+          владельца 04.10): там «+» — золотой кружок, как карандаш и
+          шестерёнка по краям фото, на верхнем краю круга, где входит линия. */}
+      {onOpenMenu && onAddRelative && round ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenMenu(person.id);
+          }}
+          className={`${CARD_ICON_CLASS} -top-[9px] left-1/2 -translate-x-1/2 !text-[14px] font-bold`}
+          aria-label={`${t('card.addRelatives')}: ${name}`}
+          aria-expanded={menuOpen}
+          title={t('card.addRelatives')}
+        >
+          <span aria-hidden="true">+</span>
+        </button>
+      ) : null}
+      {onOpenMenu && onAddRelative && !round ? (
         <button
           type="button"
           onClick={(event) => {
