@@ -387,20 +387,24 @@ export function AddPersonModal({
                 </Field>
               </>
             )}
-            <Field label="Супруг(а)" error={errors.spouseId?.message}>
-              <select
-                {...register('spouseId')}
-                className={inputClass}
-                defaultValue={spouseOfId ?? (definition ? '' : anchorId ?? '')}
-              >
-                <option value="">— не указан —</option>
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>{o.label}</option>
-                ))}
-              </select>
-            </Field>
-            {/* У сына и дочери поля «Дети» нет (решение владельца 04.10): новорождённому
-                детей не указывают, а список — всё дерево. В остальных случаях оно есть. */}
+            {/* У сына и дочери нет полей «Супруг(а)» и «Дети» (решения владельца
+                04.10): новорождённому их не указывают, а списки — всё дерево; в
+                форме остаётся одно поле второго родителя. В остальных случаях
+                поля есть. */}
+            {childMode ? null : (
+              <Field label="Супруг(а)" error={errors.spouseId?.message}>
+                <select
+                  {...register('spouseId')}
+                  className={inputClass}
+                  defaultValue={spouseOfId ?? (definition ? '' : anchorId ?? '')}
+                >
+                  <option value="">— не указан —</option>
+                  {options.map((o) => (
+                    <option key={o.id} value={o.id}>{o.label}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
             {childMode ? null : (
               <Field label="Дети" hint="Удерживайте Ctrl или Cmd для выбора нескольких">
                 <select {...register('childIds')} multiple size={4} className={`${inputClass} h-auto`}>

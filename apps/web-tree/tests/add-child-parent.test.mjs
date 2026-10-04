@@ -110,6 +110,8 @@ test('форма: в режиме «сын/дочь» — супруги, «+ Д
   assert.doesNotMatch(modal, /formState: \{[^}]*dirtyFields/);
   // Решение владельца 04.10: у сына и дочери поля «Дети» нет, в остальных случаях есть.
   assert.match(modal, /\{childMode \? null : \(\s*<Field label="Дети"/);
+  // Решение владельца 04.10: и «Супруг(а)» у сына и дочери нет — одно поле родителя.
+  assert.match(modal, /\{childMode \? null : \(\s*<Field label="Супруг\(а\)"/);
   assert.match(modal, /updatePerson\(treeId, personId, \{ maidenName \}\)/);
   // Пол первого родителя не указан — новым вторым предлагается мать.
   assert.match(modal, /onAddSecondParent\?\.\(personId, anchorId, secondRole === 'father' \? 'father' : 'mother'\)/);
