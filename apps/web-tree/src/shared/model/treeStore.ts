@@ -11,6 +11,7 @@ import {
 import type { CardDisplaySettings } from '@/entities/person/model/displaySettings';
 import type { RelativeKind } from '@/entities/relationship/model/relativeKinds';
 import { browserStorage, loadDisplaySettings, saveDisplaySettings } from '@/entities/person/model/displaySettings';
+import type { SavedView, SavedViewport } from './viewMemory';
 
 /** Что именно открыто в модальном окне добавления. */
 export type EditorMode = 'idle' | 'add-person' | 'edit-person';
@@ -83,6 +84,17 @@ interface TreeState {
   collapsedIds: ReadonlySet<string>;
   /** Настройки показа карточек; читаются из localStorage при старте. */
   display: CardDisplaySettings;
+  /**
+   * Где сейчас камера холста — для памяти вида после обновления страницы
+   * (`viewMemory.ts`). Пишется по окончании сдвига или масштаба.
+   */
+  viewport: SavedViewport | null;
+  /**
+   * Камера, которую холст должен поставить при запуске вместо вписывания
+   * дерева в экран: её вернуло восстановление вида после обновления
+   * страницы. Холст забирает её один раз.
+   */
+  pendingViewport: SavedViewport | null;
 
   setTreeId: (id: string | null) => void;
   requestZoom: (kind: ZoomKind) => void;
@@ -125,6 +137,15 @@ interface TreeState {
   forgetPerson: (personId: string) => void;
   /** Меняет часть настроек показа и сразу сохраняет их. */
   setDisplay: (patch: Partial<CardDisplaySettings>) => void;
+  /** Холст закончил сдвиг или масштаб: запомнить, где камера. */
+  rememberViewport: (viewport: SavedViewport) => void;
+  /** Холст поставил восстановленную камеру — больше она не нужна. */
+  clearPendingViewport: () => void;
+  /**
+   * Вернуть вид после обновления страницы (решение владельца 04.10).
+   * Окна правки, меню «+» и панель человека остаются закрытыми.
+   */
+  restoreView: (view: SavedView) => void;
 }
 
 /** Глобальное состояние кабинета: выбранный человек, режим редактирования, поиск. */
@@ -146,6 +167,8 @@ export const useTreeStore = create<TreeState>((set) => ({
   drawerOpen: false,
   collapsedIds: new Set<string>(),
   display: loadDisplaySettings(browserStorage()),
+  viewport: null,
+  pendingViewport: null,
 
   setTreeId: (id) =>
     set({
@@ -154,7 +177,9 @@ export const useTreeStore = create<TreeState>((set) => ({
       chartRootId: null,
       lineFor: null,
       ...OPEN_STATE,
-      collapsedIds: new Set<string>()
+      collapsedIds: new Set<string>(),
+      viewport: null,
+      pendingViewport: null
     }),
   // Клик по карточке выбирает человека и сразу открывает меню добавления родни.
   // Выбор из списка, схемы предков и панели меню не открывает — только
@@ -234,6 +259,26 @@ export const useTreeStore = create<TreeState>((set) => ({
       const display = { ...state.display, ...patch };
       saveDisplaySettings(browserStorage(), display);
       return { display };
+    }),
+  rememberViewport: (viewport) => set({ viewport }),
+  clearPendingViewport: () => set({ pendingViewport: null }),
+  restoreView: (saved) =>
+    set({
+      lineFor: saved.lineFor,
+      lineMode: saved.lineMode,
+      genUp: saved.genUp,
+      genDown: saved.genDown,
+      showCousins: saved.showCousins,
+      selectedPersonId: saved.selectedPersonId,
+      view: saved.view,
+      chartRootId: saved.chartRootId,
+      collapsedIds: new Set<string>(saved.collapsedIds),
+      viewport: saved.viewport,
+      pendingViewport: saved.viewport,
+      mode: 'idle',
+      ghostsOpen: false,
+      drawerOpen: false,
+      query: ''
     }),
   forgetPerson: (personId) =>
     set((state) => {

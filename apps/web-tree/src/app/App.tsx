@@ -1,9 +1,18 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { SiteHeader } from '@/shared/ui/SiteHeader';
 import { SiteFooter } from '@/shared/ui/SiteFooter';
 import type { SiteHeaderUser } from '@/shared/lib/siteHeader';
 import { useTreeStore } from '@/shared/model/treeStore';
+import {
+  clearView,
+  loadView,
+  pageWasReloaded,
+  saveView,
+  sessionViewStorage,
+  viewFitsPeople
+} from '@/shared/model/viewMemory';
+import type { SavedView } from '@/shared/model/viewMemory';
 import { TreeCanvas } from '@/widgets/tree-canvas/ui/TreeCanvas';
 import { useFamilyTree } from '@/widgets/tree-canvas/model/useFamilyTree';
 import { PersonDrawer } from '@/widgets/person-drawer/ui/PersonDrawer';
@@ -54,12 +63,46 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     ghostsOpen,
     closeGhosts,
     drawerOpen,
-    closeDrawer
+    closeDrawer,
+    restoreView,
+    requestZoom
   } = useTreeStore();
 
-  useEffect(() => setTreeId(treeId), [treeId, setTreeId]);
+  /**
+   * Открытие дерева — стартовый вид; после обновления страницы — тот вид,
+   * на котором человек был (решение владельца 04.10, `viewMemory.ts`).
+   * Восстановленный вид ждёт проверки: все ли его люди ещё в дереве.
+   */
+  const restoredView = useRef<SavedView | null>(null);
+  useEffect(() => {
+    setTreeId(treeId);
+    const saved = pageWasReloaded() ? loadView(sessionViewStorage(), treeId) : null;
+    restoredView.current = saved;
+    if (saved) restoreView(saved);
+  }, [treeId, setTreeId, restoreView]);
 
-  const { people, relationships } = useFamilyTree({
+  // Каждое изменение вида записывается в память вкладки.
+  useEffect(
+    () =>
+      useTreeStore.subscribe((state) => {
+        if (state.treeId !== treeId) return;
+        saveView(sessionViewStorage(), treeId, {
+          lineFor: state.lineFor,
+          lineMode: state.lineMode,
+          genUp: state.genUp,
+          genDown: state.genDown,
+          showCousins: state.showCousins,
+          selectedPersonId: state.selectedPersonId,
+          view: state.view,
+          chartRootId: state.chartRootId,
+          collapsedIds: [...state.collapsedIds],
+          viewport: state.viewport
+        });
+      }),
+    [treeId]
+  );
+
+  const { people, relationships, isLoading, isError } = useFamilyTree({
     treeId,
     selectedPersonId,
     lineFor,
@@ -68,6 +111,19 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     genDown
   });
   const selected = people.find((person) => person.id === selectedPersonId) ?? null;
+
+  // Человека из восстановленного вида больше нет (удалён, сменился доступ) —
+  // стартовый вид, без ошибки (мини-ТЗ 04.10, п. 3).
+  useEffect(() => {
+    const saved = restoredView.current;
+    if (!saved || isLoading || isError) return;
+    restoredView.current = null;
+    if (viewFitsPeople(saved, new Set(people.map((person) => person.id)))) return;
+    clearView(sessionViewStorage(), treeId);
+    setTreeId(treeId);
+    setView('canvas');
+    requestZoom('fit');
+  }, [isError, isLoading, people, requestZoom, setTreeId, setView, treeId]);
 
   /**
    * Выбор человека в списке: список закрывается, человек выделяется. Камера

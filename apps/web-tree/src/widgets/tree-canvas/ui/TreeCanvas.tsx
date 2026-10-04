@@ -184,6 +184,13 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     [applyZoomClass]
   );
 
+  // Где остановилась камера — для памяти вида после обновления страницы.
+  const rememberViewport = useTreeStore((state) => state.rememberViewport);
+  const handleMoveEnd = useCallback<OnMove>(
+    (_event, viewport) => rememberViewport({ x: viewport.x, y: viewport.y, zoom: viewport.zoom }),
+    [rememberViewport]
+  );
+
   /**
    * Нажатие кнопки вокруг карточки. Идентификатор кнопки — это вид родства;
    * проверяем его по списку видов, а не доверяем строке из разметки.
@@ -400,6 +407,15 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const handleInit = useCallback(
     (instance: ReactFlowInstance) => {
       fittedTreeId.current = treeId;
+      // После обновления страницы камера встаёт туда, где была, а не
+      // вписывает дерево в экран (решение владельца 04.10, `viewMemory.ts`).
+      const restored = useTreeStore.getState().pendingViewport;
+      if (restored) {
+        instance.setViewport(restored);
+        useTreeStore.getState().clearPendingViewport();
+        applyZoomClass(restored.zoom);
+        return;
+      }
       instance.fitView({ padding: 0.2, maxZoom: 1 });
       const viewport = instance.getViewport();
       instance.setViewport({
@@ -418,6 +434,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   /** Смена выбранного человека плавно ведёт камеру к его карточке. */
   useEffect(() => {
     if (!selectedPersonId) return;
+    // Восстановленную камеру ставит `handleInit`: перелёт к выбранному её бы сбил.
+    if (useTreeStore.getState().pendingViewport) return;
     const node = getNode(selectedPersonId);
     if (!node) return;
     // Размер берётся у самого узла: его задала раскладка по выбранному
@@ -512,6 +530,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         onInit={handleInit}
         // Масштаб решает, что стоит в подписи карточки: полные даты или годы.
         onMove={handleMove}
+        onMoveEnd={handleMoveEnd}
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
         // Щелчок по линии и сдвиг рукой закрывают меню родни: щелчок мимо
