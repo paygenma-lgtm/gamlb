@@ -42,6 +42,12 @@ interface TreeState {
    * `null` — карточку добавляют без связи, из панели инструментов.
    */
   relativeKind: RelativeKind | null;
+  /**
+   * Кто станет супругом добавляемого человека: так форма второго родителя
+   * («+ Добавить нового» при добавлении ребёнка, решение владельца 04.10)
+   * сразу связывает его браком с первым родителем.
+   */
+  relativeSpouseId: string | null;
   /** Строка поиска по имени. */
   query: string;
   /** Человек, чья линия раскрыта; null — линия главного лица дерева. */
@@ -100,7 +106,7 @@ interface TreeState {
   requestZoom: (kind: ZoomKind) => void;
   /** `withMenu` — открыть меню родни; так делает только щелчок по карточке. */
   selectPerson: (id: string | null, withMenu?: boolean) => void;
-  openAddPerson: (anchorId?: string | null, kind?: RelativeKind | null) => void;
+  openAddPerson: (anchorId?: string | null, kind?: RelativeKind | null, spouseId?: string | null) => void;
   openEditPerson: (id: string) => void;
   closeEditor: () => void;
   setQuery: (value: string) => void;
@@ -155,6 +161,7 @@ export const useTreeStore = create<TreeState>((set) => ({
   mode: 'idle',
   relativeAnchorId: null,
   relativeKind: null,
+  relativeSpouseId: null,
   query: '',
   lineFor: null,
   // Открытие — род от прадеда, ползунок на 1 (решение владельца 03.10).
@@ -187,12 +194,12 @@ export const useTreeStore = create<TreeState>((set) => ({
   // закрывается: её открывает шестерёнка в углу карточки (решение 25.09).
   selectPerson: (id, withMenu = false) => set({ selectedPersonId: id, ghostsOpen: withMenu, drawerOpen: false }),
   // Открытая форма убирает меню: иначе оно висело под ней (№5, 03.10).
-  openAddPerson: (anchorId = null, kind = null) =>
-    set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind, ghostsOpen: false }),
+  openAddPerson: (anchorId = null, kind = null, spouseId = null) =>
+    set({ mode: 'add-person', relativeAnchorId: anchorId, relativeKind: kind, relativeSpouseId: spouseId, ghostsOpen: false }),
   openEditPerson: (id) => set({ mode: 'edit-person', selectedPersonId: id, ghostsOpen: false }),
   // Закрытие формы (сохранение или отмена) убирает и кнопки родни: иначе
   // после отмены меню оставалось висеть на карточке (замечание владельца 24.09).
-  closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null, ghostsOpen: false }),
+  closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null, relativeSpouseId: null, ghostsOpen: false }),
   setQuery: (value) => set({ query: value }),
   applyPill: (personId, relation, anchorId) =>
     set((state) => ({

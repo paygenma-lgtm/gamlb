@@ -46,6 +46,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     mode,
     relativeAnchorId,
     relativeKind,
+    relativeSpouseId,
     genUp,
     genDown,
     lineFor,
@@ -244,13 +245,18 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
 
       {mode === 'add-person' ? (
         <AddPersonModal
+          // Ключ пересоздаёт форму, когда за ребёнком сразу открывается форма
+          // его второго родителя: иначе остались бы поля ребёнка.
+          key={`${relativeAnchorId ?? ''}:${relativeKind ?? ''}`}
           treeId={treeId}
           people={people}
           relationships={relationships}
           anchorId={relativeAnchorId}
           kind={relativeKind}
+          spouseOfId={relativeSpouseId}
           onClose={closeEditor}
           onCreated={selectPerson}
+          onAddSecondParent={(childId, parentOf, parentKind) => openAddPerson(childId, parentKind, parentOf)}
         />
       ) : null}
     </div>

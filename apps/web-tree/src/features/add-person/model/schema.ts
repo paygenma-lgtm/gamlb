@@ -39,7 +39,13 @@ export const personFormSchema = z.object({
   motherId: optionalPersonId,
   fatherId: optionalPersonId,
   spouseId: optionalPersonId,
-  childIds: z.array(z.string().uuid()).default([])
+  childIds: z.array(z.string().uuid()).default([]),
+  /**
+   * Второй родитель при добавлении сына или дочери (решение владельца
+   * 04.10): человек из списка супругов, пусто — «не указан», `__new__` —
+   * добавить нового после сохранения ребёнка.
+   */
+  secondParentId: optionalPersonId.or(z.literal('__new__'))
 })
   .refine((data) => !(data.livingStatus === 'living' && (data.deathDate || data.deathPlace)), {
     message: 'У живого человека не может быть даты или места смерти',

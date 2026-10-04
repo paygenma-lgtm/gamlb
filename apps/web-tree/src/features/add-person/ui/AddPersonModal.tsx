@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createPerson, personKeys } from '@/entities/person/api/personApi';
+import { createPerson, personKeys, updatePerson } from '@/entities/person/api/personApi';
 import { createRelationship, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
 import type { RelativeKind } from '@/entities/relationship/model/relativeKinds';
 import { defaultSexFor, kindByName, linksForNewRelative } from '@/entities/relationship/model/relativeKinds';
@@ -10,6 +10,13 @@ import { wouldCreateCycle } from '@/widgets/tree-canvas/model/visibility';
 import type { Relationship } from '@/entities/relationship/model/types';
 import type { Person, PersonInput } from '@/entities/person/model/types';
 import { personFormSchema, type PersonFormOutput, type PersonFormValues } from '../model/schema';
+import {
+  NEW_PARENT,
+  defaultSecondParent,
+  fatherSurname,
+  secondParentRole,
+  spousesByMarriage
+} from '../model/childParents';
 import { useLang } from '@/shared/i18n/useLang';
 
 interface Props {
@@ -25,8 +32,15 @@ interface Props {
    * связи, которые создадутся сами. `null` — добавление без связи.
    */
   kind?: RelativeKind | null;
+  /** Кто станет супругом нового человека — подставляется в поле «Супруг(а)». */
+  spouseOfId?: string | null;
   onClose: () => void;
   onCreated?: (personId: string) => void;
+  /**
+   * «+ Добавить нового» второго родителя: ребёнок сохранён, открыть форму
+   * его второго родителя — супруга `anchorId`.
+   */
+  onAddSecondParent?: (childId: string, anchorId: string, kind: RelativeKind) => void;
 }
 
 /** Пустая строка означает «поле не заполнено» — на сервер её слать не нужно. */
@@ -52,8 +66,10 @@ export function AddPersonModal({
   relationships,
   anchorId = null,
   kind = null,
+  spouseOfId = null,
   onClose,
-  onCreated
+  onCreated,
+  onAddSecondParent
 }: Props) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -68,10 +84,28 @@ export function AddPersonModal({
   const anchor = anchorId === null ? undefined : people.find((person) => person.id === anchorId);
   const anchorName = anchor ? anchor.fullName || 'Без имени' : '';
 
+  /**
+   * Сын или дочь от карточки: тот, у кого нажали «+», уже родитель, второго
+   * выбирают из его супругов (решение владельца 04.10, `childParents.ts`).
+   */
+  const childMode = definition?.role === 'child' && anchor !== undefined;
+  const isDaughter = definition?.kind === 'daughter';
+  const spouses = useMemo(
+    () => (childMode && anchorId ? spousesByMarriage(people, relationships, anchorId) : []),
+    [anchorId, childMode, people, relationships]
+  );
+  const initialSecond = childMode ? defaultSecondParent(spouses) : '';
+  const secondRole = secondParentRole(anchor);
+  const initialSurname = childMode
+    ? fatherSurname(anchor, spouses.find((spouse) => spouse.id === initialSecond))
+    : '';
+
   const {
     register,
     handleSubmit,
     setFocus,
+    setValue,
+    watch,
     formState: { errors, isSubmitting }
   } = useForm<PersonFormValues>({
     resolver: zodResolver(personFormSchema),
@@ -80,11 +114,32 @@ export function AddPersonModal({
       // у супруга — противоположный полу выбранного человека.
       sex: definition ? defaultSexFor(definition, anchor) : 'unknown',
       livingStatus: 'unknown',
-      childIds: []
+      childIds: [],
+      secondParentId: initialSecond,
+      surname: initialSurname,
+      maidenName: isDaughter ? initialSurname : ''
     }
   });
 
   useEffect(() => setFocus('givenName'), [setFocus]);
+
+  /**
+   * Сменили второго родителя — фамилия отца следует за ним, но только пока
+   * человек не исправил её руками. Ручной ввод отмечается отдельно:
+   * `dirtyFields` формы для этого не годится — он считает поле изменённым,
+   * как только значение отличается от начального, даже если его поменяла
+   * сама подстановка (проверка 04.10: после «не указан» фамилия больше не
+   * возвращалась).
+   */
+  const typedByHand = useRef({ surname: false, maidenName: false });
+  const secondParentId = watch('secondParentId');
+  useEffect(() => {
+    if (!childMode) return;
+    const second = spouses.find((spouse) => spouse.id === secondParentId);
+    const surname = fatherSurname(anchor, second);
+    if (!typedByHand.current.surname) setValue('surname', surname);
+    if (isDaughter && !typedByHand.current.maidenName) setValue('maidenName', surname);
+  }, [anchor, childMode, isDaughter, secondParentId, setValue, spouses]);
 
   /** Escape закрывает окно; Tab не выпускает фокус за пределы диалога. */
   const handleKeyDown = useCallback(
@@ -131,7 +186,9 @@ export function AddPersonModal({
       // родителей: тогда через нового человека ветвь замкнулась бы сама на
       // себя. Проверяем до записи — иначе человек будет создан, а связь
       // отвергнута, и в дереве останется одиночка.
-      const parentIds = [values.motherId, values.fatherId].filter((id): id is string => Boolean(id));
+      const secondParent =
+        childMode && values.secondParentId && values.secondParentId !== NEW_PARENT ? values.secondParentId : '';
+      const parentIds = [values.motherId, values.fatherId, secondParent].filter((id): id is string => Boolean(id));
       parentIds.forEach((parentId) => {
         values.childIds.forEach((childId) => {
           if (wouldCreateCycle(relationships, parentId, childId)) {
@@ -144,6 +201,13 @@ export function AddPersonModal({
 
       // Связи: родители указывают на нового человека, дети — от него.
       const links: Array<Promise<void>> = [];
+      // Девичью фамилию сервер при создании не записывает, только при правке —
+      // поэтому она идёт следом отдельным запросом (до 04.10 молча терялась).
+      const maidenName = omitEmpty(values.maidenName);
+      if (maidenName) links.push(updatePerson(treeId, personId, { maidenName }));
+      if (secondParent) {
+        links.push(createRelationship(treeId, { fromPersonId: secondParent, toPersonId: personId, relationType: 'parent' }));
+      }
       if (values.motherId) links.push(createRelationship(treeId, { fromPersonId: values.motherId, toPersonId: personId, relationType: 'parent' }));
       if (values.fatherId) links.push(createRelationship(treeId, { fromPersonId: values.fatherId, toPersonId: personId, relationType: 'parent' }));
       if (values.spouseId) links.push(createRelationship(treeId, { fromPersonId: personId, toPersonId: values.spouseId, relationType: 'spouse' }));
@@ -164,13 +228,19 @@ export function AddPersonModal({
 
       return personId;
     },
-    onSuccess: async (personId) => {
+    onSuccess: async (personId, values) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: personKeys.all(treeId) }),
         queryClient.invalidateQueries({ queryKey: relationshipKeys.all(treeId) })
       ]);
       onCreated?.(personId);
       onClose();
+      // «+ Добавить нового»: сразу форма второго родителя этого ребёнка.
+      // Пол первого не указан — он считается носителем фамилии (как в
+      // `fatherSurname`), и второй родитель предлагается матерью.
+      if (childMode && anchorId && values.secondParentId === NEW_PARENT) {
+        onAddSecondParent?.(personId, anchorId, secondRole === 'father' ? 'father' : 'mother');
+      }
     }
   });
 
@@ -221,10 +291,18 @@ export function AddPersonModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Фамилия" error={errors.surname?.message}>
-              <input {...register('surname')} className={inputClass} autoComplete="off" />
+              <input
+                {...register('surname', { onChange: () => (typedByHand.current.surname = true) })}
+                className={inputClass}
+                autoComplete="off"
+              />
             </Field>
             <Field label="Девичья фамилия" error={errors.maidenName?.message}>
-              <input {...register('maidenName')} className={inputClass} autoComplete="off" />
+              <input
+                {...register('maidenName', { onChange: () => (typedByHand.current.maidenName = true) })}
+                className={inputClass}
+                autoComplete="off"
+              />
             </Field>
           </div>
 
@@ -265,27 +343,55 @@ export function AddPersonModal({
 
           <fieldset className="space-y-3 rounded-lg border border-white/10 p-3">
             <legend className="px-1 text-sm text-white/70">Связи</legend>
-            <Field label="Мать" error={errors.motherId?.message}>
-              <select {...register('motherId')} className={inputClass} defaultValue="">
-                <option value="">— не указана —</option>
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>{o.label}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Отец" error={errors.fatherId?.message}>
-              <select {...register('fatherId')} className={inputClass} defaultValue="">
-                <option value="">— не указан —</option>
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>{o.label}</option>
-                ))}
-              </select>
-            </Field>
+            {childMode ? (
+              <>
+                <p className="text-sm">
+                  <span className="text-white/70">
+                    {secondRole === 'mother' ? 'Отец' : secondRole === 'father' ? 'Мать' : 'Родитель'}:{' '}
+                  </span>
+                  {anchorName}
+                </p>
+                <Field
+                  label={secondRole === 'mother' ? 'Мать' : secondRole === 'father' ? 'Отец' : 'Второй родитель'}
+                  error={errors.secondParentId?.message}
+                  {...(spouses.length > 1 ? { hint: 'Браков несколько — выберите, от какого брака ребёнок' } : {})}
+                >
+                  <select {...register('secondParentId')} className={inputClass}>
+                    <option value="">— не указан —</option>
+                    {spouses.map((spouse) => (
+                      <option key={spouse.id} value={spouse.id}>
+                        {spouse.fullName || 'Без имени'}
+                      </option>
+                    ))}
+                    <option value={NEW_PARENT}>+ Добавить нового</option>
+                  </select>
+                </Field>
+              </>
+            ) : (
+              <>
+                <Field label="Мать" error={errors.motherId?.message}>
+                  <select {...register('motherId')} className={inputClass} defaultValue="">
+                    <option value="">— не указана —</option>
+                    {options.map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Отец" error={errors.fatherId?.message}>
+                  <select {...register('fatherId')} className={inputClass} defaultValue="">
+                    <option value="">— не указан —</option>
+                    {options.map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+                </Field>
+              </>
+            )}
             <Field label="Супруг(а)" error={errors.spouseId?.message}>
               <select
                 {...register('spouseId')}
                 className={inputClass}
-                defaultValue={definition ? '' : anchorId ?? ''}
+                defaultValue={spouseOfId ?? (definition ? '' : anchorId ?? '')}
               >
                 <option value="">— не указан —</option>
                 {options.map((o) => (
