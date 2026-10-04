@@ -390,8 +390,18 @@ test('круглый шаблон: значки по дуге, пилюля — 
 // карточки; должна кончаться над «+» — во всех шаблонах.
 test('линия от родителей кончается над «+», а не проходит сквозь него', () => {
   assert.match(personNode, /const PLUS_HALF_HEIGHT = 11;/);
+  assert.match(personNode, /return -\(iconSpots\(round, width\)\.plus\.y - PLUS_HALF_HEIGHT\);/);
+  // Перекладина к детям — посередине между низом родителей (с подписью) и
+  // рядом значков ребёнка (замечания 04.10: «линии слились с карточками»,
+  // перекладина шла по подписям).
+  assert.match(treeCanvas, /data: \{ outer, drop: busDrop\(display\.template, album\) \}/);
+  assert.match(treeCanvas, /if \(template === 'round'\) return height - ROUND_AVATAR_SIZE \/ 2 - OUT \+ \(album \? 14 : 0\);/);
   assert.match(
     personNode,
-    /id="parent-in"[\s\S]{0,120}\{\.\.\.\(onOpenMenu && onAddRelative \? \{ style: \{ top: spots\.plus\.y - PLUS_HALF_HEIGHT \} \} : \{\}\)\}/
+    /id="parent-in"[\s\S]{0,120}\{\.\.\.\(lifted \? \{ style: \{ top: -parentInLift\(round, metrics\.width\) \} \} : \{\}\)\}/
   );
+  // Без нового замера точка входа оставалась поднятой и после перехода в
+  // «Альбом»: линия обрывалась над фото (проверка 04.10).
+  assert.match(personNode, /const lifted = Boolean\(onOpenMenu && onAddRelative\);/);
+  assert.match(personNode, /updateNodeInternals\(id\);\s*\}, \[id, lifted, template, updateNodeInternals\]\);/);
 });

@@ -133,13 +133,20 @@ export function roundedPolyline(points: readonly Point[], radius: number | reado
  * Когда ребёнок стоит под кольцом — ровно или со сдвигом меньше
  * `ALIGN_TOLERANCE`, — горизонтали нет вовсе и путь получается прямой
  * вертикалью от кольца.
+ *
+ * `drop` — сколько от начала линии (под кольцом) до низа родителей вместе
+ * с подписью. Перекладина стоит посередине между низом родителей и концом
+ * линии у ребёнка (а он — над рядом значков ребёнка), а не между кольцом и
+ * ребёнком: иначе она ложилась на нижний край карточек родителей и шла по
+ * подписям (замечания владельца 04.10 со снимками).
  */
 export function childEdgePath(
   sourceX: number,
   sourceY: number,
   targetX: number,
   targetY: number,
-  outer = true
+  outer = true,
+  drop = 0
 ): string {
   if (Math.abs(targetX - sourceX) < ALIGN_TOLERANCE) {
     return roundedPolyline(
@@ -150,7 +157,7 @@ export function childEdgePath(
       0
     );
   }
-  const middle = sourceY + (targetY - sourceY) / 2;
+  const middle = (sourceY + drop + targetY) / 2;
   return roundedPolyline(
     [
       [sourceX, sourceY],

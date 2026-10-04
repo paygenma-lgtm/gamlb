@@ -24,8 +24,17 @@ function PartnerEdgeComponent({ id, sourceX, sourceY, targetX, targetY, style, m
  * делят общую горизонталь, поэтому получается привычная «расчёска».
  * Дугой загибается только крайний ребёнок (`data.outer`, см. TreeCanvas).
  */
-function ChildEdgeComponent({ id, sourceX, sourceY, targetX, targetY, style, markerEnd, data }: EdgeProps<{ outer?: boolean }>) {
-  const path = childEdgePath(sourceX, sourceY, targetX, targetY, data?.outer ?? true);
+function ChildEdgeComponent({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  style,
+  markerEnd,
+  data
+}: EdgeProps<{ outer?: boolean; drop?: number }>) {
+  const path = childEdgePath(sourceX, sourceY, targetX, targetY, data?.outer ?? true, data?.drop ?? 0);
   return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} interactionWidth={12} />;
 }
 

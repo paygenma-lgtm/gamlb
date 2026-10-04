@@ -493,3 +493,59 @@ test('муж и жена над детьми: кольцо пары по цен�
   assert.ok(Math.abs(x('helena') - x('peter')) <= CARD_METRICS.standard.width + 60, 'Helena рядом с мужем');
   assert.ok(Math.abs(x('susanna') - x('heinrich')) <= CARD_METRICS.standard.width + 60, 'Susanna рядом с мужем');
 });
+
+test('кольцо пары ровно над средним ребёнком, даже когда семьи детей разной ширины', () => {
+  // Замечание владельца 04.10 со снимками: линия от кольца Johann + Alexandra
+  // к среднему из трёх сыновей уходила вбок на 16–30 px — после разведения
+  // наложений пара стояла в стороне. Нечётное число детей — средний ребёнок
+  // ровно под кольцом; чётное — середина между крайними.
+  const people = ['f', 'm', 'a', 'b', 'c', 'aw', 'cw', 'a1', 'a2', 'a3', 'a4', 'c1', 'g', 'gm', 'x', 'y']
+    .map((id) => person(id, '1900-01-01'));
+  const relationships = [
+    link('s1', 'f', 'm', 'spouse'),
+    link('s2', 'a', 'aw', 'spouse'),
+    link('s3', 'c', 'cw', 'spouse'),
+    link('s4', 'g', 'gm', 'spouse'),
+    ...['a', 'b', 'c'].flatMap((k) => [link(`f-${k}`, 'f', k, 'parent'), link(`m-${k}`, 'm', k, 'parent')]),
+    ...['a1', 'a2', 'a3', 'a4'].flatMap((k) => [link(`a-${k}`, 'a', k, 'parent'), link(`aw-${k}`, 'aw', k, 'parent')]),
+    link('c-c1', 'c', 'c1', 'parent'),
+    link('cw-c1', 'cw', 'c1', 'parent'),
+    ...['x', 'y'].flatMap((k) => [link(`g-${k}`, 'g', k, 'parent'), link(`gm-${k}`, 'gm', k, 'parent')])
+  ];
+  const { byId, graph } = layoutOf(people, relationships);
+  const x = (id) => byId.get(id).position.x;
+  const ring = (a, b) => x(unionIdOf(graph, [a, b]));
+
+  const sons = ['a', 'b', 'c'].map(x).sort((p, q) => p - q);
+  assert.ok(Math.abs(ring('f', 'm') - sons[1]) < 1, `кольцо f + m над средним из трёх сыновей: ${ring('f', 'm')} против ${sons[1]}`);
+  const fourMiddle = (x('a1') + x('a4')) / 2;
+  assert.ok(Math.abs(ring('a', 'aw') - fourMiddle) < 1, `кольцо a + aw над серединой четверых: ${ring('a', 'aw')} против ${fourMiddle}`);
+  assert.ok(Math.abs(ring('c', 'cw') - x('c1')) < 1, 'один ребёнок — прямо под кольцом');
+  assert.ok(Math.abs(ring('g', 'gm') - (x('x') + x('y')) / 2) < 1, 'соседняя семья тоже ровно над детьми');
+
+  const layers = new Map();
+  for (const entry of byId.values()) {
+    if (!graph.persons.has(entry.id)) continue;
+    const row = layers.get(entry.position.y) ?? [];
+    row.push(entry.position.x);
+    layers.set(entry.position.y, row);
+  }
+  for (const row of layers.values()) {
+    row.sort((p, q) => p - q);
+    for (let i = 1; i < row.length; i += 1) {
+      assert.ok(row[i] - row[i - 1] >= NODE_WIDTH, `карточки одного ряда не накладываются: ${row[i - 1]} и ${row[i]}`);
+    }
+  }
+});
+
+test('просвет между поколениями задаётся: в «Древе» шире, чем в «Альбоме»', () => {
+  // Решение владельца 04.10, вариант «а»: над карточкой «Древа» ряд значков,
+  // просвет 80; в «Альбоме» значков нет — прежние 56.
+  const graph = buildTreeGraph([person('p'), person('c')], [link('p-c', 'p', 'c', 'parent')]);
+  const nodes = [...graph.persons.values(), ...graph.unions.values()];
+  const yOf = (result, id) => result.nodes.find((entry) => entry.id === id).position.y;
+  const tree = calculateLayout(nodes, graph.edges, CARD_METRICS.standard, 80);
+  const album = calculateLayout(nodes, graph.edges, CARD_METRICS.standard);
+  assert.equal(yOf(tree, 'c') - yOf(tree, 'p'), CARD_METRICS.standard.height + 80);
+  assert.equal(yOf(album, 'c') - yOf(album, 'p'), CARD_METRICS.standard.height + LAYER_SPACING);
+});
