@@ -355,3 +355,11 @@ test('пункты меню родни не начинают сдвиг холс
   assert.match(personNode, /className=\{`nopan nodrag absolute z-20 flex \$\{GHOST_SIDE_CLASS\[side\]\}`\}/);
   assert.match(personNode, /className="nopan nodrag absolute bottom-full left-full z-20/);
 });
+
+// Замечание владельца 04.10: выпадающие списки раскрывались светлыми —
+// «всё должно быть в дизайне нашего сайта и никак иначе».
+test('выпадающие списки древа — тёмные, в цветах сайта', () => {
+  assert.match(indexCss, /:root\s*\{\s*color-scheme:\s*dark;/);
+  assert.match(indexCss, /select option,\s*select optgroup\s*\{\s*background-color:\s*#12293c;\s*color:\s*#fff;/);
+  assert.match(indexCss, /select option:checked\s*\{\s*background-color:\s*#d9a441;/);
+});
