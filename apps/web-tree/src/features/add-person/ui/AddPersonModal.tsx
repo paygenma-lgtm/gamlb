@@ -399,13 +399,17 @@ export function AddPersonModal({
                 ))}
               </select>
             </Field>
-            <Field label="Дети" hint="Удерживайте Ctrl или Cmd для выбора нескольких">
-              <select {...register('childIds')} multiple size={4} className={`${inputClass} h-auto`}>
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>{o.label}</option>
-                ))}
-              </select>
-            </Field>
+            {/* У сына и дочери поля «Дети» нет (решение владельца 04.10): новорождённому
+                детей не указывают, а список — всё дерево. В остальных случаях оно есть. */}
+            {childMode ? null : (
+              <Field label="Дети" hint="Удерживайте Ctrl или Cmd для выбора нескольких">
+                <select {...register('childIds')} multiple size={4} className={`${inputClass} h-auto`}>
+                  {options.map((o) => (
+                    <option key={o.id} value={o.id}>{o.label}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
           </fieldset>
 
           <div className="flex justify-end gap-2 pt-2">
