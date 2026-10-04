@@ -527,7 +527,7 @@ body, .app-shell { background: #0f2133; }
   border-radius: 8px;
   padding: 8px 10px;
 }
-.timeline-filter select option { color: #16324a; }
+.timeline-filter select option { background: #12293c; color: #fff; }
 
 /* Полоса подменю кабинета выплывает и убирается */
 .cab-subnav{transition:background .18s ease}
@@ -631,7 +631,30 @@ body, .app-shell { background: #0f2133; }
    из-за чего пункты оказываются тёмным по тёмному. Нужен непрозрачный цвет
    и явная окраска самих option. */
 .modal-card select.forum-select{background:#16304a;border-color:rgba(255,255,255,.16);color:#e8eef4}
-.modal-card select.forum-select option{background:#16304a;color:#e8eef4}
+.modal-card select.forum-select option{background:#12293c;color:#fff}
+
+/* Выпадающие списки кабинета раскрываются тёмными (замечание владельца 04.10:
+   «всё должно быть в дизайне нашего сайта и никак иначе»). Раскрытый список
+   браузер рисует системным оформлением; color-scheme говорит ему, что
+   кабинет тёмный, — это же делает тёмными календарь у полей даты и полосы
+   прокрутки. Пункты — цвета панели «Настройки отображения» древа (образец
+   владельца 04.10): фон #12293c, белый текст, выбранный — золотом. */
+.app-shell { color-scheme: dark; }
+.app-shell select option, .app-shell select optgroup { background: #12293c; color: #fff; }
+.app-shell select option:checked { background: #d9a441; color: #0f2133; }
+/* Админка встроена в кабинет, но она светлая — её списки остаются светлыми. */
+.app-shell .admin-shell { color-scheme: light; }
+.app-shell .admin-shell select option, .app-shell .admin-shell select optgroup { background: #fff; color: #16324a; }
+.app-shell .admin-shell select option:checked { background: #d1a762; color: #16324a; }
+/* Фильтр архива стоял без оформления — белые поле и список на тёмной
+   странице. Оформление — как у фильтра ленты событий. */
+.panel .form-grid input:not([type=checkbox]):not([type=radio]), .panel .form-grid select {
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); color: #e8eef4;
+  border-radius: 8px; padding: 8px 10px;
+}
+/* Проверка данных: цвета брались из переменных, которых в кабинете нет. */
+.chk-filter { color: #8fa8bd; }
+.chk-filter select { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.14); color: #e8eef4; }
 
 /* Список тем таблицей — раскладка как на wolgadeutsche, палитра наша.
    Основа — .persons-table, чтобы таблица форума выглядела как таблицы

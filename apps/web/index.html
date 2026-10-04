@@ -620,6 +620,12 @@
     .hti-marriage-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-left: 30px; }
     .hti-marriage-fields input, .hti-marriage-fields select { font-size: .68rem; padding: 6px 8px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 6px; color: #cfe0ee; }
     .hti-marriage-fields select { grid-column: 1 / -1; }
+    /* Списки в окнах добавления и правки раскрываются тёмными, в цветах окна
+       (замечание владельца 04.10). Только окна виджета — остальная главная
+       не меняется. */
+    .hti-backdrop { color-scheme: dark; }
+    .hti-backdrop select option, .hti-backdrop select optgroup { background: #12293c; color: #fff; }
+    .hti-backdrop select option:checked { background: #d9a441; color: #0a1c2c; }
 
     .hti-toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); background: #16324a; color: #e8eef4; padding: 9px 16px; border-radius: 20px; font-size: .78rem; display: flex; align-items: center; gap: 7px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 420; font-family: 'Arial', sans-serif; border: 1px solid rgba(217,164,65,.3); }
     .hti-toast.success { border-color: #6fbf8f; }
