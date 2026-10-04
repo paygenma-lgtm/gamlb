@@ -385,3 +385,13 @@ test('круглый шаблон: значки по дуге, пилюля — 
   assert.match(personNode, /d=\{arcCapsulePath\(spots\.arc as IconArc, a1, a2\)\}\s*fill="none"/);
   assert.match(personNode, /pointer-events-none absolute left-0 top-0 z-10 overflow-visible/);
 });
+
+// Замечание владельца 04.10: линия от родителей проходила сквозь «+» до
+// карточки; должна кончаться над «+» — во всех шаблонах.
+test('линия от родителей кончается над «+», а не проходит сквозь него', () => {
+  assert.match(personNode, /const PLUS_HALF_HEIGHT = 11;/);
+  assert.match(
+    personNode,
+    /id="parent-in"[\s\S]{0,120}\{\.\.\.\(onOpenMenu && onAddRelative \? \{ style: \{ top: spots\.plus\.y - PLUS_HALF_HEIGHT \} \} : \{\}\)\}/
+  );
+});

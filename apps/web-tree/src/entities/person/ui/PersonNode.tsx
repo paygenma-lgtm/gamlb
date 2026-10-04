@@ -145,6 +145,12 @@ const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
 const ICON_BUTTON_CLASS =
   'nopan nodrag absolute z-20 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center leading-none text-accent hover:text-white';
 
+/**
+ * Половина высоты знака «+» (18 px) с небольшим зазором: на столько выше
+ * его центра кончается линия от родителей.
+ */
+const PLUS_HALF_HEIGHT = 11;
+
 /** Точка значка относительно левого верхнего угла узла. */
 interface IconSpot {
   readonly x: number;
@@ -468,7 +474,17 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
         ...(deceasedDim ? { filter: 'saturate(0.55)' } : {})
       }}
     >
-      <Handle type="target" position={Position.Top} id="parent-in" className={HANDLE_CLASS} />
+      {/* Линия от родителей кончается над «+», а не проходит сквозь него до
+          карточки (замечание владельца 04.10, во всех шаблонах): точка входа
+          поднята к верхнему краю знака. Где «+» нет («Альбом»), линия
+          доходит до карточки, как раньше. */}
+      <Handle
+        type="target"
+        position={Position.Top}
+        id="parent-in"
+        className={HANDLE_CLASS}
+        {...(onOpenMenu && onAddRelative ? { style: { top: spots.plus.y - PLUS_HALF_HEIGHT } } : {})}
+      />
       {/* Линия брака выходит вбок, на высоте середины карточки: кольцо союза
           стоит на той же высоте, и линия получается строго горизонтальной.
           Через нижний порт она ныряла бы под карточку и возвращалась вверх
