@@ -346,3 +346,12 @@ test('главная персона выделена золотом со све�
   assert.match(personNode, /selected\s*\?\s*'border-white\/70/, 'выбранная щелчком — светлая рамка');
   assert.match(personNode, /<Avatar[^>]*focus=\{isLineRoot\}/, 'круглый шаблон: выделение вокруг фото');
 });
+
+// Замечание владельца 04.10: «+» → «Сын» — меню «сразу закрывается и всё».
+// Нажатие на пункт меню React Flow принимал за начало сдвига холста, а
+// сдвиг закрывает меню (a6753d3): меню исчезало до отпускания кнопки, и
+// щелчок пропадал. Пункты меню и «Закрыть» помечены `nopan nodrag`.
+test('пункты меню родни не начинают сдвиг холста', () => {
+  assert.match(personNode, /className=\{`nopan nodrag absolute z-20 flex \$\{GHOST_SIDE_CLASS\[side\]\}`\}/);
+  assert.match(personNode, /className="nopan nodrag absolute bottom-full left-full z-20/);
+});

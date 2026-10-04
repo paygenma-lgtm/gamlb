@@ -519,7 +519,12 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
             const forSide = ghosts.filter((ghost) => ghost.side === side);
             if (forSide.length === 0) return null;
             return (
-              <div key={side} className={`absolute z-20 flex ${GHOST_SIDE_CLASS[side]}`}>
+              // `nopan nodrag` — нажатие на пункт меню не начинает сдвиг холста.
+              // Без этого React Flow на mousedown начинал сдвиг, сдвиг закрывал
+              // меню (a6753d3, 03.10), и щелчок по «Сын» и другим пунктам
+              // пропадал: меню исчезало до отпускания кнопки (замечание
+              // владельца 04.10).
+              <div key={side} className={`nopan nodrag absolute z-20 flex ${GHOST_SIDE_CLASS[side]}`}>
                 {forSide.map((ghost) => (
                   <GhostButton
                     key={ghost.id}
@@ -543,7 +548,7 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           }}
           // Та же светлая пилюля, что у кнопок добавления: бледный текст без
           // фона терялся на размытом дереве (замечание владельца 24.09).
-          className="absolute bottom-full left-full z-20 ml-3 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-[#eef1f5] px-3 py-2 text-[13px] font-medium text-[#10202e] shadow-lg transition hover:bg-white"
+          className="nopan nodrag absolute bottom-full left-full z-20 ml-3 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-[#eef1f5] px-3 py-2 text-[13px] font-medium text-[#10202e] shadow-lg transition hover:bg-white"
           aria-label={t('card.closeRelatives')}
         >
           {t('card.close')}
