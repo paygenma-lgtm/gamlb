@@ -123,6 +123,8 @@ export function TreeToolbar({
   const setShowCousins = useTreeStore((state) => state.setShowCousins);
   const view = useTreeStore((state) => state.view);
   const setView = useTreeStore((state) => state.setView);
+  const album = useTreeStore((state) => state.album);
+  const setAlbum = useTreeStore((state) => state.setAlbum);
   const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
   const openAncestors = useTreeStore((state) => state.openAncestors);
   const requestZoom = useTreeStore((state) => state.requestZoom);
@@ -180,6 +182,31 @@ export function TreeToolbar({
       <span className="mr-2 text-sm text-white/70">
         <strong className="text-accent">{people.length}</strong> человек в дереве
       </span>
+
+      {/* «Вид: Древо | Альбом» (решение владельца 04.10). «Альбом» — круглые
+          фото без значков, для просмотра; работа с древом — в «Древе». */}
+      <div className="mr-2 flex items-center gap-1 text-sm" role="group" aria-label={t('toolbar.view')}>
+        <span className="mr-1 text-white/70">{t('toolbar.view')}:</span>
+        {([false, true] as const).map((isAlbum) => {
+          const active = view === 'canvas' && album === isAlbum;
+          return (
+            <button
+              key={String(isAlbum)}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setView('canvas');
+                setAlbum(isAlbum);
+              }}
+              className={`rounded-lg border px-3 py-1.5 ${
+                active ? 'border-accent bg-accent/15 text-[#f0d9a8]' : 'border-white/15 text-white/80 hover:border-accent hover:text-white'
+              }`}
+            >
+              {t(isAlbum ? 'toolbar.viewAlbum' : 'toolbar.viewTree')}
+            </button>
+          );
+        })}
+      </div>
 
       <ToolButton
         label={t('toolbar.personList')}

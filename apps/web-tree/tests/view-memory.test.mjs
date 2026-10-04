@@ -42,7 +42,8 @@ const VIEW = {
   view: 'canvas',
   chartRootId: null,
   collapsedIds: ['jacob-1955'],
-  viewport: { x: -120.5, y: 40, zoom: 0.8 }
+  viewport: { x: -120.5, y: 40, zoom: 0.8 },
+  album: false
 };
 
 test('вид записывается и после «обновления» читается тем же', () => {
@@ -65,6 +66,18 @@ test('схема предков и камера без записи тоже в�
   const chart = { ...VIEW, view: 'ancestors', chartRootId: 'gennadi-1966', viewport: null };
   saveView(storage, 'tree-a', chart);
   assert.deepEqual(loadView(storage, 'tree-a'), chart);
+});
+
+// Решение владельца 04.10: вид «Альбом» тоже переживает обновление страницы.
+test('«Альбом» запоминается; запись без него — «Древо»', () => {
+  const storage = memoryStorage();
+  saveView(storage, 'tree-a', { ...VIEW, album: true });
+  assert.equal(loadView(storage, 'tree-a').album, true);
+  const { album, ...old } = VIEW;
+  storage.setItem(viewKey('tree-a'), JSON.stringify(old));
+  assert.equal(loadView(storage, 'tree-a').album, false);
+  storage.setItem(viewKey('tree-a'), JSON.stringify({ ...VIEW, album: 'yes' }));
+  assert.equal(loadView(storage, 'tree-a'), null);
 });
 
 test('испорченная или чужая запись — стартовый вид, а не ошибка', () => {

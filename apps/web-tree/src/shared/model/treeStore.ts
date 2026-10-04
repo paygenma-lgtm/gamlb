@@ -19,6 +19,19 @@ export type EditorMode = 'idle' | 'add-person' | 'edit-person';
 /** Страница экрана: холст с деревом, список персон или схема предков. */
 export type TreeView = 'canvas' | 'persons' | 'ancestors';
 
+/** Вид до нажатия стрелки «Альбома» — его возвращает повторное нажатие. */
+export interface AlbumArrowUndo {
+  readonly personId: string;
+  readonly direction: 'up' | 'down';
+  readonly before: {
+    readonly lineFor: string | null;
+    readonly lineMode: LineMode;
+    readonly genUp: number;
+    readonly genDown: number;
+    readonly selectedPersonId: string | null;
+  };
+}
+
 /** Команда масштаба: ближе, дальше, вписать целиком. */
 export type ZoomKind = 'in' | 'out' | 'fit';
 
@@ -64,6 +77,16 @@ interface TreeState {
   showCousins: boolean;
   /** Открытая страница: дерево, список персон или схема предков. */
   view: TreeView;
+  /**
+   * Вид «Альбом» на странице дерева (решение владельца 04.10): круглые фото
+   * без значков, щелчок открывает панель человека, раскрытие — стрелками.
+   */
+  album: boolean;
+  /**
+   * Последняя нажатая стрелка «Альбома» и вид до неё: повторное нажатие той
+   * же стрелки возвращает этот вид.
+   */
+  albumArrow: AlbumArrowUndo | null;
   /**
    * Чьи предки показаны на схеме. Задаётся при открытии схемы и кнопкой
    * «Предки выбранного»; выбор человека на самой схеме корень не меняет —
@@ -147,6 +170,14 @@ interface TreeState {
   rememberViewport: (viewport: SavedViewport) => void;
   /** Холст поставил восстановленную камеру — больше она не нужна. */
   clearPendingViewport: () => void;
+  /** Переключить «Древо» / «Альбом». */
+  setAlbum: (value: boolean) => void;
+  /**
+   * Стрелка «Альбома»: ⌃ (`up`) раскрывает линию предков человека, как
+   * пилюля; ⌄ (`down`) — его детей и внуков, как «Показать семью». Повторное
+   * нажатие той же стрелки возвращает прежний вид.
+   */
+  pressAlbumArrow: (personId: string, direction: 'up' | 'down') => void;
   /**
    * Вернуть вид после обновления страницы (решение владельца 04.10).
    * Окна правки, меню «+» и панель человека остаются закрытыми.
@@ -168,6 +199,8 @@ export const useTreeStore = create<TreeState>((set) => ({
   ...OPEN_STATE,
   showCousins: false,
   view: 'canvas',
+  album: false,
+  albumArrow: null,
   chartRootId: null,
   zoomRequest: { kind: 'fit', seq: 0 },
   ghostsOpen: true,
@@ -245,6 +278,31 @@ export const useTreeStore = create<TreeState>((set) => ({
   },
   setShowCousins: (value) => set({ showCousins: value }),
   setView: (value) => set({ view: value }),
+  setAlbum: (value) => set({ album: value, albumArrow: null, ghostsOpen: false, mode: 'idle' }),
+  pressAlbumArrow: (personId, direction) =>
+    set((state) => {
+      const pressed = state.albumArrow;
+      if (pressed && pressed.personId === personId && pressed.direction === direction) {
+        return { ...pressed.before, albumArrow: null };
+      }
+      const before = {
+        lineFor: state.lineFor,
+        lineMode: state.lineMode,
+        genUp: state.genUp,
+        genDown: state.genDown,
+        selectedPersonId: state.selectedPersonId
+      };
+      const next =
+        direction === 'up'
+          ? focusState(personId)
+          : { lineFor: personId, lineMode: 'descendants' as const, genUp: 0, genDown: FAMILY_DEPTH };
+      return {
+        ...next,
+        selectedPersonId: personId,
+        collapsedIds: new Set<string>(),
+        albumArrow: { personId, direction, before }
+      };
+    }),
   openAncestors: (personId) => set({ view: 'ancestors', chartRootId: personId }),
   requestZoom: (kind) => set((state) => ({ zoomRequest: { kind, seq: state.zoomRequest.seq + 1 } })),
   closeGhosts: () => set({ ghostsOpen: false }),
@@ -280,6 +338,8 @@ export const useTreeStore = create<TreeState>((set) => ({
       view: saved.view,
       chartRootId: saved.chartRootId,
       collapsedIds: new Set<string>(saved.collapsedIds),
+      album: saved.album,
+      albumArrow: null,
       viewport: saved.viewport,
       pendingViewport: saved.viewport,
       mode: 'idle',

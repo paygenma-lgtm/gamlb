@@ -93,7 +93,22 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const ghostsOpen = useTreeStore((state) => state.ghostsOpen);
   const closeGhosts = useTreeStore((state) => state.closeGhosts);
   const applyPill = useTreeStore((state) => state.applyPill);
-  const display = useTreeStore((state) => state.display);
+  const storedDisplay = useTreeStore((state) => state.display);
+  const album = useTreeStore((state) => state.album);
+  const albumArrow = useTreeStore((state) => state.albumArrow);
+  const pressAlbumArrow = useTreeStore((state) => state.pressAlbumArrow);
+  /**
+   * Вид «Альбом» (решение владельца 04.10): тот же холст — те же люди,
+   * линии и кольца брака, — но карточки круглые, с годами, без значков и
+   * без меню родни. Настройки человека при этом не меняются.
+   */
+  const display = useMemo(
+    () =>
+      album
+        ? { ...storedDisplay, template: 'round' as const, showGhostButtons: false, showEditIcon: false, showLifeYears: true }
+        : storedDisplay,
+    [album, storedDisplay]
+  );
 
   const { fitView, setCenter, getNode, getZoom, getViewport, setViewport, zoomTo, zoomIn, zoomOut } = useReactFlow();
 
@@ -261,16 +276,21 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     onCloseGhosts: closeGhosts,
     anchorId: rootPersonId,
     display,
-    onAddRelative: handleAddRelative,
-    onToggleLine: handlePill,
-    // «+» над карточкой открывает меню родни (№14, 03.10).
-    onOpenMenu: handleOpenMenu,
-    // Карандаш на карточке сразу открывает форму редактирования этого
-    // человека, без промежуточной панели (решение владельца 24.09; с 20.09
-    // карандаш открывал панель, а редактор — кнопка «Редактировать» в ней).
-    onEdit: openEditPerson,
-    // Шестерёнка в углу карточки открывает боковую панель человека.
-    onOpenCard: openDrawer
+    // В «Альбоме» значков нет — и обработчики им не передаются.
+    ...(album
+      ? { album: true, pressedArrow: albumArrow, onAlbumArrow: pressAlbumArrow }
+      : {
+          onAddRelative: handleAddRelative,
+          onToggleLine: handlePill,
+          // «+» над карточкой открывает меню родни (№14, 03.10).
+          onOpenMenu: handleOpenMenu,
+          // Карандаш на карточке сразу открывает форму редактирования этого
+          // человека, без промежуточной панели (решение владельца 24.09; с 20.09
+          // карандаш открывал панель, а редактор — кнопка «Редактировать» в ней).
+          onEdit: openEditPerson,
+          // Шестерёнка в углу карточки открывает боковую панель человека.
+          onOpenCard: openDrawer
+        })
   });
 
   relationshipsRef.current = relationships;
@@ -465,9 +485,12 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         closeGhosts();
         return;
       }
-      selectPerson(node.id);
+      // В «Альбоме» щелчок по фото открывает панель человека (решение
+      // владельца 04.10); в «Древе» — только выбирает (№14, 03.10).
+      if (album) openDrawer(node.id);
+      else selectPerson(node.id);
     },
-    [closeGhosts, selectPerson]
+    [album, closeGhosts, openDrawer, selectPerson]
   );
 
 

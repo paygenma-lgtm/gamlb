@@ -356,7 +356,8 @@ test('главная персона выделена золотом со све�
   assert.ok(personNode.includes(FOCUS), 'нет выделения главной персоны');
   assert.match(personNode, /isLineRoot\s*\?\s*'border-accent ring-2 ring-accent\/60/, 'карточка: золото — у корня линии');
   assert.match(personNode, /selected\s*\?\s*'border-white\/70/, 'выбранная щелчком — светлая рамка');
-  assert.match(personNode, /<Avatar[^>]*focus=\{isLineRoot\}/, 'круглый шаблон: выделение вокруг фото');
+  // С 04.10 в «Альбоме» золотом выделено и выбранное фото (решение владельца).
+  assert.match(personNode, /<Avatar[^>]*focus=\{isLineRoot \|\| \(album && selected\)\}/, 'круглый шаблон: выделение вокруг фото');
 });
 
 // Замечание владельца 04.10: «+» → «Сын» — меню «сразу закрывается и всё».

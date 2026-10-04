@@ -46,6 +46,8 @@ export interface SavedView {
   readonly chartRootId: string | null;
   readonly collapsedIds: readonly string[];
   readonly viewport: SavedViewport | null;
+  /** Вид «Альбом» вместо «Древа» (решение владельца 04.10). */
+  readonly album: boolean;
 }
 
 /** То, что нужно от `sessionStorage`. */
@@ -128,7 +130,8 @@ export function parseView(raw: string | null): SavedView | null {
     !isIdOrNull(v.chartRootId) ||
     !Array.isArray(v.collapsedIds) ||
     !v.collapsedIds.every(isId) ||
-    viewport === undefined
+    viewport === undefined ||
+    (v.album !== undefined && typeof v.album !== 'boolean')
   ) {
     return null;
   }
@@ -142,7 +145,9 @@ export function parseView(raw: string | null): SavedView | null {
     view: v.view as SavedTreeView,
     chartRootId: v.chartRootId,
     collapsedIds: v.collapsedIds as string[],
-    viewport
+    viewport,
+    // Записи до появления «Альбома» его не знают — это «Древо».
+    album: v.album === true
   };
 }
 

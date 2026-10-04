@@ -49,6 +49,15 @@ export interface PersonNodeData {
   readonly onOpenCard?: (personId: string) => void;
   /** Закрыть меню добавления, не снимая выбор с человека. */
   readonly onCloseGhosts?: () => void;
+  /**
+   * Вид «Альбом» (решение владельца 04.10): круглое фото, под ним имя и
+   * годы, значков нет; `arrowUp` / `arrowDown` — стрелки ⌃ ⌄ у крайних
+   * рядов, где родня скрыта.
+   */
+  readonly album?: boolean;
+  readonly arrowUp?: boolean;
+  readonly arrowDown?: boolean;
+  readonly onAlbumArrow?: (personId: string, direction: 'up' | 'down') => void;
 }
 
 /**
@@ -377,7 +386,11 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
     onOpenMenu,
     onEdit,
     onOpenCard,
-    onCloseGhosts
+    onCloseGhosts,
+    album = false,
+    arrowUp = false,
+    arrowDown = false,
+    onAlbumArrow
   } = data;
   const { t } = useLang();
   const name = shownName(person, { noName: t('card.noName'), hidden: t('card.hidden') });
@@ -528,6 +541,38 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
           <span aria-hidden="true">{GEAR_GLYPH}</span>
         </button>
       ) : null}
+      {/* Стрелки «Альбома»: ⌃ над фото — раскрыть предков, ⌄ под подписью —
+          детей и внуков; повторное нажатие возвращает прежний вид. */}
+      {album && arrowUp && onAlbumArrow ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onAlbumArrow(person.id, 'up');
+          }}
+          className={`${ICON_BUTTON_CLASS} text-[18px]`}
+          style={{ left: spots.plus.x, top: spots.plus.y }}
+          aria-label={`${t('album.showAncestors')}: ${name}`}
+          title={t('album.showAncestors')}
+        >
+          <span aria-hidden="true">⌃</span>
+        </button>
+      ) : null}
+      {album && arrowDown && onAlbumArrow ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onAlbumArrow(person.id, 'down');
+          }}
+          className={`${ICON_BUTTON_CLASS} text-[18px]`}
+          style={{ left: metrics.width / 2, top: metrics.height + 12 }}
+          aria-label={`${t('album.showDescendants')}: ${name}`}
+          title={t('album.showDescendants')}
+        >
+          <span aria-hidden="true">⌄</span>
+        </button>
+      ) : null}
       {onToggleLine && hasPills && spots.arc ? (
         // Круглый шаблон: пилюля изогнута по краю фото — две дуги-обводки и
         // перемычка. Рисунок не ловит щелчки, их ловит кнопка поверх.
@@ -599,9 +644,13 @@ function PersonNodeComponent({ data }: { data: PersonNodeData }) {
       {round ? (
         <div className="flex w-full flex-col items-center">
           {display.showAvatar ? (
-            <Avatar person={person} name={name} size={ROUND_AVATAR_SIZE} selected={selected} focus={isLineRoot} />
+            <Avatar person={person} name={name} size={ROUND_AVATAR_SIZE} selected={selected} focus={isLineRoot || (album && selected)} />
           ) : null}
           <div className="mt-1.5 w-full text-center text-[12px] leading-tight text-white/90">{name}</div>
+          {/* В «Альбоме» под именем — годы (картинка владельца 04.10). */}
+          {album && yearsShort ? (
+            <div className="w-full text-center text-[11px] leading-tight text-white/55">{yearsShort}</div>
+          ) : null}
         </div>
       ) : (
         <div className="flex items-center gap-2 text-left">

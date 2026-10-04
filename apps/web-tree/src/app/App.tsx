@@ -66,7 +66,9 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     drawerOpen,
     closeDrawer,
     restoreView,
-    requestZoom
+    requestZoom,
+    album,
+    setAlbum
   } = useTreeStore();
 
   /**
@@ -97,7 +99,8 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
           view: state.view,
           chartRootId: state.chartRootId,
           collapsedIds: [...state.collapsedIds],
-          viewport: state.viewport
+          viewport: state.viewport,
+          album: state.album
         });
       }),
     [treeId]
@@ -232,6 +235,13 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
               onSelectPerson={selectPerson}
               onEdit={openEditPerson}
               onShowFamily={showFamily}
+              album={album && view === 'canvas'}
+              // «Открыть в древе»: обратно в «Древо», человек выбран, камера
+              // едет к нему.
+              onOpenInTree={(id) => {
+                setAlbum(false);
+                selectPerson(id);
+              }}
             />
           </ErrorBoundary>
         ) : null}

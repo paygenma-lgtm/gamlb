@@ -80,6 +80,14 @@ interface Options {
   onEdit?: (personId: string) => void;
   /** Шестерёнка на карточке: открыть боковую панель человека. */
   onOpenCard?: (personId: string) => void;
+  /**
+   * Вид «Альбом» (решение владельца 04.10): у крайних рядов — стрелки ⌃ ⌄
+   * там, где родня скрыта; `pressedArrow` — нажатая, она остаётся видна,
+   * чтобы повторным нажатием вернуть прежний вид.
+   */
+  album?: boolean;
+  pressedArrow?: { readonly personId: string; readonly direction: 'up' | 'down' } | null;
+  onAlbumArrow?: (personId: string, direction: 'up' | 'down') => void;
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set<string>();
@@ -111,7 +119,10 @@ export function useFamilyTree({
   onToggleLine,
   onOpenMenu,
   onEdit,
-  onOpenCard
+  onOpenCard,
+  album = false,
+  pressedArrow = null,
+  onAlbumArrow
 }: Options): UseFamilyTreeResult {
   const results = useQueries({
     queries: [
@@ -247,6 +258,40 @@ export function useFamilyTree({
    */
   const lineRoot = useMemo(() => lineFor ?? anchorPersonId(people, anchorId), [anchorId, lineFor, people]);
 
+  /**
+   * Стрелки «Альбома»: ⌃ — у людей верхнего ряда, у кого есть родители вне
+   * экрана; ⌄ — у людей нижнего ряда, у кого есть дети вне экрана. У
+   * остальных стрелок нет. Ряд — одна высота в раскладке.
+   */
+  const albumArrows = useMemo(() => {
+    const up = new Set<string>();
+    const down = new Set<string>();
+    if (!album) return { up, down };
+    const personRows = layout.nodes.filter((entry) => entry.node.kind === 'person');
+    if (personRows.length === 0) return { up, down };
+    const top = Math.min(...personRows.map((entry) => entry.position.y));
+    const bottom = Math.max(...personRows.map((entry) => entry.position.y));
+    const onScreen = new Set(shown.people.map((person) => person.id));
+    personRows.forEach((entry) => {
+      if (entry.node.kind !== 'person') return;
+      const id = entry.node.person.id;
+      if (
+        entry.position.y === top &&
+        relationships.some((link) => link.type === 'parent' && link.toPersonId === id && !onScreen.has(link.fromPersonId))
+      ) {
+        up.add(id);
+      }
+      if (
+        entry.position.y === bottom &&
+        relationships.some((link) => link.type === 'parent' && link.fromPersonId === id && !onScreen.has(link.toPersonId))
+      ) {
+        down.add(id);
+      }
+    });
+    if (pressedArrow) (pressedArrow.direction === 'up' ? up : down).add(pressedArrow.personId);
+    return { up, down };
+  }, [album, layout, pressedArrow, relationships, shown.people]);
+
   const nodes = useMemo<Node<PersonNodeData | UnionNodeData>[]>(() => {
     const collapsed = new Set(
       graph.anomalies
@@ -270,7 +315,15 @@ export function useFamilyTree({
           ...(onToggleLine ? { onToggleLine } : {}),
           ...(onOpenMenu ? { onOpenMenu } : {}),
           ...(onEdit ? { onEdit } : {}),
-          ...(onOpenCard ? { onOpenCard } : {})
+          ...(onOpenCard ? { onOpenCard } : {}),
+          ...(album
+            ? {
+                album: true,
+                arrowUp: albumArrows.up.has(entry.node.person.id),
+                arrowDown: albumArrows.down.has(entry.node.person.id),
+                ...(onAlbumArrow ? { onAlbumArrow } : {})
+              }
+            : {})
         };
         return {
           id: entry.id,
@@ -311,7 +364,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [display, ghosts, graph.anomalies, layout, lineRoot, metrics, onAddRelative, onCloseGhosts, onEdit, onOpenCard, onOpenMenu, onToggleLine, selectedPersonId, withKin]);
+  }, [album, albumArrows, display, ghosts, graph.anomalies, layout, lineRoot, metrics, onAddRelative, onAlbumArrow, onCloseGhosts, onEdit, onOpenCard, onOpenMenu, onToggleLine, selectedPersonId, withKin]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 

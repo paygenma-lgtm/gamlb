@@ -27,6 +27,13 @@ interface Props {
   onEdit: (id: string) => void;
   /** «Показать семью»: человек, дети и внуки с супругами (№9, 03.10). */
   onShowFamily: (id: string) => void;
+  /**
+   * Вид «Альбом» (решение владельца 04.10): панель только для просмотра —
+   * вместо правки, фото, «Показать семью» и удаления одна кнопка «Открыть в
+   * древе»: работа с древом — в «Древе».
+   */
+  album?: boolean;
+  onOpenInTree?: (id: string) => void;
 }
 
 /**
@@ -65,7 +72,17 @@ function privacyKey(person: Person): string {
   return 'privacy.treeMembers';
 }
 
-export function PersonDrawer({ person, people, relationships, onClose, onSelectPerson, onEdit, onShowFamily }: Props) {
+export function PersonDrawer({
+  person,
+  people,
+  relationships,
+  onClose,
+  onSelectPerson,
+  onEdit,
+  onShowFamily,
+  album = false,
+  onOpenInTree
+}: Props) {
   const { t } = useLang();
   const [active, setActive] = useState<TabId>('overview');
   const baseId = useId();
@@ -180,34 +197,47 @@ export function PersonDrawer({ person, people, relationships, onClose, onSelectP
           </div>
         ) : null}
 
-        <button
-          type="button"
-          onClick={() => onEdit(person.id)}
-          className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm"
-        >
-          {t('drawer.edit')}
-        </button>
-
-        {/* Загрузка фотографии (очередь 4.9, 25.09.2026). До неё на этом экране
-            фотографию можно было только смотреть: загружали её в старом виджете
-            на главной, куда вошедший больше не попадает. */}
-        <PersonPhotoButton person={person} className="mt-3" />
-
-        {/* «Показать семью» — того же размера, что соседние кнопки (решение
-            владельца 03.10, №9): на дереве остаются человек, его дети и внуки
-            с супругами. */}
-        <button
-          type="button"
-          onClick={() => onShowFamily(person.id)}
-          className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2 text-sm text-white/85 transition hover:border-accent hover:text-white"
-        >
-          {t('drawer.showFamily')}
-        </button>
-
-        {/* Удаление — только здесь, с подтверждением; на карточке корзины нет намеренно. */}
-        <div className="mt-3">
-          <DeletePersonButton person={person} onDeleted={onClose} />
-        </div>
+        {album && onOpenInTree ? (
+          <button
+            type="button"
+            onClick={() => onOpenInTree(person.id)}
+            className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm transition hover:border-accent hover:text-white"
+          >
+            {t('drawer.openInTree')}
+          </button>
+        ) : null}
+        {album ? null : (
+          <>
+            <button
+              type="button"
+              onClick={() => onEdit(person.id)}
+              className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm"
+            >
+              {t('drawer.edit')}
+            </button>
+    
+            {/* Загрузка фотографии (очередь 4.9, 25.09.2026). До неё на этом экране
+                фотографию можно было только смотреть: загружали её в старом виджете
+                на главной, куда вошедший больше не попадает. */}
+            <PersonPhotoButton person={person} className="mt-3" />
+    
+            {/* «Показать семью» — того же размера, что соседние кнопки (решение
+                владельца 03.10, №9): на дереве остаются человек, его дети и внуки
+                с супругами. */}
+            <button
+              type="button"
+              onClick={() => onShowFamily(person.id)}
+              className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2 text-sm text-white/85 transition hover:border-accent hover:text-white"
+            >
+              {t('drawer.showFamily')}
+            </button>
+    
+            {/* Удаление — только здесь, с подтверждением; на карточке корзины нет намеренно. */}
+            <div className="mt-3">
+              <DeletePersonButton person={person} onDeleted={onClose} />
+            </div>
+          </>
+        )}
       </div>
     </aside>
   );
