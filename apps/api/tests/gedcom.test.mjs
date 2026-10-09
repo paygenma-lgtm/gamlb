@@ -78,3 +78,69 @@ test('parseGedcom: идентификаторы записей без хвост
   const ids = new Set(parsed.people.map((p) => p.gedcomId));
   assert.ok(ids.has(parsed.families[0].husband) && ids.has(parsed.families[0].wife), 'HUSB/WIFE должны совпадать с gedcomId людей');
 });
+
+// ── Пакет 5 (решение владельца 09.10.2026): пол и события из файла MyHeritage ──
+//
+// Строки — из выгрузки MyHeritage владельца (давно умершие люди, служебные
+// строки _UID/_UPD/RIN убраны); у Cornelius события RESI и EVEN добавлены для
+// проверки — в файле их у него нет. Прежний разбор не читал SEX, а DATE и PLAC
+// любого события приписывал последнему из BIRT/DEAT/MARR: захоронение затирало
+// место смерти. В файле владельца таких людей 251.
+
+const SUSANNA = [
+  '0 @I500055@ INDI', '1 NAME Susanna J. /Martens/', '2 GIVN Susanna J.', '2 SURN Martens', '2 NSFX #1036105 ♀',
+  '1 SEX F',
+  '1 BIRT', '2 DATE 17 MAR 1861', '2 PLAC Wernersdorf, Molotschna, South Russia',
+  '1 DEAT Y', '2 DATE 9 DEC 1948', '2 PLAC Vancouver, British Columbia, Canada', '2 AGE 87',
+  '1 BURI', '2 PLAC Yarrow, British Columbia'
+];
+const CORNELIUS = [
+  '0 @I500065@ INDI', '1 NAME Cornelius /Martens/', '1 SEX M',
+  '1 BIRT', '2 DATE 1764',
+  '1 RESI', '2 PLAC Markushof, Klein Werder, Prussia',
+  '1 DEAT', '2 DATE ABT 1819', '2 PLAC Markushof, Klein Werder, Prussia',
+  '1 EVEN', '2 TYPE Erwähnung', '2 DATE 1776', '2 PLAC Elbing'
+];
+const wrap = (...records) => ['0 HEAD', ...records.flat(), '0 TRLR'].join('\r\n');
+const eventOf = (person, type) => person.events.find((event) => event.type === type);
+
+test('parseGedcom: пол из SEX — M мужчина, F женщина, без SEX — не указан', () => {
+  const parsed = parseGedcom(wrap(SUSANNA, CORNELIUS, ['0 @I9@ INDI', '1 NAME Без /Пола/']));
+  assert.equal(parsed.people[0].sex, 'female');
+  assert.equal(parsed.people[1].sex, 'male');
+  assert.equal(parsed.people[2].sex, null);
+});
+
+test('parseGedcom: захоронение не затирает смерть (Susanna J. Martens: Vancouver, а не Yarrow)', () => {
+  const [susanna] = parseGedcom(wrap(SUSANNA)).people;
+  assert.deepEqual(eventOf(susanna, 'death'), { type: 'death', date: '9 DEC 1948', place: 'Vancouver, British Columbia, Canada' });
+  assert.deepEqual(eventOf(susanna, 'birth'), { type: 'birth', date: '17 MAR 1861', place: 'Wernersdorf, Molotschna, South Russia' });
+});
+
+test('parseGedcom: место жительства и другие события не затирают рождение и смерть (Cornelius 1764)', () => {
+  const [cornelius] = parseGedcom(wrap(CORNELIUS)).people;
+  assert.deepEqual(eventOf(cornelius, 'birth'), { type: 'birth', date: '1764', place: null });
+  assert.deepEqual(eventOf(cornelius, 'death'), { type: 'death', date: 'ABT 1819', place: 'Markushof, Klein Werder, Prussia' });
+});
+
+test('exportGedcom: пишет пол и смерть', () => {
+  const text = exportGedcom({
+    people: [{ id: 'p1', given_name: 'Susanna J.', surname: 'Martens', sex: 'female', birth_date: '17 MAR 1861', birth_place: null, death_date: '9 DEC 1948', death_place: 'Vancouver, British Columbia, Canada' }],
+    families: []
+  });
+  const lines = text.split('\r\n');
+  assert.ok(lines.includes('1 SEX F'), 'нет пола');
+  const at = lines.indexOf('1 DEAT');
+  assert.ok(at > 0, 'нет смерти');
+  assert.equal(lines[at + 1], '2 DATE 9 DEC 1948');
+  assert.equal(lines[at + 2], '2 PLAC Vancouver, British Columbia, Canada');
+});
+
+test('genealogy.js: импорт записывает пол, выгрузка читает пол и смерть', () => {
+  const importBody = genealogySource.slice(genealogySource.indexOf("router.post('/trees/:treeId/import/gedcom'"), genealogySource.indexOf("router.get('/trees/:treeId/export/gedcom'"));
+  assert.match(importBody, /insert into persons\(tree_id, ?sex\)/, 'импорт не пишет пол');
+  const exportBody = genealogySource.slice(genealogySource.indexOf("router.get('/trees/:treeId/export/gedcom'"));
+  assert.match(exportBody, /p\.sex/, 'выгрузка не читает пол');
+  assert.match(exportBody, /as death_date/, 'выгрузка не читает дату смерти');
+  assert.match(exportBody, /as death_place/, 'выгрузка не читает место смерти');
+});
