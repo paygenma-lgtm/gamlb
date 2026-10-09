@@ -5,10 +5,18 @@ import { QueryProvider } from './app/providers/QueryProvider';
 import { ErrorBoundary } from './shared/ui/ErrorBoundary';
 import { loadSession, goToLogin, goToCabinet } from './shared/api/session';
 import type { TreeSession } from './shared/api/session';
+import { readStoredLang, translate } from './shared/i18n';
 import './app/styles/index.css';
 
 const container = document.getElementById('root');
-if (!container) throw new Error('Не найден корневой элемент #root');
+if (!container) throw new Error('Root element #root not found');
+
+/**
+ * Надписи до запуска приложения — на языке сайта (замечание владельца 09.10:
+ * при немецком они были по-русски). Хука `useLang` здесь ещё нет, поэтому
+ * язык читается напрямую из общего хранилища.
+ */
+const notice = (key: string): string => translate(readStoredLang(), key);
 
 const root = createRoot(container);
 
@@ -47,7 +55,7 @@ function renderApp(session: TreeSession): void {
  * дерево пользователя.
  */
 async function bootstrap(): Promise<void> {
-  renderNotice('Загрузка древа…');
+  renderNotice(notice('boot.loading'));
   const result = await loadSession(window.location.pathname);
 
   if (result.kind === 'unauthenticated') {
@@ -56,7 +64,7 @@ async function bootstrap(): Promise<void> {
   }
 
   if (result.kind === 'no-tree') {
-    renderNotice('У вас пока нет дерева — открываем кабинет, чтобы его создать.');
+    renderNotice(notice('boot.noTree'));
     goToCabinet();
     return;
   }
@@ -68,5 +76,5 @@ bootstrap().catch((error: unknown) => {
   // Сбой сети или недоступный сервер: человек должен увидеть причину,
   // а не пустой экран. Подробности — в консоль, как требует раздел 4.
   console.error('[web-tree] не удалось начать сеанс', error);
-  renderNotice('Не удалось загрузить древо. Обновите страницу или попробуйте позже.');
+  renderNotice(notice('boot.failed'));
 });

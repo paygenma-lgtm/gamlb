@@ -60,8 +60,7 @@ export const de: Dictionary = {
   'card.hidden': '<Privat>',
   'card.edit': 'Bearbeiten',
   'card.openCard': 'Karte öffnen',
-  'card.expandAncestors': 'Vorfahren aufklappen',
-  'card.collapseAncestors': 'Vorfahren zuklappen',
+  'card.showFamily': 'Familie anzeigen',
   'card.addRelatives': 'Verwandten hinzufügen',
   'card.completeness': 'Vollständigkeit des Profils',
   'card.closeRelatives': 'Menü zum Hinzufügen schließen',
@@ -192,6 +191,12 @@ export const de: Dictionary = {
   'canvas.unknownError': 'Unbekannter Fehler',
   'canvas.retry': 'Erneut versuchen',
   'canvas.empty': 'Im Stammbaum ist noch niemand vorhanden. Fügen Sie die erste Person hinzu.',
+  'boot.loading': 'Stammbaum wird geladen …',
+  'boot.noTree': 'Sie haben noch keinen Stammbaum – wir öffnen die Einstellungen, damit Sie einen anlegen können.',
+  'boot.failed': 'Der Stammbaum konnte nicht geladen werden. Bitte laden Sie die Seite neu oder versuchen Sie es später.',
+  'toolbar.visibilityTitle': 'Sichtbarkeit des Stammbaums',
+  'toolbar.showCousinsLong': 'Cousins und Cousinen anzeigen',
+  'toolbar.showCousinsHint': 'Geschwister der Vorfahren mit ihren Kindern: Onkel, Tanten, Cousins und Cousinen.',
 
   // ── Общее ────────────────────────────────────────────────────────────
   'common.skipToContent': 'Zum Inhalt springen',

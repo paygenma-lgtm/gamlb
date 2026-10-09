@@ -14,6 +14,7 @@ import type { CardTemplate } from '@/entities/person/model/displaySettings';
 import { kindByName } from '@/entities/relationship/model/relativeKinds';
 import { UnionNode } from '@/entities/family-graph/ui/UnionNode';
 import { TreeSkeleton } from '@/shared/ui/Skeleton';
+import { useLang } from '@/shared/i18n/useLang';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
 import { filterByName } from '@/features/person-list/model/ordering';
@@ -112,6 +113,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   const ghostsOpen = useTreeStore((state) => state.ghostsOpen);
   const closeGhosts = useTreeStore((state) => state.closeGhosts);
   const applyPill = useTreeStore((state) => state.applyPill);
+  const { t } = useLang();
   const storedDisplay = useTreeStore((state) => state.display);
   const album = useTreeStore((state) => state.album);
   const albumArrow = useTreeStore((state) => state.albumArrow);
@@ -513,19 +515,19 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   // «Найдено N из M» — по всему дереву, по тому же правилу, что список под
   // полем поиска (до 04.10 считались только карточки на экране).
   const status = useMemo(() => {
-    if (!query.trim()) return `${people.length} человек в дереве`;
-    return `Найдено ${filterByName(people, query).length} из ${people.length}`;
-  }, [people, query]);
+    if (!query.trim()) return `${people.length} ${t('canvas.peopleCount')}`;
+    return `${t('canvas.found')} ${filterByName(people, query).length} ${t('canvas.of')} ${people.length}`;
+  }, [people, query, t]);
 
   if (isLoading) return <TreeSkeleton />;
 
   if (isError) {
     return (
       <div role="alert" className="m-4 rounded-lg border border-red-400/40 bg-red-500/10 p-4 text-sm text-red-100">
-        <p className="mb-2 font-semibold">Не удалось загрузить древо.</p>
-        <p className="mb-3 text-red-100/80">{error?.message ?? 'Неизвестная ошибка'}</p>
+        <p className="mb-2 font-semibold">{t('canvas.loadFailed')}</p>
+        <p className="mb-3 text-red-100/80">{error?.message ?? t('canvas.unknownError')}</p>
         <button type="button" onClick={refetch} className="rounded-md border border-red-300/50 px-3 py-1.5">
-          Повторить
+          {t('canvas.retry')}
         </button>
       </div>
     );
@@ -534,7 +536,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   if (!people.length) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-center text-white/70">
-        В дереве пока никого нет. Добавьте первого человека — с него начнётся построение.
+        {t('canvas.empty')}
       </div>
     );
   }
@@ -578,7 +580,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         // Плашка «React Flow» в углу — белый квадрат поверх тёмного холста;
         // в виджете на главной её нет (замечание владельца 19.09).
         proOptions={{ hideAttribution: true }}
-        aria-label="Схема семейного древа"
+        aria-label={t('canvas.label')}
       >
         {/* Точечной сетки нет намеренно: в виджете на главной фон ровный,
             без единой точки (сверено пиксельным срезом снимка владельца от

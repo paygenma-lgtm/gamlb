@@ -51,8 +51,7 @@ export const ru: Dictionary = {
   'card.hidden': '<Скрыто>',
   'card.edit': 'Редактировать',
   'card.openCard': 'Открыть карточку',
-  'card.expandAncestors': 'Развернуть предков',
-  'card.collapseAncestors': 'Свернуть предков',
+  'card.showFamily': 'Показать семью',
   'card.addRelatives': 'Добавить родственника',
   'card.completeness': 'Заполненность профиля',
   'card.closeRelatives': 'Закрыть меню добавления',
@@ -182,6 +181,12 @@ export const ru: Dictionary = {
   'canvas.unknownError': 'Неизвестная ошибка',
   'canvas.retry': 'Повторить',
   'canvas.empty': 'В дереве пока никого нет. Добавьте первого человека.',
+  'boot.loading': 'Загрузка древа…',
+  'boot.noTree': 'У вас пока нет дерева — открываем кабинет, чтобы его создать.',
+  'boot.failed': 'Не удалось загрузить древо. Обновите страницу или попробуйте позже.',
+  'toolbar.visibilityTitle': 'Видимость древа',
+  'toolbar.showCousinsLong': 'Показать двоюродную родню',
+  'toolbar.showCousinsHint': 'Братья и сёстры предков со своими детьми: дяди, тёти и двоюродные.',
 
   // ── Общее ────────────────────────────────────────────────────────────
   'common.skipToContent': 'Перейти к содержимому',

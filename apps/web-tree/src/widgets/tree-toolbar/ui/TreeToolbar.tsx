@@ -180,7 +180,7 @@ export function TreeToolbar({
       )}
       <div className="flex min-w-0 grow basis-[22rem] flex-wrap items-center justify-center gap-2">
       <span className="mr-2 text-sm text-white/70">
-        <strong className="text-accent">{people.length}</strong> человек в дереве
+        <strong className="text-accent">{people.length}</strong> {t('canvas.peopleCount')}
       </span>
 
       {/* «Вид: Древо | Альбом» (решение владельца 04.10). «Альбом» — круглые
@@ -242,7 +242,7 @@ export function TreeToolbar({
               ползунка, а счётчик людей на экране владелец попросил убрать
               (оба замечания 03.10). Золотой стала сама подпись. */}
           <label htmlFor={sliderId} className="mb-1 block font-semibold text-accent">
-            Видимость древа
+            {t('toolbar.visibilityTitle')}
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -266,10 +266,8 @@ export function TreeToolbar({
               className="mt-1 h-4 w-4 accent-accent"
             />
             <label htmlFor={cousinsId}>
-              Показать двоюродную родню
-              <span className="block text-xs text-white/50">
-                Братья и сёстры предков со своими детьми: дяди, тёти и двоюродные.
-              </span>
+              {t('toolbar.showCousinsLong')}
+              <span className="block text-xs text-white/50">{t('toolbar.showCousinsHint')}</span>
             </label>
           </div>
         </div>

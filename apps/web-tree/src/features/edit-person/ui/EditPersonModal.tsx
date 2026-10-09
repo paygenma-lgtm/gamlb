@@ -289,7 +289,11 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             </Field>
           </div>
 
+          {/* Дата — во всю ширину: четыре поля (точность, день, месяц, год)
+              в половину строки не помещались, и год ложился поверх места
+              (замечание владельца 09.10, вариант «а»). */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
             <DateField
               label="Дата рождения"
               parsed={birthParts !== null}
@@ -300,6 +304,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
               raw={register('birthDate')}
               error={errors.birthYear?.message ?? errors.birthDay?.message ?? errors.birthMonth?.message ?? errors.birthDate?.message}
             />
+            </div>
             <Field label="Место рождения" error={errors.birthPlace?.message}>
               <input {...register('birthPlace')} className={inputClass} autoComplete="off" />
             </Field>
@@ -320,6 +325,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
 
           {livingStatus !== 'living' ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
               <DateField
                 label="Дата смерти"
                 parsed={deathParts !== null}
@@ -330,6 +336,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
                 raw={register('deathDate')}
                 error={errors.deathYear?.message ?? errors.deathDay?.message ?? errors.deathMonth?.message ?? errors.deathDate?.message}
               />
+              </div>
               <Field label="Место смерти" error={errors.deathPlace?.message}>
                 <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
               </Field>
