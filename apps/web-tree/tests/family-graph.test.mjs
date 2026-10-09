@@ -238,7 +238,9 @@ test('две жены: ребёнок — в браке, заключённом 
   assert.deepEqual([...unionOf(graph, ['man']).children], ['c'], 'без даты рождения — от отца');
 });
 
-test('второй и последующие браки помечены — к ним линия пунктиром', () => {
+// С 09.10 пунктир — к прежним бракам, к последнему — сплошная (образец
+// MyHeritage, решение владельца); до 09.10 было наоборот.
+test('прежние браки помечены — к ним линия пунктиром; к последнему — сплошная', () => {
   const people = ['man', 'w1', 'w2', 'w3'].map(person);
   const relationships = [
     link('s1', 'man', 'w1', 'spouse', { marriageDate: '1950' }),
@@ -246,7 +248,7 @@ test('второй и последующие браки помечены — к 
     link('s3', 'man', 'w3', 'spouse', { marriageDate: '1970' })
   ];
   const graph = buildTreeGraph(people, relationships);
-  assert.equal(unionOf(graph, ['man', 'w1']).isLaterMarriage, false);
-  assert.equal(unionOf(graph, ['man', 'w2']).isLaterMarriage, true);
-  assert.equal(unionOf(graph, ['man', 'w3']).isLaterMarriage, true);
+  assert.equal(unionOf(graph, ['man', 'w1']).isFormerMarriage, true);
+  assert.equal(unionOf(graph, ['man', 'w2']).isFormerMarriage, true);
+  assert.equal(unionOf(graph, ['man', 'w3']).isFormerMarriage, false);
 });

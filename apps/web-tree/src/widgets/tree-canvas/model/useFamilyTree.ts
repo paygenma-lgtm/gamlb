@@ -42,8 +42,13 @@ export interface UseFamilyTreeResult {
   graphEdges: readonly RelationshipEdge[];
   /** Союзы неполных семей: у них нет второго партнёра и нет видимого кольца. */
   singleParentUnions: ReadonlySet<string>;
-  /** Кольца второго и следующих браков: линия к ним — пунктиром (№12, 03.10). */
-  laterMarriageUnions: ReadonlySet<string>;
+  /** Кольца прежних браков: линия к ним — пунктиром, к последнему — сплошная (09.10). */
+  formerMarriageUnions: ReadonlySet<string>;
+  /**
+   * Поздние браки: союз → точка под карточкой супруга, откуда идёт линия к
+   * детям этого брака (Valeria — из-под карточки Natalia, решение 09.10).
+   */
+  childAnchors: ReadonlyMap<string, { readonly x: number; readonly y: number }>;
   /** Координата центра каждого узла — по ней холст выбирает порт союза. */
   centreX: ReadonlyMap<string, number>;
   /** Данные, которые граф пережил, но которые стоит показать человеку. */
@@ -225,13 +230,26 @@ export function useFamilyTree({
    * Союзы неполных семей. Холст пропускает их партнёрские линии: рисовать
    * нечего — кольца не видно, и линия вышла бы коротким штрихом в пустоту.
    */
-  const laterMarriageUnions = useMemo(() => {
+  const formerMarriageUnions = useMemo(() => {
     const set = new Set<string>();
     graph.unions.forEach((union) => {
-      if (union.isLaterMarriage) set.add(union.id);
+      if (union.isFormerMarriage) set.add(union.id);
     });
     return set;
   }, [graph]);
+
+  /** Нижний край карточки супруга — там начинается линия к детям позднего брака. */
+  const childAnchors = useMemo(() => {
+    const top = new Map<string, number>();
+    layout.nodes.forEach((entry) => top.set(entry.id, entry.position.y));
+    const map = new Map<string, { x: number; y: number }>();
+    layout.childAnchors.forEach((spouseId, unionId) => {
+      const x = centreX.get(spouseId);
+      const y = top.get(spouseId);
+      if (x !== undefined && y !== undefined) map.set(unionId, { x, y: y + metrics.height });
+    });
+    return map;
+  }, [centreX, layout, metrics]);
 
   const singleParentUnions = useMemo(() => {
     const set = new Set<string>();
@@ -367,7 +385,8 @@ export function useFamilyTree({
     nodes,
     graphEdges: graph.edges,
     singleParentUnions,
-    laterMarriageUnions,
+    formerMarriageUnions,
+    childAnchors,
     centreX,
     anomalies: graph.anomalies.length,
     isLoading: peopleQuery.isLoading || relationshipsQuery.isLoading,

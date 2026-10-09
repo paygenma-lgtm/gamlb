@@ -326,11 +326,11 @@ test('боковая панель: кнопки одного размера, «�
   assert.match(show[1], /lineFor: id/);
 });
 
-test('линия ко второй и третьей жене — пунктиром (№12)', () => {
-  // Решение владельца 03.10: если мужчина был женат 2–3 раза, линия ко второй
-  // и третьей жене — черточками.
-  assert.match(treeCanvas, /laterMarriageUnions\.has\(edge\.target\)/, 'холст не различает повторные браки');
-  assert.match(treeCanvas, /LATER_MARRIAGE_STYLE = \{[^}]*strokeDasharray/, 'нет пунктирного стиля');
+test('линия к прежним бракам — пунктиром, к последнему — сплошная (09.10)', () => {
+  // Решение владельца 03.10 (№12) — пунктир ко второй и третьей жене;
+  // 09.10 по образцу MyHeritage — пунктир к прежним, к последней — сплошная.
+  assert.match(treeCanvas, /formerMarriageUnions\.has\(edge\.target\)/, 'холст не различает прежние браки');
+  assert.match(treeCanvas, /FORMER_MARRIAGE_STYLE = \{[^}]*strokeDasharray/, 'нет пунктирного стиля');
 });
 
 test('«+» над карточкой открывает меню родни; щелчок по карточке — только выбор (№14)', () => {
@@ -394,7 +394,9 @@ test('линия от родителей кончается над «+», а н�
   // Перекладина к детям — посередине между низом родителей (с подписью) и
   // рядом значков ребёнка (замечания 04.10: «линии слились с карточками»,
   // перекладина шла по подписям).
-  assert.match(treeCanvas, /data: \{ outer, drop: busDrop\(display\.template, album\) \}/);
+  // С 09.10 у позднего брака линия начинается под карточкой матери (`from`),
+  // у остальных — как прежде, от кольца с `busDrop`.
+  assert.match(treeCanvas, /: \{ outer, drop: busDrop\(display\.template, album\) \}/);
   assert.match(treeCanvas, /if \(template === 'round'\) return height - ROUND_AVATAR_SIZE \/ 2 - OUT \+ \(album \? 14 : 0\);/);
   assert.match(
     personNode,

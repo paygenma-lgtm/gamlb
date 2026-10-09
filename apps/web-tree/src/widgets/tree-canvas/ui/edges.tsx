@@ -33,8 +33,12 @@ function ChildEdgeComponent({
   style,
   markerEnd,
   data
-}: EdgeProps<{ outer?: boolean; drop?: number }>) {
-  const path = childEdgePath(sourceX, sourceY, targetX, targetY, data?.outer ?? true, data?.drop ?? 0);
+}: EdgeProps<{ outer?: boolean; drop?: number; from?: { x: number; y: number } }>) {
+  // `from` — начало линии под карточкой матери у позднего брака: кольцо такого
+  // союза стоит в просвете перед ней, а дети — под ней (решение 09.10).
+  const startX = data?.from?.x ?? sourceX;
+  const startY = data?.from?.y ?? sourceY;
+  const path = childEdgePath(startX, startY, targetX, targetY, data?.outer ?? true, data?.drop ?? 0);
   return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} interactionWidth={12} />;
 }
 
