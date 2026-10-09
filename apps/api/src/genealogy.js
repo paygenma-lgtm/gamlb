@@ -914,8 +914,11 @@ router.post('/trees/:treeId/import/gedcom', gedcomUpload.single('file'), async (
         const [given, ...rest] = (p.name || 'Unknown').split('/');
         const name = given.trim();
         const surname = (rest[0] || '').trim();
-        const person = (await c.query('insert into persons(tree_id) values($1) returning id', [treeId(req)]))
-          .rows[0];
+        // Пол из файла (SEX M/F); прежде не читался, и у всех импортированных
+        // он был пуст (решение владельца 09.10, пакет 5).
+        const person = (
+          await c.query('insert into persons(tree_id, sex) values($1,$2) returning id', [treeId(req), p.sex || null])
+        ).rows[0];
         await c.query('insert into person_names(person_id,given_name,surname) values($1,$2,$3)', [
           person.id,
           name,
@@ -998,7 +1001,16 @@ router.get('/trees/:treeId/export/gedcom', async (req, res, next) => {
     await assertTree(req.user.id, treeId(req));
     const people = (
       await getDb().query(
-        "select p.id,n.given_name,n.surname,e.date_original as birth_date,e.description as birth_place from persons p left join person_names n on n.person_id=p.id and n.is_primary=true left join events e on e.person_id=p.id and e.event_type='birth' where p.tree_id=$1 and p.deleted_at is null",
+        // Пол и смерть тоже выгружаются (пакет 5, 09.10): прежде в файле были
+        // только имя и рождение.
+        `select p.id, p.sex, n.given_name, n.surname,
+                (select date_original from events where person_id=p.id and event_type='birth' order by id limit 1) as birth_date,
+                (select description from events where person_id=p.id and event_type='birth' order by id limit 1) as birth_place,
+                (select date_original from events where person_id=p.id and event_type='death' order by id limit 1) as death_date,
+                (select description from events where person_id=p.id and event_type='death' order by id limit 1) as death_place
+           from persons p
+           left join person_names n on n.person_id=p.id and n.is_primary=true
+          where p.tree_id=$1 and p.deleted_at is null`,
         [treeId(req)]
       )
     ).rows;
