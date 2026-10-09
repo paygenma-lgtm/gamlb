@@ -26,7 +26,7 @@ writeFileSync(
   }).outputText
 );
 
-const { visiblePersonIds, keepVisible, nextLineState, nextPillState, relationToLineRoot, DEFAULT_GEN_UP, DEFAULT_GEN_DOWN } = await import(
+const { visiblePersonIds, keepVisible, nextLineState } = await import(
   `file://${join(outDir, 'visibility.js')}`
 );
 
@@ -314,49 +314,9 @@ test('ноль в одну сторону: только вверх от пред
   assert.ok(ids.has('mat'), 'супруг корня остаётся');
 });
 
-test('по умолчанию открытие: DEFAULT_GEN_UP = 3, DEFAULT_GEN_DOWN = 1', () => {
-  assert.equal(DEFAULT_GEN_UP, 3);
-  assert.equal(DEFAULT_GEN_DOWN, 1);
-});
-
-test('положение человека относительно корня: предок, потомок, сбоку', () => {
-  assert.equal(relationToLineRoot(REL, 'ya', 'ded'), 'ancestor');
-  assert.equal(relationToLineRoot(REL, 'ya', 'vnuk'), 'descendant');
-  assert.equal(relationToLineRoot(REL, 'ya', 'brat'), 'other');
-  assert.equal(relationToLineRoot(REL, 'ya', 'zhena'), 'other');
-  assert.equal(relationToLineRoot(REL, 'ya', 'ya'), 'other');
-  assert.equal(relationToLineRoot(REL, null, 'ded'), 'other');
-});
-
-test('пилюля предка: три поколения вверх от него, вниз ничего', () => {
-  const next = nextPillState({ lineFor: 'ya', lineMode: 'line', genUp: 3, genDown: 1 }, 'ded', 'ancestor');
-  assert.deepEqual(next, { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
-});
-
-test('пилюля потомка: три поколения вниз от него, вверх ничего', () => {
-  const next = nextPillState({ lineFor: 'ya', lineMode: 'line', genUp: 3, genDown: 1 }, 'syn', 'descendant');
-  assert.deepEqual(next, { lineFor: 'syn', lineMode: 'line', genUp: 0, genDown: 3 });
-});
-
-test('пилюля брата или супруга: линия с глубиной по умолчанию', () => {
-  const next = nextPillState({ lineFor: 'ya', lineMode: 'line', genUp: 0, genDown: 3 }, 'brat', 'other');
-  assert.deepEqual(next, { lineFor: 'brat', lineMode: 'line', genUp: 3, genDown: 1 });
-});
-
-test('пилюля корня: сначала только семья, затем по одному поколению в обе стороны, после 5 — снова семья', () => {
-  let state = { lineFor: 'ya', lineMode: 'line', genUp: 3, genDown: 1 };
-  state = nextPillState(state, 'ya', 'other');
-  assert.deepEqual(state, { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 }, 'первый клик — только семья');
-  for (let depth = 1; depth <= 5; depth += 1) {
-    state = nextPillState(state, 'ya', 'other');
-    assert.deepEqual(state, { lineFor: 'ya', lineMode: 'line', genUp: depth, genDown: depth }, 'по поколению в обе стороны');
-  }
-  state = nextPillState(state, 'ya', 'other');
-  assert.deepEqual(state, { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 }, 'после пятого деления — снова семья');
-  // Чужая пилюля в любой момент выводит из цикла.
-  const other = nextPillState(state, 'ded', 'ancestor');
-  assert.deepEqual(other, { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
-});
+// Пилюли с 09.10 — по правилу владельца «человек в центр, ползунок не
+// двигается»; правила 20.09 (3 вверх / 3 вниз, круг у корня) сняты.
+// Проверки — в pill-family.test.mjs.
 
 test('ползунок по образцу MyHeritage: 1 — семья отца, 2 — линия деда, 3 — прадеда, 4 — прапрадеда, 5 — вся мужская линия', () => {
   // Решение владельца 03.10 (снимок MyHeritage, «и так наверх и вниз»):
@@ -419,28 +379,6 @@ test('супруг прямого предка виден, даже если н�
   // Деда на экране нет — нет и его жены.
   const near = visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'line', genLimit: 1, anchorId: 'ya' });
   assert.ok(!near.has('babka'));
-});
-
-test('пилюля главного лица сразу после открытия: первый клик — только семья', () => {
-  // Замечание владельца 03.10 (№3): при открытии дерева корень линии в
-  // хранилище пуст (lineFor = null), им считается главное лицо. Первый клик
-  // по его пилюле давал ту же линию 3 вверх / 1 вниз — на экране ничего не
-  // менялось, и только второй клик сворачивал до семьи.
-  const opened = { lineFor: null, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
-  const next = nextPillState(opened, 'ya', 'other', 'ya');
-  assert.deepEqual(next, { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 });
-  // Пилюли остальных при пустом корне ведут себя как прежде.
-  assert.deepEqual(nextPillState(opened, 'ded', 'ancestor', 'ya'), { lineFor: 'ded', lineMode: 'line', genUp: 3, genDown: 0 });
-  assert.deepEqual(nextPillState(opened, 'brat', 'other', 'ya'), { lineFor: 'brat', lineMode: 'line', genUp: 3, genDown: 1 });
-});
-
-test('пилюля главного лица из режима «род» (открытие): первый клик — только семья', async () => {
-  // Решение владельца 03.10: дерево открывается в режиме «род», и первый
-  // щелчок по пилюле главного лица должен, как и прежде, оставить семью,
-  // а не раскрывать линию на 2 поколения (род 1/1 симметричен).
-  const { OPEN_STATE } = await import(`file://${join(outDir, 'visibility.js')}`);
-  const opened = { lineFor: null, ...OPEN_STATE };
-  assert.deepEqual(nextPillState(opened, 'ya', 'other', 'ya'), { lineFor: 'ya', lineMode: 'family', genUp: 0, genDown: 0 });
 });
 
 test('«Показать семью»: человек, дети и внуки — все с супругами; без родителей и братьев', () => {

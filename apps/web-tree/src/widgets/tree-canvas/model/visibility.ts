@@ -56,22 +56,14 @@ export const CLAN_FIRST_UP = 3;
 
 /**
  * Что видно при открытии дерева (решение владельца 03.10, отменяет «три
- * вверх и одно вниз» от 20.09): ползунок на положении 1 — прадед главного
- * лица и все его потомки. `DEFAULT_GEN_UP/DOWN` ниже остаются для пилюль и
- * поиска.
+ * вверх и одно вниз» от 20.09): ползунок на положении 1 — семья главного
+ * лица (`familyPersonIds`).
  */
 export const OPEN_STATE: { readonly lineMode: LineMode; readonly genUp: number; readonly genDown: number } = {
   lineMode: 'clan',
   genUp: 1,
   genDown: 1
 };
-
-/**
- * Глубина при открытии дерева (решение владельца 20.09.2026): от главного
- * человека три поколения вверх целиком и одно вниз.
- */
-export const DEFAULT_GEN_UP = 3;
-export const DEFAULT_GEN_DOWN = 1;
 
 export interface VisibilityOptions {
   /** Человек, чья линия раскрыта. Пусто — берётся главное лицо дерева. */
@@ -215,8 +207,7 @@ function fatherOf(id: string, parentsUp: ReadonlyMap<string, string[]>, sexById:
  *
  * Положение — сколько поколений вверх по мужской линии и столько же вниз
  * от выбранного («и так наверх и вниз»):
- *   1 — семья отца: выбранный с супругом, родители, братья и сёстры, дети;
- *       дети братьев не показываются;
+ *   1 — с 09.10 считается не здесь, а в `familyPersonIds`;
  *   2 — линия деда и внуки, 3 — прадеда и правнуки, 4 — прапрадеда:
  *       предок по отцу и все его потомки до поколения выбранного
  *       (двоюродные — да, их дети — нет), плюс свои потомки на столько же
@@ -291,6 +282,32 @@ function clanPersonIds(
 }
 
 /**
+ * Семья человека — положение 1 ползунка (решение владельца 09.10, снимки
+ * MyHeritage): его родители, братья и сёстры без их супругов и детей, он сам
+ * с супругом, его дети без их супругов.
+ *
+ * Если записан один родитель, рядом с ним показывается его супруг (решение
+ * 03.10 «муж и жена — родители детей»; раскладка ставит его вторым
+ * родителем). Братья и сёстры — дети любого из записанных родителей.
+ */
+function familyPersonIds(rootId: string, links: Links): Set<string> {
+  const { parentsUp, childrenDown, spouses } = links;
+  const family = new Set<string>([rootId]);
+  const parents = parentsUp.get(rootId) ?? [];
+  parents.forEach((parentId) => {
+    family.add(parentId);
+    (childrenDown.get(parentId) ?? []).forEach((siblingId) => family.add(siblingId));
+  });
+  const onlyParent = parents.length === 1 ? parents[0] : undefined;
+  if (onlyParent !== undefined) {
+    (spouses.get(onlyParent) ?? new Set<string>()).forEach((spouseId) => family.add(spouseId));
+  }
+  (spouses.get(rootId) ?? new Set<string>()).forEach((spouseId) => family.add(spouseId));
+  (childrenDown.get(rootId) ?? []).forEach((childId) => family.add(childId));
+  return family;
+}
+
+/**
  * Возвращает идентификаторы людей, которые должны остаться на экране.
  *
  * Если ни линия, ни главное лицо не заданы, ограничивать нечего — видно всех.
@@ -317,7 +334,9 @@ export function visiblePersonIds(
   const depthDown = toDepth(options.genDown ?? Math.max(1, options.genLimit));
 
   if (options.lineMode === 'clan') {
-    return clanPersonIds(lineRootId, options.genUp ?? options.genLimit, people, { parentsUp, childrenDown, spouses });
+    const position = options.genUp ?? options.genLimit;
+    if (Math.round(position) <= MIN_GEN_LIMIT) return familyPersonIds(lineRootId, { parentsUp, childrenDown, spouses });
+    return clanPersonIds(lineRootId, position, people, { parentsUp, childrenDown, spouses });
   }
 
   if (options.lineMode === 'descendants') {
@@ -400,41 +419,6 @@ export function nextLineState(
   return { lineFor: personId, lineMode: current.lineMode === 'line' ? 'family' : 'line' };
 }
 
-/** Где человек относительно корня линии: над ним, под ним или сбоку. */
-export type LineRelation = 'ancestor' | 'descendant' | 'other';
-
-/**
- * Определяет, предок ли человек корню линии, потомок, или ни то ни другое
- * (брат, супруг, двоюродный). По нему пилюля решает, в какую сторону
- * раскрывать дерево.
- */
-export function relationToLineRoot(
-  relationships: readonly Relationship[],
-  rootId: string | null,
-  personId: string
-): LineRelation {
-  if (rootId === null || rootId === personId) return 'other';
-  const { parentsUp, childrenDown } = buildLinks(relationships);
-  const reaches = (from: string, step: ReadonlyMap<string, string[]>): boolean => {
-    const stack = [from];
-    const seen = new Set<string>();
-    while (stack.length > 0) {
-      const current = stack.pop();
-      if (current === undefined) break;
-      if (seen.has(current)) continue;
-      seen.add(current);
-      for (const next of step.get(current) ?? []) {
-        if (next === personId) return true;
-        stack.push(next);
-      }
-    }
-    return false;
-  };
-  if (reaches(rootId, parentsUp)) return 'ancestor';
-  if (reaches(rootId, childrenDown)) return 'descendant';
-  return 'other';
-}
-
 /** Состояние линии, которым управляют пилюли. */
 export interface PillState {
   readonly lineFor: string | null;
@@ -444,56 +428,37 @@ export interface PillState {
 }
 
 /**
- * Линия человека, выбранного в поиске: он корень, глубина — как при
- * открытии дерева. Выбор из поиска не чередует режимы, как пилюля корня:
- * повторный выбор того же человека снова показывает его линию.
+ * Следующее состояние после щелчка по пилюле (решение владельца 09.10.2026,
+ * снимки MyHeritage; отменяет правила 20.09 «3 вверх / 3 вниз» и круг
+ * режимов у корня).
+ *
+ * Человек встаёт в центр, ползунок не двигается: на экране текущее
+ * положение вокруг него, на положении 1 — его семья. Тем же правилом
+ * пользуются поиск и стрелка ⌃ «Альбома». После «Показать семью» и других
+ * режимов вне ползунка — положение 1.
  */
-export function focusState(personId: string): PillState {
-  return { lineFor: personId, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
+export function nextPillState(current: PillState, personId: string): PillState {
+  const position =
+    current.lineMode === 'clan'
+      ? Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(Math.max(current.genUp, current.genDown))))
+      : MIN_GEN_LIMIT;
+  return { lineFor: personId, lineMode: 'clan', genUp: position, genDown: position };
 }
 
-/** Сколько поколений открывает пилюля в выбранную сторону. */
-export const PILL_REACH = 3;
-
 /**
- * Следующее состояние после клика по пилюле (правила владельца 20.09.2026).
- *
- *   - пилюля человека выше корня линии: он становится корнем, показываются
- *     три поколения вверх от него, вниз — ничего;
- *   - пилюля человека ниже корня: он становится корнем, три поколения вниз,
- *     вверх — ничего;
- *   - пилюля человека сбоку (брат, супруг) или без корня: его линия
- *     с глубиной по умолчанию, как при открытии дерева;
- *   - пилюля самого корня: чередование. Первый клик оставляет только семью,
- *     каждый следующий раскрывает на одно поколение вверх и вниз, после
- *     пятого деления — снова только семья.
- *
- * `anchorId` — главное лицо дерева. Пока корень линии не выбран
- * (`lineFor = null`), корнем считается он: иначе первый клик по его пилюле
- * давал ту же линию, что уже на экране, и ничего не менял (замечание
- * владельца 03.10).
+ * У кого на карточке пилюля (решение владельца 09.10): только у людей
+ * с супругом — у мужа и у жены. У неженатых и незамужних её нет, она
+ * появляется с записью брака. У центра пилюли нет: его семья уже на экране.
  */
-export function nextPillState(
-  current: PillState,
-  personId: string,
-  relation: LineRelation,
-  anchorId: string | null = null
-): PillState {
-  const lineRoot = current.lineFor ?? anchorId;
-  if (lineRoot !== personId) {
-    if (relation === 'ancestor') return { lineFor: personId, lineMode: 'line', genUp: PILL_REACH, genDown: 0 };
-    if (relation === 'descendant') return { lineFor: personId, lineMode: 'line', genUp: 0, genDown: PILL_REACH };
-    return { lineFor: personId, lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN };
-  }
-  if (current.lineMode === 'family') return { lineFor: personId, lineMode: 'line', genUp: 1, genDown: 1 };
-  // Симметричная глубина — мы внутри цикла раскрытия: ещё по поколению.
-  // Режим ползунка «род» в цикл не входит: его положение лежит в genUp/genDown
-  // симметрично, но первый щелчок по пилюле корня — только семья (03.10).
-  if (current.lineMode !== 'clan' && current.genUp === current.genDown && current.genUp < MAX_GEN_LIMIT) {
-    return { lineFor: personId, lineMode: 'line', genUp: current.genUp + 1, genDown: current.genDown + 1 };
-  }
-  // Несимметричная (после открытия или чужой пилюли) либо предельная — только семья.
-  return { lineFor: personId, lineMode: 'family', genUp: 0, genDown: 0 };
+export function pillPersonIds(relationships: readonly Relationship[], centerId: string | null): Set<string> {
+  const married = new Set<string>();
+  relationships.forEach((relationship) => {
+    if (relationship.type !== 'spouse' || relationship.fromPersonId === relationship.toPersonId) return;
+    married.add(relationship.fromPersonId);
+    married.add(relationship.toPersonId);
+  });
+  if (centerId !== null) married.delete(centerId);
+  return married;
 }
 
 // ── Сворачивание ветвей ────────────────────────────────────────────────────

@@ -50,10 +50,10 @@ test('стрелки — только у крайних рядов и тольк
   assert.match(node, /onAlbumArrow\(person\.id, 'down'\)/);
 });
 
-test('⌃ — предки, как пилюля; ⌄ — дети и внуки; повтор возвращает вид', () => {
+test('⌃ — человек в центр, как пилюля (09.10); ⌄ — дети и внуки; повтор возвращает вид', () => {
   const body = store.slice(store.indexOf('pressAlbumArrow: (personId, direction) =>'));
   assert.match(body, /if \(pressed && pressed\.personId === personId && pressed\.direction === direction\) \{\s*return \{ \.\.\.pressed\.before, albumArrow: null \};/);
-  assert.match(body, /direction === 'up'\s*\? focusState\(personId\)\s*: \{ lineFor: personId, lineMode: 'descendants' as const, genUp: 0, genDown: FAMILY_DEPTH \}/);
+  assert.match(body, /direction === 'up'\s*\? nextPillState\(before, personId\)\s*: \{ lineFor: personId, lineMode: 'descendants' as const, genUp: 0, genDown: FAMILY_DEPTH \}/);
 });
 
 test('панель в «Альбоме»: «Открыть в древе» вместо правки и удаления', () => {

@@ -17,6 +17,7 @@ import {
   anchorPersonId,
   keepVisible,
   MAX_GEN_LIMIT,
+  pillPersonIds,
   visiblePersonIds,
   withoutCollapsedBranches
 } from './visibility';
@@ -195,20 +196,6 @@ export function useFamilyTree({
     return map;
   }, [layout]);
 
-  /**
-   * У кого есть родители или дети во всём дереве — по полным данным, а не по
-   * видимым. Только у них есть пилюли, как в виджете (`hasParents || hasChildren`):
-   * иначе раскрывать нечего.
-   */
-  const withKin = useMemo(() => {
-    const set = new Set<string>();
-    relationships.forEach((relationship) => {
-      if (relationship.type !== 'parent') return;
-      set.add(relationship.fromPersonId);
-      set.add(relationship.toPersonId);
-    });
-    return set;
-  }, [relationships]);
 
   /** Люди по идентификатору — нужны правилам показа кнопок: они смотрят пол. */
   const peopleById = useMemo(() => {
@@ -254,11 +241,14 @@ export function useFamilyTree({
     return set;
   }, [graph]);
 
-  /**
-   * Корень линии для подсветки пилюли: пока линия не выбрана, это главное
-   * лицо дерева — так же его понимает и `nextPillState`.
-   */
+  /** Центр древа: пока пилюлей никого не выбрали, это главное лицо дерева. */
   const lineRoot = useMemo(() => lineFor ?? anchorPersonId(people, anchorId), [anchorId, lineFor, people]);
+
+  /**
+   * У кого пилюля — по полным данным, а не по видимым: у людей с супругом,
+   * кроме центра (решение владельца 09.10, `pillPersonIds`).
+   */
+  const withPill = useMemo(() => pillPersonIds(relationships, lineRoot), [lineRoot, relationships]);
 
   /**
    * Стрелки «Альбома»: ⌃ — у людей верхнего ряда, у кого есть родители вне
@@ -309,7 +299,7 @@ export function useFamilyTree({
           person: entry.node.person,
           selected: entry.node.person.id === selectedPersonId,
           display,
-          hasPills: withKin.has(entry.node.person.id),
+          hasPills: withPill.has(entry.node.person.id),
           isLineRoot: entry.node.person.id === lineRoot,
           ghosts: entry.node.person.id === selectedPersonId ? ghosts : EMPTY_GHOSTS,
           ...(onAddRelative ? { onAddRelative } : {}),
@@ -366,7 +356,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [album, albumArrows, display, ghosts, graph.anomalies, layout, lineRoot, metrics, onAddRelative, onAlbumArrow, onCloseGhosts, onEdit, onOpenCard, onOpenMenu, onToggleLine, selectedPersonId, withKin]);
+  }, [album, albumArrows, display, ghosts, graph.anomalies, layout, lineRoot, metrics, onAddRelative, onAlbumArrow, onCloseGhosts, onEdit, onOpenCard, onOpenMenu, onToggleLine, selectedPersonId, withPill]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
