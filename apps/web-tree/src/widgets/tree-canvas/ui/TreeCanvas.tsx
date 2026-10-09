@@ -18,8 +18,6 @@ import { useLang } from '@/shared/i18n/useLang';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
 import { filterByName } from '@/features/person-list/model/ordering';
-import { anchorPersonId, relationToLineRoot } from '../model/visibility';
-import type { Relationship } from '@/entities/relationship/model/types';
 import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
 import type { Point, Size } from '../model/keepAnchor';
 import { ChildEdge, PartnerEdge } from './edges';
@@ -257,23 +255,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     [closeGhosts, ghostsOpen, selectPerson, selectedPersonId]
   );
 
-  /**
-   * Пилюля: куда раскрывать, зависит от того, где человек относительно
-   * нынешнего корня линии. Корень без выбора — главное лицо дерева.
-   */
-  const relationshipsRef = useRef<readonly Relationship[]>([]);
-  const lineRootRef = useRef<string | null>(null);
-  const anchorRef = useRef<string | null>(null);
-  const handlePill = useCallback(
-    (personId: string) => {
-      applyPill(
-        personId,
-        relationToLineRoot(relationshipsRef.current, lineRootRef.current, personId),
-        anchorRef.current
-      );
-    },
-    [applyPill]
-  );
+  /** Пилюля ставит человека в центр (решение владельца 09.10). */
+  const handlePill = useCallback((personId: string) => applyPill(personId), [applyPill]);
 
   const {
     nodes,
@@ -285,8 +268,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     isError,
     error,
     refetch,
-    people,
-    relationships
+    people
   } = useFamilyTree({
     treeId,
     selectedPersonId,
@@ -316,9 +298,6 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         })
   });
 
-  relationshipsRef.current = relationships;
-  anchorRef.current = anchorPersonId(people, rootPersonId);
-  lineRootRef.current = lineFor ?? anchorRef.current;
 
   /**
    * Рёбра графа превращаются в рёбра React Flow здесь, а не в загрузке

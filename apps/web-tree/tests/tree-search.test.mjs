@@ -31,7 +31,7 @@ writeFileSync(
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
   }).outputText
 );
-const { visiblePersonIds, focusState, DEFAULT_GEN_UP, DEFAULT_GEN_DOWN } = await import(
+const { visiblePersonIds, nextPillState } = await import(
   `file://${join(outDir, 'visibility.js')}`
 );
 
@@ -184,8 +184,10 @@ test('прадед вне видимой линии находится и пос
   assert.equal(before.has('ur'), false);
   assert.ok(searchPeople(PEOPLE, 'Johann').people.some((p) => p.id === 'ur'));
 
-  const state = focusState('ur');
-  assert.deepEqual(state, { lineFor: 'ur', lineMode: 'line', genUp: DEFAULT_GEN_UP, genDown: DEFAULT_GEN_DOWN });
+  // С 09.10 найденный встаёт в центр по правилу пилюли: ползунок не
+  // двигается, из линии (не ползунка) — положение 1.
+  const state = nextPillState({ lineFor: 'ya', lineMode: 'line', genUp: 1, genDown: 1 }, 'ur');
+  assert.deepEqual(state, { lineFor: 'ur', lineMode: 'clan', genUp: 1, genDown: 1 });
   const after = visiblePersonIds(PEOPLE, REL, { ...state, genLimit: 5, anchorId: 'ya' });
   assert.equal(after.has('ur'), true);
 });
