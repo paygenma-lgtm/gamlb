@@ -53,8 +53,7 @@ export const en: Dictionary = {
   'card.hidden': '<Private>',
   'card.edit': 'Edit',
   'card.openCard': 'Open card',
-  'card.expandAncestors': 'Expand ancestors',
-  'card.collapseAncestors': 'Collapse ancestors',
+  'card.showFamily': 'Show family',
   'card.addRelatives': 'Add relative',
   'card.completeness': 'Profile completeness',
   'card.closeRelatives': 'Close the add menu',
@@ -185,6 +184,12 @@ export const en: Dictionary = {
   'canvas.unknownError': 'Unknown error',
   'canvas.retry': 'Try again',
   'canvas.empty': 'The tree is still empty. Add the first person.',
+  'boot.loading': 'Loading the tree…',
+  'boot.noTree': 'You do not have a tree yet — opening Settings so you can create one.',
+  'boot.failed': 'Could not load the tree. Please reload the page or try again later.',
+  'toolbar.visibilityTitle': 'Tree visibility',
+  'toolbar.showCousinsLong': 'Show cousins',
+  'toolbar.showCousinsHint': 'Siblings of ancestors with their children: uncles, aunts and cousins.',
 
   // ── Общее ────────────────────────────────────────────────────────────
   'common.skipToContent': 'Skip to content',

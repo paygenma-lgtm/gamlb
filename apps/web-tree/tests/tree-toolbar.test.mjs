@@ -117,7 +117,7 @@ test('название дерева — первым в панели, перед
   const source = readFileSync(new URL('../src/widgets/tree-toolbar/ui/TreeToolbar.tsx', import.meta.url), 'utf8');
   const markup = source.slice(source.indexOf('return (\n    <div\n      ref={rootRef}'));
   const nameAt = markup.indexOf('tree-toolbar-name');
-  const countAt = markup.indexOf('человек в дереве');
+  const countAt = markup.indexOf("t('canvas.peopleCount')");
   assert.ok(nameAt > 0, 'в панели нет элемента tree-toolbar-name');
   assert.ok(nameAt < countAt, 'название должно стоять левее счётчика людей');
   assert.doesNotMatch(source, /treeName = 'GAMLB'/, 'без названия дерева «GAMLB» не показывается');

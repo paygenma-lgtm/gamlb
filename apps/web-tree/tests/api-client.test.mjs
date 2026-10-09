@@ -197,8 +197,9 @@ test('на странице есть шапка, панель инструмен
   assert.match(appSource, /<SiteHeader/, 'нет шапки');
   assert.match(appSource, /<SiteFooter/, 'нет подвала');
   assert.match(appSource, /<TreeToolbar/, 'нет панели инструментов');
-  assert.match(toolbarSource, /человек в дереве/, 'нет счётчика людей в панели');
-  assert.match(toolbarSource, /Видимость древа/, 'нет ползунка в панели видимости');
+  // С 09.10 надписи панели — из словаря (пакет 2), а не русским текстом.
+  assert.match(toolbarSource, /t\('canvas\.peopleCount'\)/, 'нет счётчика людей в панели');
+  assert.match(toolbarSource, /t\('toolbar\.visibilityTitle'\)/, 'нет ползунка в панели видимости');
   // Строку «Сейчас на экране N из M» владелец попросил убрать 03.10.
   assert.doesNotMatch(toolbarSource, /Сейчас на экране/, 'счётчик людей на экране убран');
   assert.match(toolbarSource, /<PersonSearch/, 'нет поиска в панели');

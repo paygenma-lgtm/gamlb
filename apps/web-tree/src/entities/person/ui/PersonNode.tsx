@@ -652,9 +652,9 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
           }}
           className={`${ICON_BUTTON_CLASS} !w-10 gap-[5px]`}
           style={{ left: spots.pill.x, top: spots.pill.y }}
-          aria-label={`${t(isLineRoot ? 'card.expandAncestors' : 'card.collapseAncestors')}: ${name}`}
+          aria-label={`${t('card.showFamily')}: ${name}`}
           aria-pressed={isLineRoot}
-          title={t(isLineRoot ? 'card.expandAncestors' : 'card.collapseAncestors')}
+          title={t('card.showFamily')}
         >
           {round ? null : (
             <>
