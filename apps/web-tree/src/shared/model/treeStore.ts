@@ -1,11 +1,10 @@
 import { create } from 'zustand';
-import type { LineMode, LineRelation } from '@/widgets/tree-canvas/model/visibility';
+import type { LineMode } from '@/widgets/tree-canvas/model/visibility';
 import {
   MAX_GEN_LIMIT,
   MIN_GEN_LIMIT,
   FAMILY_DEPTH,
   OPEN_STATE,
-  focusState,
   nextPillState
 } from '@/widgets/tree-canvas/model/visibility';
 import type { CardDisplaySettings } from '@/entities/person/model/displaySettings';
@@ -134,15 +133,13 @@ interface TreeState {
   closeEditor: () => void;
   setQuery: (value: string) => void;
   /**
-   * Клик по пилюле: человек становится выбранным и корнем линии, глубина —
-   * по правилам `nextPillState`. Где он относительно прежнего корня,
-   * решает холст — у хранилища нет связей. `anchorId` — главное лицо дерева:
-   * пока линия не выбрана, корнем считается он.
+   * Клик по пилюле: человек становится выбранным и встаёт в центр, ползунок
+   * не двигается — правило `nextPillState` (решение владельца 09.10).
    */
-  applyPill: (personId: string, relation: LineRelation, anchorId: string | null) => void;
+  applyPill: (personId: string) => void;
   /**
-   * Выбор человека в поиске: он становится выбранным и корнем линии, чтобы
-   * его карточка гарантированно оказалась на экране, где бы он ни был.
+   * Выбор человека в поиске: он встаёт в центр по правилу пилюли, чтобы его
+   * карточка гарантированно оказалась на экране, где бы он ни был.
    */
   focusPerson: (personId: string) => void;
   /**
@@ -173,8 +170,8 @@ interface TreeState {
   /** Переключить «Древо» / «Альбом». */
   setAlbum: (value: boolean) => void;
   /**
-   * Стрелка «Альбома»: ⌃ (`up`) раскрывает линию предков человека, как
-   * пилюля; ⌄ (`down`) — его детей и внуков, как «Показать семью». Повторное
+   * Стрелка «Альбома»: ⌃ (`up`) ставит человека в центр, как пилюля
+   * (решение владельца 09.10); ⌄ (`down`) — его детей и внуков, как «Показать семью». Повторное
    * нажатие той же стрелки возвращает прежний вид.
    */
   pressAlbumArrow: (personId: string, direction: 'up' | 'down') => void;
@@ -234,13 +231,11 @@ export const useTreeStore = create<TreeState>((set) => ({
   // после отмены меню оставалось висеть на карточке (замечание владельца 24.09).
   closeEditor: () => set({ mode: 'idle', relativeAnchorId: null, relativeKind: null, relativeSpouseId: null, ghostsOpen: false }),
   setQuery: (value) => set({ query: value }),
-  applyPill: (personId, relation, anchorId) =>
+  applyPill: (personId) =>
     set((state) => ({
       ...nextPillState(
         { lineFor: state.lineFor, lineMode: state.lineMode, genUp: state.genUp, genDown: state.genDown },
-        personId,
-        relation,
-        anchorId
+        personId
       ),
       selectedPersonId: personId,
       // Пилюля выделяет человека и перестраивает линию, но меню добавления
@@ -252,13 +247,16 @@ export const useTreeStore = create<TreeState>((set) => ({
   // тогда его карточка осталась бы скрытой. Меню родни не открывается — как
   // у пилюли, выбор из списка только показывает человека.
   focusPerson: (personId) =>
-    set({
-      ...focusState(personId),
+    set((state) => ({
+      ...nextPillState(
+        { lineFor: state.lineFor, lineMode: state.lineMode, genUp: state.genUp, genDown: state.genDown },
+        personId
+      ),
       selectedPersonId: personId,
       collapsedIds: new Set<string>(),
       ghostsOpen: false,
       drawerOpen: false
-    }),
+    })),
   showFamily: (id) =>
     set({
       lineFor: id,
@@ -294,7 +292,7 @@ export const useTreeStore = create<TreeState>((set) => ({
       };
       const next =
         direction === 'up'
-          ? focusState(personId)
+          ? nextPillState(before, personId)
           : { lineFor: personId, lineMode: 'descendants' as const, genUp: 0, genDown: FAMILY_DEPTH };
       return {
         ...next,
