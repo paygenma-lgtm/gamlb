@@ -24,10 +24,17 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../../ops/gamlb-backup.sh', import.meta.url));
 
-/** Есть ли в системе bash: на Windows это Git Bash, в CI и на сервере — обычный. */
-function bashAvailable() {
+/**
+ * Может ли найденный bash запустить скрипт: видит ли он сам скрипт и
+ * временный каталог по их путям. В CI и на сервере это обычный bash, на
+ * Windows — Git Bash. Но в PowerShell на Windows по имени `bash` может
+ * найтись `C:\Windows\System32\bash.exe` — запуск WSL: он есть, а пути
+ * `C:\...` не видит, и все проверки падали, хотя скрипт исправен
+ * (домашний ПК владельца, 09.10.2026). Такой bash считается отсутствующим.
+ */
+function bashCanRunScript() {
   try {
-    execFileSync('bash', ['--version'], { stdio: 'ignore' });
+    execFileSync('bash', ['-c', 'test -r "$1" && test -d "$2"', 'bash', script, tmpdir()], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
@@ -68,7 +75,7 @@ function runPrune(dir, keep) {
   });
 }
 
-const skip = bashAvailable() ? false : 'нет bash в системе';
+const skip = bashCanRunScript() ? false : 'нет bash, который видит скрипт и временный каталог';
 
 test('остаётся четырнадцать последних копий каждого вида', { skip }, () => {
   const dir = makeBackupDir(20);
