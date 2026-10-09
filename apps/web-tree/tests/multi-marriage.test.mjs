@@ -148,6 +148,31 @@ test('Anna H. Martens: мужья слева — первый Abram вплотн
   assert.equal(x.get('reimer-child'), x.get('a-gerhard'), 'ребёнок второго брака — под Gerhard');
 });
 
+test('Anna H. Martens как в базе: брак с Abram без даты и без детей — первый, раз Abram умер в 1917 (вариант «а»)', () => {
+  // В базе: у брака с Abram Kroeker нет ни даты, ни детей; Abram умер около
+  // 1917. Первый ребёнок от Gerhard Reimer — 1919. Решение владельца 09.10:
+  // бездетный брак без даты встаёт по году смерти первого умершего супруга.
+  const people = [
+    person('anna', 'female', '25 OCT 1896'),
+    { ...person('a-gerhard', 'male', '1890'), deathDate: '1943' },
+    { ...person('b-abram', 'male'), deathDate: 'ABT 1917' },
+    person('reimer-child', 'female', '1919')
+  ];
+  const links = [
+    link('anna', 'a-gerhard', 'spouse'), link('anna', 'b-abram', 'spouse'),
+    link('a-gerhard', 'reimer-child', 'parent'), link('anna', 'reimer-child', 'parent')
+  ];
+  const { x, unionOf } = layoutOf(people, links);
+  assert.ok(x.get('a-gerhard') < x.get('b-abram') && x.get('b-abram') < x.get('anna'), `Abram вплотную к Anna, Gerhard дальше: ${x.get('a-gerhard')}, ${x.get('b-abram')}, ${x.get('anna')}`);
+  assert.equal(unionOf('anna', 'b-abram').isFormerMarriage, true, 'к Abram — пунктир');
+  assert.equal(unionOf('anna', 'a-gerhard').isFormerMarriage, false, 'к Gerhard — сплошная');
+});
+
+test('бездетный брак без даты, оба супруга живы — по-прежнему последним (Irina)', () => {
+  const { unionOf } = layoutOf(JOHANN, JOHANN_LINKS);
+  assert.equal(unionOf('johann', 'a-irina').isFormerMarriage, false);
+});
+
 test('один брак — как прежде: кольцо посередине, ребёнок под кольцом', () => {
   const people = [person('f', 'male'), person('m', 'female'), person('c', 'male', '1990')];
   const { x, unionOf, result } = layoutOf(people, [link('f', 'm', 'spouse'), link('f', 'c', 'parent'), link('m', 'c', 'parent')]);

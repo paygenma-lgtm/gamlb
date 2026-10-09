@@ -212,15 +212,25 @@ export function buildTreeGraph(
   // последним. У Johann Johann Martens дат нет, а дети есть: Swetlana (1985),
   // Natalia (2003), Irina (детей нет). Прежний брак — любой, кроме последнего
   // у одного из супругов: к нему линия пунктиром.
+  // Бездетный брак без даты встаёт по году смерти первого умершего из
+  // супругов: брак кончился этой смертью, значит, он раньше брака, дети
+  // которого родились позже (решение владельца 09.10, вариант «а»: Anna H.
+  // Martens — Abram Kroeker умер около 1917, первый ребёнок от Gerhard
+  // Reimer — 1919). Оба живы — брак последним, как Irina у Johann Johann.
   const birthYear = new Map(people.map((person) => [person.id, yearOf(person.birthDate)]));
+  const deathYear = new Map(people.map((person) => [person.id, yearOf(person.deathDate)]));
   const orderKeyOf = (draft: UnionDraft): string => {
     const married = yearOf(draft.marriage?.date);
     const childYears = draft.children
       .map((childId) => birthYear.get(childId) ?? null)
       .filter((year): year is number => year !== null);
+    const deaths = draft.partners
+      .map((partnerId) => deathYear.get(partnerId) ?? null)
+      .filter((year): year is number => year !== null);
     const firstChild = childYears.length > 0 ? Math.min(...childYears) : null;
+    const ended = draft.children.length === 0 && deaths.length > 0 ? Math.min(...deaths) : null;
     const pad = (year: number | null): string => String(year ?? 9999).padStart(4, '0');
-    return `${pad(married)}|${pad(firstChild)}|${unionKeyOf(draft.partners)}`;
+    return `${pad(married)}|${pad(firstChild ?? ended)}|${unionKeyOf(draft.partners)}`;
   };
 
   const formerMarriageKeys = new Set<string>();
