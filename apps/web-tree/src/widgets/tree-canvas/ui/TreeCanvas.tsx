@@ -65,10 +65,11 @@ const CANVAS_BACKGROUND = 'linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1
 const DATES_FULL_ZOOM = 0.85;
 
 /**
- * Второй и следующий брак: линия к кольцу — черточками (решение владельца
- * 03.10, №12). Шаг крупнее, чем у цикла в данных, чтобы их не путать.
+ * Прежний брак: линия к кольцу — черточками, к последнему браку — сплошная
+ * (решение владельца 09.10, образец MyHeritage). Шаг крупнее, чем у цикла
+ * в данных, чтобы их не путать.
  */
-const LATER_MARRIAGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '8 6' } as const;
+const FORMER_MARRIAGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '8 6' } as const;
 
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
@@ -263,7 +264,8 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     graphEdges,
     centreX,
     singleParentUnions,
-    laterMarriageUnions,
+    formerMarriageUnions,
+    childAnchors,
     isLoading,
     isError,
     error,
@@ -331,7 +333,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           // штрихом от карточки в пустоту. Дети такого родителя получают
           // линию сверху вниз прямо из-под карточки.
           if (singleParentUnions.has(edge.target)) return [];
-          const partnerStyle = laterMarriageUnions.has(edge.target) && !edge.isBackEdge ? LATER_MARRIAGE_STYLE : style;
+          const partnerStyle = formerMarriageUnions.has(edge.target) && !edge.isBackEdge ? FORMER_MARRIAGE_STYLE : style;
 
           const personX = centreX.get(edge.source) ?? 0;
           const unionX = centreX.get(edge.target) ?? 0;
@@ -349,7 +351,10 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
         }
 
         const childX = centreX.get(edge.target) ?? 0;
-        const unionX = centreX.get(edge.source) ?? 0;
+        // Поздний брак: линия к детям — из-под карточки матери, а не от
+        // кольца в просвете (решение владельца 09.10, Valeria под Natalia).
+        const anchor = childAnchors.get(edge.source);
+        const unionX = anchor?.x ?? centreX.get(edge.source) ?? 0;
         const span = childSpan.get(edge.source);
         const outer =
           !span || (childX < unionX ? childX === span.min : childX > unionX ? childX === span.max : true);
@@ -364,11 +369,16 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
             style,
             // Перекладина — посередине между низом родителей (с подписью)
             // и рядом значков ребёнка, см. `busDrop`.
-            data: { outer, drop: busDrop(display.template, album) }
+            // От карточки матери линия начинается уже у её нижнего края:
+            // спускаться до низа родителей не нужно, кроме строки годов под
+            // круглым фото в «Альбоме» (она выходит за узел, см. `busDrop`).
+            data: anchor
+              ? { outer, from: anchor, drop: display.template === 'round' && album ? 14 : 0 }
+              : { outer, drop: busDrop(display.template, album) }
           }
         ];
       });
-  }, [album, centreX, display.template, graphEdges, laterMarriageUnions, singleParentUnions]);
+  }, [album, centreX, childAnchors, display.template, graphEdges, formerMarriageUnions, singleParentUnions]);
 
 
   /**

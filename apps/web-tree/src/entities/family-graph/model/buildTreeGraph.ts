@@ -207,25 +207,38 @@ export function buildTreeGraph(
   });
 
   // ── Шаг 5. Замораживание союзов ─────────────────────────────────────────
-  // Повторные браки: у каждого человека браки по году заключения (без года —
-  // после датированных, затем по ключу); все, кроме первого, — «повторные».
-  const laterMarriageKeys = new Set<string>();
-  const marriagesByPerson = new Map<string, Array<{ key: string; year: number | null }>>();
-  marriagePairs.forEach(({ partners, marriage }) => {
-    const key = unionKeyOf(partners);
+  // Порядок браков (решение владельца 09.10): по году свадьбы; если года нет —
+  // по году рождения старшего общего ребёнка; бездетный брак без даты —
+  // последним. У Johann Johann Martens дат нет, а дети есть: Swetlana (1985),
+  // Natalia (2003), Irina (детей нет). Прежний брак — любой, кроме последнего
+  // у одного из супругов: к нему линия пунктиром.
+  const birthYear = new Map(people.map((person) => [person.id, yearOf(person.birthDate)]));
+  const orderKeyOf = (draft: UnionDraft): string => {
+    const married = yearOf(draft.marriage?.date);
+    const childYears = draft.children
+      .map((childId) => birthYear.get(childId) ?? null)
+      .filter((year): year is number => year !== null);
+    const firstChild = childYears.length > 0 ? Math.min(...childYears) : null;
+    const pad = (year: number | null): string => String(year ?? 9999).padStart(4, '0');
+    return `${pad(married)}|${pad(firstChild)}|${unionKeyOf(draft.partners)}`;
+  };
+
+  const formerMarriageKeys = new Set<string>();
+  const marriagesByPerson = new Map<string, UnionDraft[]>();
+  marriagePairs.forEach(({ partners }) => {
+    const draft = drafts.get(unionKeyOf(partners));
+    if (!draft) return;
     partners.forEach((personId) => {
       const list = marriagesByPerson.get(personId) ?? [];
-      if (!list.some((entry) => entry.key === key)) list.push({ key, year: yearOf(marriage.date) });
+      if (!list.includes(draft)) list.push(draft);
       marriagesByPerson.set(personId, list);
     });
   });
   marriagesByPerson.forEach((list) => {
     [...list]
-      .sort((left, right) =>
-        (left.year ?? Number.MAX_SAFE_INTEGER) - (right.year ?? Number.MAX_SAFE_INTEGER) || left.key.localeCompare(right.key)
-      )
-      .slice(1)
-      .forEach((entry) => laterMarriageKeys.add(entry.key));
+      .sort((left, right) => orderKeyOf(left).localeCompare(orderKeyOf(right)))
+      .slice(0, -1)
+      .forEach((draft) => formerMarriageKeys.add(unionKeyOf(draft.partners)));
   });
 
   const unions = new Map<UnionId, UnionNode>();
@@ -244,7 +257,8 @@ export function buildTreeGraph(
         origin: draft.origin,
         marriage: draft.marriage,
         isSingleParent: draft.partners.length === 1,
-        isLaterMarriage: laterMarriageKeys.has(unionKeyOf(draft.partners))
+        isFormerMarriage: formerMarriageKeys.has(unionKeyOf(draft.partners)),
+        orderKey: orderKeyOf(draft)
       });
 
       draft.partners.forEach((partnerId) => {

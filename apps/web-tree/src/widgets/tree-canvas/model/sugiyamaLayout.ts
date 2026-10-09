@@ -115,6 +115,13 @@ export interface PositionedGraphNode {
 export interface LayoutResult {
   /** Узлы с рассчитанными координатами, в устойчивом порядке: слой, затем X. */
   readonly nodes: readonly PositionedGraphNode[];
+  /**
+   * Поздние браки человека с несколькими браками: союз → супруг, из-под
+   * карточки которого идёт линия к детям этого брака (образец MyHeritage:
+   * Valeria — прямо под матерью Natalia). Кольцо такого союза стоит в
+   * просвете перед супругом, а не над детьми.
+   */
+  readonly childAnchors: ReadonlyMap<string, string>;
   /** Рёбра, временно вывернутые ради расчёта слоёв: данные содержат цикл. */
   readonly invertedEdges: readonly string[];
   readonly width: number;
@@ -141,15 +148,25 @@ function arePartners(index: Indexed, left: GraphNode, right: GraphNode): boolean
   return unions.some((id) => other.includes(id));
 }
 
-/** Родные братья и сёстры: вышли из одного союза. */
+/**
+ * Братья и сёстры: вышли из одного союза — или из браков одного человека
+ * с несколькими браками (единокровные дети Johann Johann от Swetlana и от
+ * Natalia стоят как братья, а не как чужие семьи: иначе дочь второго брака
+ * не помещалась под матерью).
+ */
 function areSiblings(index: Indexed, left: GraphNode, right: GraphNode): boolean {
   const origin = index.originOf.get(left.id);
-  return origin !== undefined && origin === index.originOf.get(right.id);
+  const other = index.originOf.get(right.id);
+  if (origin === undefined || other === undefined) return false;
+  if (origin === other) return true;
+  const block = blockOfUnion(index, origin);
+  return block !== undefined && block === blockOfUnion(index, other);
 }
 
 function minGap(index: Indexed, left: GraphNode, right: GraphNode, metrics: CardMetrics): number {
   const halves = widthOf(left, metrics) / 2 + widthOf(right, metrics) / 2;
-  if (arePartners(index, left, right)) {
+  const block = index.blockOf.get(left.id);
+  if (arePartners(index, left, right) || (block !== undefined && block === index.blockOf.get(right.id))) {
     return halves + (metrics === CARD_METRICS.round ? PARTNER_GAP_ROUND : PARTNER_GAP);
   }
   return halves + (areSiblings(index, left, right) ? GAP : FAMILY_GAP);
@@ -173,6 +190,89 @@ interface Indexed {
   readonly originOf: Map<string, string>;
   /** Союзы, где человек — партнёр, в порядке заключения. */
   readonly unionsOf: Map<string, string[]>;
+  /** Блок браков, в который входит человек (сам или как супруг). */
+  readonly blockOf: Map<string, MarriageBlock>;
+}
+
+/**
+ * Человек с несколькими браками и его супруги — один жёсткий ряд
+ * (решение владельца 09.10, снимки MyHeritage): у мужчины жёны подряд
+ * справа, у женщины мужья подряд слева; первый супруг — вплотную, следующие
+ * дальше наружу. Кольцо первого брака — между человеком и первым супругом,
+ * кольцо каждого следующего — в просвете перед его супругом.
+ */
+interface MarriageBlock {
+  readonly owner: string;
+  /** Супруги в порядке браков. */
+  readonly spouses: readonly string[];
+  /** Союзы в том же порядке: `unions[k]` — брак с `spouses[k]`. */
+  readonly unions: readonly string[];
+  readonly side: 'left' | 'right';
+}
+
+/** Порядок узлов блока в ряду слева направо. */
+function blockSequence(block: MarriageBlock): string[] {
+  const sequence: string[] = [];
+  if (block.side === 'right') {
+    sequence.push(block.owner);
+    block.spouses.forEach((spouseId, k) => sequence.push(block.unions[k] as string, spouseId));
+  } else {
+    for (let k = block.spouses.length - 1; k >= 0; k -= 1) {
+      sequence.push(block.spouses[k] as string, block.unions[k] as string);
+    }
+    sequence.push(block.owner);
+  }
+  return sequence;
+}
+
+/**
+ * Находит блоки браков. Человек — хозяин блока, если у него два и больше
+ * союза с двумя партнёрами в его же поколении. Если супруг сам хозяин
+ * блока или уже входит в другой блок (браки переплетены), блок не строится —
+ * такой человек раскладывается по-прежнему.
+ */
+function findMarriageBlocks(index: Indexed, layers: Map<string, number>): Map<string, MarriageBlock> {
+  const blockOf = new Map<string, MarriageBlock>();
+  const candidates = [...index.unionsOf.keys()].sort();
+  const owners = new Set<string>();
+  candidates.forEach((personId) => {
+    const unions = (index.unionsOf.get(personId) ?? []).filter((unionId) => (index.partnersOf.get(unionId) ?? []).length === 2);
+    if (unions.length >= 2) owners.add(personId);
+  });
+  owners.forEach((ownerId) => {
+    const unions = (index.unionsOf.get(ownerId) ?? []).filter((unionId) => (index.partnersOf.get(unionId) ?? []).length === 2);
+    const spouses = unions.map((unionId) => (index.partnersOf.get(unionId) ?? []).find((id) => id !== ownerId) as string);
+    const layer = layers.get(ownerId);
+    const clash = spouses.some(
+      (spouseId) => owners.has(spouseId) || blockOf.has(spouseId) || layers.get(spouseId) !== layer
+    );
+    if (clash || blockOf.has(ownerId)) return;
+    const owner = index.byId.get(ownerId);
+    const side = owner?.kind === 'person' && owner.person.sex === 'female' ? 'left' : 'right';
+    const block: MarriageBlock = { owner: ownerId, spouses, unions, side };
+    [ownerId, ...spouses].forEach((id) => blockOf.set(id, block));
+  });
+  return blockOf;
+}
+
+/** Блок, к которому относится союз (через любого его партнёра). */
+function blockOfUnion(index: Indexed, unionId: string): MarriageBlock | undefined {
+  for (const partnerId of index.partnersOf.get(unionId) ?? []) {
+    const block = index.blockOf.get(partnerId);
+    if (block && block.unions.includes(unionId)) return block;
+  }
+  return undefined;
+}
+
+/**
+ * Поздний брак в блоке: второй и следующие. Его кольцо — в просвете перед
+ * супругом, дети — под супругом. `undefined` — союз не поздний.
+ */
+function lateSpouseOf(index: Indexed, unionId: string): string | undefined {
+  const block = blockOfUnion(index, unionId);
+  if (!block) return undefined;
+  const k = block.unions.indexOf(unionId);
+  return k >= 1 ? block.spouses[k] : undefined;
 }
 
 /**
@@ -225,20 +325,22 @@ function indexGraph(nodes: readonly GraphNode[], edges: readonly RelationshipEdg
     );
   });
 
-  return { byId, partnersOf, childrenOf, originOf, unionsOf };
+  // Блоки браков заполняются после расчёта слоёв: супруги должны лежать в
+  // одном поколении с хозяином блока.
+  return { byId, partnersOf, childrenOf, originOf, unionsOf, blockOf: new Map() };
 }
 
-/** Порядок браков: по дате, затем по идентификатору — результат устойчив всегда. */
+/**
+ * Порядок браков — по ключу, который считает граф (`orderKey`: год свадьбы,
+ * без него — год старшего общего ребёнка, бездетный — последним), затем по
+ * идентификатору. Результат устойчив всегда.
+ */
 function compareUnionsChronologically(byId: Map<string, GraphNode>, left: string, right: string): number {
   const leftNode = byId.get(left);
   const rightNode = byId.get(right);
-  const leftDate = leftNode && leftNode.kind === 'union' ? (leftNode.marriage?.date ?? '') : '';
-  const rightDate = rightNode && rightNode.kind === 'union' ? (rightNode.marriage?.date ?? '') : '';
-  if (leftDate !== rightDate) {
-    if (leftDate === '') return 1;
-    if (rightDate === '') return -1;
-    return leftDate.localeCompare(rightDate);
-  }
+  const leftKey = leftNode && leftNode.kind === 'union' ? leftNode.orderKey : '';
+  const rightKey = rightNode && rightNode.kind === 'union' ? rightNode.orderKey : '';
+  if (leftKey !== rightKey) return leftKey.localeCompare(rightKey);
   return left.localeCompare(right);
 }
 
@@ -396,11 +498,23 @@ function buildInitialOrder(index: Indexed, layers: Map<string, number>, nodes: r
   // корнях раньше прадеда без даты, и дети двух братьев перемешались.
   const visited = new Set<string>();
 
-  const place = (id: string): void => {
+  const placeOne = (id: string): void => {
     if (placed.has(id)) return;
     placed.add(id);
     const layer = layers.get(id) ?? 0;
     order[layer]?.push(id);
+  };
+
+  // Любой участник блока браков ставит в ряд весь блок сразу, в его порядке:
+  // иначе обход от родителей жены вставил бы её отдельно от остальных.
+  const place = (id: string): void => {
+    if (placed.has(id)) return;
+    const block = index.byId.get(id)?.kind === 'union' ? blockOfUnion(index, id) : index.blockOf.get(id);
+    if (block) {
+      blockSequence(block).forEach(placeOne);
+      return;
+    }
+    placeOne(id);
   };
 
   const placePartners = (unionId: string, exceptId: string): void => {
@@ -570,6 +684,8 @@ function enforceHusbandLeft(order: string[][], index: Indexed): void {
     layer.forEach((id) => {
       const node = index.byId.get(id);
       if (!node || node.kind !== 'union') return;
+      // Блок браков расставляет своих сам (`enforceMarriageBlocks`).
+      if (blockOfUnion(index, id)) return;
       const partners = index.partnersOf.get(id) ?? [];
       if (partners.length !== 2) return;
       const [first, second] = partners;
@@ -592,6 +708,26 @@ function enforceHusbandLeft(order: string[][], index: Indexed): void {
     });
   });
 }
+/**
+ * Возвращает блокам браков их порядок после уменьшения пересечений: та
+ * эвристика переставляет узлы по одному и могла разнести жён по ряду.
+ * Блок собирается заново на месте самого левого своего участника.
+ */
+function enforceMarriageBlocks(order: string[][], index: Indexed): void {
+  const blocks = new Set(index.blockOf.values());
+  blocks.forEach((block) => {
+    const sequence = blockSequence(block);
+    const members = new Set(sequence);
+    order.forEach((layer, layerNumber) => {
+      if (!layer.includes(block.owner)) return;
+      const start = layer.findIndex((id) => members.has(id));
+      const rest = layer.filter((id) => !members.has(id));
+      const before = layer.slice(0, start).filter((id) => !members.has(id)).length;
+      order[layerNumber] = [...rest.slice(0, before), ...sequence.filter((id) => layer.includes(id)), ...rest.slice(before)];
+    });
+  });
+}
+
 function minimiseCrossings(initial: string[][], index: Indexed): string[][] {
   let current = initial.map((layer) => [...layer]);
   let best = current.map((layer) => [...layer]);
@@ -718,6 +854,8 @@ function centreCouplesOnUnions(
     layer.forEach((id) => {
       const node = index.byId.get(id);
       if (!node || node.kind !== 'union' || node.isSingleParent) return;
+      // Блок браков — жёсткий ряд: двигать его партнёров по одному нельзя.
+      if (blockOfUnion(index, id)) return;
 
       const anchor = x.get(id);
       if (anchor === undefined) return;
@@ -769,6 +907,20 @@ function placeUnions(order: readonly string[][], x: Map<string, number>, index: 
         const only = positions[0];
         if (only !== undefined) x.set(id, only + singleParentOffset());
         return;
+      }
+
+      // Поздний брак: кольцо — посередине просвета между этим супругом и
+      // соседом по блоку со стороны хозяина (образец владельца 09.10).
+      const late = lateSpouseOf(index, id);
+      const block = late === undefined ? undefined : blockOfUnion(index, id);
+      if (late !== undefined && block) {
+        const k = block.spouses.indexOf(late);
+        const neighbour = x.get(block.spouses[k - 1] as string);
+        const own = x.get(late);
+        if (neighbour !== undefined && own !== undefined) {
+          x.set(id, (neighbour + own) / 2);
+          return;
+        }
       }
 
       const sum = positions.reduce((total, value) => total + value, 0);
@@ -836,7 +988,10 @@ function alignChildrenUnderUnions(
       layer.forEach((id) => {
         const node = index.byId.get(id);
         if (!node || node.kind !== 'union') return;
-        const unionX = x.get(id);
+        // Дети позднего брака стоят под своим вторым родителем, а не под
+        // кольцом: кольцо этого брака — в просвете перед ним.
+        const late = lateSpouseOf(index, id);
+        const unionX = x.get(late ?? id);
         if (unionX === undefined) return;
         const children = (index.childrenOf.get(id) ?? []).filter((childId) => x.has(childId));
         if (children.length === 0) return;
@@ -849,11 +1004,21 @@ function alignChildrenUnderUnions(
         if (delta > 0) {
           shiftBranches(children, delta, x, index);
         } else {
-          (index.partnersOf.get(id) ?? []).forEach((partnerId) => {
-            const value = x.get(partnerId);
-            if (value !== undefined) x.set(partnerId, value - delta);
+          // Блок браков едет вправо целиком: по одному его партнёров двигать
+          // нельзя, иначе жёны разойдутся. Исключение — поздний брак в блоке
+          // со стороны «вправо»: его ребёнку тесно под матерью, и расступаются
+          // она и супруги дальше неё, а первый брак остаётся на месте.
+          const block = blockOfUnion(index, id);
+          const k = block ? block.unions.indexOf(id) : -1;
+          const moving = !block
+            ? [...(index.partnersOf.get(id) ?? []), id]
+            : block.side === 'right' && k >= 1
+              ? [...block.spouses.slice(k), ...block.unions.slice(k)]
+              : blockSequence(block);
+          moving.forEach((movingId) => {
+            const value = x.get(movingId);
+            if (value !== undefined) x.set(movingId, value - delta);
           });
-          x.set(id, unionX - delta);
         }
         moved = true;
       });
@@ -981,6 +1146,7 @@ function assignPositions(
       layer.forEach((id) => {
         const node = index.byId.get(id);
         if (!node || node.kind !== 'union' || node.isSingleParent) return;
+        if (blockOfUnion(index, id)) return;
         const partners = (index.partnersOf.get(id) ?? []).filter((partnerId) => layer.includes(partnerId));
         if (partners.length !== 2) return;
         const ordered = [...partners].sort((a, b) => layer.indexOf(a) - layer.indexOf(b));
@@ -1006,6 +1172,31 @@ function assignPositions(
         x.set(leftId, centre - half);
         x.set(rightId, centre + half);
       });
+
+      // Блок браков — жёсткий ряд от хозяина: супруги подряд, вплотную. Кольцо
+      // первого брака — между хозяином и первым супругом; кольцо позднего на
+      // проходе сверху вниз встаёт над его супругом, чтобы дети этого брака
+      // тянулись под него (под мать, как Valeria под Natalia).
+      new Set(layer.map((id) => index.blockOf.get(id)).filter((block): block is MarriageBlock => block !== undefined)).forEach(
+        (block) => {
+          const ownerX = x.get(block.owner);
+          const owner = index.byId.get(block.owner);
+          if (ownerX === undefined || !owner) return;
+          const sign = block.side === 'right' ? 1 : -1;
+          let previous: GraphNode = owner;
+          let previousX = ownerX;
+          block.spouses.forEach((spouseId, k) => {
+            const spouse = index.byId.get(spouseId);
+            if (!spouse) return;
+            const spouseX = previousX + sign * minGap(index, previous, spouse, metrics);
+            x.set(spouseId, spouseX);
+            const unionId = block.unions[k] as string;
+            x.set(unionId, k === 0 ? (ownerX + spouseX) / 2 : downwards ? spouseX : (previousX + spouseX) / 2);
+            previous = spouse;
+            previousX = spouseX;
+          });
+        }
+      );
       resolveOverlaps(layer, x, index, metrics);
     });
   }
@@ -1029,7 +1220,7 @@ export function calculateLayout(
   layerSpacing: number = LAYER_SPACING
 ): LayoutResult {
   if (nodes.length === 0) {
-    return { nodes: [], invertedEdges: [], width: 0, height: 0 };
+    return { nodes: [], childAnchors: new Map(), invertedEdges: [], width: 0, height: 0 };
   }
 
   const index = indexGraph(nodes, edges);
@@ -1051,9 +1242,11 @@ export function calculateLayout(
     });
 
   const { layers, inverted } = assignLayers(nodes, layerEdges);
+  findMarriageBlocks(index, layers).forEach((block, personId) => index.blockOf.set(personId, block));
   const initialOrder = buildInitialOrder(index, layers, nodes);
   const order = minimiseCrossings(initialOrder, index);
   enforceHusbandLeft(order, index);
+  enforceMarriageBlocks(order, index);
   const x = assignPositions(order, index, metrics);
   centreCouplesOnUnions(order, x, index, metrics);
   placeUnions(order, x, index);
@@ -1089,8 +1282,16 @@ export function calculateLayout(
   );
   const maxLayer = positioned.reduce((max, entry) => Math.max(max, entry.layer), 0);
 
+  const childAnchors = new Map<string, string>();
+  new Set(index.blockOf.values()).forEach((block) =>
+    block.unions.forEach((unionId, k) => {
+      if (k >= 1) childAnchors.set(unionId, block.spouses[k] as string);
+    })
+  );
+
   return {
     nodes: positioned,
+    childAnchors,
     invertedEdges: inverted,
     width: maxX,
     height: maxLayer * (metrics.height + layerSpacing) + metrics.height
