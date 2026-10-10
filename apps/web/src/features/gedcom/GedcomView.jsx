@@ -6,7 +6,10 @@ import { apiUpload } from '../../shared/api.js';
 import { PageTitle } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
 
-function ImportGedcomView({ treeId, onImported }) {
+// Дерево назначения показывается крупно, а для непустого дерева — предупреждение
+// о дублях (пакет 6, 09.10): владелец загрузил файл для нового дерева, а он
+// молча ушёл в единственное существующее.
+function ImportGedcomView({ treeId, treeName, peopleCount = 0, onImported }) {
   const { t } = useLang();
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -32,6 +35,8 @@ function ImportGedcomView({ treeId, onImported }) {
     <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:24}}>
       <section className="panel">
         <h3 style={{marginBottom:16}}><Upload size={18} style={{verticalAlign:'middle', marginRight:8}}/>{t('b-import')}</h3>
+        <p style={{fontSize:'1.05rem', marginBottom:12}}>{t('imp-target')} <strong>{treeName}</strong></p>
+        {peopleCount > 0 && <div className="form-error" style={{marginBottom:12}}><AlertCircle size={15}/> {t('imp-target-warn').replace('{n}', String(peopleCount))}</div>}
         <input ref={fileRef} type="file" accept=".ged,.gedx" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])}/>
         <div className="import-area" onClick={() => fileRef.current && fileRef.current.click()} style={{ cursor: 'pointer' }}>
           <FileJson size={52}/><h3>{busy ? t('s-importing') : t('o-drop')}</h3><p>{t('b-or')}<button className="text-button-inline" type="button">{t('b-click-select')}</button></p><small>{t('b-formats')}</small>

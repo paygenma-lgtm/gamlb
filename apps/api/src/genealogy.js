@@ -107,11 +107,26 @@ async function assertTreeRead(userId, id) {
 
 router.get('/trees', async (req, res, next) => {
   try {
+    // Число людей и последнее обновление — для таблицы «Управление семейными
+    // деревьями» в кабинете (пакет 6, 09.10). Отдельной отметки «изменено» в
+    // базе нет: берётся самое позднее из журнала действий, добавления людей и
+    // связей, а для пустого дерева — дата создания.
     const { rows } = await getDb().query(
-      `select t.*, 'owner' as role from trees t where t.owner_id=$1
-   union all
-   select t.*, 'viewer' as role from trees t join tree_access a on a.tree_id=t.id where a.user_id=$1
-   order by created_at desc`,
+      `with listed as (
+         select t.*, 'owner' as role from trees t where t.owner_id=$1
+         union all
+         select t.*, 'viewer' as role from trees t join tree_access a on a.tree_id=t.id where a.user_id=$1
+       )
+       select l.*,
+              (select count(*) from persons p where p.tree_id=l.id and p.deleted_at is null)::int as people_count,
+              greatest(
+                l.created_at,
+                (select max(created_at) from persons where tree_id=l.id),
+                (select max(created_at) from relationships where tree_id=l.id),
+                (select max(created_at) from activity_log where tree_id=l.id)
+              ) as last_update
+         from listed l
+        order by l.created_at desc`,
       [req.user.id]
     );
     res.json({ trees: rows });
@@ -180,6 +195,61 @@ router.patch('/trees/:treeId', async (req, res, next) => {
   } catch (e) {
     if (e instanceof z.ZodError)
       return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() });
+    next(e);
+  }
+});
+
+// «Общие сведения» выбранного дерева для кабинета (макет «Управление
+// семейными деревьями», одобрен 02.10; пакет 6, 09.10). Только чтение и
+// только владельцу: участнику с доступом на просмотр — 404, как чужому.
+// Удалённые люди и их события не считаются.
+router.get('/trees/:treeId/summary', async (req, res, next) => {
+  try {
+    const owned = (
+      await getDb().query('select id, created_at from trees where id=$1 and owner_id=$2', [treeId(req), req.user.id])
+    ).rows[0];
+    if (!owned) return res.status(404).json({ error: 'TREE_NOT_FOUND' });
+    const { rows } = await getDb().query(
+      `with alive as (select id from persons where tree_id=$1 and deleted_at is null),
+            ev as (
+              select e.* from events e
+               where e.tree_id=$1
+                 and ((e.person_id is not null and e.person_id in (select id from alive))
+                   or (e.person_id is null and e.family_id is not null and exists (
+                         select 1 from family_members fm
+                          where fm.family_id=e.family_id and fm.role='partner' and fm.person_id in (select id from alive))))
+            )
+       select
+         (select count(*) from alive)::int as people,
+         (select count(*) from families f where f.tree_id=$1 and exists (
+            select 1 from family_members fm where fm.family_id=f.id and fm.role='partner' and fm.person_id in (select id from alive)))::int as families,
+         (select count(distinct lower(n.surname)) from person_names n
+           where n.is_primary and n.person_id in (select id from alive) and coalesce(trim(n.surname),'')<>'')::int as surnames,
+         (select count(*) from ev)::int as events,
+         (select count(*) from sources where tree_id=$1)::int as sources,
+         greatest(
+           (select created_at from trees where id=$1),
+           (select max(created_at) from persons where tree_id=$1),
+           (select max(created_at) from relationships where tree_id=$1),
+           (select max(created_at) from activity_log where tree_id=$1)
+         ) as last_update`,
+      [treeId(req)]
+    );
+    const edge = async (direction) =>
+      (
+        await getDb().query(
+          `select e.event_type as type, e.date_original as date, e.person_id, n.given_name, n.surname
+             from events e
+             join persons p on p.id=e.person_id and p.deleted_at is null
+             left join person_names n on n.person_id=p.id and n.is_primary
+            where e.tree_id=$1 and e.date_from is not null
+            order by e.date_from ${direction === 'first' ? 'asc' : 'desc'}, e.id
+            limit 1`,
+          [treeId(req)]
+        )
+      ).rows[0] || null;
+    res.json({ summary: { ...rows[0], first_event: await edge('first'), last_event: await edge('last') } });
+  } catch (e) {
     next(e);
   }
 });
