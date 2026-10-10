@@ -3,7 +3,7 @@
     "slices": 56,
     "persons": 1038,
     "rowMismatches": 18,
-    "orderMismatches": 130,
+    "orderMismatches": 86,
     "overlaps": 3,
     "gaps": {
       "spouse": {
@@ -401,7 +401,7 @@
     "rows": 5,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 17,
+    "orderMismatches": 4,
     "overlaps": 0,
     "gaps": {
       "spouse": {
@@ -429,7 +429,7 @@
     "rows": 5,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 17,
+    "orderMismatches": 4,
     "overlaps": 0,
     "gaps": {
       "spouse": {
@@ -749,7 +749,7 @@
     "rows": 3,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 6,
+    "orderMismatches": 0,
     "overlaps": 0,
     "gaps": {
       "spouse": {
@@ -1017,7 +1017,7 @@
     "rows": 3,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 4,
+    "orderMismatches": 0,
     "overlaps": 0,
     "gaps": {
       "spouse": {
@@ -1045,7 +1045,7 @@
     "rows": 3,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 2,
+    "orderMismatches": 0,
     "overlaps": 0,
     "gaps": {
       "spouse": {
@@ -1073,7 +1073,7 @@
     "rows": 3,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 3,
+    "orderMismatches": 0,
     "overlaps": 0,
     "gaps": {
       "spouse": {
@@ -1101,7 +1101,7 @@
     "rows": 2,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 2,
+    "orderMismatches": 0,
     "overlaps": 0,
     "gaps": {
       "spouse": {
@@ -1349,7 +1349,7 @@
     "rows": 3,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 5,
+    "orderMismatches": 6,
     "overlaps": 0,
     "gaps": {
       "spouse": {
@@ -1377,7 +1377,7 @@
     "rows": 3,
     "rowMismatches": 0,
     "rowMismatchIds": [],
-    "orderMismatches": 2,
+    "orderMismatches": 0,
     "overlaps": 0,
     "gaps": {
       "spouse": {

@@ -34,9 +34,15 @@ function sexOf(code) {
 }
 
 /**
- * Карточка MyHeritage → наш Person. Имя берётся как есть (с номером GRANDMA и
- * девичьей фамилией в скобках): раскладке важны только год рождения, имя и
- * идентификатор (ключ сортировки) да год смерти (порядок браков).
+ * Карточка MyHeritage → наш Person. Раскладке важны год рождения, имя и
+ * идентификатор (ключ сортировки `personSortKey`) да год смерти (порядок браков).
+ *
+ * `fullName` намеренно не настоящее имя, а идентификатор: ключ сортировки
+ * сравнивается через `localeCompare`, а он зависит от локали машины — в `ru`
+ * кириллица стоит раньше латиницы, в `en` наоборот. С настоящими именами
+ * («Евгений Денисов» рядом с «Natalia Martens») один и тот же срез давал бы
+ * разный порядок на ПК владельца и на CI, и снимок не сходился бы. Цифры
+ * идентификатора сравниваются одинаково в любой локали.
  */
 function personOf(card, treeId) {
   const id = String(card.id);
@@ -46,7 +52,7 @@ function personOf(card, treeId) {
     treeId,
     givenName: card.fn ?? '',
     surname: card.ln ?? '',
-    fullName: card.n ?? '',
+    fullName: id,
     sex: sexOf(card.g),
     livingStatus: card.a === 1 ? 'living' : card.d || card.dy || card.dd ? 'deceased' : 'unknown',
     privacyStatus: 'private',

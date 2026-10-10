@@ -236,10 +236,13 @@ if (process.env.MH_SNAPSHOT_UPDATE === '1') {
 test('снимок текущей раскладки на срезах MyHeritage не изменился', () => {
   assert.ok(existsSync(snapshotPath), 'нет снимка: создать через MH_SNAPSHOT_UPDATE=1');
   const expected = JSON.parse(readFileSync(snapshotPath, 'utf8'));
-  assert.deepEqual(snapshotNow._summary, expected._summary, 'изменилась сводка по всем срезам');
-  Object.keys(expected).forEach((name) => {
-    if (name === '_summary') return;
-    assert.deepEqual(snapshotNow[name], expected[name], `срез ${name}: раскладка изменилась`);
-  });
   assert.deepEqual(Object.keys(snapshotNow).sort(), Object.keys(expected).sort(), 'набор срезов изменился');
+
+  // Сначала собрать все разошедшиеся срезы — в отчёте об ошибке видно, где
+  // именно изменилась раскладка, а не только первый попавшийся срез.
+  const changed = Object.keys(expected)
+    .filter((name) => name !== '_summary')
+    .filter((name) => JSON.stringify(snapshotNow[name]) !== JSON.stringify(expected[name]));
+  assert.deepEqual(changed, [], `раскладка изменилась в срезах: ${changed.join(', ')}`);
+  assert.deepEqual(snapshotNow._summary, expected._summary, 'изменилась сводка по всем срезам');
 });
