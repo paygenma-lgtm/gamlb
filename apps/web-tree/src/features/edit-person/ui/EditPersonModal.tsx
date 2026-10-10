@@ -223,19 +223,19 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
         aria-modal="true"
         aria-labelledby={titleId}
         onKeyDown={handleKeyDown}
-        className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-5 text-white sm:max-w-2xl sm:rounded-2xl"
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-4 text-white sm:max-w-xl sm:rounded-2xl"
       >
-        <h2 id={titleId} className="mb-1 text-lg font-semibold">
+        <h2 id={titleId} className="mb-0.5 text-base font-semibold">
           Карточка: {name}
         </h2>
-        <p className="mb-4 text-sm text-white/60">
+        <p className="mb-3 text-xs text-white/60">
           №{person.number > 0 ? person.number : '—'}. Связи правятся на дереве: кнопками добавления родни и удалением.
         </p>
 
         {/* Фотография и кнопка рядом с ней — как в окне правки старого виджета
             (очередь 4.9). Снимок виден сразу: иначе непонятно, что заменяешь. */}
-        <div className="mb-4 flex items-center gap-3">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10 text-sm">
+        <div className="mb-3 flex items-center gap-2">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10 text-xs">
             {avatarUrl && !avatarFailed ? (
               <img
                 src={avatarUrl}
@@ -251,13 +251,13 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
         </div>
 
         {mutation.isError ? (
-          <p role="alert" className="mb-3 rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-100">
+          <p role="alert" className="mb-2 rounded-md bg-red-500/15 px-3 py-1.5 text-[13px] text-red-100">
             Не удалось сохранить: {(mutation.error as Error).message}
           </p>
         ) : null}
 
-        <form onSubmit={submit} noValidate className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <form onSubmit={submit} noValidate className="space-y-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Field label="Имя" error={errors.givenName?.message} required>
               <input {...register('givenName')} className={inputClass} autoComplete="off" />
             </Field>
@@ -274,7 +274,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             )}
           </div>
 
-          <fieldset className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
             <legend className="sr-only">Пол</legend>
             <label className="flex items-center gap-1.5">
               <input type="radio" value="male" {...register('sex')} className="accent-accent" /> Мужчина
@@ -289,7 +289,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
 
           {/* Приватность и GRANDMA — по половине строки: в трети «Участники
               дерева» обрезалось (замечание владельца 10.10, №2 «расширь»). */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Field label="Приватность">
               <select {...register('privacyStatus')} className={inputClass}>
                 <option value="tree_members">Участники дерева</option>
@@ -306,7 +306,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
           {/* Дата — во всю ширину: четыре поля (точность, день, месяц, год)
               в половину строки не помещались, и год ложился поверх места
               (замечание владельца 09.10, вариант «а»). */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="sm:col-span-2">
             <DateField
               label="Дата рождения"
@@ -328,7 +328,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             </div>
           </div>
 
-          <fieldset className="flex flex-wrap gap-x-5 gap-y-1 border-t border-white/10 pt-3 text-sm">
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-1 border-t border-white/10 pt-2 text-[13px]">
             <legend className="sr-only">Жив или умер</legend>
             <label className="flex items-center gap-1.5">
               <input type="radio" value="living" {...register('livingStatus')} className="accent-accent" /> Жив
@@ -342,7 +342,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
           </fieldset>
 
           {livingStatus !== 'living' ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="sm:col-span-2">
               <DateField
                 label="Дата смерти"
@@ -375,10 +375,10 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             return (
               <section
                 key={marriage.relationshipId}
-                className="space-y-3 border-t border-white/10 pt-3"
+                className="space-y-2 border-t border-white/10 pt-2"
                 aria-label={`${spouseLabel}: ${spouseName}`}
               >
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-white/70">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-white/70">
                   {spouseLabel}: {spouseName}
                   {marriage.spouse && marriage.spouse.number > 0 ? `, №${marriage.spouse.number}` : ''}
                 </h3>
@@ -395,7 +395,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
                     ))}
                   </select>
                 </Field>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <Field label="Дата свадьбы">
                     <input
                       value={marriage.marriageDate}
@@ -421,14 +421,14 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             );
           })}
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="rounded-lg border border-white/20 px-4 py-2">
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" onClick={onClose} className="rounded-lg border border-white/20 px-3 py-1.5 text-[13px]">
               Отмена
             </button>
             <button
               type="submit"
               disabled={isSubmitting || mutation.isPending}
-              className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-4 py-2 font-semibold disabled:opacity-60"
+              className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-1.5 text-[13px] font-semibold disabled:opacity-60"
             >
               {mutation.isPending ? 'Сохраняем…' : 'Сохранить'}
             </button>
@@ -511,7 +511,7 @@ function DateField({
 }
 
 const inputClass =
-  'w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent';
+  'w-full rounded-lg border border-white/15 bg-black/20 px-2.5 py-1.5 text-[13px] outline-none focus:border-accent focus:ring-1 focus:ring-accent';
 
 function Field({
   label,
@@ -528,8 +528,8 @@ function Field({
 }) {
   const id = useId();
   return (
-    <label className="block text-sm" htmlFor={id}>
-      <span className="mb-1 block text-white/70">
+    <label className="block text-xs" htmlFor={id}>
+      <span className="mb-0.5 block text-white/70">
         {label}
         {required ? <span aria-hidden="true"> *</span> : null}
       </span>
