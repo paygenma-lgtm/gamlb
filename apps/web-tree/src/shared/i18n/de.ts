@@ -10,9 +10,9 @@ import type { Dictionary } from './types.ts';
  * `Mutter`, `Bruder`, `Schwester`, `Sohn`, `Tochter`, `Ehepartner`,
  * `Bearbeiten`, `Löschen`, `Abbrechen`, `Foto hinzufügen`.
  *
- * Строки, которых в кабинете не было, написаны заново. Их список для
- * проверки владельцем — в `docs/archive/GAMLB-perevod-dreva.md`: немецкий у сайта
- * основной, и формулировки в нём должен утвердить носитель, а не
+ * Строки, которых в кабинете не было, написаны заново. Их проверка
+ * владельцем — задача плана работ (`GAMLB-plan-rabot_<дата>.md`): немецкий у
+ * сайта основной, и формулировки в нём должен утвердить носитель, а не
  * исполнитель.
  */
 export const de: Dictionary = {
