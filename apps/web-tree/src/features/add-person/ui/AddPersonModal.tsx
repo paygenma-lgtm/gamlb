@@ -133,6 +133,7 @@ export function AddPersonModal({
    */
   const typedByHand = useRef({ surname: false, maidenName: false });
   const secondParentId = watch('secondParentId');
+  const isMale = watch('sex') === 'male';
   useEffect(() => {
     if (!childMode) return;
     const second = spouses.find((spouse) => spouse.id === secondParentId);
@@ -203,7 +204,9 @@ export function AddPersonModal({
       const links: Array<Promise<void>> = [];
       // Девичью фамилию сервер при создании не записывает, только при правке —
       // поэтому она идёт следом отдельным запросом (до 04.10 молча терялась).
-      const maidenName = omitEmpty(values.maidenName);
+      // У мужчины девичьей фамилии нет (№12): поле скрыто, и введённое до
+      // смены пола не записывается.
+      const maidenName = values.sex === 'male' ? undefined : omitEmpty(values.maidenName);
       if (maidenName) links.push(updatePerson(treeId, personId, { maidenName }));
       if (secondParent) {
         links.push(createRelationship(treeId, { fromPersonId: secondParent, toPersonId: personId, relationType: 'parent' }));
@@ -333,13 +336,15 @@ export function AddPersonModal({
                 autoComplete="off"
               />
             </Field>
-            <Field label="Девичья фамилия" error={errors.maidenName?.message}>
-              <input
-                {...register('maidenName', { onChange: () => (typedByHand.current.maidenName = true) })}
-                className={inputClass}
-                autoComplete="off"
-              />
-            </Field>
+            {isMale ? null : (
+              <Field label="Девичья фамилия" error={errors.maidenName?.message}>
+                <input
+                  {...register('maidenName', { onChange: () => (typedByHand.current.maidenName = true) })}
+                  className={inputClass}
+                  autoComplete="off"
+                />
+              </Field>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

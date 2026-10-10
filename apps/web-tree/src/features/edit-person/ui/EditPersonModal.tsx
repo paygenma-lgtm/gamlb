@@ -101,6 +101,10 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
   // Пол и «жив / умер» — радиокнопки (этап А формы по образцу MyHeritage,
   // 03.10); у живого поля смерти скрыты, как на образце.
   const livingStatus = watch('livingStatus');
+  // У мужчины девичьей фамилии нет (замечание владельца 10.10, №12): поле
+  // скрыто, записанное значение не стирается — оно уходит при сохранении
+  // таким, каким было.
+  const isMale = watch('sex') === 'male';
 
   /**
    * Браки человека — по связям `spouse`, где он с любой стороны. Правятся
@@ -263,9 +267,11 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             <Field label="Отчество" error={errors.patronymic?.message}>
               <input {...register('patronymic')} className={inputClass} autoComplete="off" />
             </Field>
-            <Field label="Девичья фамилия" error={errors.maidenName?.message}>
-              <input {...register('maidenName')} className={inputClass} autoComplete="off" />
-            </Field>
+            {isMale ? null : (
+              <Field label="Девичья фамилия" error={errors.maidenName?.message}>
+                <input {...register('maidenName')} className={inputClass} autoComplete="off" />
+              </Field>
+            )}
           </div>
 
           <fieldset className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
