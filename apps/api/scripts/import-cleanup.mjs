@@ -192,7 +192,7 @@ async function main() {
       docs.forEach((row) => journal.movedDocuments.push({ id: row.id, person: copyId }));
       const { rows: dna } = await c.query('update dna_profiles set person_id=$1 where person_id=$2 and tree_id=$3 returning id', [keepId, copyId, treeId]);
       dna.forEach((row) => journal.movedDnaProfiles.push({ id: row.id, person: copyId }));
-      // Пустое событие ручной записи (без даты, места и описания — так их
+      // Пустое событие ручной записи (без даты, места и описания; пусто — это и null, и пустая строка — так их
       // заводила форма) заполняется из копии; заполненное владельцем не
       // перезаписывается никогда (проверка на домашней копии 10.10: у
       // Eugenia, Natalia, Igor пустое «рождение» не давало перенести дату).
@@ -201,7 +201,7 @@ async function main() {
                 date_precision=e.date_precision, description=e.description, place_id=e.place_id
            from events e
           where k.person_id=$1 and e.person_id=$2 and e.tree_id=$3 and k.event_type=e.event_type
-            and k.date_original is null and k.description is null and k.place_id is null
+            and coalesce(k.date_original, '') = '' and coalesce(k.description, '') = '' and k.place_id is null
             and k.id = (select x.id from events x where x.person_id=$1 and x.event_type=e.event_type order by x.id limit 1)
             and e.id = (select y.id from events y where y.person_id=$2 and y.event_type=e.event_type order by y.id limit 1)
           returning k.id`,
