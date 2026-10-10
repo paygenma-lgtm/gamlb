@@ -44,7 +44,7 @@ compile(src('widgets/tree-canvas/model/sugiyamaLayout.ts'), 'sugiyamaLayout.js',
 const { buildTreeGraph } = await import(`file://${join(outDir, 'graph/buildTreeGraph.js')}`);
 const { calculateLayout, NODE_WIDTH } = await import(`file://${join(outDir, 'sugiyamaLayout.js')}`);
 
-const FEMALE = new Set(['helene', 'alexandra', 'natalia', 'elena', 'victoria', 'evelyn', 'susannaJ', 'susannaQ', 'anastasia']);
+const FEMALE = new Set(['helene', 'alexandra', 'natalia', 'elena', 'victoria', 'evelyn', 'susannaJ', 'susannaQ', 'susannaB', 'anastasia', 'voth', 'nadezhda', 'natalia1984', 'anna1988', 'madina', 'valeria', 'darja', 'sofia']);
 function person(id, year) {
   return {
     id, treeId: 'tree', givenName: id, surname: '', fullName: id,
@@ -172,6 +172,34 @@ test('у деда два брака: края двух семей — по об�
   const rightEdge = Math.min(x.get('siemens'), x.get('voth'));
   assert.equal(rightEdge - leftEdge, NODE_WIDTH + 48, 'семьи вплотную');
   assert.ok(Math.abs((leftEdge + rightEdge) / 2 - coupleMiddle) < 1, `просвет между семьями ${(leftEdge + rightEdge) / 2} над парой ${coupleMiddle}`);
+});
+
+test('супруг, вошедший в семью, стоит вплотную к мужу или жене (Peter 1961, положение 2)', () => {
+  // Проверка на домашней копии 10.10 по снимку владельца: от Peter Евгений
+  // Денисов стоял в 1000 px от жены Natalia, Мадина — от Anastas.
+  const people = [
+    person('johann1939', 1939), person('alexandra', 1940),
+    person('johannJ', 1964), person('gennadi', 1966), person('elena', 1971), person('peter1961', 1961), person('nadezhda', 1960),
+    person('natalia1984', 1984), person('evgeni', 1980), person('anna1988', 1988), person('dmitri', 1988),
+    person('anastas1990', 1990), person('madina', 1992),
+    person('valeria', 2003), person('ilja', 1992), person('dennis', 1996),
+    person('denis', 2012), person('daniil', 2020), person('darja', 2012), person('viktor', 2015), person('sofia', 2025)
+  ];
+  const rel = [
+    spouse('johann1939', 'alexandra'),
+    ...parent('johann1939', 'johannJ', 'gennadi', 'peter1961'), ...parent('alexandra', 'johannJ', 'gennadi', 'peter1961'),
+    ...parent('johannJ', 'valeria'), spouse('gennadi', 'elena'), ...parent('gennadi', 'ilja', 'dennis'), ...parent('elena', 'ilja', 'dennis'),
+    spouse('peter1961', 'nadezhda'),
+    ...parent('peter1961', 'natalia1984', 'anna1988', 'anastas1990'), ...parent('nadezhda', 'natalia1984', 'anna1988', 'anastas1990'),
+    spouse('evgeni', 'natalia1984'), ...parent('evgeni', 'denis', 'daniil'), ...parent('natalia1984', 'denis', 'daniil'),
+    spouse('dmitri', 'anna1988'), ...parent('dmitri', 'darja', 'viktor'), ...parent('anna1988', 'darja', 'viktor'),
+    spouse('anastas1990', 'madina'), ...parent('anastas1990', 'sofia'), ...parent('madina', 'sofia')
+  ];
+  const { x } = layoutOf(people, rel, 'peter1961');
+  const pair = NODE_WIDTH + 26;
+  for (const [husband, wife] of [['evgeni', 'natalia1984'], ['dmitri', 'anna1988'], ['anastas1990', 'madina']]) {
+    assert.ok(Math.abs(x.get(wife) - x.get(husband) - pair) < 0.5, `${husband} + ${wife} — вплотную, муж слева`);
+  }
 });
 
 // Снимок 15: родители есть только у одного из супругов; одинокий родитель.

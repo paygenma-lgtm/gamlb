@@ -801,6 +801,42 @@ function enforceCentreLine(order: string[][], index: Indexed, centreLine: Centre
   }
 }
 
+/**
+ * Супруг, вошедший в семью, — вплотную к мужу или жене.
+ *
+ * У него нет родителей на экране, и уменьшение пересечений его не двигает:
+ * супруг уезжал к своим родителям, а он оставался на месте (проверка на
+ * домашней копии 10.10 по снимку владельца: от Peter 1961 Евгений Денисов
+ * стоял в 1000 px от жены Natalia, Мадина — от Anastas). Поэтому он
+ * переставляется рядом с супругом вместе с кольцом пары; сторону потом
+ * выставляет `enforceHusbandLeft`. Блоки браков расставляются отдельно.
+ */
+function enforceCoupleAdjacency(order: string[][], index: Indexed): void {
+  order.forEach((layer, layerNumber) => {
+    let current = layer;
+    current
+      .filter((id) => index.byId.get(id)?.kind === 'union' && !blockOfUnion(index, id))
+      .forEach((unionId) => {
+        const partners = (index.partnersOf.get(unionId) ?? []).filter((id) => current.includes(id));
+        if (partners.length !== 2) return;
+        const [first, second] = partners as [string, string];
+        const hasOrigin = (id: string): boolean => {
+          const origin = index.originOf.get(id);
+          return origin !== undefined && order.some((row) => row.includes(origin));
+        };
+        // Двигается тот, кто вошёл в семью; если родители видны у обоих или
+        // ни у кого — пару не трогаем.
+        if (hasOrigin(first) === hasOrigin(second)) return;
+        const [anchor, married] = hasOrigin(first) ? [first, second] : [second, first];
+        if (index.blockOf.has(married) || index.blockOf.has(anchor)) return;
+        const rest = current.filter((id) => id !== married && id !== unionId);
+        const at = rest.indexOf(anchor);
+        current = [...rest.slice(0, at + 1), unionId, married, ...rest.slice(at + 1)];
+      });
+    order[layerNumber] = current;
+  });
+}
+
 function minimiseCrossings(initial: string[][], index: Indexed): string[][] {
   let current = initial.map((layer) => [...layer]);
   let best = current.map((layer) => [...layer]);
@@ -1482,6 +1518,7 @@ export function calculateLayout(
   findMarriageBlocks(index, layers).forEach((block, personId) => index.blockOf.set(personId, block));
   const initialOrder = buildInitialOrder(index, layers, nodes);
   const order = minimiseCrossings(initialOrder, index);
+  enforceCoupleAdjacency(order, index);
   enforceHusbandLeft(order, index);
   enforceMarriageBlocks(order, index);
   const centreLine = centreLineOf(index, centreId);
