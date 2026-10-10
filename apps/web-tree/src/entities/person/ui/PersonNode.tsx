@@ -288,7 +288,9 @@ function Avatar({
       className={[
         'flex shrink-0 items-center justify-center overflow-hidden rounded-full border bg-accent/10 text-xs',
         focus
-          ? 'border-2 border-accent ring-2 ring-accent/60 shadow-[0_0_16px_rgba(217,164,65,0.45)]'
+          // Тонкое золото, как на прямоугольной карточке (замечание
+          // владельца 10.10: золотая обводка «сильно жирная»).
+          ? 'border-accent ring-1 ring-accent/70 shadow-[0_0_10px_rgba(217,164,65,0.35)]'
           : selected
             ? 'border-2 border-white/70'
             : 'border-accent/40'
@@ -510,7 +512,10 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
         round
           ? ''
           : isLineRoot
-            ? 'border-accent ring-2 ring-accent/60 shadow-[0_0_16px_rgba(217,164,65,0.45)]'
+            // Обводка 1 px и мягкое свечение: 2 px со свечением 16 px
+            // владелец назвал жирной (замечание 10.10 «золотая линия
+            // вокруг карточки сильно жирная, сделай тонкой»).
+            ? 'border-accent ring-1 ring-accent/70 shadow-[0_0_10px_rgba(217,164,65,0.35)]'
             : selected
               ? 'border-white/70 ring-1 ring-white/40'
               : 'border-white/[0.12]'
@@ -525,12 +530,16 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
       {/* Линия от родителей кончается над «+», а не проходит сквозь него до
           карточки (замечание владельца 04.10, во всех шаблонах): точка входа
           поднята к верхнему краю знака. Где «+» нет («Альбом»), линия
-          доходит до карточки, как раньше. */}
+          доходит до карточки, как раньше.
+          «!top-0» ставится только без подъёма: пометка «важно» в классе
+          перебивает поднятую точку из style, и линия снова шла сквозь «+»
+          (замечание владельца 10.10 «линия проходит сквозь плюс» — ошибка
+          правки точек соединения тем же днём). */}
       <Handle
         type="target"
         position={Position.Top}
         id="parent-in"
-        className={`${HANDLE_CLASS} !top-0`}
+        className={`${HANDLE_CLASS} ${lifted ? '' : '!top-0'}`}
         {...(lifted ? { style: { top: -parentInLift(round, metrics.width) } } : {})}
       />
       {/* Линия брака выходит вбок, на высоте середины карточки: кольцо союза

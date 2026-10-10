@@ -21,7 +21,6 @@ import { filterByName } from '@/features/person-list/model/ordering';
 import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
 import type { Point, Size } from '../model/keepAnchor';
 import { ChildEdge, PartnerEdge } from './edges';
-import { partnerLineSource } from '../model/sugiyamaLayout';
 
 /**
  * Типы узлов создаются один раз: новый объект на каждый рендер заставляет
@@ -68,11 +67,18 @@ const CANVAS_BACKGROUND = 'linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1
 const DATES_FULL_ZOOM = 0.85;
 
 /**
- * Прежний брак: линия к кольцу — черточками, к последнему браку — сплошная
- * (решение владельца 09.10, образец MyHeritage). Шаг крупнее, чем у цикла
- * в данных, чтобы их не путать.
+ * Шаг масштаба колесом — 40 % за щелчок. Историю шага задаёт владелец:
+ * 19.09 «10 % слишком медленно» → 25 %; 10.10 «скорость прокрутки
+ * медленная, увеличь» → 40 %.
  */
-const FORMER_MARRIAGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '8 6' } as const;
+const WHEEL_STEP = 1.4;
+
+/**
+ * Щелчки колеса быстрее этого промежутка считаются одной цепочкой: шаг
+ * берётся от цели прошлого щелчка, а не от текущего кадра анимации —
+ * иначе быстрое вращение теряло щелчки (см. `wheelTarget`).
+ */
+const WHEEL_CHAIN_MS = 300;
 
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
@@ -148,15 +154,22 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
   }, [fitView, zoomIn, zoomOut, zoomRequest]);
 
   /**
-   * Масштаб колесом — вокруг центра экрана, шагом в 25 % (владелец 19.09:
-   * 10 % «слишком медленно»), как `setHomeZoom`
-   * в виджете. Встроенный `zoomOnScroll` React Flow масштабирует вокруг
+   * Масштаб колесом — вокруг центра экрана, как `setHomeZoom` в виджете.
+   * Встроенный `zoomOnScroll` React Flow масштабирует вокруг
    * курсора, и дерево «убегает» в сторону, куда указывает мышь (замечание
    * владельца 19.09). Слушатель навешивается вручную: React ставит `wheel`
    * пассивным, и `preventDefault` из него не работает — страница прокручивалась
    * бы вместе с масштабом.
    */
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * Цель последнего щелчка колеса и его время. Каждый щелчок анимируется
+   * 80 мс, и пока анимация шла, следующий щелчок считался от промежуточного
+   * масштаба — при быстром вращении часть щелчков пропадала, масштаб полз
+   * (замечание владельца 10.10: «скорость прокрутки медленная»). Пока щелчки
+   * идут подряд, базой шага служит цель прошлого щелчка, а не текущий кадр.
+   */
+  const wheelTarget = useRef<{ zoom: number; at: number } | null>(null);
   /**
    * Та же обёртка, но как состояние: пока дерево грузится, её нет, и эффект,
    * запущенный при монтировании, увидел бы пустую ссылку. Наблюдатель за
@@ -173,8 +186,12 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     const handleWheel = (event: WheelEvent) => {
       if (event.ctrlKey) return; // щипок на тачпаде остаётся за React Flow
       event.preventDefault();
-      const step = event.deltaY < 0 ? 1.25 : 1 / 1.25;
-      zoomTo(getZoom() * step, { duration: 80 });
+      const step = event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP;
+      const recent = wheelTarget.current;
+      const base = recent !== null && performance.now() - recent.at < WHEEL_CHAIN_MS ? recent.zoom : getZoom();
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, base * step));
+      wheelTarget.current = { zoom, at: performance.now() };
+      zoomTo(zoom, { duration: 80 });
     };
     wrapper.addEventListener('wheel', handleWheel, { passive: false });
     return () => wrapper.removeEventListener('wheel', handleWheel);
@@ -267,10 +284,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     nodes,
     graphEdges,
     centreX,
-    singleParentUnions,
-    formerMarriageUnions,
     childAnchors,
-    lateUnionRoutes,
     isLoading,
     isError,
     error,
@@ -333,30 +347,14 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     return graphEdges.flatMap((edge) => {
         const style = edge.isBackEdge ? BACK_EDGE_STYLE : EDGE_STYLE;
 
-        if (edge.kind === 'partner') {
-          // У неполной семьи кольца не видно, и линия к нему была бы коротким
-          // штрихом от карточки в пустоту. Дети такого родителя получают
-          // линию сверху вниз прямо из-под карточки.
-          if (singleParentUnions.has(edge.target)) return [];
-          const partnerStyle = formerMarriageUnions.has(edge.target) && !edge.isBackEdge ? FORMER_MARRIAGE_STYLE : style;
-
-          // Линия хозяина блока к позднему браку — от соседа позднего супруга,
-          // а не сквозь карточку прежней жены (замечание владельца 10.10).
-          const from = partnerLineSource(edge.source, edge.target, lateUnionRoutes);
-          const personX = centreX.get(from) ?? 0;
-          const unionX = centreX.get(edge.target) ?? 0;
-          return [
-            {
-              id: edge.id,
-              source: from,
-              target: edge.target,
-              sourceHandle: personX <= unionX ? 'marriage-right' : 'marriage-left',
-              targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
-              type: 'partner',
-              style: partnerStyle
-            }
-          ];
-        }
+        // Линий от супругов к кольцу нет совсем — команда владельца 10.10:
+        // «кольцо между мужем и женой — убери линии влево и вправо совсем».
+        // Это сознательное расхождение с образцом MyHeritage (раздел 8
+        // `docs/GAMLB-myheritage-drevo_*.md`, там линия брака есть). Вместе
+        // с линиями ушли и черточки прежнего брака (решение 09.10): владелец
+        // решил 10.10, что прежний брак пока никак не выделяется.
+        // `partnerLineSource` в раскладке остаётся на случай возврата линий.
+        if (edge.kind === 'partner') return [];
 
         const childX = centreX.get(edge.target) ?? 0;
         // Поздний брак: линия к детям — из-под карточки матери, а не от
@@ -386,7 +384,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           }
         ];
       });
-  }, [album, centreX, childAnchors, display.template, graphEdges, formerMarriageUnions, lateUnionRoutes, singleParentUnions]);
+  }, [album, centreX, childAnchors, display.template, graphEdges]);
 
 
   /**

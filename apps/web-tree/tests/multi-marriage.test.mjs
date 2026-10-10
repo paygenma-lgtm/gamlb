@@ -184,9 +184,12 @@ test('один брак — как прежде: кольцо посередин
   assert.ok(NODE_WIDTH > 0);
 });
 
-test('холст: пунктир — по прежним бракам, дети позднего брака — от карточки матери', () => {
+test('холст: дети позднего брака — от карточки матери; линий к кольцу нет', () => {
+  // Линии супругов к кольцу убраны командой владельца 10.10, вместе с ними
+  // ушёл и пунктир прежнего брака (пока не выделяется — его решение 10.10).
+  // Начало детской линии под карточкой матери (решение 09.10) остаётся.
   const canvas = readFileSync(src('widgets/tree-canvas/ui/TreeCanvas.tsx'), 'utf8');
-  assert.match(canvas, /formerMarriageUnions\.has\(edge\.target\)/);
+  assert.ok(!canvas.includes('formerMarriageUnions'), 'пунктир прежнего брака ещё в холсте');
   assert.match(canvas, /childAnchors/);
   assert.doesNotMatch(canvas, /laterMarriage/);
 });

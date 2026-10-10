@@ -78,7 +78,10 @@ test('линия кончается ровно на краю карточки и
   }
   assert.match(personNode, /id="marriage-left"\s+className=\{`\$\{HANDLE_CLASS\} !left-0`\}/);
   assert.match(personNode, /id="marriage-right"\s+className=\{`\$\{HANDLE_CLASS\} !right-0`\}/);
-  assert.match(personNode, /id="parent-in"\s+className=\{`\$\{HANDLE_CLASS\} !top-0`\}/);
+  // У `parent-in` пометка «!top-0» только без подъёма к «+» («Альбом»):
+  // с пометкой «важно» она перебивала поднятую точку входа, и линия шла
+  // сквозь «+» (замечание владельца 10.10 «линия проходит сквозь плюс»).
+  assert.match(personNode, /id="parent-in"\s+className=\{`\$\{HANDLE_CLASS\} \$\{lifted \? '' : '!top-0'\}`\}/);
   assert.match(unionNode, /id="partner-left" className=\{`\$\{HANDLE_CLASS\} !left-0`\}/);
   assert.match(unionNode, /id="partner-right" className=\{`\$\{HANDLE_CLASS\} !right-0`\}/);
   assert.match(unionNode, /id="children-out" className=\{`\$\{HANDLE_CLASS\} !bottom-0`\}/);
@@ -87,7 +90,11 @@ test('линия кончается ровно на краю карточки и
   assert.match(canvas, /const OUT = 12;/);
 });
 
-test('холст рисует линию супруга от того, кого вернула раскладка', () => {
+test('холст не рисует линий от супругов к кольцу (команда владельца 10.10)', () => {
+  // «Кольцо между мужем и женой — убери линии влево и вправо совсем».
+  // `partnerLineSource` выше остаётся в раскладке на случай, если владелец
+  // решит снова показывать прежние браки, но холст его больше не зовёт.
   const canvas = readFileSync(new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url), 'utf8');
-  assert.match(canvas, /partnerLineSource\(edge\.source, edge\.target, lateUnionRoutes\)/);
+  assert.match(canvas, /if \(edge\.kind === 'partner'\) return \[\];/);
+  assert.ok(!canvas.includes('partnerLineSource('), 'холст всё ещё строит линию супруга');
 });
