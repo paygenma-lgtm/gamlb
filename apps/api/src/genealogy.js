@@ -564,11 +564,14 @@ router.patch('/trees/:treeId/relationships/:relationshipId', async (req, res, ne
     const d = relationshipUpdateSchema.parse(req.body);
     const relationship = await withTransaction(async (c) => {
       const { rows } = await c.query(
-        // Переданное поле записывается как есть, статус null — снимает его
-        // (этап Б, 03.10: до этого coalesce не давал снять статус).
-        'update relationships set marriage_date=coalesce($1,marriage_date),marriage_place=coalesce($2,marriage_place),status=case when $3 then $4 else status end where id=$5 and tree_id=$6 and deleted_at is null returning *',
+        // Переданное поле записывается как есть: пустая строка очищает дату и
+        // место (10.10), статус null — снимает статус (этап Б, 03.10).
+        // Непереданное поле не трогается.
+        "update relationships set marriage_date=case when $1 then nullif($2,'') else marriage_date end,marriage_place=case when $3 then nullif($4,'') else marriage_place end,status=case when $5 then $6 else status end where id=$7 and tree_id=$8 and deleted_at is null returning *",
         [
+          d.marriageDate !== undefined,
           d.marriageDate ?? null,
+          d.marriagePlace !== undefined,
           d.marriagePlace ?? null,
           d.status !== undefined,
           d.status ?? null,
