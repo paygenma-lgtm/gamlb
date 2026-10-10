@@ -230,6 +230,60 @@ export function dateFrom(value) {
   return m ? `${m[1]}-01-01` : null;
 }
 
+// ── Сравнение событий найденного человека с GRanDMA ──────────────────
+
+// События, которых у человека не больше одного.
+export const SINGLE_EVENTS = new Set(['birth', 'death', 'baptism', 'burial']);
+
+const flat = (value) => (value ?? '').toString().trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Одна ли дата записана в древе и в GRanDMA: по разобранной дате либо по
+// тексту без учёта регистра («ABT 1804» и «Abt 1804» — одно и то же).
+export function sameEventDate(dbEvent, fileEvent) {
+  if (!dbEvent.date_original && !fileEvent.date) return true;
+  return sameDate(dateKey(dbEvent.date_original), dateKey(fileEvent.date)) || flat(dbEvent.date_original) === flat(fileEvent.date);
+}
+
+// Решение владельца 11.10.2026: у найденного человека даты и места событий
+// заменяются значениями GRanDMA («с изменением»). Если GRanDMA для поля ничего
+// не содержит, прежнее значение остаётся — оно уходит в conflicts, а не
+// стирается. Имена и пол не затрагиваются.
+//
+// Возвращает: add — события, которых нет; updates — что заменить (id события,
+// было, стало); conflicts — где значение GRanDMA пусто, а в древе есть.
+export function diffEvents(dbEvents, fileEvents) {
+  const add = [];
+  const updates = [];
+  const conflicts = [];
+  for (const fileEvent of fileEvents) {
+    const sameType = dbEvents.filter((e) => e.event_type === fileEvent.type);
+    const place = fileEvent.value ?? fileEvent.place ?? null;
+    if (sameType.some((e) => sameEventDate(e, fileEvent) && (e.description ?? null) === place)) continue;
+    if (sameType.length === 0 || !SINGLE_EVENTS.has(fileEvent.type)) {
+      if (sameType.some((e) => sameEventDate(e, fileEvent) && !place)) continue;
+      add.push(fileEvent);
+      continue;
+    }
+    const current = sameType[0];
+    const dateSame = sameEventDate(current, fileEvent);
+    const after = {};
+    if (!dateSame) {
+      if (fileEvent.date) after.date = fileEvent.date;
+      else conflicts.push({ type: fileEvent.type, inTree: current.date_original ?? null, inGrandma: null });
+    }
+    if (place && (current.description ?? null) !== place) after.place = place;
+    if (after.date !== undefined || after.place !== undefined) {
+      updates.push({
+        id: current.id,
+        type: fileEvent.type,
+        before: { date: current.date_original ?? null, place: current.description ?? null },
+        after
+      });
+    }
+  }
+  return { add, updates, conflicts };
+}
+
 // ── Сопоставление с людьми, которые уже есть в древе ─────────────────
 
 export const normName = (value) =>

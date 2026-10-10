@@ -12,6 +12,7 @@ import {
   dateFrom,
   dateKey,
   decodeGedcom,
+  diffEvents,
   firstToken,
   isFullDate,
   normName,
@@ -182,6 +183,57 @@ test('точность и дата для базы — как в прежнем 
   assert.equal(precisionOf('13 DEC 1939'), 'exact');
   assert.equal(dateFrom('bef 1819'), '1819-01-01');
   assert.equal(dateFrom('без даты'), null);
+});
+
+const dbEvent = (id, event_type, date_original, description = null) => ({ id, event_type, date_original, description });
+const fileEvent = (type, date, place = null) => ({ type, date, place, value: null, notes: [], sources: [] });
+
+test('найденный человек: дата и место заменяются значениями GRanDMA, было → стало (решение владельца 11.10)', () => {
+  const { updates, add, conflicts } = diffEvents(
+    [dbEvent('e1', 'death', '16 AUG 2025', 'Halbstadt')],
+    [fileEvent('death', 'ABT 1903', 'Gnadenfeld')]
+  );
+  assert.deepEqual(updates, [{ id: 'e1', type: 'death', before: { date: '16 AUG 2025', place: 'Halbstadt' }, after: { date: 'ABT 1903', place: 'Gnadenfeld' } }]);
+  assert.deepEqual([add, conflicts], [[], []]);
+});
+
+test('та же дата в другой записи («27.08.1966» и «27 AUG 1966», «ABT» и «Abt») не заменяется', () => {
+  assert.deepEqual(diffEvents([dbEvent('e1', 'birth', '27.08.1966')], [fileEvent('birth', '27 AUG 1966')]).updates, []);
+  assert.deepEqual(diffEvents([dbEvent('e1', 'death', 'ABT 1804')], [fileEvent('death', 'Abt 1804')]).updates, []);
+});
+
+test('если дата совпала, а место записано иначе — заменяется только место', () => {
+  const { updates } = diffEvents(
+    [dbEvent('e1', 'death', '8 AUG 2019', 'Hülhorst, Deutschland')],
+    [fileEvent('death', '8 AUG 2019', 'Rhaden, Minden-Lübbeke, D.')]
+  );
+  assert.deepEqual(updates[0].after, { place: 'Rhaden, Minden-Lübbeke, D.' });
+});
+
+test('если в GRanDMA даты нет, существующая дата не стирается — расхождение в отчёт', () => {
+  const { updates, conflicts } = diffEvents([dbEvent('e1', 'death', '26 NOV 1942')], [fileEvent('death', null)]);
+  assert.deepEqual(updates, []);
+  assert.deepEqual(conflicts, [{ type: 'death', inTree: '26 NOV 1942', inGrandma: null }]);
+});
+
+test('у человека нет смерти в GRanDMA вовсе (Heinrich #908489): ничего не стирается и не добавляется', () => {
+  const result = diffEvents(
+    [dbEvent('e0', 'birth', '28 JAN 1869'), dbEvent('e1', 'death', '15 FEB 2025')],
+    [fileEvent('birth', '28 JAN 1869')]
+  );
+  assert.deepEqual([result.updates, result.add, result.conflicts], [[], [], []]);
+});
+
+test('пустая дата в древе заполняется значением GRanDMA; нового события для того же типа не создаётся', () => {
+  const { updates, add } = diffEvents([dbEvent('e1', 'birth', null, 'Wernersdorf')], [fileEvent('birth', '28 JAN 1869')]);
+  assert.deepEqual(updates[0].after, { date: '28 JAN 1869' });
+  assert.deepEqual(add, []);
+});
+
+test('события, которых нет в древе, добавляются; повторяющиеся (место жительства) — отдельной записью', () => {
+  assert.equal(diffEvents([], [fileEvent('baptism', '1870', 'Liebenau')]).add.length, 1);
+  assert.equal(diffEvents([dbEvent('e1', 'residence', '1900', 'A')], [fileEvent('residence', '1910', 'B')]).add.length, 1);
+  assert.equal(diffEvents([dbEvent('e1', 'residence', '1900', 'A')], [fileEvent('residence', '1900', 'A')]).add.length, 0, 'уже есть — не дублируется');
 });
 
 test('сопоставление имён: регистр, кавычки, первое имя', () => {

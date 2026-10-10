@@ -1,9 +1,11 @@
 // Импорт потомков из выгрузки GRanDMA в существующее древо.
 //
-// Решение владельца 11.10.2026: взять все данные, объединить дубли, добавлять
-// в «Martens Family». Правила, раздел 51: значения переносятся как лежат в
-// файле; существующие записи не меняются и не затираются (раздел 0) —
-// недостающее добавляется, расхождения попадают в отчёт.
+// Решение владельца 11.10.2026: взять все данные, объединить дубли (все, у кого
+// совпали имя и год рождения), добавлять в «Martens Family», у найденных людей
+// заменять даты и места событий значениями GRanDMA («с изменением»). Правила,
+// раздел 51: значения переносятся как лежат в файле. Имена и пол найденных не
+// меняются; если GRanDMA для поля ничего не содержит, прежнее значение
+// остаётся и уходит в отчёт. Каждая замена записывается в отчёт: было → стало.
 //
 // Без ключа --apply скрипт только строит отчёт и ничего не пишет.
 // Запускается только на базе с «test» в имени.
@@ -18,6 +20,7 @@ import { addChild, findPartnerFamily, importGedcomFamily } from '../src/familyPr
 import {
   dateFrom,
   dateKey,
+  diffEvents,
   firstToken,
   isFullDate,
   normName,
@@ -48,9 +51,6 @@ if (!file || !treeId) {
   process.exit(1);
 }
 
-// События, которых у человека не больше одного: при расхождении — в отчёт, не вторая запись.
-const SINGLE = new Set(['birth', 'death', 'baptism', 'burial']);
-
 const db = getDb();
 const parsed = parseGrandma(fs.readFileSync(file));
 
@@ -79,7 +79,6 @@ for (const row of existing) {
 const plan = new Map(); // gm -> {action, existing}
 const claimed = new Map(); // existing.id -> [gm]
 const ambiguous = [];
-const possibleDuplicates = [];
 
 for (const person of parsed.people) {
   const birth = person.events.find((e) => e.type === 'birth')?.date ?? null;
@@ -100,10 +99,14 @@ for (const person of parsed.people) {
       continue;
     }
   }
+  // Решение владельца 11.10: объединять все, у кого совпали имя и год рождения.
   const year = fileKey?.y;
   const near = sameName.filter((row) => year && dateKey(row.birth)?.y === year);
-  if (near.length > 0) {
-    possibleDuplicates.push({ gm: person.gm, name: `${person.given} ${person.surname}`, birth, candidates: near.map((h) => h.number) });
+  if (near.length === 1) { plan.set(person.gm, { action: 'match', how: 'имя и год рождения', row: near[0] }); continue; }
+  if (near.length > 1) {
+    plan.set(person.gm, { action: 'ambiguous' });
+    ambiguous.push({ gm: person.gm, name: `${person.given} ${person.surname}`, birth, candidates: near.map((h) => h.number) });
+    continue;
   }
   plan.set(person.gm, { action: 'new' });
 }
@@ -120,37 +123,10 @@ for (const [, gms] of claimed) {
   }
 }
 
-// ── Сравнение событий ────────────────────────────────────────────────
-const sameEventValue = (dbEvent, fileEvent) => {
-  const a = dateKey(dbEvent.date_original);
-  const b = dateKey(fileEvent.date);
-  if (!dbEvent.date_original && !fileEvent.date) return true;
-  return sameDate(a, b) || (dbEvent.date_original ?? '').trim() === (fileEvent.date ?? '').trim();
-};
-
-function diffEvents(dbEvents, fileEvents) {
-  const add = [];
-  const conflicts = [];
-  for (const fileEvent of fileEvents) {
-    const sameType = dbEvents.filter((e) => e.event_type === fileEvent.type);
-    const place = fileEvent.value ?? fileEvent.place ?? null;
-    if (sameType.some((e) => sameEventValue(e, fileEvent) && (e.description ?? null) === place)) continue;
-    if (sameType.length === 0 || !SINGLE.has(fileEvent.type)) {
-      if (sameType.some((e) => sameEventValue(e, fileEvent) && !place)) continue;
-      add.push(fileEvent);
-      continue;
-    }
-    const e = sameType[0];
-    if (sameEventValue(e, fileEvent)) continue; // дата совпала, место записано иначе — не трогаем и не спорим
-    conflicts.push({ type: fileEvent.type, inTree: e.date_original ?? null, inGrandma: fileEvent.date ?? null });
-  }
-  return { add, conflicts };
-}
-
 const existingEvents = new Map();
 if (existing.length) {
   const { rows } = await db.query(
-    `select person_id, event_type, date_original, description from events where tree_id = $1 and person_id is not null`,
+    `select id, person_id, event_type, date_original, description from events where tree_id = $1 and person_id is not null`,
     [treeId]
   );
   for (const row of rows) existingEvents.set(row.person_id, [...(existingEvents.get(row.person_id) || []), row]);
@@ -165,9 +141,9 @@ const report = {
   matchedBy: {},
   conflicts: [],
   ambiguous,
-  possibleDuplicates,
-  planned: { events: 0, notes: 0 },
-  added: { events: 0, notes: 0, citations: 0, sources: 0, families: 0, spouseLinks: 0, parentLinks: 0, personsFilled: 0 },
+  planned: { events: 0, notes: 0, replacements: 0 },
+  changes: [],
+  added: { events: 0, notes: 0, citations: 0, sources: 0, families: 0, spouseLinks: 0, parentLinks: 0, personsFilled: 0, replacements: 0 },
   failures: [],
   ignored: { sourceTags: {}, nameSuffix: 0 }
 };
@@ -178,8 +154,11 @@ for (const person of parsed.people) {
   if (entry.action === 'match') {
     report.people.matched++;
     report.matchedBy[entry.how] = (report.matchedBy[entry.how] || 0) + 1;
-    const { conflicts } = diffEvents(existingEvents.get(entry.row.id) || [], person.events);
-    for (const c of conflicts) report.conflicts.push({ gm: person.gm, number: entry.row.number, name: `${person.given} ${person.surname}`, ...c });
+    const { conflicts, updates } = diffEvents(existingEvents.get(entry.row.id) || [], person.events);
+    const who = { gm: person.gm, number: entry.row.number, name: `${person.given} ${person.surname}` };
+    for (const c of conflicts) report.conflicts.push({ ...who, ...c });
+    for (const u of updates) report.changes.push({ ...who, type: u.type, before: u.before, after: u.after });
+    report.planned.replacements += updates.length;
   }
   if (person.nameSuffix) report.ignored.nameSuffix++;
   if (entry.action !== 'ambiguous') {
@@ -303,8 +282,23 @@ try {
       personIds.set(person.gm, personId);
       idByFileId.set(person.id, personId);
 
-      const dbEvents = entry.action === 'match' ? (await client.query('select event_type, date_original, description from events where person_id = $1', [personId])).rows : [];
-      const { add } = diffEvents(dbEvents, person.events);
+      const dbEvents = entry.action === 'match' ? (await client.query('select id, event_type, date_original, description from events where person_id = $1', [personId])).rows : [];
+      const { add, updates } = diffEvents(dbEvents, person.events);
+      for (const u of updates) {
+        // Замена по решению владельца: дата и место события — как в GRanDMA. Привязка
+        // к справочнику мест снимается: она относилась к прежнему названию.
+        await client.query(
+          `update events
+              set date_original  = coalesce($2::text, date_original),
+                  date_precision = case when $2::text is not null then $3::text else date_precision end,
+                  date_from      = case when $2::text is not null then $4::date else date_from end,
+                  description    = coalesce($5::text, description),
+                  place_id       = case when $5::text is not null then null else place_id end
+            where id = $1`,
+          [u.id, u.after.date ?? null, precisionOf(u.after.date), dateFrom(u.after.date), u.after.place ?? null]
+        );
+        report.added.replacements++;
+      }
       for (const event of add) {
         const eventId = await insertEvent(personId, null, event);
         for (const body of event.notes) await noteOnce(personId, eventId, 'event_note', body);
@@ -410,6 +404,6 @@ await db.end();
 
 function finish() {
   if (reportPath && reportPath !== true) fs.writeFileSync(reportPath, JSON.stringify(report, null, 1));
-  const { ambiguous: a, possibleDuplicates: d, conflicts: c, failures: f, ...summary } = report;
-  console.log(JSON.stringify({ ...summary, неоднозначных: a.length, возможныхДублей: d.length, расхождений: c.length, ошибок: f.length }, null, 1));
+  const { ambiguous: a, conflicts: c, failures: f, changes: ch, ...summary } = report;
+  console.log(JSON.stringify({ ...summary, неоднозначных: a.length, оставленоБезЗамены: c.length, замен: ch.length, ошибок: f.length }, null, 1));
 }
