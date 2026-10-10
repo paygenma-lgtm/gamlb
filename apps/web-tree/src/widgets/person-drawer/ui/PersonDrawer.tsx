@@ -7,6 +7,7 @@ import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton'
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 import { childrenOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
 import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButton';
+import { byBirthOldestFirst } from '../model/birthOrder';
 
 type TabId = 'overview' | 'events' | 'relations';
 
@@ -99,10 +100,11 @@ export function PersonDrawer({
   // правило для всех пользователей); родители видны на самом древе.
   const relatives = useMemo(
     () => ({
-      children: childrenOf(person.id, relationships),
+      // Дети — по дате рождения, сверху старший (замечание владельца 10.10).
+      children: byBirthOldestFirst(childrenOf(person.id, relationships), byId),
       spouses: spousesOf(person.id, relationships)
     }),
-    [person.id, relationships]
+    [byId, person.id, relationships]
   );
 
   const handleTabKeys = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
