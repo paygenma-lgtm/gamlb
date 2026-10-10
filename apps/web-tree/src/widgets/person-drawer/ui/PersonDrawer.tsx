@@ -276,6 +276,41 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
+/**
+ * Родственник в списке: фото, имя и дата рождения (замечание владельца
+ * 10.10: «добавь дату рождения детей и жены и фото»). Фото — как в шапке
+ * панели: нет файла — инициалы; у скрытого живого — силуэт и без даты.
+ * При наведении вид не меняется (замечание владельца 10.10, №1).
+ */
+function RelativeRow({ relative, onSelect }: { relative: Person; onSelect: (id: string) => void }) {
+  const { t } = useLang();
+  const name = shownName(relative, { noName: t('card.noName'), hidden: t('card.hidden') });
+  const avatarUrl = documentFileUrl(relative.treeId, relative.avatarDocumentId);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  useEffect(() => setAvatarFailed(false), [avatarUrl]);
+  const born = relative.privacyMasked ? '' : relative.birthDate ?? '';
+  return (
+    <button type="button" onClick={() => onSelect(relative.id)} className="flex w-full items-center gap-3 rounded-md px-2 py-1 text-left">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10 text-xs">
+        {avatarUrl && !avatarFailed ? (
+          <img src={avatarUrl} alt="" className="h-full w-full object-cover" onError={() => setAvatarFailed(true)} />
+        ) : relative.privacyMasked ? (
+          <svg aria-hidden="true" width="60%" height="60%" viewBox="0 0 24 24" fill="currentColor" className="text-white/40">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" />
+          </svg>
+        ) : (
+          <span aria-hidden="true">{initialsOf(name)}</span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{name}</span>
+        {born ? <span className="block text-xs text-white/55">{born}</span> : null}
+      </span>
+    </button>
+  );
+}
+
 /** Список родственников; каждый — кнопка перехода к его карточке. */
 function RelativeList({
   title,
@@ -301,9 +336,7 @@ function RelativeList({
             if (!relative) return null;
             return (
               <li key={id}>
-                <button type="button" onClick={() => onSelect(id)} className="w-full rounded-md px-2 py-1 text-left hover:bg-white/5">
-                  {shownName(relative, { noName: t('card.noName'), hidden: t('card.hidden') })}
-                </button>
+                <RelativeRow relative={relative} onSelect={onSelect} />
               </li>
             );
           })}

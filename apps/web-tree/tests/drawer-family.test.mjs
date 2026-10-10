@@ -24,6 +24,17 @@ test('«Обзор»: супруги и дети — после кнопки «�
   assert.match(overview, /RelativeList title=\{t\('drawer\.children'\)\} ids=\{relatives\.children\}/, 'на «Обзоре» нет детей');
 });
 
+test('у супругов и детей — фото и дата рождения; у скрытого живого даты нет', () => {
+  // Замечание владельца 10.10: «добавь дату рождения детей и жены и фото».
+  const row = drawer.slice(drawer.indexOf('function RelativeRow'), drawer.indexOf('function RelativeList'));
+  assert.match(row, /documentFileUrl\(relative\.treeId, relative\.avatarDocumentId\)/, 'фото родственника');
+  assert.match(row, /initialsOf\(name\)/, 'нет фото — инициалы');
+  assert.match(row, /relative\.privacyMasked \? '' : relative\.birthDate/, 'дата рождения, у скрытого — нет');
+  assert.doesNotMatch(row, /hover:/, 'при наведении вид не меняется');
+  const list = drawer.slice(drawer.indexOf('function RelativeList'));
+  assert.match(list, /<RelativeRow relative=\{relative\}/);
+});
+
 test('«Связи»: только супруги и дети, родителей нет', () => {
   const relations = between("active === 'relations'", ': null}');
   assert.doesNotMatch(relations, /drawer\.parents/);
