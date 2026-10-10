@@ -11,6 +11,7 @@ import { ROUND_AVATAR_SIZE } from '@/entities/person/model/displaySettings';
 import type { UnionNodeData } from '@/entities/family-graph/ui/UnionNode';
 import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
+import { asPersonId } from '@/entities/family-graph/model/types';
 import { offeredKinds } from '@/entities/relationship/model/relativeKinds';
 import { calculateLayout, LAYER_SPACING, LAYER_SPACING_WITH_ICONS, UNION_SIZE } from './sugiyamaLayout';
 import {
@@ -189,10 +190,13 @@ export function useFamilyTree({
   /** Координаты. Считаются от графа, а не от людей: см. `sugiyamaLayout`. */
   const layout = useMemo(() => {
     const graphNodes: GraphNode[] = [...graph.persons.values(), ...graph.unions.values()];
+    // Человек в центре — тот же, от кого считается видимость: пары над его
+    // родителями стоят по правилу MyHeritage (решение владельца 10.10, «2б»).
+    const centreId = lineFor !== null && graph.persons.has(asPersonId(lineFor)) ? lineFor : anchorPersonId(people, anchorId);
     // Просвет между поколениями: в «Древе» над карточкой ряд значков —
     // он шире (решение владельца 04.10), в «Альбоме» значков нет.
-    return calculateLayout(graphNodes, graph.edges, metrics, album ? LAYER_SPACING : LAYER_SPACING_WITH_ICONS);
-  }, [album, graph, metrics]);
+    return calculateLayout(graphNodes, graph.edges, metrics, album ? LAYER_SPACING : LAYER_SPACING_WITH_ICONS, centreId);
+  }, [album, anchorId, graph, lineFor, metrics, people]);
 
   /** Центр каждого узла — по нему выбирается сторона подключения партнёра. */
   const centreX = useMemo(() => {

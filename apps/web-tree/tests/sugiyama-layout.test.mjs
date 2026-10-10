@@ -68,12 +68,12 @@ function link(id, from, to, type, extra = {}) {
 }
 
 /** Строит граф и раскладывает его — как это будет делать экран древа. */
-function layoutOf(people, relationships, metrics) {
+function layoutOf(people, relationships, metrics, centreId = null) {
   const graph = buildTreeGraph(people, relationships);
   const nodes = [...graph.persons.values(), ...graph.unions.values()];
   const result = metrics === undefined
-    ? calculateLayout(nodes, graph.edges)
-    : calculateLayout(nodes, graph.edges, metrics);
+    ? calculateLayout(nodes, graph.edges, undefined, undefined, centreId)
+    : calculateLayout(nodes, graph.edges, metrics, undefined, centreId);
   const byId = new Map(result.nodes.map((entry) => [entry.id, entry]));
   return { graph, result, byId };
 }
@@ -486,22 +486,25 @@ test('муж и жена над детьми: кольцо пары по цен�
     ...['k1', 'k2', 'k3'].flatMap((k, i) => [link(`a${i}`, 'johann', k, 'parent'), link(`b${i}`, 'alexandra', k, 'parent')]),
     ...['k4', 'k5', 'k6', 'k7'].map((k, i) => link(`c${i}`, 'jacob', k, 'parent'))
   ];
-  const { byId, graph } = layoutOf(people, relationships);
+  // С 10.10 (решение «2б», образец MyHeritage) пара стоит над серединой
+  // всего блока потомков с супругами; Heinrich + Susanna — предки выбранного
+  // Johann и стоят прямо над своим единственным сыном (снимок 15).
+  const { byId, graph } = layoutOf(people, relationships, undefined, 'johann');
   const ring = (a, b) => byId.get([...graph.unions.values()].find((u) => [...u.partners].sort().join() === [a, b].sort().join()).id).position.x;
   const x = (id) => byId.get(id).position.x;
 
-  const middle = (x('johann') + x('jacob')) / 2;
-  assert.ok(Math.abs(ring('peter', 'helena') - middle) < 1, `кольцо Peter + Helena над серединой сыновей: ${ring('peter', 'helena')} против ${middle}`);
-  assert.ok(Math.abs(ring('heinrich', 'susanna') - x('peter')) < 1, 'один сын — кольцо Heinrich + Susanna прямо над Peter');
+  const block = ['johann', 'alexandra', 'jacob', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'].map(x);
+  const middle = (Math.min(...block) + Math.max(...block)) / 2;
+  assert.ok(Math.abs(ring('peter', 'helena') - middle) < 1, `кольцо Peter + Helena над серединой блока потомков: ${ring('peter', 'helena')} против ${middle}`);
+  assert.ok(Math.abs(ring('heinrich', 'susanna') - x('peter')) < 1, 'один сын-предок — кольцо Heinrich + Susanna прямо над Peter');
   assert.ok(Math.abs(x('helena') - x('peter')) <= CARD_METRICS.standard.width + 60, 'Helena рядом с мужем');
   assert.ok(Math.abs(x('susanna') - x('heinrich')) <= CARD_METRICS.standard.width + 60, 'Susanna рядом с мужем');
 });
 
-test('кольцо пары ровно над средним ребёнком, даже когда семьи детей разной ширины', () => {
-  // Замечание владельца 04.10 со снимками: линия от кольца Johann + Alexandra
-  // к среднему из трёх сыновей уходила вбок на 16–30 px — после разведения
-  // наложений пара стояла в стороне. Нечётное число детей — средний ребёнок
-  // ровно под кольцом; чётное — середина между крайними.
+test('кольцо пары ровно над серединой блока потомков, даже когда семьи детей разной ширины', () => {
+  // Замечание владельца 04.10: после разведения наложений пара стояла в
+  // стороне на 16–30 px. С 10.10 (решение «2б», образец MyHeritage) цель —
+  // середина всего блока потомков с супругами, а не средний ребёнок.
   const people = ['f', 'm', 'a', 'b', 'c', 'aw', 'cw', 'a1', 'a2', 'a3', 'a4', 'c1', 'g', 'gm', 'x', 'y']
     .map((id) => person(id, '1900-01-01'));
   const relationships = [
@@ -519,8 +522,9 @@ test('кольцо пары ровно над средним ребёнком, �
   const x = (id) => byId.get(id).position.x;
   const ring = (a, b) => x(unionIdOf(graph, [a, b]));
 
-  const sons = ['a', 'b', 'c'].map(x).sort((p, q) => p - q);
-  assert.ok(Math.abs(ring('f', 'm') - sons[1]) < 1, `кольцо f + m над средним из трёх сыновей: ${ring('f', 'm')} против ${sons[1]}`);
+  const block = ['a', 'aw', 'b', 'c', 'cw', 'a1', 'a2', 'a3', 'a4', 'c1'].map(x);
+  const blockMiddle = (Math.min(...block) + Math.max(...block)) / 2;
+  assert.ok(Math.abs(ring('f', 'm') - blockMiddle) < 1, `кольцо f + m над серединой блока: ${ring('f', 'm')} против ${blockMiddle}`);
   const fourMiddle = (x('a1') + x('a4')) / 2;
   assert.ok(Math.abs(ring('a', 'aw') - fourMiddle) < 1, `кольцо a + aw над серединой четверых: ${ring('a', 'aw')} против ${fourMiddle}`);
   assert.ok(Math.abs(ring('c', 'cw') - x('c1')) < 1, 'один ребёнок — прямо под кольцом');

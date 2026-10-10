@@ -728,6 +728,73 @@ function enforceMarriageBlocks(order: string[][], index: Indexed): void {
   });
 }
 
+/**
+ * Ряды линии выбранного — как у MyHeritage (снимки владельца 13–15, решения
+ * 10.10 «1б» и «2б»): уменьшение пересечений этого не гарантирует, а
+ * раскладка сдвигает только вправо и неверный порядок не исправит.
+ *
+ * Снизу вверх по слоям:
+ *   - пары, из которых вышел кто-то из линии, стоят в порядке своих детей
+ *     в ряду ниже: родители мужа — над мужем, родители жены — над женой;
+ *   - у пары предков братья и сёстры мужа — слева от него, жены — справа от
+ *     неё, а не между супругами.
+ * Остальные узлы ряда сохраняют свой порядок.
+ */
+function enforceCentreLine(order: string[][], index: Indexed, centreLine: CentreLine): void {
+  if (centreLine.members.size === 0) return;
+  const groupOf = (unionId: string, layer: readonly string[]): string[] => {
+    const block = blockOfUnion(index, unionId);
+    const members = block ? blockSequence(block) : [...(index.partnersOf.get(unionId) ?? []), unionId];
+    return layer.filter((id) => members.includes(id));
+  };
+  const rebuild = (layer: readonly string[], sequence: readonly string[]): string[] => {
+    const moving = new Set(sequence);
+    const start = layer.findIndex((id) => moving.has(id));
+    if (start === -1) return [...layer];
+    const rest = layer.filter((id) => !moving.has(id));
+    const before = layer.slice(0, start).filter((id) => !moving.has(id)).length;
+    return [...rest.slice(0, before), ...sequence, ...rest.slice(before)];
+  };
+
+  for (let layerNumber = order.length - 2; layerNumber >= 0; layerNumber -= 1) {
+    const below = order[layerNumber + 1] ?? [];
+    let layer = order[layerNumber] ?? [];
+
+    const lineUnions = layer
+      .filter((id) => index.byId.get(id)?.kind === 'union')
+      .map((unionId) => {
+        const lineChildren = (index.childrenOf.get(unionId) ?? []).filter((childId) => centreLine.members.has(childId));
+        const position = Math.min(...lineChildren.map((childId) => below.indexOf(childId)).filter((value) => value >= 0));
+        return { unionId, position };
+      })
+      .filter((entry) => Number.isFinite(entry.position))
+      .sort((left, right) => left.position - right.position);
+    if (lineUnions.length > 1) {
+      const sequence: string[] = [];
+      lineUnions.forEach(({ unionId }) => groupOf(unionId, layer).forEach((id) => {
+        if (!sequence.includes(id)) sequence.push(id);
+      }));
+      layer = rebuild(layer, sequence);
+    }
+
+    layer
+      .filter((id) => index.byId.get(id)?.kind === 'union' && !blockOfUnion(index, id))
+      .forEach((unionId) => {
+        const partners = (index.partnersOf.get(unionId) ?? []).filter((id) => layer.includes(id));
+        if (partners.length !== 2 || !partners.every((id) => centreLine.ancestors.has(id))) return;
+        const [leftId, rightId] = [...partners].sort((a, b) => layer.indexOf(a) - layer.indexOf(b)) as [string, string];
+        const siblingsOf = (personId: string): string[] => {
+          const origin = index.originOf.get(personId);
+          if (origin === undefined) return [];
+          return layer.filter((id) => id !== personId && index.originOf.get(id) === origin && !partners.includes(id));
+        };
+        layer = rebuild(layer, [...siblingsOf(leftId), leftId, unionId, rightId, ...siblingsOf(rightId)]);
+      });
+
+    order[layerNumber] = layer;
+  }
+}
+
 function minimiseCrossings(initial: string[][], index: Indexed): string[][] {
   let current = initial.map((layer) => [...layer]);
   let best = current.map((layer) => [...layer]);
@@ -960,14 +1027,128 @@ function shiftBranches(roots: readonly string[], delta: number, x: Map<string, n
 const ALIGN_PASSES = 40;
 
 /**
- * Последний шаг: кольцо ровно над детьми (правило владельца 03.10
- * «родитель по центру над детьми»; замечание 04.10 со снимками — линия от
- * кольца к среднему ребёнку уходила вбок на 16–30 px).
+ * Линия выбранного человека: его предки по всем линиям (`ancestors`, без
+ * него самого) и они же вместе с ним (`members`). От неё зависит, где стоят
+ * пары над родителями выбранного (`targetOfUnion`).
+ */
+interface CentreLine {
+  readonly ancestors: ReadonlySet<string>;
+  readonly members: ReadonlySet<string>;
+}
+
+function centreLineOf(index: Indexed, centreId: string | null): CentreLine {
+  const ancestors = ancestorsOf(index, centreId);
+  const members = new Set(ancestors);
+  if (centreId !== null) members.add(centreId);
+  return { ancestors, members };
+}
+
+function ancestorsOf(index: Indexed, centreId: string | null): Set<string> {
+  const ancestors = new Set<string>();
+  if (centreId === null || !index.byId.has(centreId)) return ancestors;
+  const queue = [centreId];
+  while (queue.length > 0) {
+    const id = queue.pop() as string;
+    const origin = index.originOf.get(id);
+    if (origin === undefined) continue;
+    (index.partnersOf.get(origin) ?? []).forEach((parentId) => {
+      if (ancestors.has(parentId) || parentId === centreId) return;
+      ancestors.add(parentId);
+      queue.push(parentId);
+    });
+  }
+  return ancestors;
+}
+
+/**
+ * Середина блока потомков союза: от самой левой до самой правой карточки
+ * среди всех видимых потомков вместе с их супругами (замер владельца на
+ * пяти парах MyHeritage, снимки 1, 2, 3, 12). У всех карточек одна ширина,
+ * поэтому середина краёв равна середине центров крайних.
+ */
+function blockMiddleOf(index: Indexed, unionId: string, x: ReadonlyMap<string, number>): number | null {
+  const people = new Set<string>();
+  const seenUnions = new Set<string>([unionId]);
+  const queue = [...(index.childrenOf.get(unionId) ?? [])];
+  while (queue.length > 0) {
+    const personId = queue.pop() as string;
+    if (people.has(personId)) continue;
+    people.add(personId);
+    (index.unionsOf.get(personId) ?? []).forEach((ownUnionId) => {
+      if (seenUnions.has(ownUnionId)) return;
+      seenUnions.add(ownUnionId);
+      (index.partnersOf.get(ownUnionId) ?? []).forEach((partnerId) => people.add(partnerId));
+      (index.childrenOf.get(ownUnionId) ?? []).forEach((childId) => queue.push(childId));
+    });
+  }
+  const xs = [...people].map((id) => x.get(id)).filter((value): value is number => value !== undefined);
+  if (xs.length === 0) return null;
+  return (Math.min(...xs) + Math.max(...xs)) / 2;
+}
+
+/**
+ * Куда должно встать кольцо союза (решение владельца 10.10, вариант «2б»,
+ * образец — снимки MyHeritage 04.10, `docs/GAMLB-myheritage-drevo_*.md`,
+ * раздел 12а):
+ *   - обычно — над серединой всего блока потомков с супругами
+ *     (`blockMiddleOf`), а не над средним ребёнком;
+ *   - пара выше родителей выбранного — её ребёнок сам предок выбранного:
+ *     если родители есть и у его супруга, обе пары стоят вплотную рядом
+ *     (родители мужа — со стороны мужа), и четвёрка — над серединой пары
+ *     детей (снимок 13); если только у него — пара прямо над ним (снимок 15).
+ *     Одинокий родитель — прямо над ребёнком.
+ */
+function targetOfUnion(
+  index: Indexed,
+  unionId: string,
+  x: ReadonlyMap<string, number>,
+  centreLine: CentreLine,
+  metrics: CardMetrics
+): number | null {
+  const { ancestors, members: line } = centreLine;
+  const children = (index.childrenOf.get(unionId) ?? []).filter((childId) => x.has(childId));
+  if (children.length === 0) return null;
+
+  const ancestorChild = children.find((childId) => ancestors.has(childId));
+  if (ancestorChild !== undefined) {
+    const childX = x.get(ancestorChild) as number;
+    // Брак предка, через который идёт линия к выбранному: из него вышел
+    // следующий предок или сам выбранный.
+    const lineUnion = (index.unionsOf.get(ancestorChild) ?? []).find((ownUnionId) =>
+      (index.childrenOf.get(ownUnionId) ?? []).some((childId) => line.has(childId))
+    );
+    const spouseId =
+      lineUnion === undefined ? undefined : (index.partnersOf.get(lineUnion) ?? []).find((partnerId) => partnerId !== ancestorChild);
+    const spouseX = spouseId === undefined ? undefined : x.get(spouseId);
+    const inLaws = spouseId === undefined ? undefined : index.originOf.get(spouseId);
+    if (spouseX === undefined || inLaws === undefined || inLaws === unionId || !x.has(inLaws)) return childX;
+
+    // Четвёрка над парой детей: внутренние края двух семей — на просвет
+    // между семьями по обе стороны от середины пары детей. Край считается
+    // по всему ряду семьи: у предка с несколькими браками он шире пары
+    // (прадед Heinrich с двумя жёнами, проверка на домашней копии 10.10).
+    const block = blockOfUnion(index, unionId);
+    const members = (block ? blockSequence(block) : index.partnersOf.get(unionId) ?? []).filter(
+      (id) => index.byId.get(id)?.kind === 'person' && x.has(id)
+    );
+    const ringX = x.get(lateSpouseOf(index, unionId) ?? unionId);
+    if (members.length === 0 || ringX === undefined) return childX;
+    const side = childX <= spouseX ? -1 : 1;
+    const memberXs = members.map((id) => x.get(id) as number);
+    const innerX = side === -1 ? Math.max(...memberXs) : Math.min(...memberXs);
+    const familyHalf = (metrics.width + FAMILY_GAP) / 2;
+    const coupleMiddle = (childX + spouseX) / 2;
+    return coupleMiddle + side * familyHalf - (innerX - ringX);
+  }
+
+  return blockMiddleOf(index, unionId, x);
+}
+
+/**
+ * Последний шаг: кольцо над своим блоком (`targetOfUnion`).
  *
  * Притягивание в `assignPositions` ставит пару над детьми «почти»: после
- * разведения наложений пара оказывается в стороне. Здесь под кольцом
- * должен стоять средний ребёнок (при нечётном числе детей) или середина
- * между крайними (при чётном).
+ * разведения наложений пара оказывается в стороне. Здесь она встаёт точно.
  *
  * Сдвиг — только вправо: разведение наложений тоже толкает только вправо,
  * и сдвиг влево оно возвращало бы назад. Если кольцо правее цели — вправо
@@ -980,7 +1161,8 @@ function alignChildrenUnderUnions(
   order: readonly string[][],
   x: Map<string, number>,
   index: Indexed,
-  metrics: CardMetrics
+  metrics: CardMetrics,
+  centreLine: CentreLine
 ): void {
   for (let pass = 0; pass < ALIGN_PASSES; pass += 1) {
     let moved = false;
@@ -995,10 +1177,8 @@ function alignChildrenUnderUnions(
         if (unionX === undefined) return;
         const children = (index.childrenOf.get(id) ?? []).filter((childId) => x.has(childId));
         if (children.length === 0) return;
-        const xs = children.map((childId) => x.get(childId) as number).sort((a, b) => a - b);
-        const first = xs[0] as number;
-        const last = xs[xs.length - 1] as number;
-        const target = xs.length % 2 === 1 ? (xs[(xs.length - 1) / 2] as number) : (first + last) / 2;
+        const target = targetOfUnion(index, id, x, centreLine, metrics);
+        if (target === null) return;
         const delta = unionX - target;
         if (Math.abs(delta) < 0.5) return;
         if (delta > 0) {
@@ -1025,8 +1205,55 @@ function alignChildrenUnderUnions(
     });
     order.forEach((layer) => resolveOverlaps(layer, x, index, metrics));
     placeUnions(order, x, index);
-    if (!moved) return;
+    if (!moved) break;
   }
+  packAncestorSiblings(order, x, index, metrics, centreLine);
+  placeUnions(order, x, index);
+}
+
+/**
+ * Братья и сёстры предка — вплотную к нему (снимок владельца 13: братья мужа
+ * слева от него, брат жены — справа от неё). Раскладка двигает только
+ * вправо, и братья, которых ничто не тянет к брату, оставались далеко слева
+ * (проверка на домашней копии 10.10: 2000 px до Johann 1939).
+ *
+ * Двигаются только братья без своих семей на экране (у предков они так и
+ * показываются — решение «1б»); по порядку ряда они уже стоят рядом с
+ * предком (`enforceCentreLine`), поэтому ни на кого не наезжают.
+ */
+function packAncestorSiblings(
+  order: readonly string[][],
+  x: Map<string, number>,
+  index: Indexed,
+  metrics: CardMetrics,
+  centreLine: CentreLine
+): void {
+  const step = metrics.width + GAP;
+  order.forEach((layer) => {
+    layer.forEach((ancestorId) => {
+      if (!centreLine.ancestors.has(ancestorId)) return;
+      const origin = index.originOf.get(ancestorId);
+      const ancestorX = x.get(ancestorId);
+      if (origin === undefined || ancestorX === undefined) return;
+      const position = layer.indexOf(ancestorId);
+      const siblings = layer.filter(
+        (id) =>
+          id !== ancestorId &&
+          index.originOf.get(id) === origin &&
+          !centreLine.members.has(id) &&
+          (index.unionsOf.get(id) ?? []).every((unionId) => !layer.includes(unionId))
+      );
+      const left = siblings.filter((id) => layer.indexOf(id) < position).sort((a, b) => layer.indexOf(b) - layer.indexOf(a));
+      const right = siblings.filter((id) => layer.indexOf(id) > position).sort((a, b) => layer.indexOf(a) - layer.indexOf(b));
+      // Справа от предка может стоять его супруг: братья идут за ним.
+      const partnerRight = layer
+        .slice(position + 1)
+        .filter((id) => index.byId.get(id)?.kind === 'person' && arePartners(index, index.byId.get(ancestorId) as GraphNode, index.byId.get(id) as GraphNode));
+      const rightStart = partnerRight.reduce((max, id) => Math.max(max, x.get(id) ?? max), ancestorX);
+      left.forEach((id, k) => x.set(id, ancestorX - (k + 1) * step));
+      right.forEach((id, k) => x.set(id, rightStart + (k + 1) * step));
+    });
+  });
 }
 
 /**
@@ -1212,12 +1439,16 @@ function assignPositions(
  * @param metrics размеры карточки выбранного шаблона; от них зависит и шаг
  *        по горизонтали, и высота слоя — круглая карточка вдвое уже
  *        стандартной, и дерево из неё должно быть вдвое плотнее
+ * @param centreId выбранный человек в центре древа: пары над его родителями
+ *        стоят по своему правилу (`targetOfUnion`); `null` — правило блока
+ *        для всех пар
  */
 export function calculateLayout(
   nodes: readonly GraphNode[],
   edges: readonly RelationshipEdge[],
   metrics: CardMetrics = DEFAULT_CARD_METRICS,
-  layerSpacing: number = LAYER_SPACING
+  layerSpacing: number = LAYER_SPACING,
+  centreId: string | null = null
 ): LayoutResult {
   if (nodes.length === 0) {
     return { nodes: [], childAnchors: new Map(), invertedEdges: [], width: 0, height: 0 };
@@ -1247,10 +1478,12 @@ export function calculateLayout(
   const order = minimiseCrossings(initialOrder, index);
   enforceHusbandLeft(order, index);
   enforceMarriageBlocks(order, index);
+  const centreLine = centreLineOf(index, centreId);
+  enforceCentreLine(order, index, centreLine);
   const x = assignPositions(order, index, metrics);
   centreCouplesOnUnions(order, x, index, metrics);
   placeUnions(order, x, index);
-  alignChildrenUnderUnions(order, x, index, metrics);
+  alignChildrenUnderUnions(order, x, index, metrics, centreLine);
 
   // Левый край приводится к нулю: холст не должен начинаться с отрицательных
   // координат, иначе React Flow покажет дерево со сдвигом.
