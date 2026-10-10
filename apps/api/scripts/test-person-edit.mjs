@@ -76,6 +76,19 @@ async function run() {
   const privacy = (await getDb().query('select privacy_status from persons where id=$1', [personId])).rows[0]?.privacy_status;
   check('в базе private', privacy === 'private', privacy);
 
+  console.log('Номер GRANDMA (миграция 019)');
+  r = await request('PATCH', `/trees/${treeId}/people/${personId}`, { grandmaNumber: '#1605340' });
+  check('PATCH с «#» — 200', r.status === 200, r.body);
+  let gm = (await getDb().query('select grandma_number from persons where id=$1', [personId])).rows[0]?.grandma_number;
+  check('в базе без «#»', gm === '1605340', gm);
+  r = await request('GET', `/trees/${treeId}/people`);
+  check('номер отдаётся', (r.body?.people || []).find((p) => p.id === personId)?.grandma_number === '1605340', r.body);
+  r = await request('PATCH', `/trees/${treeId}/people/${personId}`, { grandmaNumber: '12ab' });
+  check('буквы — 400', r.status === 400, r.body);
+  r = await request('PATCH', `/trees/${treeId}/people/${personId}`, { grandmaNumber: '' });
+  gm = (await getDb().query('select grandma_number from persons where id=$1', [personId])).rows[0]?.grandma_number;
+  check('пустая строка очищает', gm === null, gm);
+
   console.log('Очищенная дата и место рождения очищаются');
   r = await request('PATCH', `/trees/${treeId}/people/${personId}`, { birthDate: '', birthPlace: '' });
   check('PATCH — 200', r.status === 200, r.body);

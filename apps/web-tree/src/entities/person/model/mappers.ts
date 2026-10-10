@@ -43,6 +43,7 @@ export function toPerson(dto: PersonDto): Person {
     sex: oneOf(dto.sex, SEXES, 'unknown'),
     livingStatus: oneOf(dto.living_status, LIVING, 'unknown'),
     privacyStatus: oneOf(dto.privacy_status, PRIVACY, 'tree_members'),
+    ...(dto.grandma_number ? { grandmaNumber: dto.grandma_number } : {}),
     ...(dto.birth_date ? { birthDate: dto.birth_date } : {}),
     ...(dto.birth_date_precision ? { birthDatePrecision: dto.birth_date_precision } : {}),
     ...(dto.birth_place ? { birthPlace: dto.birth_place } : {}),

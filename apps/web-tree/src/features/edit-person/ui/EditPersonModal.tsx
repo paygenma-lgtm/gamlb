@@ -88,6 +88,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
       sex: person.sex,
       livingStatus: person.livingStatus,
       privacyStatus: person.privacyStatus,
+      grandmaNumber: person.grandmaNumber ?? '',
       birthDate: person.birthDate ?? '',
       birthPlace: person.birthPlace ?? '',
       deathDate: person.deathDate ?? '',
@@ -164,6 +165,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
         sex: values.sex === 'unknown' ? null : values.sex,
         livingStatus: values.livingStatus,
         privacyStatus: values.privacyStatus,
+        grandmaNumber: values.grandmaNumber,
         birthDate: birthParts ? composeDate({ day: values.birthDay, month: values.birthMonth, year: values.birthYear }) : values.birthDate,
         birthPlace: values.birthPlace,
         deathDate: deathParts ? composeDate({ day: values.deathDay, month: values.deathMonth, year: values.deathYear }) : values.deathDate,
@@ -287,6 +289,10 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
                 <option value="public">Все</option>
               </select>
             </Field>
+            {/* Номер в GRANDMA рядом с приватностью (решение владельца 10.10.2026). */}
+            <Field label="GRANDMA №" error={errors.grandmaNumber?.message}>
+              <input {...register('grandmaNumber')} inputMode="numeric" placeholder="#1605340" className={inputClass} />
+            </Field>
           </div>
 
           {/* Дата — во всю ширину: четыре поля (точность, день, месяц, год)
@@ -404,7 +410,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             <button
               type="submit"
               disabled={isSubmitting || mutation.isPending}
-              className="rounded-lg bg-accent px-4 py-2 font-semibold text-ink disabled:opacity-60"
+              className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-4 py-2 font-semibold disabled:opacity-60"
             >
               {mutation.isPending ? 'Сохраняем…' : 'Сохранить'}
             </button>

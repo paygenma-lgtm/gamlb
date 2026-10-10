@@ -120,7 +120,7 @@ function AncestorCard({
           onClick={() => onExpand(person.id)}
           aria-label={`Показать предков: ${name}`}
           title="Показать предков дальше"
-          className="absolute -right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 translate-x-full items-center justify-center rounded-full border border-white/30 bg-ink text-sm text-white/80 shadow hover:border-accent hover:text-accent"
+          className="absolute -right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 translate-x-full items-center justify-center rounded-full border border-white/[.16] bg-ink text-sm text-[#cfe0ec] shadow"
         >
           ›
         </button>
@@ -134,7 +134,7 @@ function AncestorCard({
           onClick={() => onCollapse(person.id)}
           aria-label={`Свернуть предков: ${name}`}
           title="Свернуть предков"
-          className="absolute -right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 translate-x-full items-center justify-center rounded-full border border-white/30 bg-ink text-sm text-white/80 shadow hover:border-accent hover:text-accent"
+          className="absolute -right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 translate-x-full items-center justify-center rounded-full border border-white/[.16] bg-ink text-sm text-[#cfe0ec] shadow"
         >
           ‹
         </button>
@@ -211,7 +211,7 @@ export function AncestorChartPage({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-white/20 px-3 py-1.5 text-sm hover:border-accent"
+          className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-1.5 text-sm"
         >
           ← Назад к древу
         </button>
@@ -222,7 +222,7 @@ export function AncestorChartPage({
           <button
             type="button"
             onClick={() => onReroot(selectedPersonId)}
-            className="rounded-lg border border-accent/60 px-3 py-1.5 text-sm text-accent hover:bg-accent/10"
+            className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-1.5 text-sm"
           >
             Предки выбранного
           </button>

@@ -406,3 +406,10 @@
 .site-header.auth-pending .btn-register,
 .site-header.auth-known-user .btn-login,
 .site-header.auth-known-user .btn-register { visibility: hidden; }
+
+/* Кнопки шапки — серые, как все кнопки сайта (решение владельца 10.10.2026):
+   конверт сообщений и языки. При наведении вид не меняется; выбранный язык
+   отличается только белым текстом. */
+.nav-icon-btn, .nav-icon-btn:hover, .lang-btn, .lang-btn:hover, .lang-btn.active {
+      background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec; }
+.lang-btn.active { color: #fff; }

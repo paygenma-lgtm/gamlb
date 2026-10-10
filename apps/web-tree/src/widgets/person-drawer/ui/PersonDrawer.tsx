@@ -201,7 +201,7 @@ export function PersonDrawer({
           <button
             type="button"
             onClick={() => onOpenInTree(person.id)}
-            className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm transition hover:border-accent hover:text-white"
+            className="mt-5 w-full rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-4 py-2 text-sm transition"
           >
             {t('drawer.openInTree')}
           </button>
@@ -227,7 +227,7 @@ export function PersonDrawer({
             <button
               type="button"
               onClick={() => onShowFamily(person.id)}
-              className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2 text-sm text-white/85 transition hover:border-accent hover:text-white"
+              className="mt-3 w-full rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-2 text-sm transition"
             >
               {t('drawer.showFamily')}
             </button>

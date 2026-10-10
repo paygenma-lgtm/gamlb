@@ -74,7 +74,7 @@ test('в схеме формы нет служебных байтов, прав�
   const { editPersonSchema } = await import('../src/features/edit-person/model/schema.ts');
   const base = {
     givenName: 'Test', surname: '', patronymic: '', maidenName: '', sex: 'unknown', livingStatus: 'unknown',
-    privacyStatus: 'tree_members', birthDatePrecision: 'exact', birthDay: '', birthMonth: '', birthYear: '',
+    privacyStatus: 'tree_members', grandmaNumber: '', birthDatePrecision: 'exact', birthDay: '', birthMonth: '', birthYear: '',
     deathDatePrecision: 'exact', deathDay: '', deathMonth: '', deathYear: '', burialPlace: '',
     birthDate: '', birthPlace: '', deathDate: '', deathPlace: ''
   };

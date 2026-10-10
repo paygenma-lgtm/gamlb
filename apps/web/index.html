@@ -119,7 +119,7 @@
       transition: all 0.2s;
       white-space: nowrap;
     }
-    .home-tree-open:hover { background: #d9a441; color: #10202e; }
+    .home-tree-open:hover { color: #d9a441; border-color: rgba(217,164,65,0.4); background: transparent; }
 
     /* Однострочная шапка: слева счётчик людей, справа иконки + поиск */
     .ht-head-left { color: #8fa8bd; font-family: 'Arial', sans-serif; font-size: 0.82rem; white-space: nowrap; }
@@ -179,7 +179,7 @@
       border-radius: 6px; padding: 6px 8px; color: #e8eef4; font-size: 0.76rem;
     }
     .ht-inv-row button {
-      background: #d9a441; border: none; border-radius: 6px; color: #10202e;
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); border-radius: 6px; color: #cfe0ec;
       font-size: 0.72rem; font-weight: bold; padding: 0 10px; cursor: pointer; white-space: nowrap;
     }
     .ht-inv-row button:disabled { opacity: 0.6; cursor: default; }
@@ -381,7 +381,7 @@
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15);
       color: #cfe0ee; font-size: 0.85rem; line-height: 1; transition: all .15s;
     }
-    .ht-zoom-btn:hover { background: rgba(217,164,65,0.25); border-color: #d9a441; }
+    .ht-zoom-btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); }
     .ht-zoom-val { color: #8fa8bd; font-family: 'Arial', sans-serif; font-size: 0.68rem; min-width: 36px; text-align: center; }
     .ht-reset {
       background: transparent; border: 1px solid rgba(255,255,255,0.18); color: #cfe0ee;
@@ -454,7 +454,7 @@
       border-radius: 8px; padding: 11px 13px; color: #e8eef4; font-size: 0.95rem;
     }
     .ht-create button {
-      background: #d9a441; border: none; border-radius: 8px; color: #10202e;
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; color: #cfe0ec;
       padding: 11px 26px; cursor: pointer; font-family: 'Arial', sans-serif;
       font-size: 0.88rem; font-weight: bold;
     }
@@ -481,7 +481,7 @@
     .hti-actions { position: absolute; top: -12px; right: -8px; display: none; gap: 4px; z-index: 3; }
     .ht-person:hover .hti-actions, .ht-person.focused .hti-actions { display: flex; }
     .hti-btn { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(217,164,65,.5); background: #16324a; color: #e8c778; display: grid; place-items: center; padding: 0; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
-    .hti-btn:hover { background: #d9a441; color: #10202e; }
+    .hti-btn:hover { background: #16324a; color: #e8c778; }
     .hti-btn.danger:hover { background: #c65f5f; border-color: #c65f5f; color: #fff; }
 
     /* «Призрачные» карточки-кнопки прямо в дереве, размер и подача — как у MyHeritage (кружок-иконка + подпись);
@@ -501,8 +501,8 @@
     .hti-ghost-group-bottom { top: 100%; left: 50%; transform: translate(-50%,16px); flex-direction: row; }
     .hti-ghost-group-left { top: 50%; right: 100%; transform: translate(-16px,-50%); flex-direction: column; }
     .hti-ghost-group-right { top: 50%; left: 100%; transform: translate(16px,-50%); }
-    .hti-ghost-btn { display: flex; align-items: center; gap: 10px; width: 190px; border: 1.5px solid #d9a441; border-radius: 12px; background: #f4f6f8; color: #16324a; padding: 8px 12px; font-size: .74rem; font-weight: bold; cursor: pointer; text-align: left; font-family: 'Arial', sans-serif; transition: all .15s; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
-    .hti-ghost-btn:hover { background: #fff; border-color: #e8c778; }
+    .hti-ghost-btn { display: flex; align-items: center; gap: 10px; width: 190px; border: 1px solid rgba(255,255,255,.16); border-radius: 12px; background: rgba(255,255,255,.06); color: #cfe0ec; padding: 8px 12px; font-size: .74rem; font-weight: bold; cursor: pointer; text-align: left; font-family: 'Arial', sans-serif; transition: all .15s; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+    .hti-ghost-btn:hover { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec; }
     .hti-ghost-face { width: 30px; height: 30px; border-radius: 50%; background: #d7dee5; color: #8a99a8; display: grid; place-items: center; flex-shrink: 0; }
     .hti-ghost-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .hti-ghost-sub { font-weight: normal; font-size: .66rem; color: #6c7b8a; line-height: 1.25; }
@@ -527,8 +527,8 @@
     .acc-del-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
     .acc-del-actions button { padding: 9px 16px; border-radius: 8px; cursor: pointer;
       font-size: .82rem; font-family: 'Arial', sans-serif; }
-    .acc-del-cancel { background: transparent; color: #e6edf3;
-      border: 1px solid rgba(255,255,255,.2); }
+    .acc-del-cancel { background: rgba(255,255,255,.06); color: #e6edf3;
+      border: 1px solid rgba(255,255,255,.16); }
     .acc-del-confirm { background: #c0483f; color: #fff; border: 0; }
     .acc-del-confirm:disabled { opacity: .5; cursor: default; }
     .acc-del-err { color: #e8918c; font-size: .8rem; margin-top: 10px; }
@@ -550,7 +550,7 @@
       width: 34px; height: 20px; border: 0; padding: 0; cursor: pointer; z-index: 4;
       background: #16324a; color: #e8c778; font-size: 1rem; line-height: 1;
       border-radius: 0 0 12px 12px; display: grid; place-items: center; }
-    .ht-addtab:hover { background: #d9a441; color: #10202e; }
+    .ht-addtab:hover { background: #16324a; color: #e8c778; }
     /* Карандаш — правый нижний угол карточки. */
     .hti-edit-corner { position: absolute; right: 4px; bottom: 4px; display: none; z-index: 3; }
     .ht-person:hover .hti-edit-corner, .ht-person.focused .hti-edit-corner { display: block; }
@@ -582,11 +582,11 @@
     .hti-card input:focus { outline: none; border-color: #d9a441; }
     .hti-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .hti-actions-row { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
-    .hti-btn-primary, .hti-btn-secondary { border: none; border-radius: 8px; padding: 9px 18px; font-size: .85rem; font-weight: bold; cursor: pointer; font-family: 'Arial', sans-serif; }
-    .hti-btn-primary { background: #d9a441; color: #10202e; }
-    .hti-btn-primary:hover { background: #c99230; }
+    .hti-btn-primary, .hti-btn-secondary { border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 9px 18px; font-size: .85rem; font-weight: bold; cursor: pointer; font-family: 'Arial', sans-serif; }
+    .hti-btn-primary { background: rgba(255,255,255,.06); color: #cfe0ec; }
+    .hti-btn-primary:hover { background: rgba(255,255,255,.06); }
     .hti-btn-primary:disabled { opacity: .6; cursor: default; }
-    .hti-btn-secondary { background: transparent; border: 1px solid rgba(255,255,255,.18); color: #cfe0ee; }
+    .hti-btn-secondary { background: rgba(255,255,255,.06); color: #cfe0ec; }
     .hti-err { color: #e8918c; font-size: .8rem; margin-bottom: 12px; }
 
     .hti-ctx-menu { position: fixed; z-index: 410; background: #12293c; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; box-shadow: 0 16px 44px rgba(0,0,0,.5); padding: 6px; min-width: 220px; font-family: 'Arial', sans-serif; }
@@ -1031,10 +1031,10 @@
     }
     .modal-overlay.gate-mode .form-group input::placeholder { color: #5a7691; }
     .modal-overlay.gate-mode .btn-submit {
-      background: #1c3d57; border: 1px solid rgba(255,255,255,0.15); color: #e8eef4;
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); color: #cfe0ec;
       border-radius: 10px; letter-spacing: 1px;
     }
-    .modal-overlay.gate-mode .btn-submit:hover { background: #234b6b; }
+    .modal-overlay.gate-mode .btn-submit:hover { background: rgba(255,255,255,.06); }
     .gate-lang-switcher {
       position: absolute;
       top: 16px;
@@ -1043,8 +1043,8 @@
       gap: 8px;
     }
     .gate-lang-switcher .lang-btn {
-      background: transparent;
-      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.16);
       color: #cfe0ee;
       padding: 5px 12px;
       border-radius: 8px;
@@ -1054,14 +1054,15 @@
       font-family: 'Arial', sans-serif;
       transition: all 0.2s;
     }
-    .gate-lang-switcher .lang-btn.active,
-    .gate-lang-switcher .lang-btn:hover {
-      background: #d9a441;
-      border-color: #d9a441;
-      color: #1a2a38;
+    .gate-lang-switcher .lang-btn:hover,
+    .gate-lang-switcher .lang-btn.active {
+      background: rgba(255,255,255,.06);
+      border-color: rgba(255,255,255,.16);
+      color: #cfe0ee;
     }
+    .gate-lang-switcher .lang-btn.active { color: #fff; }
     .modal-overlay.gate-mode .btn-oauth {
-      background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.15); color: #cfe0ee;
+      background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec;
       border-radius: 8px;
     }
     .modal-overlay.gate-mode .forgot-password-link { color: #8fb3d8; }
@@ -1262,7 +1263,7 @@
     .btn-submit:disabled {
       opacity: 0.55;
       cursor: not-allowed;
-      background: #9aa7b3;
+      background: rgba(255,255,255,.06);
     }
 
     .form-group { margin-bottom: 16px; }
@@ -1283,9 +1284,9 @@
     .btn-submit {
       width: 100%;
       padding: 14px;
-      background: var(--primary);
-      color: #fff;
-      border: none;
+      background: rgba(255,255,255,.06);
+      color: #cfe0ec;
+      border: 1px solid rgba(255,255,255,.16);
       border-radius: 8px;
       font-family: 'Arial', sans-serif;
       font-size: 0.9rem;
@@ -1296,7 +1297,7 @@
       margin-top: 8px;
     }
 
-    .btn-submit:hover { background: var(--accent); }
+    .btn-submit:hover { background: rgba(255,255,255,.06); }
 
     .form-panel { display: none; }
     .form-panel.active { display: block; }
@@ -1331,8 +1332,8 @@
       width: 100%;
       padding: 11px 16px;
       border-radius: 8px;
-      border: 1.5px solid var(--border);
-      background: #fff;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
       font-family: 'Arial', sans-serif;
       font-size: 0.88rem;
       cursor: pointer;
@@ -1344,7 +1345,7 @@
       color: var(--text);
       font-weight: 500;
     }
-    .btn-oauth:hover { border-color: var(--accent); background: var(--bg); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .btn-oauth:hover { border-color: rgba(255,255,255,.16); background: rgba(255,255,255,.06); box-shadow: none; }
     .btn-oauth svg { width: 20px; height: 20px; flex-shrink: 0; }
 
     /* ── SCROLL ── */

@@ -457,7 +457,7 @@ export function AddPersonModal({
             <button
               type="submit"
               disabled={isSubmitting || mutation.isPending}
-              className="rounded-lg bg-accent px-4 py-2 font-semibold text-ink disabled:opacity-60"
+              className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-4 py-2 font-semibold disabled:opacity-60"
             >
               {mutation.isPending ? 'Сохраняем…' : 'Добавить'}
             </button>

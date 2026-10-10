@@ -192,11 +192,12 @@ test('меню добавления закрывается пятью спосо
   assert.match(treeCanvas, /node\.type === 'union'\)\s*\{\s*closeGhosts\(\)/);
   // Escape — сначала меню, потом выбор.
   assert.match(app, /if \(ghostsOpen && selectedPersonId\) closeGhosts\(\);/);
-  // Кнопка «Закрыть ✕» — светлая пилюля, как кнопки добавления.
+  // Кнопка «Закрыть ✕» — серая пилюля, как кнопки добавления и все кнопки
+  // сайта (решение владельца 10.10.2026: без светлого фона).
   const closeAt = personNode.indexOf("aria-label={t('card.closeRelatives')}");
   assert.notEqual(closeAt, -1, 'нет кнопки закрытия меню');
   const before = personNode.slice(0, closeAt);
-  assert.match(before.slice(-700), /bg-\[#eef1f5\]/);
+  assert.match(before.slice(-700), /bg-white\/\[\.06\]/);
 });
 
 test('панель персоны стоит под строкой инструментов, а не под шапкой сайта', () => {

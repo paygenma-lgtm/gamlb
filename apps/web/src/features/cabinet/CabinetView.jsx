@@ -169,9 +169,6 @@ export function MembersView({ treeId }) {
         <Button onClick={invite} disabled={busy}>{busy ? t('s-adding') : t('b-invite')}</Button>
       </div>
       {data && <div className="members-list" style={{ marginTop: 18 }}>
-        <div className="member-row">
-          <div><strong>{data.owner && data.owner.name}</strong><small>{data.owner && data.owner.email} · {t('role-owner')}</small></div>
-        </div>
         {data.members.map(m => (
           <div className="member-row" key={m.user_id}>
             <div><strong>{m.name}</strong><small>{m.email} · {t('role-viewer')}</small></div>
