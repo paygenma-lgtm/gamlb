@@ -21,6 +21,7 @@ import { filterByName } from '@/features/person-list/model/ordering';
 import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
 import type { Point, Size } from '../model/keepAnchor';
 import { ChildEdge, PartnerEdge } from './edges';
+import { partnerLineSource } from '../model/sugiyamaLayout';
 
 /**
  * Типы узлов создаются один раз: новый объект на каждый рендер заставляет
@@ -266,6 +267,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     singleParentUnions,
     formerMarriageUnions,
     childAnchors,
+    lateUnionRoutes,
     isLoading,
     isError,
     error,
@@ -335,12 +337,15 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           if (singleParentUnions.has(edge.target)) return [];
           const partnerStyle = formerMarriageUnions.has(edge.target) && !edge.isBackEdge ? FORMER_MARRIAGE_STYLE : style;
 
-          const personX = centreX.get(edge.source) ?? 0;
+          // Линия хозяина блока к позднему браку — от соседа позднего супруга,
+          // а не сквозь карточку прежней жены (замечание владельца 10.10).
+          const from = partnerLineSource(edge.source, edge.target, lateUnionRoutes);
+          const personX = centreX.get(from) ?? 0;
           const unionX = centreX.get(edge.target) ?? 0;
           return [
             {
               id: edge.id,
-              source: edge.source,
+              source: from,
               target: edge.target,
               sourceHandle: personX <= unionX ? 'marriage-right' : 'marriage-left',
               targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
@@ -378,7 +383,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           }
         ];
       });
-  }, [album, centreX, childAnchors, display.template, graphEdges, formerMarriageUnions, singleParentUnions]);
+  }, [album, centreX, childAnchors, display.template, graphEdges, formerMarriageUnions, lateUnionRoutes, singleParentUnions]);
 
 
   /**

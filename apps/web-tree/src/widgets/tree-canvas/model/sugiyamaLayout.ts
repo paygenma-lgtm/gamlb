@@ -127,10 +127,33 @@ export interface LayoutResult {
    * просвете перед супругом, а не над детьми.
    */
   readonly childAnchors: ReadonlyMap<string, string>;
+  /**
+   * Поздний брак: хозяин блока браков и сосед позднего супруга по блоку
+   * (предыдущая жена или муж). Линия хозяина к кольцу позднего брака
+   * рисуется от соседа — иначе она шла бы сквозь его карточку (замечание
+   * владельца 10.10; у MyHeritage она начинается у дальнего края прежней
+   * жены). См. `partnerLineSource`.
+   */
+  readonly lateUnionRoutes: ReadonlyMap<string, LateUnionRoute>;
   /** Рёбра, временно вывернутые ради расчёта слоёв: данные содержат цикл. */
   readonly invertedEdges: readonly string[];
   readonly width: number;
   readonly height: number;
+}
+
+export interface LateUnionRoute {
+  readonly owner: string;
+  readonly from: string;
+}
+
+/**
+ * От кого рисовать линию супруга к кольцу: у хозяина блока браков к
+ * позднему браку — от соседа позднего супруга по блоку, в остальных
+ * случаях — от самого человека.
+ */
+export function partnerLineSource(personId: string, unionId: string, routes: ReadonlyMap<string, LateUnionRoute>): string {
+  const route = routes.get(unionId);
+  return route && route.owner === personId ? route.from : personId;
 }
 
 /** Ширина узла: карточка человека или маленькое кольцо союза. */
@@ -1544,7 +1567,7 @@ export function calculateLayout(
   centreId: string | null = null
 ): LayoutResult {
   if (nodes.length === 0) {
-    return { nodes: [], childAnchors: new Map(), invertedEdges: [], width: 0, height: 0 };
+    return { nodes: [], childAnchors: new Map(), lateUnionRoutes: new Map(), invertedEdges: [], width: 0, height: 0 };
   }
 
   const index = indexGraph(nodes, edges);
@@ -1615,15 +1638,20 @@ export function calculateLayout(
   const maxLayer = positioned.reduce((max, entry) => Math.max(max, entry.layer), 0);
 
   const childAnchors = new Map<string, string>();
+  const lateUnionRoutes = new Map<string, LateUnionRoute>();
   new Set(index.blockOf.values()).forEach((block) =>
     block.unions.forEach((unionId, k) => {
-      if (k >= 1) childAnchors.set(unionId, block.spouses[k] as string);
+      if (k >= 1) {
+        childAnchors.set(unionId, block.spouses[k] as string);
+        lateUnionRoutes.set(unionId, { owner: block.owner, from: block.spouses[k - 1] as string });
+      }
     })
   );
 
   return {
     nodes: positioned,
     childAnchors,
+    lateUnionRoutes,
     invertedEdges: inverted,
     width: maxX,
     height: maxLayer * (metrics.height + layerSpacing) + metrics.height
