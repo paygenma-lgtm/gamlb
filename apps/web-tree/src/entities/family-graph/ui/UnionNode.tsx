@@ -28,10 +28,15 @@ export interface UnionNodeData {
  */
 /**
  * Точка соединения. Невидима: в виджете на главной никаких точек вокруг
- * кольца нет, а линию к ней ведёт React Flow. Размер сохранён прежним,
- * иначе сместится место, куда приходит линия.
+ * кольца нет, а линию к ней ведёт React Flow.
+ *
+ * Размер — 2 × 2, точка прижата изнутри к краю кольца: React Flow ведёт
+ * линию к дальнему краю точки, а свою ставит на 4 px за край, и с точкой
+ * 8 × 8 линия супруга выходила на 4 px за кольцо — на карточку рядом
+ * (замечание владельца 10.10: «линии от колец залазиют на карточки»).
+ * Подробно — `HANDLE_CLASS` в `PersonNode.tsx`.
  */
-const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
+const HANDLE_CLASS = '!h-0.5 !w-0.5 !min-h-0 !min-w-0 !border-0 !bg-transparent !opacity-0';
 
 /**
  * Два кольца с дужкой сверху — тот же значок, что рисует виджет на главной
@@ -70,9 +75,9 @@ function UnionNodeComponent({ data }: { data: UnionNodeData }) {
       title={title}
       aria-label={title}
     >
-      <Handle type="target" position={Position.Left} id="partner-left" className={HANDLE_CLASS} />
-      <Handle type="target" position={Position.Right} id="partner-right" className={HANDLE_CLASS} />
-      <Handle type="source" position={Position.Bottom} id="children-out" className={HANDLE_CLASS} />
+      <Handle type="target" position={Position.Left} id="partner-left" className={`${HANDLE_CLASS} !left-0`} />
+      <Handle type="target" position={Position.Right} id="partner-right" className={`${HANDLE_CLASS} !right-0`} />
+      <Handle type="source" position={Position.Bottom} id="children-out" className={`${HANDLE_CLASS} !bottom-0`} />
       {data.isSingleParent ? null : (
         <span aria-hidden="true" className="text-accent">
           <MarriageRings />

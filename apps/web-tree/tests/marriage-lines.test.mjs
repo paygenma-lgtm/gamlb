@@ -63,6 +63,30 @@ test('линия Heinrich к браку с Boese начинается у дал�
   }
 });
 
+test('линия кончается ровно на краю карточки и кольца: точки соединения 2 × 2, прижаты изнутри к краю', () => {
+  // Замечание владельца 10.10 со снимками: «линии от колец залазиют на
+  // карточки». React Flow ведёт линию к дальнему краю точки соединения и
+  // ставит точку на 4 px за край узла: с точкой 8 × 8 линия выходила на 4 px
+  // за кольцо — на карточку соседа, видимую сквозь полупрозрачный фон.
+  // Нулевой размер нельзя: нулевую ширину React Flow подменяет шириной узла
+  // (`getHandlePosition`: `handle?.width || nodeRect.width`).
+  const personNode = readFileSync(new URL('../src/entities/person/ui/PersonNode.tsx', import.meta.url), 'utf8');
+  const unionNode = readFileSync(new URL('../src/entities/family-graph/ui/UnionNode.tsx', import.meta.url), 'utf8');
+  for (const source of [personNode, unionNode]) {
+    assert.match(source, /const HANDLE_CLASS = '!h-0\.5 !w-0\.5 !min-h-0 !min-w-0 /);
+    assert.doesNotMatch(source, /!h-2 !w-2/);
+  }
+  assert.match(personNode, /id="marriage-left"\s+className=\{`\$\{HANDLE_CLASS\} !left-0`\}/);
+  assert.match(personNode, /id="marriage-right"\s+className=\{`\$\{HANDLE_CLASS\} !right-0`\}/);
+  assert.match(personNode, /id="parent-in"\s+className=\{`\$\{HANDLE_CLASS\} !top-0`\}/);
+  assert.match(unionNode, /id="partner-left" className=\{`\$\{HANDLE_CLASS\} !left-0`\}/);
+  assert.match(unionNode, /id="partner-right" className=\{`\$\{HANDLE_CLASS\} !right-0`\}/);
+  assert.match(unionNode, /id="children-out" className=\{`\$\{HANDLE_CLASS\} !bottom-0`\}/);
+  // Линия к детям теперь начинается на самом низу кольца — 12 px от центра.
+  const canvas = readFileSync(new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url), 'utf8');
+  assert.match(canvas, /const OUT = 12;/);
+});
+
 test('холст рисует линию супруга от того, кого вернула раскладка', () => {
   const canvas = readFileSync(new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url), 'utf8');
   assert.match(canvas, /partnerLineSource\(edge\.source, edge\.target, lateUnionRoutes\)/);

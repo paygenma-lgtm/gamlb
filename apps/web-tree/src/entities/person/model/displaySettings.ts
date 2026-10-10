@@ -18,7 +18,6 @@ export interface CardDisplaySettings {
   readonly showGhostButtons: boolean;
   readonly showEditIcon: boolean;
   readonly showLifeYears: boolean;
-  readonly showBirthPlace: boolean;
   readonly showAvatar: boolean;
   /** Умершие приглушаются прозрачностью. */
   readonly dimDeceased: boolean;
@@ -123,7 +122,6 @@ export const DEFAULT_CARD_DISPLAY: CardDisplaySettings = {
   showGhostButtons: true,
   showEditIcon: true,
   showLifeYears: true,
-  showBirthPlace: true,
   showAvatar: true,
   dimDeceased: true,
   showCompleteness: false
@@ -160,7 +158,6 @@ export function parseDisplaySettings(raw: unknown): CardDisplaySettings {
     showGhostButtons: isBoolean(record['showGhostButtons']) ? record['showGhostButtons'] : DEFAULT_CARD_DISPLAY.showGhostButtons,
     showEditIcon: isBoolean(record['showEditIcon']) ? record['showEditIcon'] : DEFAULT_CARD_DISPLAY.showEditIcon,
     showLifeYears: isBoolean(record['showLifeYears']) ? record['showLifeYears'] : DEFAULT_CARD_DISPLAY.showLifeYears,
-    showBirthPlace: isBoolean(record['showBirthPlace']) ? record['showBirthPlace'] : DEFAULT_CARD_DISPLAY.showBirthPlace,
     showAvatar: isBoolean(record['showAvatar']) ? record['showAvatar'] : DEFAULT_CARD_DISPLAY.showAvatar,
     dimDeceased: isBoolean(record['dimDeceased']) ? record['dimDeceased'] : DEFAULT_CARD_DISPLAY.dimDeceased,
     showCompleteness: isBoolean(record['showCompleteness']) ? record['showCompleteness'] : DEFAULT_CARD_DISPLAY.showCompleteness

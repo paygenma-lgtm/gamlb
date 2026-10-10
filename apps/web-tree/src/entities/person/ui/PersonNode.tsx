@@ -1,7 +1,8 @@
 import { memo, useEffect, useState } from 'react';
 import { Handle, Position, useUpdateNodeInternals } from 'reactflow';
 import type { Person } from '../model/types';
-import { lifeSpan, lifeYears, shownName } from '../model/mappers';
+import { lifeYears, shownName } from '../model/mappers';
+import { formatCardDate } from '../model/cardDate';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
 import { DEFAULT_CARD_DISPLAY, metricsFor, RECT_CARD_DESIGN, RECT_CARD_SCALE, ROUND_AVATAR_SIZE } from '../model/displaySettings';
@@ -124,9 +125,18 @@ const PILL_LINE_COLOR = '#d9a441';
 /**
  * Точка соединения. Невидима: линию к ней ведёт React Flow, а человеку
  * показывать нечего — в виджете на главной никаких точек на карточках нет.
- * Размер сохранён прежним, иначе сместится место, куда приходит линия.
+ *
+ * Размер — 2 × 2, и точка прижата изнутри к самому краю карточки (`!left-0`,
+ * `!right-0`, `!top-0`). React Flow ведёт линию не к центру точки, а к её
+ * дальнему краю (`getHandlePosition`: справа — `x + width`, слева — `x`), а
+ * свою точку ставит на 4 px за край (`left: -4px`, `right: -4px`). С точкой
+ * 8 × 8 линия выходила на 4 px за карточку и на 4 px за кольцо — то есть на
+ * карточку соседа, видимую сквозь её полупрозрачный фон (замечание владельца
+ * 10.10 со снимками: «линии от колец залазиют на карточки»). Теперь дальний
+ * край точки и есть граница, и линия кончается ровно на ней. Нулевой размер
+ * не годится: нулевую ширину React Flow подменяет шириной узла.
  */
-const HANDLE_CLASS = '!h-2 !w-2 !border-0 !bg-transparent !opacity-0';
+const HANDLE_CLASS = '!h-0.5 !w-0.5 !min-h-0 !min-w-0 !border-0 !bg-transparent !opacity-0';
 
 /**
  * Значки над карточкой: «+», карандаш, шестерёнка и пилюля предков.
@@ -178,6 +188,14 @@ function onArc(arc: IconArc, radius: number, degrees: number): IconSpot {
  * картинкой-эмодзи, и он не красится в золото.
  */
 const GEAR_GLYPH = '\u2699\uFE0E';
+
+/**
+ * Значки перед датами, как у MyHeritage: звёздочка у рождения, крестик у
+ * смерти (снимки владельца 10.10; крестик вместо надгробия — его команда
+ * 10.10 «поменять на крестик»). `\uFE0E` — текстовый вид, не эмодзи.
+ */
+const BIRTH_SIGN = '\u273B\uFE0E';
+const DEATH_SIGN = '\u271D\uFE0E';
 
 /** Углы значков на дуге круглого шаблона. Пилюля — две дуги и перемычка. */
 const ARC_PENCIL = -28;
@@ -417,10 +435,11 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
   // для мелкого (решение владельца 24.09). Какую показать, решает CSS по
   // классу масштаба на холсте — React при вращении колеса не участвует,
   // иначе каждый щелчок перерисовывал бы все карточки дерева.
-  const years = display.showLifeYears ? lifeSpan(person) : '';
+  // Полные даты — двумя рядами со значками, как у MyHeritage: «✻ 28 янв 1869»
+  // и «⚰ 18 окт 1942» (замечание владельца 10.10, `cardDate.ts`).
+  const born = display.showLifeYears ? formatCardDate(person.birthDate, t) : '';
+  const died = display.showLifeYears ? formatCardDate(person.deathDate, t) : '';
   const yearsShort = display.showLifeYears ? lifeYears(person) : '';
-  // Когда дата и так состоит из одного года, вторая строка не нужна.
-  const yearsDiffer = years !== yearsShort;
   const deceased = person.livingStatus === 'deceased';
   const template: CardTemplate = display.template;
   // У скрытого от этого пользователя человека заполненность не считается:
@@ -511,7 +530,7 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
         type="target"
         position={Position.Top}
         id="parent-in"
-        className={HANDLE_CLASS}
+        className={`${HANDLE_CLASS} !top-0`}
         {...(lifted ? { style: { top: -parentInLift(round, metrics.width) } } : {})}
       />
       {/* Линия брака выходит вбок, на высоте середины карточки: кольцо союза
@@ -525,14 +544,14 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
         type="source"
         position={Position.Left}
         id="marriage-left"
-        className={HANDLE_CLASS}
+        className={`${HANDLE_CLASS} !left-0`}
         style={round ? { left: (metrics.width - ROUND_AVATAR_SIZE) / 2, top: ROUND_AVATAR_SIZE / 2 } : undefined}
       />
       <Handle
         type="source"
         position={Position.Right}
         id="marriage-right"
-        className={HANDLE_CLASS}
+        className={`${HANDLE_CLASS} !right-0`}
         style={round ? { right: (metrics.width - ROUND_AVATAR_SIZE) / 2, top: ROUND_AVATAR_SIZE / 2 } : undefined}
       />
 
@@ -705,7 +724,9 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
         // (228 px) и выводится уменьшенным до размера MyHeritage — вместе со
         // шрифтом и фото (замечание владельца 10.10, `RECT_CARD_SCALE`).
         <div
-          className="pointer-events-none absolute left-0 top-0 flex flex-col justify-center px-3 py-2"
+          // Отступ сверху и снизу 4 px, а не 8: с двумя рядами дат имя в две
+          // строки и место рождения в две иначе не помещаются в 105 px.
+          className="pointer-events-none absolute left-0 top-0 flex flex-col justify-center px-3 py-1"
           style={{
             width: RECT_CARD_DESIGN[template].width,
             height: RECT_CARD_DESIGN[template].height,
@@ -723,23 +744,37 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
           <div className="min-w-0 flex-1">
             {/* Длинное имя — на следующие строки (до трёх), как у MyHeritage, а не многоточие
                 (проверка 10.10: «Harlampij Serafimovich Manachos», «Николай Владимирович Бершадский» обрезались). */}
-            <div className="line-clamp-3 break-words text-sm font-semibold leading-tight">
+            {/* Шрифт мельче и не жирный — 13 px, вес 500, как имя у MyHeritage
+                (замечание владельца 10.10: «уменьши шрифт в карточках, сделай
+                его не жирным или не сильно жирным»; было 14 px, вес 600). */}
+            <div className="line-clamp-3 break-words text-[13px] font-medium leading-tight">
               {name}
               <SexSign person={person} />
             </div>
-            {years ? (
+            {born || died ? (
               <>
-                <div className={`card-dates-full truncate text-xs text-white/60${yearsDiffer ? '' : ' card-dates-always'}`}>
-                  {years}
+                {/* Даты тоньше и мельче имени (владелец 10.10): 11 px, вес 300. */}
+                <div className="card-dates-full text-[11px] font-light leading-tight text-white/60">
+                  {born ? (
+                    <div className="truncate">
+                      <span aria-hidden="true">{BIRTH_SIGN} </span>
+                      <span className="sr-only">{t('card.born')} </span>
+                      {born}
+                    </div>
+                  ) : null}
+                  {died ? (
+                    <div className="truncate">
+                      <span aria-hidden="true">{DEATH_SIGN} </span>
+                      <span className="sr-only">{t('card.died')} </span>
+                      {died}
+                    </div>
+                  ) : null}
                 </div>
-                {yearsDiffer ? (
-                  <div className="card-dates-years truncate text-xs text-white/60">{yearsShort}</div>
-                ) : null}
+                <div className="card-dates-years truncate text-[11px] font-light text-white/60">{yearsShort}</div>
               </>
             ) : null}
-            {template !== 'compact' && display.showBirthPlace && person.birthPlace ? (
-              <div className="line-clamp-2 break-words text-[11px] leading-tight text-white/45">{person.birthPlace}</div>
-            ) : null}
+            {/* Места рождения на карточке нет (решение владельца 10.10: «не стоит
+                показывать место рождения в карточках»); оно — в панели человека. */}
             {template === 'detailed' && completeness !== null ? (
               <div
                 className="mt-1 h-1 w-full overflow-hidden rounded bg-white/10"

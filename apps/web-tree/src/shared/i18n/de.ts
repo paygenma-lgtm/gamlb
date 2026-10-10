@@ -48,7 +48,6 @@ export const de: Dictionary = {
 
   // ── Переключатели вида ───────────────────────────────────────────────
   'display.lifeYears': 'Lebensjahre anzeigen',
-  'display.birthPlace': 'Geburtsort',
   'display.avatar': 'Foto',
   'display.ghostButtons': 'Schaltflächen zum Hinzufügen von Verwandten',
   'display.editIcon': 'Schaltflächen in der Kartenecke',
@@ -63,6 +62,22 @@ export const de: Dictionary = {
   'card.showFamily': 'Familie anzeigen',
   'card.addRelatives': 'Verwandten hinzufügen',
   'card.completeness': 'Vollständigkeit des Profils',
+  'card.born': 'Geboren',
+  'card.died': 'Gestorben',
+
+  // ── Месяцы коротко — даты на карточке, как у MyHeritage ──────────────
+  'date.month.1': 'Jan',
+  'date.month.2': 'Feb',
+  'date.month.3': 'Mär',
+  'date.month.4': 'Apr',
+  'date.month.5': 'Mai',
+  'date.month.6': 'Jun',
+  'date.month.7': 'Jul',
+  'date.month.8': 'Aug',
+  'date.month.9': 'Sep',
+  'date.month.10': 'Okt',
+  'date.month.11': 'Nov',
+  'date.month.12': 'Dez',
   'card.closeRelatives': 'Menü zum Hinzufügen schließen',
   'card.close': 'Schließen',
 
