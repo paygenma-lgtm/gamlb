@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { Handle, Position, useUpdateNodeInternals } from 'reactflow';
 import type { Person } from '../model/types';
-import { lifeYears, shownName } from '../model/mappers';
+import { cardNameParts, lifeYears, shownName } from '../model/mappers';
 import { formatCardDate } from '../model/cardDate';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
@@ -432,7 +432,9 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
     onAlbumArrow
   } = data;
   const { t } = useLang();
-  const name = shownName(person, { noName: t('card.noName'), hidden: t('card.hidden') });
+  const nameLabels = { noName: t('card.noName'), hidden: t('card.hidden') };
+  const name = shownName(person, nameLabels);
+  const cardName = cardNameParts(person, nameLabels);
   // Две подписи вместо одной: полные даты для крупного масштаба и одни годы
   // для мелкого (решение владельца 24.09). Какую показать, решает CSS по
   // классу масштаба на холсте — React при вращении колеса не участвует,
@@ -751,13 +753,21 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
             <Avatar person={person} name={name} size={template === 'compact' ? 46 : 36} />
           ) : null}
           <div className="min-w-0 flex-1">
-            {/* Длинное имя — на следующие строки (до трёх), как у MyHeritage, а не многоточие
-                (проверка 10.10: «Harlampij Serafimovich Manachos», «Николай Владимирович Бершадский» обрезались). */}
+            {/* Имя — первой строкой, фамилия начинается с новой строки под ним, знак пола — в
+                конце: как у MyHeritage (замечание владельца 11.10). Блок один и ограничен тремя
+                строками в сумме: короткое имя оставляет место длинной фамилии, и три строки
+                помещаются в высоту карточки. Перенос — `<br />`, а не два блока, иначе
+                ограничение строк считалось бы для каждого отдельно. */}
             {/* Шрифт мельче и не жирный — 13 px, вес 500, как имя у MyHeritage
                 (замечание владельца 10.10: «уменьши шрифт в карточках, сделай
                 его не жирным или не сильно жирным»; было 14 px, вес 600). */}
             <div className="line-clamp-3 break-words text-[13px] font-medium leading-tight">
-              {name}
+              {cardName.first}
+              {cardName.last ? (
+                <>
+                  <br />{cardName.last}
+                </>
+              ) : null}
               <SexSign person={person} />
             </div>
             {born || died ? (
