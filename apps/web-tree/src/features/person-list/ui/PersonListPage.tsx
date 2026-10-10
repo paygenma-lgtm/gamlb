@@ -42,7 +42,7 @@ export function PersonListPage({ people, relationships, onSelect, onClose }: Pro
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-white/20 px-3 py-1.5 text-sm hover:border-accent"
+          className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-1.5 text-sm"
         >
           ← Назад к древу
         </button>

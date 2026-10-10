@@ -30,6 +30,8 @@ export interface PersonDto {
   living_status: string | null;
   privacy_status: string | null;
   sex: string | null;
+  /** Номер в GRANDMA, только цифры (миграция 019). */
+  grandma_number?: string | null;
   avatar_document_id: string | null;
   avatar_offset_x: number | null;
   avatar_offset_y: number | null;
@@ -85,6 +87,8 @@ export interface Person {
   sex: Sex;
   livingStatus: LivingStatus;
   privacyStatus: PrivacyStatus;
+  /** Номер в GRANDMA без «#». */
+  grandmaNumber?: string;
   birthDate?: string;
   birthDatePrecision?: string;
   birthPlace?: string;
@@ -107,6 +111,8 @@ export interface PersonInput {
   sex?: Sex;
   livingStatus?: LivingStatus;
   privacyStatus?: PrivacyStatus;
+  /** Пустая строка очищает номер. */
+  grandmaNumber?: string;
   birthDate?: string;
   birthDatePrecision?: string;
   birthPlace?: string;

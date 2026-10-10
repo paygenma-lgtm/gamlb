@@ -325,7 +325,8 @@ function Silhouette() {
 /**
  * Кнопка добавления родственника.
  *
- * Вид взят с виджета: светлая пилюля, силуэт слева, подпись тёмным текстом,
+ * Вид взят с виджета: серая пилюля (с 10.10.2026 — как все кнопки сайта,
+ * без светлого фона), силуэт слева, подпись светлым текстом,
  * при необходимости — пояснение второй строкой. Размер нажатия заведомо
  * больше 24 px по обеим сторонам (требование WCAG 2.2 к целям нажатия).
  */
@@ -346,7 +347,7 @@ function GhostButton({
         event.stopPropagation();
         onClick();
       }}
-      className="flex max-w-[190px] items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-[#eef1f5] px-3 py-2 text-left text-[13px] font-medium text-[#10202e] shadow-lg transition hover:bg-white"
+      className="flex max-w-[190px] items-center gap-2 whitespace-nowrap rounded-full border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-2 text-left text-[13px] font-medium shadow-lg"
       aria-label={`${t(ghost.labelKey)} — ${personName}`}
     >
       <Silhouette />
@@ -685,7 +686,10 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
           {display.showAvatar ? (
             <Avatar person={person} name={name} size={ROUND_AVATAR_SIZE} selected={selected} focus={isLineRoot || (album && selected)} />
           ) : null}
-          <div className="mt-1.5 w-full text-center text-[12px] leading-tight text-white/90">{name}</div>
+          <div className="mt-1.5 w-full text-center text-[12px] leading-tight text-white/90">
+            {name}
+            <SexSign person={person} />
+          </div>
           {/* В «Альбоме» под именем — годы (картинка владельца 04.10). */}
           {album && yearsShort ? (
             <div className="w-full text-center text-[11px] leading-tight text-white/55">{yearsShort}</div>
@@ -700,7 +704,10 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
             <Avatar person={person} name={name} size={template === 'compact' ? 46 : 36} />
           ) : null}
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold leading-tight">{name}</div>
+            <div className="truncate text-sm font-semibold leading-tight">
+              {name}
+              <SexSign person={person} />
+            </div>
             {years ? (
               <>
                 <div className={`card-dates-full truncate text-xs text-white/60${yearsDiffer ? '' : ' card-dates-always'}`}>
@@ -762,9 +769,10 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
             event.stopPropagation();
             onCloseGhosts();
           }}
-          // Та же светлая пилюля, что у кнопок добавления: бледный текст без
-          // фона терялся на размытом дереве (замечание владельца 24.09).
-          className="nopan nodrag absolute bottom-full left-full z-20 ml-3 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/70 bg-[#eef1f5] px-3 py-2 text-[13px] font-medium text-[#10202e] shadow-lg transition hover:bg-white"
+          // Та же серая пилюля, что у кнопок добавления: бледный текст без
+          // фона терялся на размытом дереве (замечание владельца 24.09);
+          // без светлого фона — решение владельца 10.10.2026.
+          className="nopan nodrag absolute bottom-full left-full z-20 ml-3 mb-2 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-2 text-[13px] font-medium shadow-lg"
           aria-label={t('card.closeRelatives')}
         >
           {t('card.close')}
@@ -779,3 +787,18 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
 }
 
 export const PersonNode = memo(PersonNodeComponent);
+
+/**
+ * Знак пола после имени во всех шаблонах карточки: ♂ мужчинам, ♀ женщинам
+ * (решение владельца 10.10.2026, образец — профиль GRANDMA). Ставится
+ * автоматически по полю пола; у неизвестного пола и у скрытых живых знака нет.
+ */
+function SexSign({ person }: { person: Person }) {
+  const sign = person.sex === 'male' ? '♂' : person.sex === 'female' ? '♀' : '';
+  if (!sign || person.privacyMasked) return null;
+  return (
+    <span aria-hidden="true" className="sex-sign ml-1 font-normal">
+      {sign}
+    </span>
+  );
+}

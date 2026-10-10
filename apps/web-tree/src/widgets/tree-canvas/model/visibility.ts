@@ -31,9 +31,10 @@ import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 
 /**
- * Что показывает экран: линию человека, только его семью, род — предка
- * и всех его потомков (режим ползунка) — или семью с потомками: человека,
- * детей и внуков с супругами (кнопка панели). Оба — решения владельца 03.10.
+ * Что показывает экран: линию человека, только его семью, положение
+ * ползунка (`clan`: 1 — семья, 2–5 — поколения по обеим линиям, решение
+ * владельца 10.10) — или семью с потомками: человека, детей и внуков с
+ * супругами (кнопка панели, решение 03.10).
  */
 export type LineMode = 'line' | 'family' | 'clan' | 'descendants';
 
@@ -194,91 +195,80 @@ function addCousinBranches(
 }
 
 /**
- * Отец человека: родитель-мужчина; если пол не указан — первый родитель не
- * женщина. `undefined` — отца в базе нет.
- */
-function fatherOf(id: string, parentsUp: ReadonlyMap<string, string[]>, sexById: ReadonlyMap<string, string>): string | undefined {
-  const parents = parentsUp.get(id) ?? [];
-  return parents.find((parentId) => sexById.get(parentId) === 'male') ?? parents.find((parentId) => sexById.get(parentId) !== 'female');
-}
-
-/**
- * Линия по фамилии для ползунка (решение владельца 03.10, образец MyHeritage).
+ * Положения ползунка 2–5 (решение владельца 10.10, вариант «1б»: как у
+ * MyHeritage, снимки владельца 04.10 — `docs/GAMLB-myheritage-drevo_*.md`,
+ * раздел 12а; отменяет «подъём только по отцам» от 03.10).
  *
- * Положение — сколько поколений вверх по мужской линии и столько же вниз
- * от выбранного («и так наверх и вниз»):
- *   1 — с 09.10 считается не здесь, а в `familyPersonIds`;
- *   2 — линия деда и внуки, 3 — прадеда и правнуки, 4 — прапрадеда:
- *       предок по отцу и все его потомки до поколения выбранного
- *       (двоюродные — да, их дети — нет), плюс свои потомки на столько же
- *       поколений вниз;
- *   5 — вся мужская линия: все потомки самого дальнего предка по отцу без
- *       ограничения вниз.
- *
- * Подъём строго по отцам: род матери, жены и бабушки на дерево сам не
- * попадает — «другое направление только при выборе другой карточки». Если
- * отцов меньше, чем просит положение, линия начинается с самого дальнего;
- * нет и отца — с самого выбранного. Супруги всех показанных — рядом с ними.
+ * Положение N — N поколений вверх и N вниз от выбранного, 5 — без предела:
+ *   - предки по **всем** линиям — отца и матери — до N поколений, каждый со
+ *     своим супругом (пара предков стоит вместе);
+ *   - братья и сёстры родителей с обеих сторон — без супругов и детей
+ *     (двоюродной родни нет: галочки нет, решение «4б»); братья и сёстры
+ *     дедов не показываются;
+ *   - выбранный с супругом; его братья и сёстры — со своими семьями;
+ *     потомки выбранного и его братьев — до N поколений вниз. Супруг есть у
+ *     каждого, кроме самого нижнего показанного поколения (на положении 2
+ *     дети — с супругами, внуки — без, как Ilja + Taisia на снимке 4);
+ *   - родители и прочие предки супруга выбранного не показываются
+ *     (снимок 16: «предков Alexandra нет»).
  */
-function clanPersonIds(
-  rootId: string,
-  position: number,
-  people: readonly Person[],
-  links: Links
-): Set<string> {
+function generationsPersonIds(rootId: string, position: number, people: readonly Person[], links: Links): Set<string> {
   const { parentsUp, childrenDown, spouses } = links;
   const slot = Math.min(MAX_GEN_LIMIT, Math.max(MIN_GEN_LIMIT, Math.round(position)));
-  const up = slot >= MAX_GEN_LIMIT ? people.length : slot;
+  const depth = slot >= MAX_GEN_LIMIT ? people.length : slot;
+  const spousesOf = (id: string): Set<string> => spouses.get(id) ?? new Set<string>();
 
-  const sexById = new Map(people.map((person) => [person.id, person.sex]));
-  let topId = rootId;
-  let climbed = 0;
-  const seen = new Set<string>([rootId]);
-  while (climbed < up) {
-    const father = fatherOf(topId, parentsUp, sexById);
-    if (father === undefined || seen.has(father)) break;
-    seen.add(father);
-    topId = father;
-    climbed += 1;
-  }
+  const shown = new Set<string>([rootId]);
+  spousesOf(rootId).forEach((spouseId) => shown.add(spouseId));
 
-  // Спуск от верха линии: до поколения выбранного (`climbed` шагов), на
-  // пятом положении — без ограничения. Отдельный обход, а не `walk`: тот
-  // пропускает уже видимых и остановился бы на предках прямой линии.
-  const depth = slot >= MAX_GEN_LIMIT ? people.length : climbed;
-  const clan = new Set<string>([topId]);
-  let level = [topId];
+  // Предки по всем линиям — с супругами: у кого записан один родитель,
+  // вторым встаёт его супруг (решение 03.10 «муж и жена — родители»).
+  const ancestors = new Set<string>();
+  let level = [rootId];
   for (let step = 0; step < depth && level.length > 0; step += 1) {
     const next: string[] = [];
-    level.forEach((id) => {
+    level.forEach((id) => (parentsUp.get(id) ?? []).forEach((parentId) => {
+      if (ancestors.has(parentId) || parentId === rootId) return;
+      ancestors.add(parentId);
+      next.push(parentId);
+    }));
+    level = next;
+  }
+  ancestors.forEach((id) => {
+    shown.add(id);
+    spousesOf(id).forEach((spouseId) => shown.add(spouseId));
+  });
+
+  // Братья и сёстры родителей — дети дедов, без своих семей.
+  (parentsUp.get(rootId) ?? []).forEach((parentId) => {
+    (parentsUp.get(parentId) ?? []).forEach((grandParentId) => {
+      (childrenDown.get(grandParentId) ?? []).forEach((uncleId) => shown.add(uncleId));
+    });
+  });
+
+  // Ветви поколения выбранного: он сам и его братья и сёстры. Вниз — до N
+  // поколений; супруг — у всех, кроме самого нижнего поколения.
+  const branchRoots = new Set<string>([rootId]);
+  (parentsUp.get(rootId) ?? []).forEach((parentId) => {
+    (childrenDown.get(parentId) ?? []).forEach((siblingId) => branchRoots.add(siblingId));
+  });
+  const seen = new Set<string>(branchRoots);
+  let generation = [...branchRoots];
+  for (let below = 0; generation.length > 0; below += 1) {
+    const next: string[] = [];
+    generation.forEach((id) => {
+      shown.add(id);
+      if (below < depth) spousesOf(id).forEach((spouseId) => shown.add(spouseId));
+      if (below >= depth) return;
       (childrenDown.get(id) ?? []).forEach((childId) => {
-        if (clan.has(childId)) return;
-        clan.add(childId);
+        if (seen.has(childId)) return;
+        seen.add(childId);
         next.push(childId);
       });
     });
-    level = next;
+    generation = next;
   }
-
-  // Свои потомки выбранного — на столько же поколений вниз, сколько вверх
-  // (на пятом все они уже попали в линию выше).
-  clan.add(rootId);
-  let own = [rootId];
-  for (let step = 0; step < up && own.length > 0; step += 1) {
-    const next: string[] = [];
-    own.forEach((id) => (childrenDown.get(id) ?? []).forEach((childId) => {
-      if (clan.has(childId)) return;
-      clan.add(childId);
-      next.push(childId);
-    }));
-    own = next;
-  }
-
-  // Супруги всех, кто на экране: линия показывается семьями.
-  [...clan].forEach((id) => {
-    (spouses.get(id) ?? new Set<string>()).forEach((spouseId) => clan.add(spouseId));
-  });
-  return clan;
+  return shown;
 }
 
 /**
@@ -336,7 +326,7 @@ export function visiblePersonIds(
   if (options.lineMode === 'clan') {
     const position = options.genUp ?? options.genLimit;
     if (Math.round(position) <= MIN_GEN_LIMIT) return familyPersonIds(lineRootId, { parentsUp, childrenDown, spouses });
-    return clanPersonIds(lineRootId, position, people, { parentsUp, childrenDown, spouses });
+    return generationsPersonIds(lineRootId, position, people, { parentsUp, childrenDown, spouses });
   }
 
   if (options.lineMode === 'descendants') {

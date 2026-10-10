@@ -318,11 +318,11 @@ test('ноль в одну сторону: только вверх от пред
 // двигается»; правила 20.09 (3 вверх / 3 вниз, круг у корня) сняты.
 // Проверки — в pill-family.test.mjs.
 
-test('ползунок по образцу MyHeritage: 1 — семья отца, 2 — линия деда, 3 — прадеда, 4 — прапрадеда, 5 — вся мужская линия', () => {
-  // Решение владельца 03.10 (снимок MyHeritage, «и так наверх и вниз»):
-  // положение N — N поколений вверх по мужской линии и N вниз от выбранного.
-  // 1 — выбранный с женой, родители, братья, дети; дети братьев скрыты.
-  // 5 — все потомки самого дальнего предка по отцу. Линий матери и жены нет.
+test('ползунок по образцу MyHeritage: N поколений вверх по обеим линиям и N вниз', () => {
+  // Решение владельца 10.10 («1б», отменяет «только по мужской линии» от
+  // 03.10): положение N — предки отца и матери на N поколений вверх, потомки
+  // выбранного и его братьев на N вниз; братья родителей — без семей;
+  // двоюродных нет; предков жены нет. Подробно — generations-both-lines.
   const sexes = {
     praprad: 'male', praded: 'male', ded: 'male', babka: 'female', otec: 'male', mat: 'female',
     ya: 'male', zhena: 'female', brat: 'male', plemyannik: 'male', dyadya: 'male', kuzen: 'male',
@@ -340,13 +340,13 @@ test('ползунок по образцу MyHeritage: 1 — семья отца
   const at = (position) =>
     [...visiblePersonIds(people, rel, { lineFor: 'ya', lineMode: 'clan', genLimit: position, genUp: position, genDown: position, anchorId: 'ya' })].sort();
 
-  assert.deepEqual(at(1), ['brat', 'mat', 'otec', 'syn', 'ya', 'zhena'].sort(), '1 — семья отца: родители, братья, дети');
-  assert.deepEqual(at(2), [...at(1), 'babka', 'ded', 'dyadya', 'kuzen', 'vnuk'].sort(), '2 — линия деда и внуки');
-  assert.deepEqual(at(3), [...at(2), 'praded', 'pravnuk'].sort(), '3 — линия прадеда и правнуки');
-  assert.deepEqual(at(4), [...at(3), 'praprad'].sort(), '4 — линия прапрадеда');
-  assert.deepEqual(at(5), [...at(4), 'kuzenSyn', 'plemyannik'].sort(), '5 — вся мужская линия без ограничения вниз');
+  assert.deepEqual(at(1), ['brat', 'mat', 'otec', 'syn', 'ya', 'zhena'].sort(), '1 — семья: родители, братья, дети');
+  assert.deepEqual(at(2), [...at(1), 'babka', 'ded', 'matOtec', 'dyadya', 'plemyannik', 'vnuk'].sort(), '2 — деды обеих линий, дядя, племянник, внук');
+  assert.deepEqual(at(3), [...at(2), 'praded', 'pravnuk'].sort(), '3 — прадед и правнук');
+  assert.deepEqual(at(4), [...at(3), 'praprad'].sort(), '4 — прапрадед');
+  assert.deepEqual(at(5), at(4), '5 — без предела, но двоюродных и предков жены нет');
   for (const position of [1, 2, 3, 4, 5]) {
-    assert.ok(!at(position).includes('matOtec') && !at(position).includes('test'), `чужие линии не на дереве (${position})`);
+    assert.ok(!at(position).includes('kuzen') && !at(position).includes('test'), `двоюродных и отца жены нет (${position})`);
   }
 });
 

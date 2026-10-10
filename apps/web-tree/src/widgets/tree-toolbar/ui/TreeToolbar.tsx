@@ -70,7 +70,7 @@ function ToolButton({
       title={label}
       className={[
         'flex h-9 w-9 items-center justify-center rounded-lg border transition',
-        active ? 'border-accent bg-accent/15 text-accent' : 'border-white/15 text-white/80 hover:border-accent hover:text-white'
+        active ? 'border-accent bg-accent/15 text-accent' : 'border-white/[.16] bg-white/[.06] text-[#cfe0ec]'
       ].join(' ')}
     >
       {children}
@@ -83,7 +83,7 @@ function ToolLink({ label, href, children }: { label: string; href: string; chil
     <a
       href={href}
       title={label}
-      className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white/80 hover:border-accent hover:text-white"
+      className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec]"
     >
       {children}
     </a>
@@ -199,7 +199,7 @@ export function TreeToolbar({
                 setAlbum(isAlbum);
               }}
               className={`rounded-lg border px-3 py-1.5 ${
-                active ? 'border-accent bg-accent/15 text-[#f0d9a8]' : 'border-white/15 text-white/80 hover:border-accent hover:text-white'
+                active ? 'border-accent bg-accent/15 text-[#f0d9a8]' : 'border-white/[.16] bg-white/[.06] text-[#cfe0ec]'
               }`}
             >
               {t(isAlbum ? 'toolbar.viewAlbum' : 'toolbar.viewTree')}

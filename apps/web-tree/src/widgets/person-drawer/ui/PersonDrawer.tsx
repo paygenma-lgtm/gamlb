@@ -5,8 +5,9 @@ import { lifeSpan, shownName } from '@/entities/person/model/mappers';
 import { useLang } from '@/shared/i18n/useLang';
 import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
-import { childrenOf, parentsOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
+import { childrenOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
 import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButton';
+import { byBirthOldestFirst } from '../model/birthOrder';
 
 type TabId = 'overview' | 'events' | 'relations';
 
@@ -34,6 +35,12 @@ interface Props {
    */
   album?: boolean;
   onOpenInTree?: (id: string) => void;
+  /**
+   * Участник дерева, а не владелец (план 1.24): «Редактировать», «Заменить
+   * фото» и «Удалить из дерева» не показываются — сервер их участнику не
+   * выполнит.
+   */
+  readOnly?: boolean;
 }
 
 /**
@@ -81,20 +88,23 @@ export function PersonDrawer({
   onEdit,
   onShowFamily,
   album = false,
-  onOpenInTree
+  onOpenInTree,
+  readOnly = false
 }: Props) {
   const { t } = useLang();
   const [active, setActive] = useState<TabId>('overview');
   const baseId = useId();
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
 
+  // Вкладка «Связи» — только супруги и дети (решение владельца 10.10, «5б»,
+  // правило для всех пользователей); родители видны на самом древе.
   const relatives = useMemo(
     () => ({
-      parents: parentsOf(person.id, relationships),
-      children: childrenOf(person.id, relationships),
+      // Дети — по дате рождения, сверху старший (замечание владельца 10.10).
+      children: byBirthOldestFirst(childrenOf(person.id, relationships), byId),
       spouses: spousesOf(person.id, relationships)
     }),
-    [person.id, relationships]
+    [byId, person.id, relationships]
   );
 
   const handleTabKeys = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -191,7 +201,6 @@ export function PersonDrawer({
 
         {active === 'relations' ? (
           <div className="space-y-4 text-sm">
-            <RelativeList title={t('drawer.parents')} ids={relatives.parents} byId={byId} onSelect={onSelectPerson} />
             <RelativeList title={t('drawer.spouses')} ids={relatives.spouses} byId={byId} onSelect={onSelectPerson} />
             <RelativeList title={t('drawer.children')} ids={relatives.children} byId={byId} onSelect={onSelectPerson} />
           </div>
@@ -201,43 +210,60 @@ export function PersonDrawer({
           <button
             type="button"
             onClick={() => onOpenInTree(person.id)}
-            className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm transition hover:border-accent hover:text-white"
+            className="mt-5 w-full rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-4 py-2 text-sm transition"
           >
             {t('drawer.openInTree')}
           </button>
         ) : null}
         {album ? null : (
           <>
-            <button
-              type="button"
-              onClick={() => onEdit(person.id)}
-              className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm"
-            >
-              {t('drawer.edit')}
-            </button>
-    
-            {/* Загрузка фотографии (очередь 4.9, 25.09.2026). До неё на этом экране
-                фотографию можно было только смотреть: загружали её в старом виджете
-                на главной, куда вошедший больше не попадает. */}
-            <PersonPhotoButton person={person} className="mt-3" />
-    
+            {readOnly ? null : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onEdit(person.id)}
+                  className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm"
+                >
+                  {t('drawer.edit')}
+                </button>
+
+                {/* Загрузка фотографии (очередь 4.9, 25.09.2026). До неё на этом экране
+                    фотографию можно было только смотреть: загружали её в старом виджете
+                    на главной, куда вошедший больше не попадает. */}
+                <PersonPhotoButton person={person} className="mt-3" />
+              </>
+            )}
+
             {/* «Показать семью» — того же размера, что соседние кнопки (решение
                 владельца 03.10, №9): на дереве остаются человек, его дети и внуки
                 с супругами. */}
             <button
               type="button"
               onClick={() => onShowFamily(person.id)}
-              className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2 text-sm text-white/85 transition hover:border-accent hover:text-white"
+              className="mt-3 w-full rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-2 text-sm transition"
             >
               {t('drawer.showFamily')}
             </button>
     
             {/* Удаление — только здесь, с подтверждением; на карточке корзины нет намеренно. */}
-            <div className="mt-3">
-              <DeletePersonButton person={person} onDeleted={onClose} />
-            </div>
+            {readOnly ? null : (
+              <div className="mt-3">
+                <DeletePersonButton person={person} onDeleted={onClose} />
+              </div>
+            )}
           </>
         )}
+
+        {/* Жена и дети — на «Обзоре», после кнопок, с отступом после
+            «Удалить из дерева» (замечания владельца 10.10, №11: «в этой
+            карточке должны быть жена и дети»; «отступ после кнопки
+            Удалить из дерева»). */}
+        {active === 'overview' ? (
+          <div className="mt-6 space-y-4 text-sm">
+            <RelativeList title={t('drawer.spouses')} ids={relatives.spouses} byId={byId} onSelect={onSelectPerson} />
+            <RelativeList title={t('drawer.children')} ids={relatives.children} byId={byId} onSelect={onSelectPerson} />
+          </div>
+        ) : null}
       </div>
     </aside>
   );
@@ -249,6 +275,41 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="w-36 shrink-0 text-white/55">{label}</dt>
       <dd className="min-w-0 flex-1 break-words">{value}</dd>
     </div>
+  );
+}
+
+/**
+ * Родственник в списке: фото, имя и дата рождения (замечание владельца
+ * 10.10: «добавь дату рождения детей и жены и фото»). Фото — как в шапке
+ * панели: нет файла — инициалы; у скрытого живого — силуэт и без даты.
+ * При наведении вид не меняется (замечание владельца 10.10, №1).
+ */
+function RelativeRow({ relative, onSelect }: { relative: Person; onSelect: (id: string) => void }) {
+  const { t } = useLang();
+  const name = shownName(relative, { noName: t('card.noName'), hidden: t('card.hidden') });
+  const avatarUrl = documentFileUrl(relative.treeId, relative.avatarDocumentId);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  useEffect(() => setAvatarFailed(false), [avatarUrl]);
+  const born = relative.privacyMasked ? '' : relative.birthDate ?? '';
+  return (
+    <button type="button" onClick={() => onSelect(relative.id)} className="flex w-full items-center gap-3 rounded-md px-2 py-1 text-left">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/40 bg-accent/10 text-xs">
+        {avatarUrl && !avatarFailed ? (
+          <img src={avatarUrl} alt="" className="h-full w-full object-cover" onError={() => setAvatarFailed(true)} />
+        ) : relative.privacyMasked ? (
+          <svg aria-hidden="true" width="60%" height="60%" viewBox="0 0 24 24" fill="currentColor" className="text-white/40">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" />
+          </svg>
+        ) : (
+          <span aria-hidden="true">{initialsOf(name)}</span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{name}</span>
+        {born ? <span className="block text-xs text-white/55">{born}</span> : null}
+      </span>
+    </button>
   );
 }
 
@@ -277,9 +338,7 @@ function RelativeList({
             if (!relative) return null;
             return (
               <li key={id}>
-                <button type="button" onClick={() => onSelect(id)} className="w-full rounded-md px-2 py-1 text-left hover:bg-white/5">
-                  {shownName(relative, { noName: t('card.noName'), hidden: t('card.hidden') })}
-                </button>
+                <RelativeRow relative={relative} onSelect={onSelect} />
               </li>
             );
           })}

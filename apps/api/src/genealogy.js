@@ -59,7 +59,15 @@ const personSchema = z.object({
   burialPlace: z.string().max(200).optional(),
   sex: z.enum(['male', 'female']).nullable().optional(),
   livingStatus: z.enum(['living', 'deceased', 'unknown']).optional(),
-  privacyStatus: z.enum(['private', 'tree_members', 'public']).optional()
+  privacyStatus: z.enum(['private', 'tree_members', 'public']).optional(),
+  // Номер в GRANDMA (миграция 019): только цифры, «#» снимается; пустая
+  // строка очищает поле.
+  grandmaNumber: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/^#/, ''))
+    .refine((v) => v === '' || /^[0-9]{1,10}$/.test(v), 'GRANDMA: только цифры, до 10')
+    .optional()
 });
 const relationSchema = z.object({
   fromPersonId: z.string().uuid(),
@@ -339,7 +347,7 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
     const isOwner = !!tree.is_owner;
 
     const { rows } = await getDb().query(
-      `select p.id,p.number,p.tree_id,p.living_status,p.privacy_status,p.sex,
+      `select p.id,p.number,p.tree_id,p.living_status,p.privacy_status,p.sex,p.grandma_number,
               p.avatar_document_id,p.avatar_offset_x,p.avatar_offset_y,p.avatar_scale,p.created_at,
               n.given_name,n.surname,n.patronymic,n.maiden_name,
               b.date_original as birth_date, b.date_precision as birth_date_precision,
@@ -433,6 +441,12 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
       // записывалось — выбор владельца молча терялся.
       if (d.privacyStatus !== undefined) {
         await c.query('update persons set privacy_status=$1 where id=$2', [d.privacyStatus, req.params.personId]);
+      }
+      if (d.grandmaNumber !== undefined) {
+        await c.query('update persons set grandma_number=$1 where id=$2', [
+          d.grandmaNumber || null,
+          req.params.personId
+        ]);
       }
       if (d.birthDate !== undefined || d.birthPlace !== undefined || d.birthDatePrecision !== undefined) {
         const exists = (
@@ -550,11 +564,14 @@ router.patch('/trees/:treeId/relationships/:relationshipId', async (req, res, ne
     const d = relationshipUpdateSchema.parse(req.body);
     const relationship = await withTransaction(async (c) => {
       const { rows } = await c.query(
-        // Переданное поле записывается как есть, статус null — снимает его
-        // (этап Б, 03.10: до этого coalesce не давал снять статус).
-        'update relationships set marriage_date=coalesce($1,marriage_date),marriage_place=coalesce($2,marriage_place),status=case when $3 then $4 else status end where id=$5 and tree_id=$6 and deleted_at is null returning *',
+        // Переданное поле записывается как есть: пустая строка очищает дату и
+        // место (10.10), статус null — снимает статус (этап Б, 03.10).
+        // Непереданное поле не трогается.
+        "update relationships set marriage_date=case when $1 then nullif($2,'') else marriage_date end,marriage_place=case when $3 then nullif($4,'') else marriage_place end,status=case when $5 then $6 else status end where id=$7 and tree_id=$8 and deleted_at is null returning *",
         [
+          d.marriageDate !== undefined,
           d.marriageDate ?? null,
+          d.marriagePlace !== undefined,
           d.marriagePlace ?? null,
           d.status !== undefined,
           d.status ?? null,
@@ -695,8 +712,8 @@ router.post('/trees/:treeId/people', async (req, res, next) => {
     const person = await withTransaction(async (c) => {
       const p = (
         await c.query(
-          'insert into persons(tree_id,privacy_status,sex,living_status) values($1,$2,$3,$4) returning *',
-          [treeId(req), d.privacyStatus || 'tree_members', d.sex || null, d.livingStatus || 'unknown']
+          'insert into persons(tree_id,privacy_status,sex,living_status,grandma_number) values($1,$2,$3,$4,$5) returning *',
+          [treeId(req), d.privacyStatus || 'tree_members', d.sex || null, d.livingStatus || 'unknown', d.grandmaNumber || null]
         )
       ).rows[0];
       await c.query('insert into person_names(person_id,given_name,surname,patronymic) values($1,$2,$3,$4)', [

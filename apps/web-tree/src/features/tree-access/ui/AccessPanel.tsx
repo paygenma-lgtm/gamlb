@@ -104,7 +104,7 @@ export function AccessPanel({ treeId }: Props) {
           <button
             type="submit"
             disabled={grant.isPending}
-            className="rounded-lg bg-accent px-3 py-2 font-semibold text-ink disabled:opacity-50"
+            className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-2 font-semibold disabled:opacity-50"
           >
             {grant.isPending ? '…' : 'Открыть'}
           </button>

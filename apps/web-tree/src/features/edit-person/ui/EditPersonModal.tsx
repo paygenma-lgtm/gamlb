@@ -88,6 +88,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
       sex: person.sex,
       livingStatus: person.livingStatus,
       privacyStatus: person.privacyStatus,
+      grandmaNumber: person.grandmaNumber ?? '',
       birthDate: person.birthDate ?? '',
       birthPlace: person.birthPlace ?? '',
       deathDate: person.deathDate ?? '',
@@ -100,6 +101,10 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
   // Пол и «жив / умер» — радиокнопки (этап А формы по образцу MyHeritage,
   // 03.10); у живого поля смерти скрыты, как на образце.
   const livingStatus = watch('livingStatus');
+  // У мужчины девичьей фамилии нет (замечание владельца 10.10, №12): поле
+  // скрыто, записанное значение не стирается — оно уходит при сохранении
+  // таким, каким было.
+  const isMale = watch('sex') === 'male';
 
   /**
    * Браки человека — по связям `spouse`, где он с любой стороны. Правятся
@@ -164,6 +169,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
         sex: values.sex === 'unknown' ? null : values.sex,
         livingStatus: values.livingStatus,
         privacyStatus: values.privacyStatus,
+        grandmaNumber: values.grandmaNumber,
         birthDate: birthParts ? composeDate({ day: values.birthDay, month: values.birthMonth, year: values.birthYear }) : values.birthDate,
         birthPlace: values.birthPlace,
         deathDate: deathParts ? composeDate({ day: values.deathDay, month: values.deathMonth, year: values.deathYear }) : values.deathDate,
@@ -261,9 +267,11 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             <Field label="Отчество" error={errors.patronymic?.message}>
               <input {...register('patronymic')} className={inputClass} autoComplete="off" />
             </Field>
-            <Field label="Девичья фамилия" error={errors.maidenName?.message}>
-              <input {...register('maidenName')} className={inputClass} autoComplete="off" />
-            </Field>
+            {isMale ? null : (
+              <Field label="Девичья фамилия" error={errors.maidenName?.message}>
+                <input {...register('maidenName')} className={inputClass} autoComplete="off" />
+              </Field>
+            )}
           </div>
 
           <fieldset className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -286,6 +294,10 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
                 <option value="private">Только я</option>
                 <option value="public">Все</option>
               </select>
+            </Field>
+            {/* Номер в GRANDMA рядом с приватностью (решение владельца 10.10.2026). */}
+            <Field label="GRANDMA №" error={errors.grandmaNumber?.message}>
+              <input {...register('grandmaNumber')} inputMode="numeric" placeholder="#1605340" className={inputClass} />
             </Field>
           </div>
 
@@ -404,7 +416,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             <button
               type="submit"
               disabled={isSubmitting || mutation.isPending}
-              className="rounded-lg bg-accent px-4 py-2 font-semibold text-ink disabled:opacity-60"
+              className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-4 py-2 font-semibold disabled:opacity-60"
             >
               {mutation.isPending ? 'Сохраняем…' : 'Сохранить'}
             </button>

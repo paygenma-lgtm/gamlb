@@ -104,7 +104,11 @@ export async function findChildFamily(c, treeId, personId) {
 // требует геокодирования и делается отдельно.
 export async function syncMarriageEvent(c, relationship) {
   if (String(relationship.relation_type).toLowerCase() !== 'spouse') return;
-  if (!relationship.marriage_date && !relationship.marriage_place) return;
+  // Событие повторяет связь: пустая строка — это «пусто». Стёртые в форме
+  // дата и место очищаются и в событии (до 10.10 пустые значения событие не
+  // трогали, и старая дата оставалась).
+  const date = relationship.marriage_date || null;
+  const place = relationship.marriage_place || null;
 
   const familyId = await findPartnerFamily(
     c,
@@ -122,21 +126,16 @@ export async function syncMarriageEvent(c, relationship) {
   if (rows[0]) {
     await c.query(
       `update events
-          set date_original = coalesce($1, date_original),
-              description   = coalesce($2, description)
+          set date_original = $1,
+              description   = $2
         where id = $3`,
-      [relationship.marriage_date, relationship.marriage_place, rows[0].id]
+      [date, place, rows[0].id]
     );
-  } else {
+  } else if (date !== null || place !== null) {
     await c.query(
       `insert into events(tree_id, family_id, event_type, date_original, description)
        values($1,$2,'marriage',$3,$4)`,
-      [
-        relationship.tree_id,
-        familyId,
-        relationship.marriage_date,
-        relationship.marriage_place
-      ]
+      [relationship.tree_id, familyId, date, place]
     );
   }
 }

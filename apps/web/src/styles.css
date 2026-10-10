@@ -725,3 +725,71 @@ body, .app-shell { background: #0f2133; }
    а оболочка занимает минимум высоты окна. */
 .app-shell.no-sidebar .main{display:flex;flex-direction:column;min-height:calc(100vh - var(--hdr-height,52px))}
 .app-shell.no-sidebar .main .content{flex:1}
+
+/* ======= Без белого фона — решение владельца 10.10.2026 =======
+   Образец владельца — карточка «Учётная запись»: поля и кнопки — тёмный
+   нейтральный вид (фон rgba(255,255,255,.06), рамка rgba(255,255,255,.16),
+   текст #cfe0ec), основная кнопка — золотая, «Удалить аккаунт» — красная
+   рамка. Ничего белого и светлого ни в обычном состоянии, ни у выбранного,
+   и при наведении мыши цвета не меняются вовсе: каждое правило :hover ниже
+   повторяет обычный вид своего элемента. У правил наверху файла были
+   светлые значения и светлые :hover, а тёмной пары не было — строка таблицы
+   «Мои деревья» белела при наведении. */
+:root { background: #0f2133; }
+
+/* Обычный вид — как поле на образце */
+.detail-btn, .app-lang-btn, .sex-btn, .tpa-btn, .tree-ghost-btn, .addrel-choice, .user-menu-btn,
+.date-with-precision select {
+  background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec;
+}
+.photo-tile-pdf, .search-bar, .detailed-tree, .detail-bio, .tree-person, .tree-person.highlight,
+.tree-person.selected, .tree-person.drag-over, .timeline-marker, .tree-ghost-icon {
+  background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); color: #cfe0ec;
+}
+.stat-icon.gold, .stat-icon.green, .stat-icon.violet, .source-icon, .history-icon,
+.status.good, .status.warning, .cheatsheet-row kbd, .addrel-choice kbd {
+  background: rgba(255,255,255,.06); color: #cfe0ec;
+}
+.user-dropdown, .tree-context-menu, .addrel-box, .person-detail-card, .avatar-crop-box {
+  background: #16293e; border-color: rgba(255,255,255,.12); color: #cfe0ec;
+}
+.tcm-sep { background: rgba(255,255,255,.12); }
+.form-error { background: rgba(239,68,68,.10); border-left-color: rgba(248,113,113,.4); color: #fee2e2; }
+.app-shell .admin-shell select option, .app-shell .admin-shell select optgroup { background: #16293e; color: #e8eef4; }
+
+/* Выбранное — как было на сайте в тёмном виде (.hti-sex-btn.active) */
+.sex-btn.active, .conv-item.active, .tree-person.selected .tree-person-dna {
+  background: rgba(217,164,65,.15); border-color: #d9a441; color: #e8c778;
+}
+
+/* Наведение — без изменений: тот же вид, что в обычном состоянии */
+.button:hover { background: #bb8e49; }
+.button.secondary:hover { background: rgba(255,255,255,.06); color: #cfe0ec; border-color: rgba(255,255,255,.16); }
+.detail-btn:hover, .tpa-btn:hover, .tree-ghost-btn:hover, .addrel-choice:hover, .user-menu-btn:hover {
+  background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec;
+}
+.nav-item:hover { background: transparent; color: #afc0cb; }
+.cab-subnav .nav-item:hover { background: transparent; color: #cfe0ec; }
+.cab-subnav .nav-item.active:hover { background: #d9a441; color: #14263a; }
+.persons-table tr:hover td, .forum-table tr.forum-topic-row:hover td { background: transparent; }
+.dropdown-item:hover, .tcm-item:hover:not(:disabled), .conv-item:hover, .dropdown-logout:hover,
+.chk-group-head:hover, .chk-row:hover, .cab-menu-btn:hover,
+.forum-colony-topnav-collapsed .cab-menu-btn:hover { background: transparent; }
+.cab-menu-drop a:hover, .cab-menu-drop button:hover { background: transparent; color: #cfe0ec; }
+.tpa-btn.danger:hover { background: rgba(255,255,255,.06); }
+.timeline-body:hover { background: rgba(255,255,255,.05); }
+.forum-page:hover:not(:disabled) { background: rgba(255,255,255,.05); color: #cfe0ec; }
+.import-area:hover { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.18); }
+/* Кнопки всего сайта — серые, как «Просмотр / Настроить / Экспорт GEDCOM /
+   Резервная копия» на вкладке «Мои деревья» (решение владельца 10.10.2026).
+   При наведении вид не меняется. */
+.button, .button:hover, .button.secondary, .button.secondary:hover,
+.primary-button, .primary-button:hover, .table-action, .table-action:hover,
+.tree-ghost-btn, .tree-ghost-btn:hover {
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); color: #cfe0ec; box-shadow: none;
+}
+.tree-ghost-icon { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec; }
+.app-lang-btn, .app-lang-btn:hover, .app-lang-btn.active {
+  background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec;
+}
+.app-lang-btn.active { color: #fff; }

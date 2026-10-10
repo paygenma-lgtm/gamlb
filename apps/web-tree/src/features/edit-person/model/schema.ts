@@ -40,6 +40,12 @@ export const editPersonSchema = z
     sex: z.enum(['male', 'female', 'unknown']),
     livingStatus: z.enum(['living', 'deceased', 'unknown']),
     privacyStatus: z.enum(['private', 'tree_members', 'public']),
+    // Номер в GRANDMA: «#1605340» или «1605340», в базу — без «#».
+    grandmaNumber: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/^#/, ''))
+      .refine((v) => v === '' || /^[0-9]{1,10}$/.test(v), 'GRANDMA №: только цифры'),
     birthDate: historicalDate,
     birthPlace: shortText(200, 'Место рождения'),
     deathDate: historicalDate,

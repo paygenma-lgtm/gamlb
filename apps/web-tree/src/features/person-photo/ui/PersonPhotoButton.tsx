@@ -101,7 +101,7 @@ export function PersonPhotoButton({ person, label, className }: Props) {
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={mutation.isPending}
-        className="w-full rounded-lg border border-white/15 px-3 py-2 text-sm text-white/85 transition hover:border-accent hover:text-white disabled:opacity-60"
+        className="w-full rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-2 text-sm transition disabled:opacity-60"
       >
         {mutation.isPending ? t('photo.uploading') : text}
       </button>

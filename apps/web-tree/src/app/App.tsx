@@ -188,7 +188,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
           <button
             type="button"
             onClick={() => openAddPerson(null)}
-            className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-ink"
+            className="rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-1.5 text-sm font-semibold"
           >
             Добавить человека
           </button>
@@ -236,6 +236,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
               onEdit={openEditPerson}
               onShowFamily={showFamily}
               album={album && view === 'canvas'}
+              readOnly={role !== 'owner'}
               // «Открыть в древе»: обратно в «Древо», человек выбран, камера
               // едет к нему.
               onOpenInTree={(id) => {
