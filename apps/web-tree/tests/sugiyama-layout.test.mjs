@@ -433,6 +433,27 @@ test('пара стоит вплотную, муж слева, жена спра
   );
 });
 
+// Владелец 10.10, снимок: Peter Martens 1961 и Надежда Варфоломеева — у неё
+// пол не записан (импорт 17.09), и она стояла слева. «Жена в любом варианте
+// должна быть справа»: если пол известен хотя бы у одного, мужчина слева,
+// женщина справа.
+test('пол жены не записан — муж всё равно слева, она справа', () => {
+  const people = [person('aa-nadezhda'), { ...person('zz-peter'), sex: 'male' }, person('kid1'), person('kid2')];
+  const links = [
+    link('m', 'aa-nadezhda', 'zz-peter', 'spouse'),
+    ...['kid1', 'kid2'].flatMap((k) => [link(`p-${k}`, 'zz-peter', k, 'parent'), link(`n-${k}`, 'aa-nadezhda', k, 'parent')])
+  ];
+  const { byId } = layoutOf(people, links);
+  assert.ok(byId.get('zz-peter').position.x < byId.get('aa-nadezhda').position.x, 'Peter слева, Надежда справа');
+});
+
+test('пол мужа не записан, жена — женщина: она справа', () => {
+  const people = [{ ...person('aa-wife'), sex: 'female' }, person('zz-husband'), person('kid')];
+  const links = [link('m', 'aa-wife', 'zz-husband', 'spouse'), link('h-k', 'zz-husband', 'kid', 'parent'), link('w-k', 'aa-wife', 'kid', 'parent')];
+  const { byId } = layoutOf(people, links);
+  assert.ok(byId.get('zz-husband').position.x < byId.get('aa-wife').position.x, 'жена справа');
+});
+
 test('дети двух братьев не перемешиваются, когда супруга без родителей идёт в корнях раньше прадеда', () => {
   // Семья Martens, снимок владельца 20.09.2026: Heinrich без даты, его сын
   // Peter (1911) женат на Helena (1909), у которой родителей в дереве нет.

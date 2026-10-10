@@ -673,11 +673,12 @@ function totalCrossings(order: readonly string[][], index: Indexed): number {
  */
 
 /**
- * Муж слева, жена справа — всегда (владелец 19.09). Минимизация пересечений
- * свободно переставляет партнёров, и жена могла оказаться слева. После неё
- * каждая пара с известным полом приводится к порядку «мужчина — кольцо —
- * женщина»: меняются местами только двое партнёров, остальные не трогаются.
- * Пара без пола или однополая остаётся как есть.
+ * Муж слева, жена справа — всегда (владелец 19.09, повторено 10.10).
+ * Минимизация пересечений свободно переставляет партнёров, и жена могла
+ * оказаться слева. После неё каждая пара, где пол известен хотя бы у одного,
+ * приводится к порядку «мужчина — кольцо — женщина»: меняются местами только
+ * двое партнёров, остальные не трогаются. Пара совсем без пола или
+ * однополая остаётся как есть.
  */
 function enforceHusbandLeft(order: string[][], index: Indexed): void {
   order.forEach((layer) => {
@@ -697,7 +698,12 @@ function enforceHusbandLeft(order: string[][], index: Indexed): void {
       const left = index.byId.get(layer[leftIndex] ?? '');
       const right = index.byId.get(layer[rightIndex] ?? '');
       if (!left || !right || left.kind !== 'person' || right.kind !== 'person') return;
-      if (left.person.sex === 'female' && right.person.sex === 'male') {
+      // «Жена в любом варианте справа» (владелец 10.10): достаточно, чтобы
+      // пол был известен хотя бы у одного — у импорта 17.09 пол часто пуст.
+      const wrongSide =
+        (right.person.sex === 'male' && left.person.sex !== 'male') ||
+        (left.person.sex === 'female' && right.person.sex !== 'female');
+      if (wrongSide) {
         const leftId = layer[leftIndex];
         const rightId = layer[rightIndex];
         if (leftId !== undefined && rightId !== undefined) {
