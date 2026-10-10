@@ -125,7 +125,7 @@ const SNAPSHOT_13 = {
 test('снимок 13: родители мужа и родители жены — вплотную рядом, четвёрка над парой детей', () => {
   const { x, ring } = layoutOf(SNAPSHOT_13.people, SNAPSHOT_13.rel, 'gennadi');
   assert.ok(x.get('helene') < x.get('harampij'), 'родители мужа — со стороны мужа (слева)');
-  assert.equal(x.get('harampij') - x.get('helene'), NODE_WIDTH + 48, 'пары стоят вплотную: просвет между семьями');
+  assert.equal(x.get('harampij') - x.get('helene'), NODE_WIDTH + 40, 'пары стоят вплотную: просвет между семьями');
   const foursome = (x.get('peter1911') + x.get('natalia')) / 2;
   assert.ok(Math.abs(foursome - ring('johann1939', 'alexandra')) < 1, `четвёрка ${foursome} над парой Johann + Alexandra ${ring('johann1939', 'alexandra')}`);
 });
@@ -146,7 +146,7 @@ test('снимок 13: братья мужа стоят вплотную к не
     ...parent('gennadi', ...kids.map((k) => k.id)), ...parent('elena', ...kids.map((k) => k.id))
   ];
   const { x } = layoutOf(people, rel, 'gennadi');
-  const step = NODE_WIDTH + 24;
+  const step = NODE_WIDTH + 40;
   assert.equal(x.get('johann1939') - x.get('heinrich1941'), step, 'Heinrich вплотную слева от Johann');
   assert.equal(x.get('heinrich1941') - x.get('jacob1937'), step, 'Jacob вплотную к Heinrich');
   assert.equal(x.get('anastas') - x.get('alexandra'), step, 'Anastas вплотную справа от Alexandra');
@@ -170,7 +170,7 @@ test('у деда два брака: края двух семей — по об�
   const coupleMiddle = ring('peter1911', 'helene');
   const leftEdge = Math.max(x.get('heinrich1880'), x.get('susannaJ'), x.get('susannaB'));
   const rightEdge = Math.min(x.get('siemens'), x.get('voth'));
-  assert.equal(rightEdge - leftEdge, NODE_WIDTH + 48, 'семьи вплотную');
+  assert.equal(rightEdge - leftEdge, NODE_WIDTH + 40, 'семьи вплотную');
   assert.ok(Math.abs((leftEdge + rightEdge) / 2 - coupleMiddle) < 1, `просвет между семьями ${(leftEdge + rightEdge) / 2} над парой ${coupleMiddle}`);
 });
 
@@ -196,7 +196,7 @@ test('супруг, вошедший в семью, стоит вплотную 
     spouse('anastas1990', 'madina'), ...parent('anastas1990', 'sofia'), ...parent('madina', 'sofia')
   ];
   const { x } = layoutOf(people, rel, 'peter1961');
-  const pair = NODE_WIDTH + 26;
+  const pair = NODE_WIDTH + 24;
   for (const [husband, wife] of [['evgeni', 'natalia1984'], ['dmitri', 'anna1988'], ['anastas1990', 'madina']]) {
     assert.ok(Math.abs(x.get(wife) - x.get(husband) - pair) < 0.5, `${husband} + ${wife} — вплотную, муж слева`);
   }
