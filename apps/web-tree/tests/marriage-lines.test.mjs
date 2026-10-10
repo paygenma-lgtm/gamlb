@@ -90,11 +90,8 @@ test('линия кончается ровно на краю карточки и
   assert.match(canvas, /const OUT = 12;/);
 });
 
-test('холст не рисует линий от супругов к кольцу (команда владельца 10.10)', () => {
-  // «Кольцо между мужем и женой — убери линии влево и вправо совсем».
-  // `partnerLineSource` выше остаётся в раскладке на случай, если владелец
-  // решит снова показывать прежние браки, но холст его больше не зовёт.
+test('холст рисует линию супруга от того, кого вернула раскладка', () => {
+  // Линии браков возвращены вечером 10.10 после утреннего «убери совсем».
   const canvas = readFileSync(new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url), 'utf8');
-  assert.match(canvas, /if \(edge\.kind === 'partner'\) return \[\];/);
-  assert.ok(!canvas.includes('partnerLineSource('), 'холст всё ещё строит линию супруга');
+  assert.match(canvas, /partnerLineSource\(edge\.source, edge\.target, lateUnionRoutes\)/);
 });

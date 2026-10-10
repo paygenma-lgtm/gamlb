@@ -62,30 +62,32 @@ export const LAYER_SPACING_WITH_ICONS = 60;
 /** Узел-союз крошечный: это кольцо между супругами, а не карточка. */
 export const UNION_SIZE = 24;
 
-/** Просвет между братьями и сёстрами — соседями из одной семьи. */
-const GAP = 24;
-
 /**
- * Просвет между чужими семьями — вдвое больше, чем между братьями.
- *
- * В виджете между блоками ряда лежит `.ht-gen { gap: 46px }`. Одинаковый
- * просвет сливал детей трёх братьев в одну шеренгу, и не было видно, где
- * кончается одна семья и начинается другая (снимок владельца 19.09).
+ * Просвет между соседями в ряду — один на всех, 40 px, как у MyHeritage
+ * (их 57 единиц × 0,7 на карточку 154 × 71; план древа, этап 2; решение
+ * владельца 10.10 «40 px как у MyHeritage» и замечание «слишком большое
+ * расстояние»). Прежние два просвета — 24 между братьями и 48 между
+ * чужими семьями (снимок владельца 19.09) — заменены этим решением.
  */
-const FAMILY_GAP = 48;
+const GAP = 40;
 
 /**
- * Просвет между супругами — под кольцо и ничего больше.
- *
- * В виджете между супругами лежит `.ht-spouse-link` шириной 26 px, и кольцо
- * (r = 13) занимает его целиком. Здесь так же: кольцо 24 px плюс по пикселю
- * зазора. Замечание владельца 19.09: «уменьши расстояние между супругами
- * до возможной». В круглом шаблоне узел (108 px) шире фотографии (60 px),
+ * Просвет между супругами — под кольцо и ничего больше: у MyHeritage 34
+ * единицы × 0,7 = 24, ровно ширина кольца (план древа, этап 2.1).
+ * В круглом шаблоне узел (108 px) шире фотографии (60 px),
  * и просвет считается между узлами: 4 px — это 52 px между фотографиями,
  * кольцо помещается с запасом, а подписи шириной в узел ещё не соприкасаются.
  */
-const PARTNER_GAP = 26;
+const PARTNER_GAP = 24;
 const PARTNER_GAP_ROUND = 4;
+
+/**
+ * Просвет внутри одной семьи — 24, как у MyHeritage (их 34 × 0,7; план
+ * древа, этап 2.3): единокровные дети разных браков одного человека стоят
+ * теснее общего просвета, иначе блок браков расползается (Johann Johann
+ * с тремя жёнами). Пары предков через тот же просвет — этап 3.
+ */
+const IN_FAMILY_GAP = 24;
 
 /**
  * Союз неполной семьи стоит ровно под своим единственным родителем.
@@ -177,16 +179,14 @@ function arePartners(index: Indexed, left: GraphNode, right: GraphNode): boolean
 }
 
 /**
- * Братья и сёстры: вышли из одного союза — или из браков одного человека
- * с несколькими браками (единокровные дети Johann Johann от Swetlana и от
- * Natalia стоят как братья, а не как чужие семьи: иначе дочь второго брака
- * не помещалась под матерью).
+ * Одна семья, но разные союзы: единокровные дети из разных браков одного
+ * человека. Родные братья из одного союза сюда не попадают — они стоят
+ * через общий просвет, как у MyHeritage.
  */
-function areSiblings(index: Indexed, left: GraphNode, right: GraphNode): boolean {
+function sameFamilyBlock(index: Indexed, left: GraphNode, right: GraphNode): boolean {
   const origin = index.originOf.get(left.id);
   const other = index.originOf.get(right.id);
-  if (origin === undefined || other === undefined) return false;
-  if (origin === other) return true;
+  if (origin === undefined || other === undefined || origin === other) return false;
   const block = blockOfUnion(index, origin);
   return block !== undefined && block === blockOfUnion(index, other);
 }
@@ -197,7 +197,9 @@ function minGap(index: Indexed, left: GraphNode, right: GraphNode, metrics: Card
   if (arePartners(index, left, right) || (block !== undefined && block === index.blockOf.get(right.id))) {
     return halves + (metrics === CARD_METRICS.round ? PARTNER_GAP_ROUND : PARTNER_GAP);
   }
-  return halves + (areSiblings(index, left, right) ? GAP : FAMILY_GAP);
+  // С 10.10 просвет один на всех соседей (GAP 40), сосед из той же семьи
+  // (дети разных браков) — теснее (этап 2.3).
+  return halves + (sameFamilyBlock(index, left, right) ? IN_FAMILY_GAP : GAP);
 }
 
 /** Направленное ребро расчёта: `delta` — на сколько слоёв ниже приёмник. */
@@ -1252,7 +1254,8 @@ function targetOfUnion(
     const side = childX <= spouseX ? -1 : 1;
     const memberXs = members.map((id) => x.get(id) as number);
     const innerX = side === -1 ? Math.max(...memberXs) : Math.min(...memberXs);
-    const familyHalf = (metrics.width + FAMILY_GAP) / 2;
+    // С 10.10 просвет между семьями тот же общий GAP (40).
+    const familyHalf = (metrics.width + GAP) / 2;
     const coupleMiddle = (childX + spouseX) / 2;
     return coupleMiddle + side * familyHalf - (innerX - ringX);
   }

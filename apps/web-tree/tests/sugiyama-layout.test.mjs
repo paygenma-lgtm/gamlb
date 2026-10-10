@@ -396,9 +396,12 @@ test('семьи разделены: родитель над детьми, ме�
   }
   assert.ok(Math.abs(x('gf') - x('f')) < 1, 'дед — над единственным сыном, а не в углу');
 
+  // С 10.10 просвет один на всех соседей ряда — 40, как у MyHeritage
+  // (решение владельца «40 px как у MyHeritage»; прежнее правило 19.09
+  // «между семьями шире» заменено).
   const siblingGap = x('a2') - x('a1');
   const familyGap = x('b1') - x('a2');
-  assert.ok(familyGap > siblingGap + 20, `между семьями (${familyGap}) должно быть заметно шире, чем между братьями (${siblingGap})`);
+  assert.equal(familyGap, siblingGap, `просвет между семьями (${familyGap}) и братьями (${siblingGap}) — один`);
 });
 
 // Владелец 19.09: «жена должна быть всегда справа», а пара, у которой мужа
@@ -428,7 +431,7 @@ test('пара стоит вплотную, муж слева, жена спра
   assert.ok(husband.position.x < wife.position.x, 'муж должен стоять слева от жены');
   assert.equal(husband.layer, wife.layer);
   assert.ok(
-    wife.position.x - husband.position.x <= NODE_WIDTH + 26 + 0.5,
+    wife.position.x - husband.position.x <= NODE_WIDTH + 24 + 0.5,
     `супруги должны стоять вплотную (${wife.position.x - husband.position.x})`
   );
 });

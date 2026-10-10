@@ -20,6 +20,7 @@ import { useFamilyTree } from '../model/useFamilyTree';
 import { filterByName } from '@/features/person-list/model/ordering';
 import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
 import type { Point, Size } from '../model/keepAnchor';
+import { partnerLineSource } from '../model/sugiyamaLayout';
 import { ChildEdge, PartnerEdge } from './edges';
 
 /**
@@ -31,9 +32,17 @@ const NODE_TYPES = { person: PersonNode, union: UnionNode };
 /** Типы рёбер — по той же причине вынесены за пределы рендера. */
 const EDGE_TYPES = { partner: PartnerEdge, child: ChildEdge };
 
-/** Цвет линий один на всё дерево: и партнёрских, и родительских. */
+/**
+ * Цвет линий один на всё дерево: и партнёрских, и родительских.
+ *
+ * Цвет сплошной, без прозрачности (замечание владельца 10.10 вечером:
+ * «линии … должны быть одного цвета и толщины»): общий ствол от кольца
+ * к перекладине каждая детская линия рисует заново, и полупрозрачные
+ * наложения складывались — участок выглядел ярче и толще соседних.
+ * Значение то же, что у ножек пилюль (`PILL_LINE_COLOR`).
+ */
 const EDGE_STYLE = {
-  stroke: 'rgba(217,164,65,0.75)',
+  stroke: '#d9a441',
   // 1 px, как у MyHeritage (замечание владельца 10.10: «сделай все линии
   // тоньше»; образец — раздел 8 `docs/GAMLB-myheritage-drevo_*.md`).
   strokeWidth: 1,
@@ -79,6 +88,15 @@ const WHEEL_STEP = 1.4;
  * иначе быстрое вращение теряло щелчки (см. `wheelTarget`).
  */
 const WHEEL_CHAIN_MS = 300;
+
+/**
+ * Прежний брак: линия к кольцу — черточками, к последнему браку — сплошная.
+ * Решение 09.10 по образцу MyHeritage; утром 10.10 владелец велел убрать
+ * линии к кольцу совсем, вечером, увидев несколько браков, вернул:
+ * «нет пунктиров к бывшим женам и прямой к настоящей». Шаг крупнее,
+ * чем у цикла в данных, чтобы их не путать.
+ */
+const FORMER_MARRIAGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '8 6' } as const;
 
 /** Цикл в данных: линия рисуется пунктиром, чтобы это было видно. */
 const BACK_EDGE_STYLE = { ...EDGE_STYLE, strokeDasharray: '6 4' } as const;
@@ -284,7 +302,10 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     nodes,
     graphEdges,
     centreX,
+    singleParentUnions,
+    formerMarriageUnions,
     childAnchors,
+    lateUnionRoutes,
     isLoading,
     isError,
     error,
@@ -347,14 +368,30 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     return graphEdges.flatMap((edge) => {
         const style = edge.isBackEdge ? BACK_EDGE_STYLE : EDGE_STYLE;
 
-        // Линий от супругов к кольцу нет совсем — команда владельца 10.10:
-        // «кольцо между мужем и женой — убери линии влево и вправо совсем».
-        // Это сознательное расхождение с образцом MyHeritage (раздел 8
-        // `docs/GAMLB-myheritage-drevo_*.md`, там линия брака есть). Вместе
-        // с линиями ушли и черточки прежнего брака (решение 09.10): владелец
-        // решил 10.10, что прежний брак пока никак не выделяется.
-        // `partnerLineSource` в раскладке остаётся на случай возврата линий.
-        if (edge.kind === 'partner') return [];
+        if (edge.kind === 'partner') {
+          // У неполной семьи кольца не видно, и линия к нему была бы коротким
+          // штрихом от карточки в пустоту. Дети такого родителя получают
+          // линию сверху вниз прямо из-под карточки.
+          if (singleParentUnions.has(edge.target)) return [];
+          const partnerStyle = formerMarriageUnions.has(edge.target) && !edge.isBackEdge ? FORMER_MARRIAGE_STYLE : style;
+
+          // Линия хозяина блока к позднему браку — от соседа позднего супруга,
+          // а не сквозь карточку прежней жены (замечание владельца 10.10).
+          const from = partnerLineSource(edge.source, edge.target, lateUnionRoutes);
+          const personX = centreX.get(from) ?? 0;
+          const unionX = centreX.get(edge.target) ?? 0;
+          return [
+            {
+              id: edge.id,
+              source: from,
+              target: edge.target,
+              sourceHandle: personX <= unionX ? 'marriage-right' : 'marriage-left',
+              targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
+              type: 'partner',
+              style: partnerStyle
+            }
+          ];
+        }
 
         const childX = centreX.get(edge.target) ?? 0;
         // Поздний брак: линия к детям — из-под карточки матери, а не от
@@ -384,7 +421,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           }
         ];
       });
-  }, [album, centreX, childAnchors, display.template, graphEdges]);
+  }, [album, centreX, childAnchors, display.template, graphEdges, formerMarriageUnions, lateUnionRoutes, singleParentUnions]);
 
 
   /**
