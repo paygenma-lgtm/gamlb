@@ -32,7 +32,7 @@ import AdminApp from '../../admin.jsx';
  */
 const CABINET_TABS = ['account', 'privacy', 'trees', 'shared', 'prefs', 'plan'];
 
-function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onLogout }) {
+function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onCreateTree, onLogout }) {
   const { t } = useLang();
   const [mode, setMode] = useState('user');
   const [tab, setTab] = useState('account');
@@ -69,7 +69,7 @@ function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTre
       {/* Лента текущего дерева — на вкладке, к которой дерево относится:
           своё — «Мои деревья», чужое — «Деревья с доступом». */}
       {tab === 'trees'   && <>
-        <MyTreesView trees={trees} onOpenTree={onOpenTree}/>
+        <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={onCreateTree} onTreeChanged={onTreeChanged}/>
         {ownsTree && <ActivityView treeId={treeId}/>}
       </>}
       {tab === 'shared'  && <>
@@ -590,33 +590,156 @@ function formatDate(value) {
   return value ? new Date(value).toLocaleDateString() : '—';
 }
 
-// Свои деревья (роль owner из GET /trees). Настройка дерева и резервная
-// копия — существующие разделы ?section=manage и /api/trees/:id/backup.
-// Число людей и «Общие сведения» — следующий шаг плана.
-function MyTreesView({ trees, onOpenTree }) {
+// «Управление семейными деревьями» — вкладка «Мои деревья» по макету,
+// одобренному владельцем 02.10 (план работ, этап 3, п. 3, шаг 2; пакет 6,
+// 09.10). Таблица своих деревьев: №, название и видимость, людей, последнее
+// обновление, действия «Просмотр» (экран древа /tree/<номер>), «Настройки
+// дерева», «Экспорт GEDCOM», «Резервная копия». «Удалить» в таблице нет:
+// удаление дерева пока полное и безвозвратное (решение владельца 09.10,
+// вариант «а») — оно остаётся в настройках дерева, с подтверждением.
+// Колонок «Источник», «Языки», «Примечания» нет: этого GAMLB не хранит.
+//
+// «+ Добавить семейное дерево»: прежде второе дерево создать было негде —
+// экран создания появлялся только без деревьев, и импорт GEDCOM владельца
+// ушёл в единственное (09.10).
+//
+// Ниже — выбранное дерево: «Общие сведения» (GET /trees/:id/summary, только
+// владельцу) и «О нашем семейном дереве» — описание дерева с «Редактировать».
+const EVENT_LABELS = { birth: 'cab-ev-birth', death: 'cab-ev-death', burial: 'cab-ev-burial', marriage: 'cab-ev-marriage' };
+
+function eventLine(t, event) {
+  if (!event) return '—';
+  const who = [event.given_name, event.surname].filter(Boolean).join(' ');
+  return `${t(EVENT_LABELS[event.type] || 'cab-ev-other')} ${who}, ${event.date || ''}`.trim();
+}
+
+function MyTreesView({ trees, onOpenTree, onCreateTree, onTreeChanged }) {
   const { t } = useLang();
   const own = (trees || []).filter(tr => tr.role === 'owner');
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [summaryError, setSummaryError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [about, setAbout] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const selected = own.find(tr => tr.id === selectedId) || own[0] || null;
+
+  useEffect(() => {
+    if (!selected) return;
+    let alive = true;
+    setSummary(null); setSummaryError('');
+    apiFetch('/trees/' + selected.id + '/summary')
+      .then(body => { if (alive) setSummary(body.summary); })
+      .catch(e => { if (alive) setSummaryError((e.body && e.body.error) || e.message); });
+    return () => { alive = false; };
+  }, [selected && selected.id]);
+
+  async function submit() {
+    setError('');
+    if (!name.trim()) { setError(t('ct-err-name')); return; }
+    setBusy(true);
+    try {
+      await onCreateTree(name.trim());
+      setAdding(false); setName('');
+    } catch (e) {
+      setError(t('ct-err-create') + ((e.body && e.body.error) || e.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveAbout() {
+    if (!selected) return;
+    setSaving(true);
+    try {
+      await apiFetch('/trees/' + selected.id, { method: 'PATCH', body: JSON.stringify({ description: about }) });
+      setEditing(false);
+      if (onTreeChanged) await onTreeChanged();
+    } catch (e) {
+      setSummaryError((e.body && e.body.error) || e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return <>
     <PageTitle eyebrow={t('cab-tab-trees')} title={t('cab-trees-title')} description={t('cab-trees-desc')}/>
     <section className="panel settings-card">
+      <div style={{display:'flex', justifyContent:'flex-end', marginBottom:12}}>
+        {!adding && <Button onClick={() => setAdding(true)}><Plus size={14}/> {t('cab-add-tree')}</Button>}
+      </div>
+      {adding && <div style={{marginBottom:16}}>
+        {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
+        <label><span>{t('ct-name-label')}</span><input value={name} onChange={e => setName(e.target.value)} placeholder={t('ct-name-placeholder')} autoFocus/></label>
+        <div style={{display:'flex', gap:8, marginTop:8}}>
+          <Button onClick={submit} disabled={busy}>{busy ? t('ct-submitting') : t('ct-submit')}</Button>
+          <Button secondary onClick={() => { setAdding(false); setError(''); }}>{t('b-cancel')}</Button>
+        </div>
+      </div>}
       {own.length === 0
         ? <EmptyState icon={TreePine} title={t('cab-trees-empty')} text=""/>
-        : <div className="cabinet-tree-list">{own.map(tr => (
-            <div className="cabinet-tree-row" key={tr.id}>
-              <div className="cabinet-tree-main">
-                <strong>{tr.name}</strong>
-                <small>{t(VISIBILITY_LABELS[tr.visibility] || 'f-private')} · {t('cab-col-created')}: {formatDate(tr.created_at)}</small>
-              </div>
-              <div className="cabinet-tree-actions">
-                <Button secondary onClick={() => onOpenTree(tr.id, 'manage')}><Settings size={14}/> {t('cab-open-settings')}</Button>
-                <a className="button secondary" href={'/api/trees/' + tr.id + '/backup'} download><Download size={14}/> {t('cab-backup')}</a>
-              </div>
-            </div>
-          ))}</div>}
+        : <table className="persons-table">
+            <thead><tr>
+              <th>#</th><th>{t('cab-col-tree')}</th><th>{t('cab-col-people')}</th><th>{t('cab-col-updated')}</th><th>{t('cab-col-actions')}</th>
+            </tr></thead>
+            <tbody>{own.map((tr, index) => (
+              <tr key={tr.id} aria-selected={selected && selected.id === tr.id} style={selected && selected.id === tr.id ? {background:'rgba(217,164,65,.08)'} : undefined}>
+                <td>{index + 1}</td>
+                <td>
+                  <button type="button" className="text-button-inline" onClick={() => { setSelectedId(tr.id); setEditing(false); }}><strong>{tr.name}</strong></button>
+                  <div><small style={{color:'var(--text-muted)'}}>{t(VISIBILITY_LABELS[tr.visibility] || 'f-private')}</small></div>
+                </td>
+                <td>{Number(tr.people_count || 0).toLocaleString()}</td>
+                <td>{formatDate(tr.last_update || tr.created_at)}</td>
+                <td>
+                  <div className="cabinet-tree-actions">
+                    <a className="button secondary" href={'/tree/' + tr.id}>{t('cab-open-tree')}</a>
+                    <Button secondary onClick={() => onOpenTree(tr.id, 'manage')}><Settings size={14}/> {t('cab-open-settings')}</Button>
+                    <a className="button secondary" href={'/api/trees/' + tr.id + '/export/gedcom'} download><Download size={14}/> {t('cab-act-gedcom')}</a>
+                    <a className="button secondary" href={'/api/trees/' + tr.id + '/backup'} download><Download size={14}/> {t('cab-backup')}</a>
+                  </div>
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>}
     </section>
+    {selected && <section className="panel settings-card">
+      <h3 style={{marginBottom:12}}>{t('cab-summary-title')} — {selected.name}</h3>
+      {summaryError && <div className="form-error"><AlertCircle size={15}/> {summaryError}</div>}
+      {!summary && !summaryError && <p style={{color:'var(--text-muted)'}}>{t('loading')}</p>}
+      {summary && <table className="persons-table"><tbody>
+        <tr><td>{t('cab-sum-updated')}</td><td>{formatDate(summary.last_update)}</td></tr>
+        <tr><td>{t('cab-sum-people')}</td><td>{Number(summary.people).toLocaleString()}</td></tr>
+        <tr><td>{t('cab-sum-families')}</td><td>{Number(summary.families).toLocaleString()}</td></tr>
+        <tr><td>{t('cab-sum-surnames')}</td><td>{Number(summary.surnames).toLocaleString()}</td></tr>
+        <tr><td>{t('cab-sum-events')}</td><td>{Number(summary.events).toLocaleString()}</td></tr>
+        <tr><td>{t('cab-sum-sources')}</td><td>{Number(summary.sources).toLocaleString()}</td></tr>
+        <tr><td>{t('cab-sum-first')}</td><td>{eventLine(t, summary.first_event)}</td></tr>
+        <tr><td>{t('cab-sum-last')}</td><td>{eventLine(t, summary.last_event)}</td></tr>
+      </tbody></table>}
+    </section>}
+    {selected && <section className="panel settings-card">
+      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:12}}>
+        <h3>{t('cab-about-title')}</h3>
+        {!editing && <Button secondary onClick={() => { setAbout(selected.description || ''); setEditing(true); }}>{t('cab-about-edit')}</Button>}
+      </div>
+      {editing
+        ? <>
+            <textarea rows="5" value={about} onChange={e => setAbout(e.target.value)} style={{width:'100%'}}/>
+            <div style={{display:'flex', gap:8, marginTop:8}}>
+              <Button onClick={saveAbout} disabled={saving}>{saving ? t('s-saving') : t('s-save')}</Button>
+              <Button secondary onClick={() => setEditing(false)}>{t('b-cancel')}</Button>
+            </div>
+          </>
+        : <p style={{whiteSpace:'pre-wrap'}}>{selected.description || <span style={{color:'var(--text-muted)'}}>{t('cab-about-empty')}</span>}</p>}
+    </section>}
   </>;
 }
-
 // Деревья, куда пользователя пригласили (роль viewer из GET /trees).
 // Карточки с участниками и последним визитом — следующий шаг плана.
 function SharedTreesView({ trees, onOpenTree }) {

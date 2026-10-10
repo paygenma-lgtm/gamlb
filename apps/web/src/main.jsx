@@ -361,7 +361,7 @@ function App({ user, plan, onLogout }) {
         {active === 'family-map' && <MapView treeId={currentTreeId}/>}
         {active === 'persons'   && <PersonsView people={filteredPeople} search={query} setSearch={setQuery} onAdd={() => setShowAdd(true)} treeId={currentTreeId} onChanged={() => loadTreeData(currentTreeId)}/>}
         {active === 'photos'    && <PhotosView treeId={currentTreeId} people={people}/>}
-        {active === 'import'    && <ImportGedcomView treeId={currentTreeId} onImported={() => loadTreeData(currentTreeId)}/>}
+        {active === 'import'    && <ImportGedcomView treeId={currentTreeId} treeName={currentTree ? currentTree.name : ''} peopleCount={people.length} onImported={() => loadTreeData(currentTreeId)}/>}
         {active === 'backup'    && <BackupView treeId={currentTreeId} tree={currentTree} peopleCount={people.length} documentsHint={people.length === 0}/>}
         {active === 'manage'    && <ManageView tree={currentTree} onChanged={loadTrees} onDelete={() => deleteTree(currentTreeId)}/>}
         {active === 'sources'   && <SourcesView treeId={currentTreeId} people={people}/>}
@@ -393,7 +393,7 @@ function App({ user, plan, onLogout }) {
         {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
         {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
         {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
-        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onLogout={onLogout}/>}
+        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} onLogout={onLogout}/>}
       </div>
       <SiteFooter/>
     </main>
