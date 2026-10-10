@@ -1,0 +1,631 @@
+
+=== 23500001_L1_C0_S1.json root=23500001 cards=10 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1695}
+row t=90: n=2 first.l=655.5 last.r=1129.5
+row t=278: n=5 first.l=90 last.r=1695
+row t=466: n=3 first.l=367 last.r=1141
+gaps in rows (gap:count): 34:2  57:3  207:2
+fam 23500006 s=Married h=Peter Heinrich Martens@655.5 w=Helene J. Siemens, #88@909.5 kids=4 spouseGap=34 coupleCenter=892.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,1695] center=892.5 kidsRowT=278 bus=[230,1555]@235 drops=4 arcs=2
+fam 23500001 s=Married h=Johann Peter Martens, @517 w=Alexandra Manachos, #1@771 kids=3 spouseGap=34 coupleCenter=754 horizYs=329(t+51),423(t+145) kidsBlock=[367,1141] center=754 kidsRowT=466 bus=[507,1001]@423 drops=3 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500001_L1_C1_S1.json root=23500001 cards=10 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1695}
+row t=90: n=2 first.l=655.5 last.r=1129.5
+row t=278: n=5 first.l=90 last.r=1695
+row t=466: n=3 first.l=367 last.r=1141
+gaps in rows (gap:count): 34:2  57:3  207:2
+fam 23500006 s=Married h=Peter Heinrich Martens@655.5 w=Helene J. Siemens, #88@909.5 kids=4 spouseGap=34 coupleCenter=892.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,1695] center=892.5 kidsRowT=278 bus=[230,1555]@235 drops=4 arcs=2
+fam 23500001 s=Married h=Johann Peter Martens, @517 w=Alexandra Manachos, #1@771 kids=3 spouseGap=34 coupleCenter=754 horizYs=329(t+51),423(t+145) kidsBlock=[367,1141] center=754 kidsRowT=466 bus=[507,1001]@423 drops=3 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500003_L1_C0_S1.json root=23500003 cards=10 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1695}
+row t=90: n=2 first.l=655.5 last.r=1129.5
+row t=278: n=4 first.l=90 last.r=1406.5
+row t=466: n=4 first.l=644 last.r=1695
+gaps in rows (gap:count): 34:2  57:4  345.5:1
+fam 23500001 s=Married h=Johann Peter Martens, @655.5 w=Alexandra Manachos, #1@909.5 kids=3 spouseGap=34 coupleCenter=892.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,1152.5] center=621.25 kidsRowT=278 bus=[230,1012.5]@235 drops=3 arcs=2
+fam 23500004 s=Married h=Gennadi Martens, #1605@932.5 w=Elena Sotnikova (Marte@1186.5 kids=4 spouseGap=34 coupleCenter=1169.5 horizYs=329(t+51),423(t+145) kidsBlock=[644,1695] center=1169.5 kidsRowT=466 bus=[784,1555]@423 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500003_L1_C1_S1.json root=23500003 cards=10 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1695}
+row t=90: n=2 first.l=655.5 last.r=1129.5
+row t=278: n=4 first.l=90 last.r=1406.5
+row t=466: n=4 first.l=644 last.r=1695
+gaps in rows (gap:count): 34:2  57:4  345.5:1
+fam 23500001 s=Married h=Johann Peter Martens, @655.5 w=Alexandra Manachos, #1@909.5 kids=3 spouseGap=34 coupleCenter=892.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,1152.5] center=621.25 kidsRowT=278 bus=[230,1012.5]@235 drops=3 arcs=2
+fam 23500004 s=Married h=Gennadi Martens, #1605@932.5 w=Elena Sotnikova (Marte@1186.5 kids=4 spouseGap=34 coupleCenter=1169.5 horizYs=329(t+51),423(t+145) kidsBlock=[644,1695] center=1169.5 kidsRowT=466 bus=[784,1555]@423 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500003_L2_C0_S1.json root=23500003 cards=30 fams=10 rows=90,278,466,654 sizes=220x102 bbox={"t":-294,"b":552,"l":-90,"r":3542}
+row t=90: n=4 first.l=1325 last.r=2307
+row t=278: n=6 first.l=748 last.r=2330
+row t=466: n=8 first.l=240 last.r=2999.5
+row t=654: n=12 first.l=90 last.r=3542
+gaps in rows (gap:count): 34:11  45.5:1  57:11  218.5:1  311:1  599.5:1
+fam 23500001 s=Married h=Johann Peter Martens, @1579 w=Alexandra Manachos, #1@1833 kids=3 spouseGap=34 coupleCenter=1816 horizYs=329(t+51),423(t+145) kidsBlock=[240,2745.5] center=1492.75 kidsRowT=466 bus=[380,2605.5]@423 drops=3 arcs=2
+fam 23500004 s=Married h=Gennadi Martens, #1605@2525.5 w=Elena Sotnikova (Marte@2779.5 kids=4 spouseGap=34 coupleCenter=2762.5 horizYs=517(t+51),611(t+145) kidsBlock=[1983,3542] center=2762.5 kidsRowT=654 bus=[2123,3402]@611 drops=4 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@1325 w=Helene J. Siemens, #88@1579 kids=4 spouseGap=34 coupleCenter=1562 horizYs=141(t+51),235(t+145) kidsBlock=[748,1799] center=1273.5 kidsRowT=278 bus=[888,1659]@235 drops=4 arcs=2
+fam 23500002 s=Married h=Harlampij Serafimovich@1833 w=Natalia Wasiliadi@2087 kids=2 spouseGap=34 coupleCenter=2070 horizYs=141(t+51),235(t+145) kidsBlock=[1833,2330] center=2081.5 kidsRowT=278 bus=[1973,2190]@235 drops=2 arcs=2
+fam 23500010 s=Married h=Peter Johann Martens@240 w=Надежда Варфоломеева (@494 kids=3 spouseGap=34 coupleCenter=477 horizYs=517(t+51),611(t+145) kidsBlock=[90,864] center=477 kidsRowT=654 bus=[230,724]@611 drops=3 arcs=2
+fam 23500013 s=Divorced h=Johann Johann Martens@932.5 w=Swetlana Baranova (Mar@1186.5 kids=2 spouseGap=34 coupleCenter=1169.5 horizYs=525(t+59),611(t+145) kidsBlock=[921,1418] center=1169.5 kidsRowT=654 bus=[1061,1278]@611 drops=2 arcs=2
+fam 23500014 s=Divorced h=Johann Johann Martens@932.5 w=Natalia Gavrikova (Mar@1452 kids=1 spouseGap=299.5 coupleCenter=1302.25 horizYs=517(t+51) kidsBlock=[1452,1672] center=1562 kidsRowT=654 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":1183.5,"sy":514,"ex":1183.5,"ey":520},{"sx":1152.5,"sy":517,"ex":1183.5,"ey":517,"dash":1},{"sx":1409.5,"sy":514,"ex":1409.5,"ey":520},{"sx":1409.5,"sy":517,"ex":1452,"ey":517,"dash":1},{"sx":1562,"sy":568,"ex":1562,"ey":611},{"sx":1562,"sy":611,"ex":1562,"ey":659}]
+fam 23500016 s=Married h=Johann Johann Martens@932.5 w=Irina Bykowskaya@1706 kids=0 spouseGap=553.5 coupleCenter=1429.25 horizYs=509(t+43) NO-KIDS lines=[{"sx":1183.5,"sy":506,"ex":1183.5,"ey":512},{"sx":1152.5,"sy":509,"ex":1183.5,"ey":509},{"sx":1409.5,"sy":506,"ex":1409.5,"ey":512},{"sx":1449,"sy":506,"ex":1449,"ey":512},{"sx":1409.5,"sy":509,"ex":1449,"ey":509},{"sx":1675,"sy":506,"ex":1675,"ey":512},{"sx":1675,"sy":509,"ex":1706,"ey":509}]
+fam 23500005 s=Married h=Ilja G. Martens@1983 w=Taisia Rybalkina (Mart@2237 kids=0 spouseGap=34 coupleCenter=2220 horizYs=705(t+51) NO-KIDS lines=[{"sx":2203,"sy":705,"ex":2237,"ey":705}]
+fam 23500973 s=Married h=Luca Heise@3068 w=Evelyn G. Martens@3322 kids=0 spouseGap=34 coupleCenter=3305 horizYs=705(t+51) NO-KIDS lines=[{"sx":3288,"sy":705,"ex":3322,"ey":705}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500003_L2_C1_S1.json root=23500003 cards=30 fams=10 rows=90,278,466,654 sizes=220x102 bbox={"t":-294,"b":552,"l":-921,"r":3819}
+row t=90: n=4 first.l=2156 last.r=3138
+row t=278: n=6 first.l=90 last.r=4650
+row t=466: n=8 first.l=1071 last.r=3830.5
+row t=654: n=12 first.l=921 last.r=4373
+gaps in rows (gap:count): 34:11  45.5:1  57:9  218.5:1  311:1  599.5:1  1546:2
+fam 23500001 s=Married h=Johann Peter Martens, @2410 w=Alexandra Manachos, #1@2664 kids=3 spouseGap=34 coupleCenter=2647 horizYs=329(t+51),423(t+145) kidsBlock=[1071,3576.5] center=2323.75 kidsRowT=466 bus=[1211,3436.5]@423 drops=3 arcs=2
+fam 23500004 s=Married h=Gennadi Martens, #1605@3356.5 w=Elena Sotnikova (Marte@3610.5 kids=4 spouseGap=34 coupleCenter=3593.5 horizYs=517(t+51),611(t+145) kidsBlock=[2814,4373] center=3593.5 kidsRowT=654 bus=[2954,4233]@611 drops=4 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@2156 w=Helene J. Siemens, #88@2410 kids=4 spouseGap=34 coupleCenter=2393 horizYs=141(t+51),235(t+145) kidsBlock=[90,2630] center=1360 kidsRowT=278 bus=[230,2490]@235 drops=4 arcs=2
+fam 23500002 s=Married h=Harlampij Serafimovich@2664 w=Natalia Wasiliadi@2918 kids=2 spouseGap=34 coupleCenter=2901 horizYs=141(t+51),235(t+145) kidsBlock=[2664,4650] center=3657 kidsRowT=278 bus=[2804,4510]@235 drops=2 arcs=2
+fam 23500010 s=Married h=Peter Johann Martens@1071 w=Надежда Варфоломеева (@1325 kids=3 spouseGap=34 coupleCenter=1308 horizYs=517(t+51),611(t+145) kidsBlock=[921,1695] center=1308 kidsRowT=654 bus=[1061,1555]@611 drops=3 arcs=2
+fam 23500013 s=Divorced h=Johann Johann Martens@1763.5 w=Swetlana Baranova (Mar@2017.5 kids=2 spouseGap=34 coupleCenter=2000.5 horizYs=525(t+59),611(t+145) kidsBlock=[1752,2249] center=2000.5 kidsRowT=654 bus=[1892,2109]@611 drops=2 arcs=2
+fam 23500014 s=Divorced h=Johann Johann Martens@1763.5 w=Natalia Gavrikova (Mar@2283 kids=1 spouseGap=299.5 coupleCenter=2133.25 horizYs=517(t+51) kidsBlock=[2283,2503] center=2393 kidsRowT=654 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":2014.5,"sy":514,"ex":2014.5,"ey":520},{"sx":1983.5,"sy":517,"ex":2014.5,"ey":517,"dash":1},{"sx":2240.5,"sy":514,"ex":2240.5,"ey":520},{"sx":2240.5,"sy":517,"ex":2283,"ey":517,"dash":1},{"sx":2393,"sy":568,"ex":2393,"ey":611},{"sx":2393,"sy":611,"ex":2393,"ey":659}]
+fam 23500016 s=Married h=Johann Johann Martens@1763.5 w=Irina Bykowskaya@2537 kids=0 spouseGap=553.5 coupleCenter=2260.25 horizYs=509(t+43) NO-KIDS lines=[{"sx":2014.5,"sy":506,"ex":2014.5,"ey":512},{"sx":1983.5,"sy":509,"ex":2014.5,"ey":509},{"sx":2240.5,"sy":506,"ex":2240.5,"ey":512},{"sx":2280,"sy":506,"ex":2280,"ey":512},{"sx":2240.5,"sy":509,"ex":2280,"ey":509},{"sx":2506,"sy":506,"ex":2506,"ey":512},{"sx":2506,"sy":509,"ex":2537,"ey":509}]
+fam 23500005 s=Married h=Ilja G. Martens@2814 w=Taisia Rybalkina (Mart@3068 kids=0 spouseGap=34 coupleCenter=3051 horizYs=705(t+51) NO-KIDS lines=[{"sx":3034,"sy":705,"ex":3068,"ey":705}]
+fam 23500973 s=Married h=Luca Heise@3899 w=Evelyn G. Martens@4153 kids=0 spouseGap=34 coupleCenter=4136 horizYs=705(t+51) NO-KIDS lines=[{"sx":4119,"sy":705,"ex":4153,"ey":705}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500003_L3_C1_S1.json root=23500003 cards=53 fams=19 rows=90,278,466,654,842,1030 sizes=220x102 bbox={"t":-482,"b":740,"l":-1752,"r":5712}
+row t=90: n=6 first.l=3425.5 last.r=4915.5
+row t=278: n=4 first.l=3679.5 last.r=4915.5
+row t=466: n=7 first.l=90 last.r=7374
+row t=654: n=12 first.l=367 last.r=6554.5
+row t=842: n=16 first.l=1902 last.r=7097
+row t=1030: n=8 first.l=1752 last.r=4038
+gaps in rows (gap:count): 34:20  57:14  172.5:1  184:1  288:1  311:1  345.5:3  495.5:1  599.5:1  1165:1  1303.5:1  2492.5:2
+fam 23500001 s=Married h=Johann Peter Martens, @4187.5 w=Alexandra Manachos, #1@4441.5 kids=3 spouseGap=34 coupleCenter=4424.5 horizYs=517(t+51),611(t+145) kidsBlock=[2721.5,6300.5] center=4511 kidsRowT=654 bus=[2861.5,6160.5]@611 drops=3 arcs=2
+fam 23500004 s=Married h=Gennadi Martens, #1605@6080.5 w=Elena Sotnikova (Marte@6334.5 kids=4 spouseGap=34 coupleCenter=6317.5 horizYs=705(t+51),799(t+145) kidsBlock=[5538,7097] center=6317.5 kidsRowT=842 bus=[5678,6957]@799 drops=4 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@3679.5 w=Helene J. Siemens, #88@3933.5 kids=4 spouseGap=34 coupleCenter=3916.5 horizYs=329(t+51),423(t+145) kidsBlock=[90,4407.5] center=2248.75 kidsRowT=466 bus=[230,4267.5]@423 drops=4 arcs=2
+fam 23500002 s=Married h=Harlampij Serafimovich@4441.5 w=Natalia Wasiliadi@4695.5 kids=2 spouseGap=34 coupleCenter=4678.5 horizYs=329(t+51),423(t+145) kidsBlock=[4441.5,7374] center=5907.75 kidsRowT=466 bus=[4581.5,7234]@423 drops=2 arcs=2
+fam 23500007 s=Married h=Heinrich Jacob Martens@3425.5 w=Susanna Janzen, #91317@3679.5 kids=1 spouseGap=34 coupleCenter=3662.5 horizYs=141(t+51),235(t+145) kidsBlock=[3679.5,3899.5] center=3789.5 kidsRowT=278 bus=[3692.5,3759.5]@235 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":3645.5,"sy":141,"ex":3679.5,"ey":141},{"sx":3662.5,"sy":141,"ex":3662.5,"ey":205},{"sx":3692.5,"sy":235,"ex":3662.5,"ey":205,"r":30},{"sx":3759.5,"sy":235,"ex":3789.5,"ey":265,"r":30},{"sx":3789.5,"sy":265,"ex":3789.5,"ey":283},{"sx":3692.5,"sy":235,"ex":3759.5,"ey":235}]
+fam 23500035 s=Married h=Johann Jacob Siemens, @3933.5 w=Katharina Andreas Voth@4187.5 kids=1 spouseGap=34 coupleCenter=4170.5 horizYs=141(t+51),235(t+145) kidsBlock=[3933.5,4153.5] center=4043.5 kidsRowT=278 bus=[4073.5,4140.5]@235 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":4153.5,"sy":141,"ex":4187.5,"ey":141},{"sx":4170.5,"sy":141,"ex":4170.5,"ey":205},{"sx":4170.5,"sy":205,"ex":4140.5,"ey":235,"r":30},{"sx":4043.5,"sy":265,"ex":4073.5,"ey":235,"r":30},{"sx":4043.5,"sy":265,"ex":4043.5,"ey":283},{"sx":4073.5,"sy":235,"ex":4140.5,"ey":235}]
+fam 23500011 s=Married h=Serafim Manachos@4441.5 w=-@- kids=1 SINGLE-PARENT(h) center=4551.5 horizYs= kidsBlock=[4441.5,4661.5] center=4551.5 kidsRowT=278 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4551.5,"sy":192,"ex":4551.5,"ey":235},{"sx":4551.5,"sy":235,"ex":4551.5,"ey":283}]
+fam 23500003 s=Married h=Анастас Василияди@4695.5 w=-@- kids=1 SINGLE-PARENT(h) center=4805.5 horizYs= kidsBlock=[4695.5,4915.5] center=4805.5 kidsRowT=278 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4805.5,"sy":192,"ex":4805.5,"ey":235},{"sx":4805.5,"sy":235,"ex":4805.5,"ey":283}]
+fam 23500010 s=Married h=Peter Johann Martens@2721.5 w=Надежда Варфоломеева (@2975.5 kids=3 spouseGap=34 coupleCenter=2958.5 horizYs=705(t+51),799(t+145) kidsBlock=[2156,3911] center=3033.5 kidsRowT=842 bus=[2296,3771]@799 drops=3 arcs=2
+fam 23500013 s=Divorced h=Johann Johann Martens@4360.5 w=Swetlana Baranova (Mar@4614.5 kids=2 spouseGap=34 coupleCenter=4597.5 horizYs=713(t+59),799(t+145) kidsBlock=[4476,4973] center=4724.5 kidsRowT=842 bus=[4586,4833]@799 drops=2 arcs=1
+fam 23500014 s=Divorced h=Johann Johann Martens@4360.5 w=Natalia Gavrikova (Mar@5007 kids=1 spouseGap=426.5 coupleCenter=4793.75 horizYs=705(t+51) kidsBlock=[5007,5227] center=5117 kidsRowT=842 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4611.5,"sy":702,"ex":4611.5,"ey":708},{"sx":4580.5,"sy":705,"ex":4611.5,"ey":705,"dash":1},{"sx":4837.5,"sy":702,"ex":4837.5,"ey":708},{"sx":4837.5,"sy":705,"ex":5007,"ey":705,"dash":1},{"sx":5117,"sy":756,"ex":5117,"ey":799},{"sx":5117,"sy":799,"ex":5117,"ey":847}]
+fam 23500016 s=Married h=Johann Johann Martens@4360.5 w=Irina Bykowskaya@5261 kids=0 spouseGap=680.5 coupleCenter=4920.75 horizYs=697(t+43) NO-KIDS lines=[{"sx":4611.5,"sy":694,"ex":4611.5,"ey":700},{"sx":4580.5,"sy":697,"ex":4611.5,"ey":697},{"sx":4837.5,"sy":694,"ex":4837.5,"ey":700},{"sx":5004,"sy":694,"ex":5004,"ey":700},{"sx":4837.5,"sy":697,"ex":5004,"ey":697},{"sx":5230,"sy":694,"ex":5230,"ey":700},{"sx":5230,"sy":697,"ex":5261,"ey":697}]
+fam 23500005 s=Married h=Ilja G. Martens@5538 w=Taisia Rybalkina (Mart@5792 kids=0 spouseGap=34 coupleCenter=5775 horizYs=893(t+51) NO-KIDS lines=[{"sx":5758,"sy":893,"ex":5792,"ey":893}]
+fam 23500973 s=Married h=Luca Heise@6623 w=Evelyn G. Martens@6877 kids=0 spouseGap=34 coupleCenter=6860 horizYs=893(t+51) NO-KIDS lines=[{"sx":6843,"sy":893,"ex":6877,"ey":893}]
+fam 23500020 s=Married h=Jacob Peter Martens@655.5 w=Margaritha Schirling (@909.5 kids=4 spouseGap=34 coupleCenter=892.5 horizYs=517(t+51),611(t+145) kidsBlock=[367,1418] center=892.5 kidsRowT=654 bus=[507,1278]@611 drops=4 arcs=2
+fam 23500012 s=Married h=Евгений Денисов@1902 w=Natalia Martens (Denni@2156 kids=3 spouseGap=34 coupleCenter=2139 horizYs=893(t+51),987(t+145) kidsBlock=[1752,2526] center=2139 kidsRowT=1030 bus=[1892,2386]@987 drops=3 arcs=2
+fam 23500032 s=Married h=Дмитрий Сергеевич Афан@2871.5 w=Anna Martens (Афанасен@3125.5 kids=4 spouseGap=34 coupleCenter=3108.5 horizYs=893(t+51),987(t+145) kidsBlock=[2583,3634] center=3108.5 kidsRowT=1030 bus=[2723,3494]@987 drops=4 arcs=2
+fam 23500658 s=Married h=Anastas Martens@3691 w=Мадина Сафарова (Марте@3945 kids=1 spouseGap=34 coupleCenter=3928 horizYs=893(t+51) kidsBlock=[3818,4038] center=3928 kidsRowT=1030 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":3911,"sy":893,"ex":3945,"ey":893},{"sx":3928,"sy":893,"ex":3928,"ey":987},{"sx":3928,"sy":987,"ex":3928,"ey":1035}]
+fam 23500990 s=Married h=Николай Владимирович Б@4222 w=Eugenia Martens (Bersh@4476 kids=0 spouseGap=34 coupleCenter=4459 horizYs=893(t+51) NO-KIDS lines=[{"sx":4442,"sy":893,"ex":4476,"ey":893}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500003_L4_C1_S1.json root=23500003 cards=57 fams=22 rows=90,278,466,654,842,1030,1218 sizes=220x102 bbox={"t":-670,"b":740,"l":-1752,"r":5712}
+row t=90: n=4 first.l=3298.5 last.r=4407.5
+row t=278: n=6 first.l=3425.5 last.r=4915.5
+row t=466: n=4 first.l=3679.5 last.r=4915.5
+row t=654: n=7 first.l=90 last.r=7374
+row t=842: n=12 first.l=367 last.r=6554.5
+row t=1030: n=16 first.l=1902 last.r=7097
+row t=1218: n=8 first.l=1752 last.r=4038
+gaps in rows (gap:count): 34:22  57:14  161:1  172.5:1  184:1  288:1  311:1  345.5:3  495.5:1  599.5:1  1165:1  1303.5:1  2492.5:2
+fam 23500001 s=Married h=Johann Peter Martens, @4187.5 w=Alexandra Manachos, #1@4441.5 kids=3 spouseGap=34 coupleCenter=4424.5 horizYs=705(t+51),799(t+145) kidsBlock=[2721.5,6300.5] center=4511 kidsRowT=842 bus=[2861.5,6160.5]@799 drops=3 arcs=2
+fam 23500004 s=Married h=Gennadi Martens, #1605@6080.5 w=Elena Sotnikova (Marte@6334.5 kids=4 spouseGap=34 coupleCenter=6317.5 horizYs=893(t+51),987(t+145) kidsBlock=[5538,7097] center=6317.5 kidsRowT=1030 bus=[5678,6957]@987 drops=4 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@3679.5 w=Helene J. Siemens, #88@3933.5 kids=4 spouseGap=34 coupleCenter=3916.5 horizYs=517(t+51),611(t+145) kidsBlock=[90,4407.5] center=2248.75 kidsRowT=654 bus=[230,4267.5]@611 drops=4 arcs=2
+fam 23500002 s=Married h=Harlampij Serafimovich@4441.5 w=Natalia Wasiliadi@4695.5 kids=2 spouseGap=34 coupleCenter=4678.5 horizYs=517(t+51),611(t+145) kidsBlock=[4441.5,7374] center=5907.75 kidsRowT=654 bus=[4581.5,7234]@611 drops=2 arcs=2
+fam 23500007 s=Married h=Heinrich Jacob Martens@3425.5 w=Susanna Janzen, #91317@3679.5 kids=1 spouseGap=34 coupleCenter=3662.5 horizYs=329(t+51),423(t+145) kidsBlock=[3679.5,3899.5] center=3789.5 kidsRowT=466 bus=[3692.5,3759.5]@423 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":3645.5,"sy":329,"ex":3679.5,"ey":329},{"sx":3662.5,"sy":329,"ex":3662.5,"ey":393},{"sx":3692.5,"sy":423,"ex":3662.5,"ey":393,"r":30},{"sx":3759.5,"sy":423,"ex":3789.5,"ey":453,"r":30},{"sx":3789.5,"sy":453,"ex":3789.5,"ey":471},{"sx":3692.5,"sy":423,"ex":3759.5,"ey":423}]
+fam 23500035 s=Married h=Johann Jacob Siemens, @3933.5 w=Katharina Andreas Voth@4187.5 kids=1 spouseGap=34 coupleCenter=4170.5 horizYs=329(t+51),423(t+145) kidsBlock=[3933.5,4153.5] center=4043.5 kidsRowT=466 bus=[4073.5,4140.5]@423 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":4153.5,"sy":329,"ex":4187.5,"ey":329},{"sx":4170.5,"sy":329,"ex":4170.5,"ey":393},{"sx":4170.5,"sy":393,"ex":4140.5,"ey":423,"r":30},{"sx":4043.5,"sy":453,"ex":4073.5,"ey":423,"r":30},{"sx":4043.5,"sy":453,"ex":4043.5,"ey":471},{"sx":4073.5,"sy":423,"ex":4140.5,"ey":423}]
+fam 23500011 s=Married h=Serafim Manachos@4441.5 w=-@- kids=1 SINGLE-PARENT(h) center=4551.5 horizYs= kidsBlock=[4441.5,4661.5] center=4551.5 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4551.5,"sy":380,"ex":4551.5,"ey":423},{"sx":4551.5,"sy":423,"ex":4551.5,"ey":471}]
+fam 23500003 s=Married h=Анастас Василияди@4695.5 w=-@- kids=1 SINGLE-PARENT(h) center=4805.5 horizYs= kidsBlock=[4695.5,4915.5] center=4805.5 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4805.5,"sy":380,"ex":4805.5,"ey":423},{"sx":4805.5,"sy":423,"ex":4805.5,"ey":471}]
+fam 23500010 s=Married h=Peter Johann Martens@2721.5 w=Надежда Варфоломеева (@2975.5 kids=3 spouseGap=34 coupleCenter=2958.5 horizYs=893(t+51),987(t+145) kidsBlock=[2156,3911] center=3033.5 kidsRowT=1030 bus=[2296,3771]@987 drops=3 arcs=2
+fam 23500013 s=Divorced h=Johann Johann Martens@4360.5 w=Swetlana Baranova (Mar@4614.5 kids=2 spouseGap=34 coupleCenter=4597.5 horizYs=901(t+59),987(t+145) kidsBlock=[4476,4973] center=4724.5 kidsRowT=1030 bus=[4586,4833]@987 drops=2 arcs=1
+fam 23500014 s=Divorced h=Johann Johann Martens@4360.5 w=Natalia Gavrikova (Mar@5007 kids=1 spouseGap=426.5 coupleCenter=4793.75 horizYs=893(t+51) kidsBlock=[5007,5227] center=5117 kidsRowT=1030 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4611.5,"sy":890,"ex":4611.5,"ey":896},{"sx":4580.5,"sy":893,"ex":4611.5,"ey":893,"dash":1},{"sx":4837.5,"sy":890,"ex":4837.5,"ey":896},{"sx":4837.5,"sy":893,"ex":5007,"ey":893,"dash":1},{"sx":5117,"sy":944,"ex":5117,"ey":987},{"sx":5117,"sy":987,"ex":5117,"ey":1035}]
+fam 23500016 s=Married h=Johann Johann Martens@4360.5 w=Irina Bykowskaya@5261 kids=0 spouseGap=680.5 coupleCenter=4920.75 horizYs=885(t+43) NO-KIDS lines=[{"sx":4611.5,"sy":882,"ex":4611.5,"ey":888},{"sx":4580.5,"sy":885,"ex":4611.5,"ey":885},{"sx":4837.5,"sy":882,"ex":4837.5,"ey":888},{"sx":5004,"sy":882,"ex":5004,"ey":888},{"sx":4837.5,"sy":885,"ex":5004,"ey":885},{"sx":5230,"sy":882,"ex":5230,"ey":888},{"sx":5230,"sy":885,"ex":5261,"ey":885}]
+fam 23500005 s=Married h=Ilja G. Martens@5538 w=Taisia Rybalkina (Mart@5792 kids=0 spouseGap=34 coupleCenter=5775 horizYs=1081(t+51) NO-KIDS lines=[{"sx":5758,"sy":1081,"ex":5792,"ey":1081}]
+fam 23500973 s=Married h=Luca Heise@6623 w=Evelyn G. Martens@6877 kids=0 spouseGap=34 coupleCenter=6860 horizYs=1081(t+51) NO-KIDS lines=[{"sx":6843,"sy":1081,"ex":6877,"ey":1081}]
+fam 23500017 s=Married h=Jacob Jacob Martens, #@3298.5 w=Susanna F. Quiring, #5@3552.5 kids=1 spouseGap=34 coupleCenter=3535.5 horizYs=141(t+51) kidsBlock=[3425.5,3645.5] center=3535.5 kidsRowT=278 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":3518.5,"sy":141,"ex":3552.5,"ey":141},{"sx":3535.5,"sy":141,"ex":3535.5,"ey":235},{"sx":3535.5,"sy":235,"ex":3535.5,"ey":283}]
+fam 23500036 s=Married h=Jacob Siemens, #158020@3933.5 w=-@- kids=1 SINGLE-PARENT(h) center=4043.5 horizYs= kidsBlock=[3933.5,4153.5] center=4043.5 kidsRowT=278 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4043.5,"sy":192,"ex":4043.5,"ey":235},{"sx":4043.5,"sy":235,"ex":4043.5,"ey":283}]
+fam 23500376 s=Married h=Andreas Voth, #1580205@4187.5 w=-@- kids=1 SINGLE-PARENT(h) center=4297.5 horizYs= kidsBlock=[4187.5,4407.5] center=4297.5 kidsRowT=278 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4297.5,"sy":192,"ex":4297.5,"ey":235},{"sx":4297.5,"sy":235,"ex":4297.5,"ey":283}]
+fam 23500020 s=Married h=Jacob Peter Martens@655.5 w=Margaritha Schirling (@909.5 kids=4 spouseGap=34 coupleCenter=892.5 horizYs=705(t+51),799(t+145) kidsBlock=[367,1418] center=892.5 kidsRowT=842 bus=[507,1278]@799 drops=4 arcs=2
+fam 23500012 s=Married h=Евгений Денисов@1902 w=Natalia Martens (Denni@2156 kids=3 spouseGap=34 coupleCenter=2139 horizYs=1081(t+51),1175(t+145) kidsBlock=[1752,2526] center=2139 kidsRowT=1218 bus=[1892,2386]@1175 drops=3 arcs=2
+fam 23500032 s=Married h=Дмитрий Сергеевич Афан@2871.5 w=Anna Martens (Афанасен@3125.5 kids=4 spouseGap=34 coupleCenter=3108.5 horizYs=1081(t+51),1175(t+145) kidsBlock=[2583,3634] center=3108.5 kidsRowT=1218 bus=[2723,3494]@1175 drops=4 arcs=2
+fam 23500658 s=Married h=Anastas Martens@3691 w=Мадина Сафарова (Марте@3945 kids=1 spouseGap=34 coupleCenter=3928 horizYs=1081(t+51) kidsBlock=[3818,4038] center=3928 kidsRowT=1218 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":3911,"sy":1081,"ex":3945,"ey":1081},{"sx":3928,"sy":1081,"ex":3928,"ey":1175},{"sx":3928,"sy":1175,"ex":3928,"ey":1223}]
+fam 23500990 s=Married h=Николай Владимирович Б@4222 w=Eugenia Martens (Bersh@4476 kids=0 spouseGap=34 coupleCenter=4459 horizYs=1081(t+51) NO-KIDS lines=[{"sx":4442,"sy":1081,"ex":4476,"ey":1081}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500003_L7_C1_S1.json root=23500003 cards=65 fams=27 rows=90,278,466,654,842,1030,1218,1406,1594,1782 sizes=220x102 bbox={"t":-1234,"b":740,"l":-1752,"r":5712}
+row t=90: n=1 first.l=2790.5 last.r=3010.5
+row t=278: n=3 first.l=2790.5 last.r=3772.5
+row t=466: n=4 first.l=2790.5 last.r=3899.5
+row t=654: n=4 first.l=3044.5 last.r=4407.5
+row t=842: n=6 first.l=3171.5 last.r=4915.5
+row t=1030: n=4 first.l=3679.5 last.r=4915.5
+row t=1218: n=7 first.l=90 last.r=7374
+row t=1406: n=12 first.l=367 last.r=6554.5
+row t=1594: n=16 first.l=1902 last.r=7097
+row t=1782: n=8 first.l=1752 last.r=4038
+gaps in rows (gap:count): 34:24  57:14  161:1  172.5:1  184:1  288:3  311:1  345.5:3  415:1  495.5:1  599.5:1  1165:1  1303.5:1  2492.5:2
+fam 23500001 s=Married h=Johann Peter Martens, @4187.5 w=Alexandra Manachos, #1@4441.5 kids=3 spouseGap=34 coupleCenter=4424.5 horizYs=1269(t+51),1363(t+145) kidsBlock=[2721.5,6300.5] center=4511 kidsRowT=1406 bus=[2861.5,6160.5]@1363 drops=3 arcs=2
+fam 23500004 s=Married h=Gennadi Martens, #1605@6080.5 w=Elena Sotnikova (Marte@6334.5 kids=4 spouseGap=34 coupleCenter=6317.5 horizYs=1457(t+51),1551(t+145) kidsBlock=[5538,7097] center=6317.5 kidsRowT=1594 bus=[5678,6957]@1551 drops=4 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@3679.5 w=Helene J. Siemens, #88@3933.5 kids=4 spouseGap=34 coupleCenter=3916.5 horizYs=1081(t+51),1175(t+145) kidsBlock=[90,4407.5] center=2248.75 kidsRowT=1218 bus=[230,4267.5]@1175 drops=4 arcs=2
+fam 23500002 s=Married h=Harlampij Serafimovich@4441.5 w=Natalia Wasiliadi@4695.5 kids=2 spouseGap=34 coupleCenter=4678.5 horizYs=1081(t+51),1175(t+145) kidsBlock=[4441.5,7374] center=5907.75 kidsRowT=1218 bus=[4581.5,7234]@1175 drops=2 arcs=2
+fam 23500007 s=Married h=Heinrich Jacob Martens@3171.5 w=Susanna Janzen, #91317@3425.5 kids=1 spouseGap=34 coupleCenter=3408.5 horizYs=893(t+51),987(t+145) kidsBlock=[3679.5,3899.5] center=3789.5 kidsRowT=1030 bus=[3438.5,3759.5]@987 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":3391.5,"sy":893,"ex":3425.5,"ey":893},{"sx":3408.5,"sy":893,"ex":3408.5,"ey":957},{"sx":3438.5,"sy":987,"ex":3408.5,"ey":957,"r":30},{"sx":3759.5,"sy":987,"ex":3789.5,"ey":1017,"r":30},{"sx":3789.5,"sy":1017,"ex":3789.5,"ey":1035},{"sx":3438.5,"sy":987,"ex":3759.5,"ey":987}]
+fam 23500035 s=Married h=Johann Jacob Siemens, @3933.5 w=Katharina Andreas Voth@4187.5 kids=1 spouseGap=34 coupleCenter=4170.5 horizYs=893(t+51),987(t+145) kidsBlock=[3933.5,4153.5] center=4043.5 kidsRowT=1030 bus=[4073.5,4140.5]@987 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":4153.5,"sy":893,"ex":4187.5,"ey":893},{"sx":4170.5,"sy":893,"ex":4170.5,"ey":957},{"sx":4170.5,"sy":957,"ex":4140.5,"ey":987,"r":30},{"sx":4043.5,"sy":1017,"ex":4073.5,"ey":987,"r":30},{"sx":4043.5,"sy":1017,"ex":4043.5,"ey":1035},{"sx":4073.5,"sy":987,"ex":4140.5,"ey":987}]
+fam 23500011 s=Married h=Serafim Manachos@4441.5 w=-@- kids=1 SINGLE-PARENT(h) center=4551.5 horizYs= kidsBlock=[4441.5,4661.5] center=4551.5 kidsRowT=1030 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4551.5,"sy":944,"ex":4551.5,"ey":987},{"sx":4551.5,"sy":987,"ex":4551.5,"ey":1035}]
+fam 23500003 s=Married h=Анастас Василияди@4695.5 w=-@- kids=1 SINGLE-PARENT(h) center=4805.5 horizYs= kidsBlock=[4695.5,4915.5] center=4805.5 kidsRowT=1030 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4805.5,"sy":944,"ex":4805.5,"ey":987},{"sx":4805.5,"sy":987,"ex":4805.5,"ey":1035}]
+fam 23500010 s=Married h=Peter Johann Martens@2721.5 w=Надежда Варфоломеева (@2975.5 kids=3 spouseGap=34 coupleCenter=2958.5 horizYs=1457(t+51),1551(t+145) kidsBlock=[2156,3911] center=3033.5 kidsRowT=1594 bus=[2296,3771]@1551 drops=3 arcs=2
+fam 23500013 s=Divorced h=Johann Johann Martens@4360.5 w=Swetlana Baranova (Mar@4614.5 kids=2 spouseGap=34 coupleCenter=4597.5 horizYs=1465(t+59),1551(t+145) kidsBlock=[4476,4973] center=4724.5 kidsRowT=1594 bus=[4586,4833]@1551 drops=2 arcs=1
+fam 23500014 s=Divorced h=Johann Johann Martens@4360.5 w=Natalia Gavrikova (Mar@5007 kids=1 spouseGap=426.5 coupleCenter=4793.75 horizYs=1457(t+51) kidsBlock=[5007,5227] center=5117 kidsRowT=1594 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4611.5,"sy":1454,"ex":4611.5,"ey":1460},{"sx":4580.5,"sy":1457,"ex":4611.5,"ey":1457,"dash":1},{"sx":4837.5,"sy":1454,"ex":4837.5,"ey":1460},{"sx":4837.5,"sy":1457,"ex":5007,"ey":1457,"dash":1},{"sx":5117,"sy":1508,"ex":5117,"ey":1551},{"sx":5117,"sy":1551,"ex":5117,"ey":1599}]
+fam 23500016 s=Married h=Johann Johann Martens@4360.5 w=Irina Bykowskaya@5261 kids=0 spouseGap=680.5 coupleCenter=4920.75 horizYs=1449(t+43) NO-KIDS lines=[{"sx":4611.5,"sy":1446,"ex":4611.5,"ey":1452},{"sx":4580.5,"sy":1449,"ex":4611.5,"ey":1449},{"sx":4837.5,"sy":1446,"ex":4837.5,"ey":1452},{"sx":5004,"sy":1446,"ex":5004,"ey":1452},{"sx":4837.5,"sy":1449,"ex":5004,"ey":1449},{"sx":5230,"sy":1446,"ex":5230,"ey":1452},{"sx":5230,"sy":1449,"ex":5261,"ey":1449}]
+fam 23500005 s=Married h=Ilja G. Martens@5538 w=Taisia Rybalkina (Mart@5792 kids=0 spouseGap=34 coupleCenter=5775 horizYs=1645(t+51) NO-KIDS lines=[{"sx":5758,"sy":1645,"ex":5792,"ey":1645}]
+fam 23500973 s=Married h=Luca Heise@6623 w=Evelyn G. Martens@6877 kids=0 spouseGap=34 coupleCenter=6860 horizYs=1645(t+51) NO-KIDS lines=[{"sx":6843,"sy":1645,"ex":6877,"ey":1645}]
+fam 23500017 s=Married h=Jacob Jacob Martens, #@3044.5 w=Susanna F. Quiring, #5@3298.5 kids=1 spouseGap=34 coupleCenter=3281.5 horizYs=705(t+51) kidsBlock=[3171.5,3391.5] center=3281.5 kidsRowT=842 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":3264.5,"sy":705,"ex":3298.5,"ey":705},{"sx":3281.5,"sy":705,"ex":3281.5,"ey":799},{"sx":3281.5,"sy":799,"ex":3281.5,"ey":847}]
+fam 23500036 s=Married h=Jacob Siemens, #158020@3933.5 w=-@- kids=1 SINGLE-PARENT(h) center=4043.5 horizYs= kidsBlock=[3933.5,4153.5] center=4043.5 kidsRowT=842 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4043.5,"sy":756,"ex":4043.5,"ey":799},{"sx":4043.5,"sy":799,"ex":4043.5,"ey":847}]
+fam 23500376 s=Married h=Andreas Voth, #1580205@4187.5 w=-@- kids=1 SINGLE-PARENT(h) center=4297.5 horizYs= kidsBlock=[4187.5,4407.5] center=4297.5 kidsRowT=842 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":4297.5,"sy":756,"ex":4297.5,"ey":799},{"sx":4297.5,"sy":799,"ex":4297.5,"ey":847}]
+fam 23500020 s=Married h=Jacob Peter Martens@655.5 w=Margaritha Schirling (@909.5 kids=4 spouseGap=34 coupleCenter=892.5 horizYs=1269(t+51),1363(t+145) kidsBlock=[367,1418] center=892.5 kidsRowT=1406 bus=[507,1278]@1363 drops=4 arcs=2
+fam 23500018 s=Married h=Jacob Cornelius Marten@2790.5 w=Margaretha J. Dyck, #6@3044.5 kids=1 spouseGap=34 coupleCenter=3027.5 horizYs=517(t+51),611(t+145) kidsBlock=[3044.5,3264.5] center=3154.5 kidsRowT=654 bus=[3057.5,3124.5]@611 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":3010.5,"sy":517,"ex":3044.5,"ey":517},{"sx":3027.5,"sy":517,"ex":3027.5,"ey":581},{"sx":3057.5,"sy":611,"ex":3027.5,"ey":581,"r":30},{"sx":3124.5,"sy":611,"ex":3154.5,"ey":641,"r":30},{"sx":3154.5,"sy":641,"ex":3154.5,"ey":659},{"sx":3057.5,"sy":611,"ex":3124.5,"ey":611}]
+fam 23500317 s=Married h=Frantz Quiring@3425.5 w=Maria Enns (Quiring)@3679.5 kids=1 spouseGap=34 coupleCenter=3662.5 horizYs=517(t+51),611(t+145) kidsBlock=[3298.5,3518.5] center=3408.5 kidsRowT=654 bus=[3438.5,3632.5]@611 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":3645.5,"sy":517,"ex":3679.5,"ey":517},{"sx":3662.5,"sy":517,"ex":3662.5,"ey":581},{"sx":3662.5,"sy":581,"ex":3632.5,"ey":611,"r":30},{"sx":3408.5,"sy":641,"ex":3438.5,"ey":611,"r":30},{"sx":3408.5,"sy":641,"ex":3408.5,"ey":659},{"sx":3438.5,"sy":611,"ex":3632.5,"ey":611}]
+fam 23500012 s=Married h=Евгений Денисов@1902 w=Natalia Martens (Denni@2156 kids=3 spouseGap=34 coupleCenter=2139 horizYs=1645(t+51),1739(t+145) kidsBlock=[1752,2526] center=2139 kidsRowT=1782 bus=[1892,2386]@1739 drops=3 arcs=2
+fam 23500032 s=Married h=Дмитрий Сергеевич Афан@2871.5 w=Anna Martens (Афанасен@3125.5 kids=4 spouseGap=34 coupleCenter=3108.5 horizYs=1645(t+51),1739(t+145) kidsBlock=[2583,3634] center=3108.5 kidsRowT=1782 bus=[2723,3494]@1739 drops=4 arcs=2
+fam 23500658 s=Married h=Anastas Martens@3691 w=Мадина Сафарова (Марте@3945 kids=1 spouseGap=34 coupleCenter=3928 horizYs=1645(t+51) kidsBlock=[3818,4038] center=3928 kidsRowT=1782 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":3911,"sy":1645,"ex":3945,"ey":1645},{"sx":3928,"sy":1645,"ex":3928,"ey":1739},{"sx":3928,"sy":1739,"ex":3928,"ey":1787}]
+fam 23500990 s=Married h=Николай Владимирович Б@4222 w=Eugenia Martens (Bersh@4476 kids=0 spouseGap=34 coupleCenter=4459 horizYs=1645(t+51) NO-KIDS lines=[{"sx":4442,"sy":1645,"ex":4476,"ey":1645}]
+fam 23500019 s=Married h=Cornelius Martens, #66@2790.5 w=-@- kids=1 SINGLE-PARENT(h) center=2900.5 horizYs= kidsBlock=[2790.5,3010.5] center=2900.5 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":2900.5,"sy":380,"ex":2900.5,"ey":423},{"sx":2900.5,"sy":423,"ex":2900.5,"ey":471}]
+fam 23500318 s=Married h=Peter (Peiter) Johann @3298.5 w=Helena J L Martens #69@3552.5 kids=1 spouseGap=34 coupleCenter=3535.5 horizYs=329(t+51) kidsBlock=[3425.5,3645.5] center=3535.5 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":3518.5,"sy":329,"ex":3552.5,"ey":329},{"sx":3535.5,"sy":329,"ex":3535.5,"ey":423},{"sx":3535.5,"sy":423,"ex":3535.5,"ey":471}]
+fam 23500226 s=Married h=MARCUSHOF@2790.5 w=-@- kids=1 SINGLE-PARENT(h) center=2900.5 horizYs= kidsBlock=[2790.5,3010.5] center=2900.5 kidsRowT=278 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":2900.5,"sy":192,"ex":2900.5,"ey":235},{"sx":2900.5,"sy":235,"ex":2900.5,"ey":283}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500008_L1_C0_S1.json root=23500008 cards=9 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1418}
+row t=90: n=2 first.l=517 last.r=991
+row t=278: n=3 first.l=90 last.r=1129.5
+row t=466: n=4 first.l=367 last.r=1418
+gaps in rows (gap:count): 34:2  57:3  345.5:1
+fam 23500388 s=Married h=Юрий Митрофанович Сотн@517 w=Тамара Тихоновна Алекс@771 kids=2 spouseGap=34 coupleCenter=754 horizYs=141(t+51),235(t+145) kidsBlock=[90,1129.5] center=609.75 kidsRowT=278 bus=[230,989.5]@235 drops=2 arcs=2
+fam 23500004 s=Married h=Gennadi Martens, #1605@655.5 w=Elena Sotnikova (Marte@909.5 kids=4 spouseGap=34 coupleCenter=892.5 horizYs=329(t+51),423(t+145) kidsBlock=[367,1418] center=892.5 kidsRowT=466 bus=[507,1278]@423 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500013_L1_C1_S1.json root=23500013 cards=7 fams=2 rows=90,278 sizes=220x102 bbox={"t":-106,"b":364,"l":-90,"r":1395}
+row t=90: n=2 first.l=505.5 last.r=979.5
+row t=278: n=5 first.l=90 last.r=1395
+gaps in rows (gap:count): 34:2  57:3
+fam 23500004 s=Married h=Gennadi Martens, #1605@505.5 w=Elena Sotnikova (Marte@759.5 kids=4 spouseGap=34 coupleCenter=742.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,1395] center=742.5 kidsRowT=278 bus=[230,1255]@235 drops=4 arcs=2
+fam 23500973 s=Married h=Luca Heise@921 w=Evelyn G. Martens@1175 kids=0 spouseGap=34 coupleCenter=1158 horizYs=329(t+51) NO-KIDS lines=[{"sx":1141,"sy":329,"ex":1175,"ey":329}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500014_L1_C0_S1.json root=23500014 cards=16 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":3357}
+row t=90: n=2 first.l=1486.5 last.r=1960.5
+row t=278: n=10 first.l=90 last.r=3068.5
+row t=466: n=4 first.l=2306 last.r=3357
+gaps in rows (gap:count): 34:2  57:10  345.5:1
+fam 23500007 s=Married h=Heinrich Jacob Martens@1486.5 w=Susanna Janzen, #91317@1740.5 kids=9 spouseGap=34 coupleCenter=1723.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,2814.5] center=1452.25 kidsRowT=278 bus=[230,2674.5]@235 drops=9 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@2594.5 w=Helene J. Siemens, #88@2848.5 kids=4 spouseGap=34 coupleCenter=2831.5 horizYs=329(t+51),423(t+145) kidsBlock=[2306,3357] center=2831.5 kidsRowT=466 bus=[2446,3217]@423 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500014_L1_C1_S1.json root=23500014 cards=16 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":3357}
+row t=90: n=2 first.l=1486.5 last.r=1960.5
+row t=278: n=10 first.l=90 last.r=3068.5
+row t=466: n=4 first.l=2306 last.r=3357
+gaps in rows (gap:count): 34:2  57:10  345.5:1
+fam 23500007 s=Married h=Heinrich Jacob Martens@1486.5 w=Susanna Janzen, #91317@1740.5 kids=9 spouseGap=34 coupleCenter=1723.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,2814.5] center=1452.25 kidsRowT=278 bus=[230,2674.5]@235 drops=9 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@2594.5 w=Helene J. Siemens, #88@2848.5 kids=4 spouseGap=34 coupleCenter=2831.5 horizYs=329(t+51),423(t+145) kidsBlock=[2306,3357] center=2831.5 kidsRowT=466 bus=[2446,3217]@423 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500014_L2_C0_S1.json root=23500014 cards=90 fams=15 rows=90,278,466,654,842 sizes=220x102 bbox={"t":-294,"b":740,"l":-2594,"r":16030}
+row t=90: n=2 first.l=10073 last.r=10547
+row t=278: n=11 first.l=90 last.r=10801
+row t=466: n=19 first.l=3575 last.r=17553
+row t=654: n=51 first.l=2594 last.r=18534
+row t=842: n=7 first.l=16375 last.r=18257
+gaps in rows (gap:count): 34:12  57:58  207:1  345.5:1  484:1  495.5:1  565:1  588:1  599.5:1  622.5:1  634:1  1049.5:2  1419:1  1603.5:1  2007.5:1  7801:1
+fam 23500007 s=Married h=Heinrich Jacob Martens@10327 w=Susanna Janzen, #91317@10581 kids=9 spouseGap=34 coupleCenter=10564 horizYs=329(t+51),423(t+145) kidsBlock=[3575,17299] center=10437 kidsRowT=466 bus=[3715,17159]@423 drops=9 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@17079 w=Helene J. Siemens, #88@17333 kids=4 spouseGap=34 coupleCenter=17316 horizYs=517(t+51),611(t+145) kidsBlock=[16098,18534] center=17316 kidsRowT=654 bus=[16238,18394]@611 drops=4 arcs=2
+fam 23500118 s=Married h=Heinrich Jacob Martens@10327 w=Susanna Boese, #913173@2306 kids=0 spouseGap=-8241 coupleCenter=6426.5 horizYs=325(t+47) NO-KIDS lines=[{"sx":10327,"sy":325,"ex":2526,"ey":325}]
+fam 23500017 s=Married h=Jacob Jacob Martens, #@10073 w=Susanna F. Quiring, #5@10327 kids=9 spouseGap=34 coupleCenter=10310 horizYs=141(t+51),235(t+145) kidsBlock=[90,10547] center=5318.5 kidsRowT=278 bus=[230,10407]@235 drops=9 arcs=2
+fam 23500021 s=Married h=Heinrich Heinrich Mart@3575 w=Anna Von Bergen (Marte@3829 kids=9 spouseGap=34 coupleCenter=3812 horizYs=517(t+51),611(t+145) kidsBlock=[2594,5030] center=3812 kidsRowT=654 bus=[2734,4890]@611 drops=9 arcs=2
+fam 23500347 s=Married h=Johann Neumann@5652.5 w=Helena H. Martens, #14@5906.5 kids=6 spouseGap=34 coupleCenter=5889.5 horizYs=517(t+51),611(t+145) kidsBlock=[5087,6692] center=5889.5 kidsRowT=654 bus=[5227,6552]@611 drops=6 arcs=2
+fam 23500008 s=Married h=Abram Kroeker, #147625@9773 w=Anna H. Martens, #8954@10027 kids=0 spouseGap=34 coupleCenter=10010 horizYs=521(t+55) NO-KIDS lines=[{"sx":9993,"sy":521,"ex":10027,"ey":521}]
+fam 23500009 s=Married h=Gerhard D. Reimer, #26@8134 w=Anna H. Martens, #8954@10027 kids=11 spouseGap=1673 coupleCenter=9190.5 horizYs=513(t+47),611(t+145) kidsBlock=[6749,9739] center=8244 kidsRowT=654 bus=[6889,9599]@611 drops=11 arcs=2
+fam 23500633 s=Married h=Jakob Heinrich Martens@10869.5 w=Katharina Wedel-Wiebe @11123.5 kids=6 spouseGap=34 coupleCenter=11106.5 horizYs=521(t+55),611(t+145) kidsBlock=[10304,11909] center=11106.5 kidsRowT=654 bus=[10444,11769]@611 drops=6 arcs=2
+fam 23501002 s=Married h=Jakob Heinrich Martens@10869.5 w=Sussana Thiessen@11943 kids=0 spouseGap=853.5 coupleCenter=11516.25 horizYs=513(t+47) NO-KIDS lines=[{"sx":11120.5,"sy":510,"ex":11120.5,"ey":516},{"sx":11089.5,"sy":513,"ex":11120.5,"ey":513},{"sx":11346.5,"sy":510,"ex":11346.5,"ey":516},{"sx":11346.5,"sy":513,"ex":11943,"ey":513}]
+fam 23501003 s=Married h=Cornelius Heinrich Mar@12924 w=Lydia Becholt (Martens@13178 kids=5 spouseGap=34 coupleCenter=13161 horizYs=517(t+51),611(t+145) kidsBlock=[12497,13825] center=13161 kidsRowT=654 bus=[12637,13685]@611 drops=5 arcs=2
+fam 23500427 s=Married h=Jakob Giesbrecht@14447.5 w=Maria H. Martens, #142@14701.5 kids=6 spouseGap=34 coupleCenter=14684.5 horizYs=517(t+51),611(t+145) kidsBlock=[13882,15487] center=14684.5 kidsRowT=654 bus=[14022,15347]@611 drops=6 arcs=2
+fam 23500428 s=Married h=Franz Heinrich Martens@15555.5 w=Katharina "Tina" Wall @15809.5 kids=2 spouseGap=34 coupleCenter=15792.5 horizYs=517(t+51),611(t+145) kidsBlock=[15544,16041] center=15792.5 kidsRowT=654 bus=[15684,15901]@611 drops=2 arcs=2
+fam 23500001 s=Married h=Johann Peter Martens, @16525 w=Alexandra Manachos, #1@16779 kids=3 spouseGap=34 coupleCenter=16762 horizYs=705(t+51),799(t+145) kidsBlock=[16375,17149] center=16762 kidsRowT=842 bus=[16515,17009]@799 drops=3 arcs=2
+fam 23500020 s=Married h=Jacob Peter Martens@17494.5 w=Margaritha Schirling (@17748.5 kids=4 spouseGap=34 coupleCenter=17731.5 horizYs=705(t+51),799(t+145) kidsBlock=[17206,18257] center=17731.5 kidsRowT=842 bus=[17346,18117]@799 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500014_L2_C1_S1.json root=23500014 cards=90 fams=15 rows=90,278,466,654,842 sizes=220x102 bbox={"t":-294,"b":740,"l":-2594,"r":16030}
+row t=90: n=2 first.l=10073 last.r=10547
+row t=278: n=11 first.l=90 last.r=10801
+row t=466: n=19 first.l=3575 last.r=17553
+row t=654: n=51 first.l=2594 last.r=18534
+row t=842: n=7 first.l=16375 last.r=18257
+gaps in rows (gap:count): 34:12  57:58  207:1  345.5:1  484:1  495.5:1  565:1  588:1  599.5:1  622.5:1  634:1  1049.5:2  1419:1  1603.5:1  2007.5:1  7801:1
+fam 23500007 s=Married h=Heinrich Jacob Martens@10327 w=Susanna Janzen, #91317@10581 kids=9 spouseGap=34 coupleCenter=10564 horizYs=329(t+51),423(t+145) kidsBlock=[3575,17299] center=10437 kidsRowT=466 bus=[3715,17159]@423 drops=9 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@17079 w=Helene J. Siemens, #88@17333 kids=4 spouseGap=34 coupleCenter=17316 horizYs=517(t+51),611(t+145) kidsBlock=[16098,18534] center=17316 kidsRowT=654 bus=[16238,18394]@611 drops=4 arcs=2
+fam 23500118 s=Married h=Heinrich Jacob Martens@10327 w=Susanna Boese, #913173@2306 kids=0 spouseGap=-8241 coupleCenter=6426.5 horizYs=325(t+47) NO-KIDS lines=[{"sx":10327,"sy":325,"ex":2526,"ey":325}]
+fam 23500017 s=Married h=Jacob Jacob Martens, #@10073 w=Susanna F. Quiring, #5@10327 kids=9 spouseGap=34 coupleCenter=10310 horizYs=141(t+51),235(t+145) kidsBlock=[90,10547] center=5318.5 kidsRowT=278 bus=[230,10407]@235 drops=9 arcs=2
+fam 23500021 s=Married h=Heinrich Heinrich Mart@3575 w=Anna Von Bergen (Marte@3829 kids=9 spouseGap=34 coupleCenter=3812 horizYs=517(t+51),611(t+145) kidsBlock=[2594,5030] center=3812 kidsRowT=654 bus=[2734,4890]@611 drops=9 arcs=2
+fam 23500347 s=Married h=Johann Neumann@5652.5 w=Helena H. Martens, #14@5906.5 kids=6 spouseGap=34 coupleCenter=5889.5 horizYs=517(t+51),611(t+145) kidsBlock=[5087,6692] center=5889.5 kidsRowT=654 bus=[5227,6552]@611 drops=6 arcs=2
+fam 23500008 s=Married h=Abram Kroeker, #147625@9773 w=Anna H. Martens, #8954@10027 kids=0 spouseGap=34 coupleCenter=10010 horizYs=521(t+55) NO-KIDS lines=[{"sx":9993,"sy":521,"ex":10027,"ey":521}]
+fam 23500009 s=Married h=Gerhard D. Reimer, #26@8134 w=Anna H. Martens, #8954@10027 kids=11 spouseGap=1673 coupleCenter=9190.5 horizYs=513(t+47),611(t+145) kidsBlock=[6749,9739] center=8244 kidsRowT=654 bus=[6889,9599]@611 drops=11 arcs=2
+fam 23500633 s=Married h=Jakob Heinrich Martens@10869.5 w=Katharina Wedel-Wiebe @11123.5 kids=6 spouseGap=34 coupleCenter=11106.5 horizYs=521(t+55),611(t+145) kidsBlock=[10304,11909] center=11106.5 kidsRowT=654 bus=[10444,11769]@611 drops=6 arcs=2
+fam 23501002 s=Married h=Jakob Heinrich Martens@10869.5 w=Sussana Thiessen@11943 kids=0 spouseGap=853.5 coupleCenter=11516.25 horizYs=513(t+47) NO-KIDS lines=[{"sx":11120.5,"sy":510,"ex":11120.5,"ey":516},{"sx":11089.5,"sy":513,"ex":11120.5,"ey":513},{"sx":11346.5,"sy":510,"ex":11346.5,"ey":516},{"sx":11346.5,"sy":513,"ex":11943,"ey":513}]
+fam 23501003 s=Married h=Cornelius Heinrich Mar@12924 w=Lydia Becholt (Martens@13178 kids=5 spouseGap=34 coupleCenter=13161 horizYs=517(t+51),611(t+145) kidsBlock=[12497,13825] center=13161 kidsRowT=654 bus=[12637,13685]@611 drops=5 arcs=2
+fam 23500427 s=Married h=Jakob Giesbrecht@14447.5 w=Maria H. Martens, #142@14701.5 kids=6 spouseGap=34 coupleCenter=14684.5 horizYs=517(t+51),611(t+145) kidsBlock=[13882,15487] center=14684.5 kidsRowT=654 bus=[14022,15347]@611 drops=6 arcs=2
+fam 23500428 s=Married h=Franz Heinrich Martens@15555.5 w=Katharina "Tina" Wall @15809.5 kids=2 spouseGap=34 coupleCenter=15792.5 horizYs=517(t+51),611(t+145) kidsBlock=[15544,16041] center=15792.5 kidsRowT=654 bus=[15684,15901]@611 drops=2 arcs=2
+fam 23500001 s=Married h=Johann Peter Martens, @16525 w=Alexandra Manachos, #1@16779 kids=3 spouseGap=34 coupleCenter=16762 horizYs=705(t+51),799(t+145) kidsBlock=[16375,17149] center=16762 kidsRowT=842 bus=[16515,17009]@799 drops=3 arcs=2
+fam 23500020 s=Married h=Jacob Peter Martens@17494.5 w=Margaritha Schirling (@17748.5 kids=4 spouseGap=34 coupleCenter=17731.5 horizYs=705(t+51),799(t+145) kidsBlock=[17206,18257] center=17731.5 kidsRowT=842 bus=[17346,18117]@799 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500015_L1_C1_S1.json root=23500015 cards=13 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2526}
+row t=90: n=2 first.l=1071 last.r=1545
+row t=278: n=7 first.l=90 last.r=2526
+row t=466: n=4 first.l=1198 last.r=2249
+gaps in rows (gap:count): 34:2  57:6  345.5:2
+fam 23500035 s=Married h=Johann Jacob Siemens, @1071 w=Katharina Andreas Voth@1325 kids=6 spouseGap=34 coupleCenter=1308 horizYs=141(t+51),235(t+145) kidsBlock=[90,2526] center=1308 kidsRowT=278 bus=[230,2386]@235 drops=6 arcs=2
+fam 23500006 s=Married h=Peter Heinrich Martens@1486.5 w=Helene J. Siemens, #88@1740.5 kids=4 spouseGap=34 coupleCenter=1723.5 horizYs=329(t+51),423(t+145) kidsBlock=[1198,2249] center=1723.5 kidsRowT=466 bus=[1338,2109]@423 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500019_L1_C0_S1.json root=23500019 cards=22 fams=3 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":4996}
+row t=90: n=2 first.l=2306 last.r=2780
+row t=278: n=11 first.l=90 last.r=4996
+row t=466: n=9 first.l=2029 last.r=4465
+gaps in rows (gap:count): 34:2  57:15  1015:1  1038:1
+fam 23500017 s=Married h=Jacob Jacob Martens, #@2306 w=Susanna F. Quiring, #5@2560 kids=9 spouseGap=34 coupleCenter=2543 horizYs=141(t+51),235(t+145) kidsBlock=[90,4996] center=2543 kidsRowT=278 bus=[230,4856]@235 drops=9 arcs=2
+fam 23500007 s=Married h=Heinrich Jacob Martens@3010 w=Susanna Janzen, #91317@3264 kids=9 spouseGap=34 coupleCenter=3247 horizYs=333(t+55),423(t+145) kidsBlock=[2029,4465] center=3247 kidsRowT=466 bus=[2169,4325]@423 drops=9 arcs=2
+fam 23500118 s=Married h=Heinrich Jacob Martens@3010 w=Susanna Boese, #913173@4499 kids=0 spouseGap=1269 coupleCenter=3864.5 horizYs=325(t+47) NO-KIDS lines=[{"sx":3261,"sy":322,"ex":3261,"ey":328},{"sx":3230,"sy":325,"ex":3261,"ey":325},{"sx":3487,"sy":322,"ex":3487,"ey":328},{"sx":3487,"sy":325,"ex":4499,"ey":325}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500019_L1_C1_S1.json root=23500019 cards=22 fams=3 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":4996}
+row t=90: n=2 first.l=2306 last.r=2780
+row t=278: n=11 first.l=90 last.r=4996
+row t=466: n=9 first.l=2029 last.r=4465
+gaps in rows (gap:count): 34:2  57:15  1015:1  1038:1
+fam 23500017 s=Married h=Jacob Jacob Martens, #@2306 w=Susanna F. Quiring, #5@2560 kids=9 spouseGap=34 coupleCenter=2543 horizYs=141(t+51),235(t+145) kidsBlock=[90,4996] center=2543 kidsRowT=278 bus=[230,4856]@235 drops=9 arcs=2
+fam 23500007 s=Married h=Heinrich Jacob Martens@3010 w=Susanna Janzen, #91317@3264 kids=9 spouseGap=34 coupleCenter=3247 horizYs=333(t+55),423(t+145) kidsBlock=[2029,4465] center=3247 kidsRowT=466 bus=[2169,4325]@423 drops=9 arcs=2
+fam 23500118 s=Married h=Heinrich Jacob Martens@3010 w=Susanna Boese, #913173@4499 kids=0 spouseGap=1269 coupleCenter=3864.5 horizYs=325(t+47) NO-KIDS lines=[{"sx":3261,"sy":322,"ex":3261,"ey":328},{"sx":3230,"sy":325,"ex":3261,"ey":325},{"sx":3487,"sy":322,"ex":3487,"ey":328},{"sx":3487,"sy":325,"ex":4499,"ey":325}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500021_L1_C1_S1.json root=23500021 cards=21 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":4742}
+row t=90: n=2 first.l=2179 last.r=2653
+row t=278: n=10 first.l=1071 last.r=4742
+row t=466: n=9 first.l=90 last.r=2526
+gaps in rows (gap:count): 34:2  57:15  1038:1
+fam 23500007 s=Married h=Heinrich Jacob Martens@2179 w=Susanna Janzen, #91317@2433 kids=9 spouseGap=34 coupleCenter=2416 horizYs=141(t+51),235(t+145) kidsBlock=[1071,4742] center=2906.5 kidsRowT=278 bus=[1211,4602]@235 drops=9 arcs=2
+fam 23500021 s=Married h=Heinrich Heinrich Mart@1071 w=Anna Von Bergen (Marte@1325 kids=9 spouseGap=34 coupleCenter=1308 horizYs=329(t+51),423(t+145) kidsBlock=[90,2526] center=1308 kidsRowT=466 bus=[230,2386]@423 drops=9 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500036_L1_C1_S1.json root=23500036 cards=11 fams=4 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1649}
+row t=90: n=2 first.l=632.5 last.r=1106.5
+row t=278: n=6 first.l=90 last.r=1649
+row t=466: n=3 first.l=367 last.r=1118
+gaps in rows (gap:count): 34:4  45.5:1  57:2  68.5:1
+fam 23500001 s=Married h=Johann Peter Martens, @632.5 w=Alexandra Manachos, #1@886.5 kids=3 spouseGap=34 coupleCenter=869.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,1649] center=869.5 kidsRowT=278 bus=[230,1509]@235 drops=3 arcs=2
+fam 23500013 s=Divorced h=Johann Johann Martens@378.5 w=Swetlana Baranova (Mar@632.5 kids=2 spouseGap=34 coupleCenter=615.5 horizYs=337(t+59),423(t+145) kidsBlock=[367,864] center=615.5 kidsRowT=466 bus=[507,724]@423 drops=2 arcs=2
+fam 23500014 s=Divorced h=Johann Johann Martens@378.5 w=Natalia Gavrikova (Mar@898 kids=1 spouseGap=299.5 coupleCenter=748.25 horizYs=329(t+51) kidsBlock=[898,1118] center=1008 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":629.5,"sy":326,"ex":629.5,"ey":332},{"sx":598.5,"sy":329,"ex":629.5,"ey":329,"dash":1},{"sx":855.5,"sy":326,"ex":855.5,"ey":332},{"sx":855.5,"sy":329,"ex":898,"ey":329,"dash":1},{"sx":1008,"sy":380,"ex":1008,"ey":423},{"sx":1008,"sy":423,"ex":1008,"ey":471}]
+fam 23500016 s=Married h=Johann Johann Martens@378.5 w=Irina Bykowskaya@1152 kids=0 spouseGap=553.5 coupleCenter=875.25 horizYs=321(t+43) NO-KIDS lines=[{"sx":629.5,"sy":318,"ex":629.5,"ey":324},{"sx":598.5,"sy":321,"ex":629.5,"ey":321},{"sx":855.5,"sy":318,"ex":855.5,"ey":324},{"sx":895,"sy":318,"ex":895,"ey":324},{"sx":855.5,"sy":321,"ex":895,"ey":321},{"sx":1121,"sy":318,"ex":1121,"ey":324},{"sx":1121,"sy":321,"ex":1152,"ey":321}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500044_L1_C1_S1.json root=23500044 cards=5 fams=2 rows=90,278 sizes=220x102 bbox={"t":-106,"b":364,"l":-90,"r":841}
+row t=90: n=2 first.l=228.5 last.r=702.5
+row t=278: n=3 first.l=90 last.r=841
+gaps in rows (gap:count): 34:2  57:1
+fam 23500013 s=Divorced h=Johann Johann Martens@228.5 w=Swetlana Baranova (Mar@482.5 kids=2 spouseGap=34 coupleCenter=465.5 horizYs=141(t+51),235(t+145) kidsBlock=[344,841] center=592.5 kidsRowT=278 bus=[454,701]@235 drops=2 arcs=1
+fam 23500990 s=Married h=Николай Владимирович Б@90 w=Eugenia Martens (Bersh@344 kids=0 spouseGap=34 coupleCenter=327 horizYs=329(t+51) NO-KIDS lines=[{"sx":310,"sy":329,"ex":344,"ey":329}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500051_L1_C1_S1.json root=23500051 cards=19 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":4188}
+row t=90: n=2 first.l=1902 last.r=2376
+row t=278: n=8 first.l=90 last.r=4188
+row t=466: n=9 first.l=644 last.r=3080
+gaps in rows (gap:count): 34:2  57:12  1038:2
+fam 23500018 s=Married h=Jacob Cornelius Marten@1902 w=Margaretha J. Dyck, #6@2156 kids=7 spouseGap=34 coupleCenter=2139 horizYs=141(t+51),235(t+145) kidsBlock=[90,4188] center=2139 kidsRowT=278 bus=[230,4048]@235 drops=7 arcs=2
+fam 23500017 s=Married h=Jacob Jacob Martens, #@1625 w=Susanna F. Quiring, #5@1879 kids=9 spouseGap=34 coupleCenter=1862 horizYs=329(t+51),423(t+145) kidsBlock=[644,3080] center=1862 kidsRowT=466 bus=[784,2940]@423 drops=9 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500053_L1_C1_S1.json root=23500053 cards=20 fams=3 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":4442}
+row t=90: n=2 first.l=2029 last.r=2503
+row t=278: n=11 first.l=90 last.r=4442
+row t=466: n=7 first.l=344 last.r=2226
+gaps in rows (gap:count): 34:2  57:13  738:1  761:1
+fam 23500017 s=Married h=Jacob Jacob Martens, #@2029 w=Susanna F. Quiring, #5@2283 kids=9 spouseGap=34 coupleCenter=2266 horizYs=141(t+51),235(t+145) kidsBlock=[1302,4442] center=2872 kidsRowT=278 bus=[1442,4302]@235 drops=9 arcs=2
+fam 23500122 s=Married h=Aaron Jakob Reimer, #1@1048 w=Margaretha J. Martens,@1302 kids=7 spouseGap=34 coupleCenter=1285 horizYs=333(t+55),423(t+145) kidsBlock=[344,2226] center=1285 kidsRowT=466 bus=[484,2086]@423 drops=7 arcs=2
+fam 23500123 s=Widowed h=Aron Isaak Dick, #1250@90 w=Margaretha J. Martens,@1302 kids=0 spouseGap=992 coupleCenter=806 horizYs=325(t+47) NO-KIDS lines=[{"sx":1271,"sy":322,"ex":1271,"ey":328},{"sx":1302,"sy":325,"ex":1271,"ey":325},{"sx":1045,"sy":322,"ex":1045,"ey":328},{"sx":1045,"sy":325,"ex":310,"ey":325}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500059_L1_C1_S1.json root=23500059 cards=12 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2526}
+row t=90: n=1 first.l=1198 last.r=1418
+row t=278: n=4 first.l=90 last.r=1822
+row t=466: n=7 first.l=644 last.r=2526
+gaps in rows (gap:count): 34:1  57:7  761:1
+fam 23500019 s=Married h=Cornelius Martens, #66@1198 w=-@- kids=3 SINGLE-PARENT(h) center=1308 horizYs=235(t+145) kidsBlock=[90,1568] center=829 kidsRowT=278 bus=[230,1428]@235 drops=3 arcs=2
+fam 23500018 s=Married h=Jacob Cornelius Marten@1348 w=Margaretha J. Dyck, #6@1602 kids=7 spouseGap=34 coupleCenter=1585 horizYs=329(t+51),423(t+145) kidsBlock=[644,2526] center=1585 kidsRowT=466 bus=[784,2386]@423 drops=7 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500065_L1_C1_S1.json root=23500065 cards=6 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1141}
+row t=90: n=1 first.l=505.5 last.r=725.5
+row t=278: n=2 first.l=367 last.r=1141
+row t=466: n=3 first.l=90 last.r=864
+gaps in rows (gap:count): 57:2  334:1
+fam 23500226 s=Married h=MARCUSHOF@505.5 w=-@- kids=2 SINGLE-PARENT(h) center=615.5 horizYs=235(t+145) kidsBlock=[367,1141] center=754 kidsRowT=278 bus=[507,1001]@235 drops=2 arcs=2
+fam 23500019 s=Married h=Cornelius Martens, #66@367 w=-@- kids=3 SINGLE-PARENT(h) center=477 horizYs=423(t+145) kidsBlock=[90,864] center=477 kidsRowT=466 bus=[230,724]@423 drops=3 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500067_L1_C1_S1.json root=23500067 cards=10 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1972}
+row t=90: n=1 first.l=921 last.r=1141
+row t=278: n=4 first.l=517 last.r=1972
+row t=466: n=5 first.l=90 last.r=1418
+gaps in rows (gap:count): 34:1  57:5  484:1
+fam 23500019 s=Married h=Cornelius Martens, #66@921 w=-@- kids=3 SINGLE-PARENT(h) center=1031 horizYs=235(t+145) kidsBlock=[517,1972] center=1244.5 kidsRowT=278 bus=[657,1832]@235 drops=3 arcs=2
+fam 23500037 s=Married h=Kornelius Kornelius Ma@517 w=Anna Bock, #54083 ♀ (M@771 kids=5 spouseGap=34 coupleCenter=754 horizYs=329(t+51),423(t+145) kidsBlock=[90,1418] center=754 kidsRowT=466 bus=[230,1278]@423 drops=5 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500075_L1_C1_S1.json root=23500075 cards=19 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":4188}
+row t=90: n=2 first.l=1902 last.r=2376
+row t=278: n=10 first.l=90 last.r=4188
+row t=466: n=7 first.l=367 last.r=2249
+gaps in rows (gap:count): 34:2  57:12  761:2
+fam 23500021 s=Married h=Heinrich Heinrich Mart@1902 w=Anna Von Bergen (Marte@2156 kids=9 spouseGap=34 coupleCenter=2139 horizYs=141(t+51),235(t+145) kidsBlock=[90,4188] center=2139 kidsRowT=278 bus=[230,4048]@235 drops=9 arcs=2
+fam 23500025 s=Married h=Abram Martens@1071 w=Zina Abramochkina (Mar@1325 kids=7 spouseGap=34 coupleCenter=1308 horizYs=329(t+51),423(t+145) kidsBlock=[367,2249] center=1308 kidsRowT=466 bus=[507,2109]@423 drops=7 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500125_L1_C1_S1.json root=23500125 cards=9 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1695}
+row t=90: n=1 first.l=782.5 last.r=1002.5
+row t=278: n=2 first.l=655.5 last.r=1129.5
+row t=466: n=6 first.l=90 last.r=1695
+gaps in rows (gap:count): 34:1  57:5
+fam 23500036 s=Married h=Jacob Siemens, #158020@782.5 w=-@- kids=1 SINGLE-PARENT(h) center=892.5 horizYs=235(t+145) kidsBlock=[655.5,875.5] center=765.5 kidsRowT=278 bus=[795.5,862.5]@235 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":892.5,"sy":192,"ex":892.5,"ey":205},{"sx":892.5,"sy":205,"ex":862.5,"ey":235,"r":30},{"sx":765.5,"sy":265,"ex":795.5,"ey":235,"r":30},{"sx":765.5,"sy":265,"ex":765.5,"ey":283},{"sx":795.5,"sy":235,"ex":862.5,"ey":235}]
+fam 23500035 s=Married h=Johann Jacob Siemens, @655.5 w=Katharina Andreas Voth@909.5 kids=6 spouseGap=34 coupleCenter=892.5 horizYs=329(t+51),423(t+145) kidsBlock=[90,1695] center=892.5 kidsRowT=466 bus=[230,1555]@423 drops=6 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500126_L1_C1_S1.json root=23500126 cards=9 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1695}
+row t=90: n=1 first.l=782.5 last.r=1002.5
+row t=278: n=2 first.l=655.5 last.r=1129.5
+row t=466: n=6 first.l=90 last.r=1695
+gaps in rows (gap:count): 34:1  57:5
+fam 23500376 s=Married h=Andreas Voth, #1580205@782.5 w=-@- kids=1 SINGLE-PARENT(h) center=892.5 horizYs=235(t+145) kidsBlock=[909.5,1129.5] center=1019.5 kidsRowT=278 bus=[922.5,989.5]@235 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":892.5,"sy":192,"ex":892.5,"ey":205},{"sx":922.5,"sy":235,"ex":892.5,"ey":205,"r":30},{"sx":989.5,"sy":235,"ex":1019.5,"ey":265,"r":30},{"sx":1019.5,"sy":265,"ex":1019.5,"ey":283},{"sx":922.5,"sy":235,"ex":989.5,"ey":235}]
+fam 23500035 s=Married h=Johann Jacob Siemens, @655.5 w=Katharina Andreas Voth@909.5 kids=6 spouseGap=34 coupleCenter=892.5 horizYs=329(t+51),423(t+145) kidsBlock=[90,1695] center=892.5 kidsRowT=466 bus=[230,1555]@423 drops=6 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500128_L1_C1_S1.json root=23500128 cards=17 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":3634}
+row t=90: n=2 first.l=1625 last.r=2099
+row t=278: n=7 first.l=932.5 last.r=3634
+row t=466: n=8 first.l=90 last.r=2249
+gaps in rows (gap:count): 34:2  57:11  899.5:1
+fam 23500035 s=Married h=Johann Jacob Siemens, @1625 w=Katharina Andreas Voth@1879 kids=6 spouseGap=34 coupleCenter=1862 horizYs=141(t+51),235(t+145) kidsBlock=[932.5,3634] center=2283.25 kidsRowT=278 bus=[1072.5,3494]@235 drops=6 arcs=2
+fam 23500375 s=Married h=Johann Johann Siemens,@932.5 w=Margarita Jakob Voth, @1186.5 kids=8 spouseGap=34 coupleCenter=1169.5 horizYs=329(t+51),423(t+145) kidsBlock=[90,2249] center=1169.5 kidsRowT=466 bus=[230,2109]@423 drops=8 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500134_L1_C1_S1.json root=23500134 cards=10 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1695}
+row t=90: n=2 first.l=655.5 last.r=1129.5
+row t=278: n=6 first.l=90 last.r=1695
+row t=466: n=2 first.l=921 last.r=1418
+gaps in rows (gap:count): 34:2  57:3  68.5:2
+fam 23500037 s=Married h=Kornelius Kornelius Ma@655.5 w=Anna Bock, #54083 ♀ (M@909.5 kids=5 spouseGap=34 coupleCenter=892.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,1695] center=892.5 kidsRowT=278 bus=[230,1555]@235 drops=5 arcs=2
+fam 23500038 s=Married h=Jacob Kornelius Marten@932.5 w=Josephine Born, #34638@1186.5 kids=2 spouseGap=34 coupleCenter=1169.5 horizYs=329(t+51),423(t+145) kidsBlock=[921,1418] center=1169.5 kidsRowT=466 bus=[1061,1278]@423 drops=2 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500136_L1_C1_S1.json root=23500136 cards=14 fams=3 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2503}
+row t=90: n=2 first.l=1059.5 last.r=1533.5
+row t=278: n=4 first.l=378.5 last.r=2503
+row t=466: n=8 first.l=90 last.r=2226
+gaps in rows (gap:count): 34:3  57:6  472.5:1  738:1
+fam 23500038 s=Married h=Jacob Kornelius Marten@1059.5 w=Josephine Born, #34638@1313.5 kids=2 spouseGap=34 coupleCenter=1296.5 horizYs=141(t+51),235(t+145) kidsBlock=[378.5,2503] center=1440.75 kidsRowT=278 bus=[518.5,2363]@235 drops=2 arcs=2
+fam 23500039 s=Married h=Isaak Jakob Martens, #@378.5 w=Elizabeth Koop (Marten@632.5 kids=4 spouseGap=34 coupleCenter=615.5 horizYs=333(t+55),423(t+145) kidsBlock=[90,1141] center=615.5 kidsRowT=466 bus=[230,1001]@423 drops=4 arcs=2
+fam 23500040 s=Married h=Isaak Jakob Martens, #@378.5 w=Anna H. Unruh, #3178 ♀@1590.5 kids=4 spouseGap=992 coupleCenter=1094.5 horizYs=325(t+47),423(t+145) kidsBlock=[1175,2226] center=1700.5 kidsRowT=466 bus=[1315,2086]@423 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500145_L1_C1_S1.json root=23500145 cards=17 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":3634}
+row t=90: n=2 first.l=1625 last.r=2099
+row t=278: n=5 first.l=1209.5 last.r=3634
+row t=466: n=10 first.l=90 last.r=2803
+gaps in rows (gap:count): 34:2  57:11  1176.5:1
+fam 23500039 s=Married h=Isaak Jakob Martens, #@1625 w=Elizabeth Koop (Marten@1879 kids=4 spouseGap=34 coupleCenter=1862 horizYs=141(t+51),235(t+145) kidsBlock=[1209.5,3634] center=2421.75 kidsRowT=278 bus=[1349.5,3494]@235 drops=4 arcs=2
+fam 23500041 s=Married h=Heinrich I. "Henry" Ma@1209.5 w=Elizabeth A. Penner, #@1463.5 kids=10 spouseGap=34 coupleCenter=1446.5 horizYs=329(t+51),423(t+145) kidsBlock=[90,2803] center=1446.5 kidsRowT=466 bus=[230,2663]@423 drops=10 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500147_L1_C1_S1.json root=23500147 cards=13 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2526}
+row t=90: n=2 first.l=1071 last.r=1545
+row t=278: n=5 first.l=90 last.r=2526
+row t=466: n=6 first.l=644 last.r=2249
+gaps in rows (gap:count): 34:2  57:6  622.5:2
+fam 23500039 s=Married h=Isaak Jakob Martens, #@1071 w=Elizabeth Koop (Marten@1325 kids=4 spouseGap=34 coupleCenter=1308 horizYs=141(t+51),235(t+145) kidsBlock=[90,2526] center=1308 kidsRowT=278 bus=[230,2386]@235 drops=4 arcs=2
+fam 23500075 s=Married h=Daniel Peter Fast, #31@1209.5 w=Elizabeth Martens, #31@1463.5 kids=6 spouseGap=34 coupleCenter=1446.5 horizYs=329(t+51),423(t+145) kidsBlock=[644,2249] center=1446.5 kidsRowT=466 bus=[784,2109]@423 drops=6 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500150_L1_C1_S1.json root=23500150 cards=13 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2526}
+row t=90: n=2 first.l=1071 last.r=1545
+row t=278: n=5 first.l=655.5 last.r=2526
+row t=466: n=6 first.l=90 last.r=1695
+gaps in rows (gap:count): 34:2  57:7  622.5:1
+fam 23500040 s=Married h=Isaak Jakob Martens, #@1071 w=Anna H. Unruh, #3178 ♀@1325 kids=4 spouseGap=34 coupleCenter=1308 horizYs=141(t+51),235(t+145) kidsBlock=[909.5,2526] center=1717.75 kidsRowT=278 bus=[1049.5,2386]@235 drops=4 arcs=2
+fam 23500079 s=Married h=Fred Nusz, #346157 ♂@655.5 w=Anna Martens, #3179 ♀ @909.5 kids=6 spouseGap=34 coupleCenter=892.5 horizYs=329(t+51),423(t+145) kidsBlock=[90,1695] center=892.5 kidsRowT=466 bus=[230,1555]@423 drops=6 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500152_L1_C1_S1.json root=23500152 cards=14 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2803}
+row t=90: n=2 first.l=1209.5 last.r=1683.5
+row t=278: n=5 first.l=90 last.r=2803
+row t=466: n=7 first.l=644 last.r=2526
+gaps in rows (gap:count): 34:2  57:7  761:2
+fam 23500040 s=Married h=Isaak Jakob Martens, #@1209.5 w=Anna H. Unruh, #3178 ♀@1463.5 kids=4 spouseGap=34 coupleCenter=1446.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,2803] center=1446.5 kidsRowT=278 bus=[230,2663]@235 drops=4 arcs=2
+fam 23500085 s=Married h=Cornelius Isaac Marten@1348 w=Louise Jenny Schultz, @1602 kids=7 spouseGap=34 coupleCenter=1585 horizYs=329(t+51),423(t+145) kidsBlock=[644,2526] center=1585 kidsRowT=466 bus=[784,2386]@423 drops=7 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500284_L1_C1_S1.json root=23500284 cards=14 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2803}
+row t=90: n=2 first.l=1209.5 last.r=1683.5
+row t=278: n=8 first.l=378.5 last.r=2803
+row t=466: n=4 first.l=90 last.r=1141
+gaps in rows (gap:count): 34:2  57:8  345.5:1
+fam 23500085 s=Married h=Cornelius Isaac Marten@1209.5 w=Louise Jenny Schultz, @1463.5 kids=7 spouseGap=34 coupleCenter=1446.5 horizYs=141(t+51),235(t+145) kidsBlock=[378.5,2803] center=1590.75 kidsRowT=278 bus=[518.5,2663]@235 drops=7 arcs=2
+fam 23500086 s=Married h=Henry Cornelius Marten@378.5 w=Helena A. Siemens, #34@632.5 kids=4 spouseGap=34 coupleCenter=615.5 horizYs=329(t+51),423(t+145) kidsBlock=[90,1141] center=615.5 kidsRowT=466 bus=[230,1001]@423 drops=4 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500313_L1_C1_S1.json root=23500313 cards=18 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":3911}
+row t=90: n=2 first.l=1763.5 last.r=2237.5
+row t=278: n=8 first.l=90 last.r=3911
+row t=466: n=8 first.l=921 last.r=3080
+gaps in rows (gap:count): 34:2  57:11  899.5:2
+fam 23500085 s=Married h=Cornelius Isaac Marten@1763.5 w=Louise Jenny Schultz, @2017.5 kids=7 spouseGap=34 coupleCenter=2000.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,3911] center=2000.5 kidsRowT=278 bus=[230,3771]@235 drops=7 arcs=2
+fam 23500094 s=Married h=Edward Cornelius Marte@1763.5 w=Elisabeth J. Enns, #34@2017.5 kids=8 spouseGap=34 coupleCenter=2000.5 horizYs=329(t+51),423(t+145) kidsBlock=[921,3080] center=2000.5 kidsRowT=466 bus=[1061,2940]@423 drops=8 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500330_L1_C1_S1.json root=23500330 cards=12 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2503}
+row t=90: n=2 first.l=1059.5 last.r=1533.5
+row t=278: n=9 first.l=90 last.r=2503
+row t=466: n=1 first.l=1048 last.r=1268
+gaps in rows (gap:count): 34:2  57:7
+fam 23500094 s=Married h=Edward Cornelius Marte@1059.5 w=Elisabeth J. Enns, #34@1313.5 kids=8 spouseGap=34 coupleCenter=1296.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,2503] center=1296.5 kidsRowT=278 bus=[230,2363]@235 drops=8 arcs=2
+fam 23500099 s=Married h=Ernest John Martens, #@921 w=Darlene Verda McClean,@1175 kids=1 spouseGap=34 coupleCenter=1158 horizYs=329(t+51) kidsBlock=[1048,1268] center=1158 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":1141,"sy":329,"ex":1175,"ey":329},{"sx":1158,"sy":329,"ex":1158,"ey":423},{"sx":1158,"sy":423,"ex":1158,"ey":471}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500340_L1_C1_S1.json root=23500340 cards=11 fams=2 rows=90,278 sizes=220x102 bbox={"t":-106,"b":364,"l":-90,"r":2503}
+row t=90: n=2 first.l=1059.5 last.r=1533.5
+row t=278: n=9 first.l=90 last.r=2503
+gaps in rows (gap:count): 34:2  57:7
+fam 23500094 s=Married h=Edward Cornelius Marte@1059.5 w=Elisabeth J. Enns, #34@1313.5 kids=8 spouseGap=34 coupleCenter=1296.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,2503] center=1296.5 kidsRowT=278 bus=[230,2363]@235 drops=8 arcs=2
+fam 23500102 s=Married h=James Edward Martens, @1475 w=Diane Gail Thiessen, #@1729 kids=0 spouseGap=34 coupleCenter=1712 horizYs=329(t+51) NO-KIDS lines=[{"sx":1695,"sy":329,"ex":1729,"ey":329}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23500432_L1_C1_S1.json root=23500432 cards=16 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":3357}
+row t=90: n=2 first.l=1486.5 last.r=1960.5
+row t=278: n=8 first.l=655.5 last.r=3357
+row t=466: n=6 first.l=90 last.r=1695
+gaps in rows (gap:count): 34:2  57:10  622.5:1
+fam 23500122 s=Married h=Aaron Jakob Reimer, #1@1486.5 w=Margaretha J. Martens,@1740.5 kids=7 spouseGap=34 coupleCenter=1723.5 horizYs=141(t+51),235(t+145) kidsBlock=[655.5,3357] center=2006.25 kidsRowT=278 bus=[795.5,3217]@235 drops=7 arcs=2
+fam 23500133 s=Married h=Jakob Aron Reimer, #14@655.5 w=Sarah Friesen, #132979@909.5 kids=6 spouseGap=34 coupleCenter=892.5 horizYs=329(t+51),423(t+145) kidsBlock=[90,1695] center=892.5 kidsRowT=466 bus=[230,1555]@423 drops=6 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501228_L1_C1_S1.json root=23501228 cards=11 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1972}
+row t=90: n=2 first.l=794 last.r=1268
+row t=278: n=7 first.l=90 last.r=1972
+row t=466: n=2 first.l=644 last.r=1141
+gaps in rows (gap:count): 34:2  57:4  68.5:2
+fam 23500035 s=Married h=Johann Jacob Siemens, @794 w=Katharina Andreas Voth@1048 kids=6 spouseGap=34 coupleCenter=1031 horizYs=141(t+51),235(t+145) kidsBlock=[90,1972] center=1031 kidsRowT=278 bus=[230,1832]@235 drops=6 arcs=2
+fam 23500377 s=Married h=Gerhardt Johann Siemen@655.5 w=Justina Cornelius Reim@909.5 kids=2 spouseGap=34 coupleCenter=892.5 horizYs=329(t+51),423(t+145) kidsBlock=[644,1141] center=892.5 kidsRowT=466 bus=[784,1001]@423 drops=2 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501236_L1_C1_S1.json root=23501236 cards=12 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2503}
+row t=90: n=2 first.l=1059.5 last.r=1533.5
+row t=278: n=9 first.l=90 last.r=2503
+row t=466: n=1 first.l=217 last.r=437
+gaps in rows (gap:count): 34:2  57:7
+fam 23500375 s=Married h=Johann Johann Siemens,@1059.5 w=Margarita Jakob Voth, @1313.5 kids=8 spouseGap=34 coupleCenter=1296.5 horizYs=141(t+51),235(t+145) kidsBlock=[344,2503] center=1423.5 kidsRowT=278 bus=[484,2363]@235 drops=8 arcs=2
+fam 23501006 s=Married h=Ivan Woronkov@90 w=Adelina Siemens, #1580@344 kids=1 spouseGap=34 coupleCenter=327 horizYs=329(t+51) kidsBlock=[217,437] center=327 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":310,"sy":329,"ex":344,"ey":329},{"sx":327,"sy":329,"ex":327,"ey":423},{"sx":327,"sy":423,"ex":327,"ey":471}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501237_L1_C1_S1.json root=23501237 cards=11 fams=2 rows=90,278 sizes=220x102 bbox={"t":-106,"b":364,"l":-90,"r":2503}
+row t=90: n=2 first.l=1059.5 last.r=1533.5
+row t=278: n=9 first.l=90 last.r=2503
+gaps in rows (gap:count): 34:2  57:7
+fam 23500375 s=Married h=Johann Johann Siemens,@1059.5 w=Margarita Jakob Voth, @1313.5 kids=8 spouseGap=34 coupleCenter=1296.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,2503] center=1296.5 kidsRowT=278 bus=[230,2363]@235 drops=8 arcs=2
+fam 23501007 s=Married h=Johann Johann Siemens,@367 w=Clara Siemens@621 kids=0 spouseGap=34 coupleCenter=604 horizYs=329(t+51) NO-KIDS lines=[{"sx":587,"sy":329,"ex":621,"ey":329}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501327_L1_C1_S1.json root=23501327 cards=8 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1418}
+row t=90: n=1 first.l=644 last.r=864
+row t=278: n=4 first.l=90 last.r=1418
+row t=466: n=3 first.l=367 last.r=1141
+gaps in rows (gap:count): 34:1  57:2  207:2
+fam 23500019 s=Married h=Cornelius Martens, #66@644 w=-@- kids=3 SINGLE-PARENT(h) center=754 horizYs=235(t+145) kidsBlock=[90,1418] center=754 kidsRowT=278 bus=[230,1278]@235 drops=3 arcs=2
+fam 23500408 s=Married h=413902 Peter Martens, @517 w=Catharina Pauls, #4139@771 kids=3 spouseGap=34 coupleCenter=754 horizYs=329(t+51),423(t+145) kidsBlock=[367,1141] center=754 kidsRowT=466 bus=[507,1001]@423 drops=3 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501329_L1_C1_S1.json root=23501329 cards=20 fams=3 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":4165}
+row t=90: n=2 first.l=1890.5 last.r=2364.5
+row t=278: n=5 first.l=1209.5 last.r=4165
+row t=466: n=13 first.l=90 last.r=3611
+gaps in rows (gap:count): 34:3  57:12  334:1  1430.5:1
+fam 23500408 s=Married h=413902 Peter Martens, @1890.5 w=Catharina Pauls, #4139@2144.5 kids=3 spouseGap=34 coupleCenter=2127.5 horizYs=141(t+51),235(t+145) kidsBlock=[1209.5,4165] center=2687.25 kidsRowT=278 bus=[1349.5,4025]@235 drops=3 arcs=2
+fam 23500485 s=Married h=Peter Peter Martens, #@1209.5 w=Renate Hering, #416217@1463.5 kids=10 spouseGap=34 coupleCenter=1446.5 horizYs=333(t+55),423(t+145) kidsBlock=[90,2803] center=1446.5 kidsRowT=466 bus=[230,2663]@423 drops=10 arcs=2
+fam 23500491 s=Married h=Peter Peter Martens, #@1209.5 w=Elizabeth Pankratz, #3@3114 kids=3 spouseGap=1684.5 coupleCenter=2271.75 horizYs=325(t+47),423(t+145) kidsBlock=[2837,3611] center=3224 kidsRowT=466 bus=[2977,3471]@423 drops=3 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501559_L1_C1_S1.json root=23501559 cards=15 fams=4 rows=90,278 sizes=220x102 bbox={"t":-106,"b":364,"l":-90,"r":3565}
+row t=90: n=2 first.l=1590.5 last.r=2064.5
+row t=278: n=13 first.l=90 last.r=3565
+gaps in rows (gap:count): 34:4  57:9
+fam 23500485 s=Married h=Peter Peter Martens, #@1590.5 w=Renate Hering, #416217@1844.5 kids=10 spouseGap=34 coupleCenter=1827.5 horizYs=141(t+51),235(t+145) kidsBlock=[852,3565] center=2208.5 kidsRowT=278 bus=[992,3425]@235 drops=10 arcs=2
+fam 23500487 s=Married h=_?_ Bergthold, #54846 @598 w=Renatha Martens, #2972@852 kids=0 spouseGap=34 coupleCenter=835 horizYs=337(t+59) NO-KIDS lines=[{"sx":818,"sy":337,"ex":852,"ey":337}]
+fam 23500488 s=Married h=Peter Siemens, #791531@344 w=Renatha Martens, #2972@852 kids=0 spouseGap=288 coupleCenter=708 horizYs=329(t+51) NO-KIDS lines=[{"sx":821,"sy":326,"ex":821,"ey":332},{"sx":852,"sy":329,"ex":821,"ey":329},{"sx":595,"sy":326,"ex":595,"ey":332},{"sx":595,"sy":329,"ex":564,"ey":329}]
+fam 23500489 s=Married h=Jacob Peter Neufeld, #@90 w=Renatha Martens, #2972@852 kids=0 spouseGap=542 coupleCenter=581 horizYs=321(t+43) NO-KIDS lines=[{"sx":821,"sy":318,"ex":821,"ey":324},{"sx":852,"sy":321,"ex":821,"ey":321},{"sx":595,"sy":318,"ex":595,"ey":324},{"sx":567,"sy":318,"ex":567,"ey":324},{"sx":595,"sy":321,"ex":567,"ey":321},{"sx":341,"sy":318,"ex":341,"ey":324},{"sx":341,"sy":321,"ex":310,"ey":321}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501563_L1_C1_S1.json root=23501563 cards=13 fams=2 rows=90,278 sizes=220x102 bbox={"t":-106,"b":364,"l":-90,"r":3057}
+row t=90: n=2 first.l=1336.5 last.r=1810.5
+row t=278: n=11 first.l=90 last.r=3057
+gaps in rows (gap:count): 34:2  57:9
+fam 23500485 s=Married h=Peter Peter Martens, #@1336.5 w=Renate Hering, #416217@1590.5 kids=10 spouseGap=34 coupleCenter=1573.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,3057] center=1573.5 kidsRowT=278 bus=[230,2917]@235 drops=10 arcs=2
+fam 23500490 s=Married h=Peter Peter Martens, #@367 w=Maria Bergthold, #9823@621 kids=0 spouseGap=34 coupleCenter=604 horizYs=329(t+51) NO-KIDS lines=[{"sx":587,"sy":329,"ex":621,"ey":329}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501574_L1_C1_S1.json root=23501574 cards=11 fams=3 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1926}
+row t=90: n=2 first.l=771 last.r=1245
+row t=278: n=5 first.l=90 last.r=1926
+row t=466: n=4 first.l=217 last.r=1372
+gaps in rows (gap:count): 34:2  57:3  161:1  311:1  334:1
+fam 23500491 s=Married h=Peter Peter Martens, #@771 w=Elizabeth Pankratz, #3@1025 kids=3 spouseGap=34 coupleCenter=1008 horizYs=141(t+51),235(t+145) kidsBlock=[90,1926] center=1008 kidsRowT=278 bus=[230,1786]@235 drops=3 arcs=2
+fam 23500492 s=Married h=David Peter Martens, #@90 w=(name unknown) (name u@344 kids=1 spouseGap=34 coupleCenter=327 horizYs=333(t+55) kidsBlock=[217,437] center=327 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":310,"sy":333,"ex":344,"ey":333},{"sx":327,"sy":333,"ex":327,"ey":423},{"sx":327,"sy":423,"ex":327,"ey":471}]
+fam 23500493 s=Married h=David Peter Martens, #@90 w=Anna Friesen, #791554 @875 kids=3 spouseGap=565 coupleCenter=592.5 horizYs=325(t+47),423(t+145) kidsBlock=[598,1372] center=985 kidsRowT=466 bus=[738,1232]@423 drops=3 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501580_L1_C1_S1.json root=23501580 cards=7 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1118}
+row t=90: n=2 first.l=367 last.r=841
+row t=278: n=4 first.l=90 last.r=1118
+row t=466: n=1 first.l=217 last.r=437
+gaps in rows (gap:count): 34:2  57:2
+fam 23500493 s=Married h=David Peter Martens, #@367 w=Anna Friesen, #791554 @621 kids=3 spouseGap=34 coupleCenter=604 horizYs=141(t+51),235(t+145) kidsBlock=[344,1118] center=731 kidsRowT=278 bus=[484,978]@235 drops=3 arcs=2
+fam 23500495 s=Married h=Eugen Friedrich Hoerma@90 w=Irma Martens, #791552 @344 kids=1 spouseGap=34 coupleCenter=327 horizYs=329(t+51) kidsBlock=[217,437] center=327 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":310,"sy":329,"ex":344,"ey":329},{"sx":327,"sy":329,"ex":327,"ey":423},{"sx":327,"sy":423,"ex":327,"ey":471}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23501582_L1_C1_S1.json root=23501582 cards=5 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":564}
+row t=90: n=2 first.l=90 last.r=564
+row t=278: n=2 first.l=90 last.r=564
+row t=466: n=1 first.l=217 last.r=437
+gaps in rows (gap:count): 34:2
+fam 23500495 s=Married h=Eugen Friedrich Hoerma@90 w=Irma Martens, #791552 @344 kids=1 spouseGap=34 coupleCenter=327 horizYs=141(t+51),235(t+145) kidsBlock=[344,564] center=454 kidsRowT=278 bus=[357,424]@235 drops=1 arcs=2 SINGLE-CHILD lines=[{"sx":310,"sy":141,"ex":344,"ey":141},{"sx":327,"sy":141,"ex":327,"ey":205},{"sx":357,"sy":235,"ex":327,"ey":205,"r":30},{"sx":424,"sy":235,"ex":454,"ey":265,"r":30},{"sx":454,"sy":265,"ex":454,"ey":283},{"sx":357,"sy":235,"ex":424,"ey":235}]
+fam 23500496 s=Married h=Zbigniew Tucholski, #1@90 w=Anna Viktoria German, @344 kids=1 spouseGap=34 coupleCenter=327 horizYs=329(t+51) kidsBlock=[217,437] center=327 kidsRowT=466 drops=1 arcs=0 SINGLE-CHILD lines=[{"sx":310,"sy":329,"ex":344,"ey":329},{"sx":327,"sy":329,"ex":327,"ey":423},{"sx":327,"sy":423,"ex":327,"ey":471}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23502953_L1_C1_S1.json root=23502953 cards=14 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2803}
+row t=90: n=2 first.l=1209.5 last.r=1683.5
+row t=278: n=3 first.l=90 last.r=1822
+row t=466: n=9 first.l=367 last.r=2803
+gaps in rows (gap:count): 34:2  57:8  1038:1
+fam 23500377 s=Married h=Gerhardt Johann Siemen@1209.5 w=Justina Cornelius Reim@1463.5 kids=2 spouseGap=34 coupleCenter=1446.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,1568] center=829 kidsRowT=278 bus=[230,1458]@235 drops=2 arcs=1
+fam 23500985 s=Married h=Johann Gerhard Siemens@1348 w=Olga Wall (Siemens)@1602 kids=9 spouseGap=34 coupleCenter=1585 horizYs=329(t+51),423(t+145) kidsBlock=[367,2803] center=1585 kidsRowT=466 bus=[507,2663]@423 drops=9 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23502964_L1_C1_S1.json root=23502964 cards=12 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2249}
+row t=90: n=2 first.l=932.5 last.r=1406.5
+row t=278: n=7 first.l=90 last.r=2249
+row t=466: n=3 first.l=367 last.r=1141
+gaps in rows (gap:count): 34:2  57:5  207:2
+fam 23500035 s=Married h=Johann Jacob Siemens, @932.5 w=Katharina Andreas Voth@1186.5 kids=6 spouseGap=34 coupleCenter=1169.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,2249] center=1169.5 kidsRowT=278 bus=[230,2109]@235 drops=6 arcs=2
+fam 23500986 s=Married h=Kornelius Johann Sieme@517 w=Mathilde Peter Gede (S@771 kids=3 spouseGap=34 coupleCenter=754 horizYs=329(t+51),423(t+145) kidsBlock=[367,1141] center=754 kidsRowT=466 bus=[507,1001]@423 drops=3 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23502981_L1_C1_S1.json root=23502981 cards=11 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":1972}
+row t=90: n=2 first.l=794 last.r=1268
+row t=278: n=7 first.l=90 last.r=1972
+row t=466: n=2 first.l=921 last.r=1418
+gaps in rows (gap:count): 34:2  57:4  68.5:2
+fam 23500035 s=Married h=Johann Jacob Siemens, @794 w=Katharina Andreas Voth@1048 kids=6 spouseGap=34 coupleCenter=1031 horizYs=141(t+51),235(t+145) kidsBlock=[90,1972] center=1031 kidsRowT=278 bus=[230,1832]@235 drops=6 arcs=2
+fam 23500992 s=Married h=Franz Jakob Voth@932.5 w=Katherine Johann Sieme@1186.5 kids=2 spouseGap=34 coupleCenter=1169.5 horizYs=329(t+51),423(t+145) kidsBlock=[921,1418] center=1169.5 kidsRowT=466 bus=[1061,1278]@423 drops=2 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23502983_L1_C1_S1.json root=23502983 cards=5 fams=2 rows=90,278 sizes=220x102 bbox={"t":-106,"b":364,"l":-90,"r":841}
+row t=90: n=2 first.l=228.5 last.r=702.5
+row t=278: n=3 first.l=90 last.r=841
+gaps in rows (gap:count): 34:2  57:1
+fam 23500992 s=Married h=Franz Jakob Voth@228.5 w=Katherine Johann Sieme@482.5 kids=2 spouseGap=34 coupleCenter=465.5 horizYs=141(t+51),235(t+145) kidsBlock=[90,587] center=338.5 kidsRowT=278 bus=[230,477]@235 drops=2 arcs=1
+fam 23500993 s=Married h=Rudolf Franz Voth@367 w=Helene P Unruh@621 kids=0 spouseGap=34 coupleCenter=604 horizYs=329(t+51) NO-KIDS lines=[{"sx":587,"sy":329,"ex":621,"ey":329}]
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
+
+=== 23503049_L1_C1_S1.json root=23503049 cards=13 fams=2 rows=90,278,466 sizes=220x102 bbox={"t":-106,"b":552,"l":-90,"r":2526}
+row t=90: n=2 first.l=1071 last.r=1545
+row t=278: n=9 first.l=90 last.r=2526
+row t=466: n=2 first.l=1752 last.r=2249
+gaps in rows (gap:count): 34:2  57:6  68.5:2
+fam 23500375 s=Married h=Johann Johann Siemens,@1071 w=Margarita Jakob Voth, @1325 kids=8 spouseGap=34 coupleCenter=1308 horizYs=141(t+51),235(t+145) kidsBlock=[90,2526] center=1308 kidsRowT=278 bus=[230,2386]@235 drops=8 arcs=2
+fam 23501005 s=Married h=Pavel Oparin@1763.5 w=Margaretha Siemens@2017.5 kids=2 spouseGap=34 coupleCenter=2000.5 horizYs=329(t+51),423(t+145) kidsBlock=[1752,2249] center=2000.5 kidsRowT=466 bus=[1892,2109]@423 drops=2 arcs=2
+ghosts=0  | pf>1:  | sizeFactor:  | addme=0
