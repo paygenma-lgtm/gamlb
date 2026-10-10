@@ -54,15 +54,9 @@ test('полная подпись остаётся прежней — её по�
   assert.equal(lifeSpan(person('12.03.1909', '04.07.1979')), '12.03.1909 – 04.07.1979');
 });
 
-test('когда в базе и так один год, вторая подпись не рисуется', () => {
-  // Тогда `lifeSpan` и `lifeYears` совпадают, и карточка ставит подпись,
-  // видимую на любом масштабе (`card-dates-always`).
-  const onlyYears = person('1909', '1979');
-  assert.equal(lifeSpan(onlyYears), lifeYears(onlyYears));
-  assert.match(personNode, /card-dates-always/);
-});
-
 test('карточка рисует обе подписи, а показывает одну — по классу масштаба', () => {
+  // С 10.10 полные даты — двумя рядами со значками, как у MyHeritage
+  // (`card-dates-rows.test.mjs`); подпись одних годов — прежняя.
   assert.match(personNode, /card-dates-full/);
   assert.match(personNode, /card-dates-years/);
 

@@ -223,7 +223,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
         aria-modal="true"
         aria-labelledby={titleId}
         onKeyDown={handleKeyDown}
-        className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-5 text-white sm:max-w-lg sm:rounded-2xl"
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-5 text-white sm:max-w-2xl sm:rounded-2xl"
       >
         <h2 id={titleId} className="mb-1 text-lg font-semibold">
           Карточка: {name}
@@ -287,7 +287,9 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
             </label>
           </fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {/* Приватность и GRANDMA — по половине строки: в трети «Участники
+              дерева» обрезалось (замечание владельца 10.10, №2 «расширь»). */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Приватность">
               <select {...register('privacyStatus')} className={inputClass}>
                 <option value="tree_members">Участники дерева</option>
@@ -317,9 +319,13 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
               error={errors.birthYear?.message ?? errors.birthDay?.message ?? errors.birthMonth?.message ?? errors.birthDate?.message}
             />
             </div>
-            <Field label="Место рождения" error={errors.birthPlace?.message}>
-              <input {...register('birthPlace')} className={inputClass} autoComplete="off" />
-            </Field>
+            {/* Места — во всю ширину: длинные названия не помещались в половину
+                (замечание владельца 10.10, №2). */}
+            <div className="sm:col-span-2">
+              <Field label="Место рождения" error={errors.birthPlace?.message}>
+                <input {...register('birthPlace')} className={inputClass} autoComplete="off" />
+              </Field>
+            </div>
           </div>
 
           <fieldset className="flex flex-wrap gap-x-5 gap-y-1 border-t border-white/10 pt-3 text-sm">
@@ -349,12 +355,16 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
                 error={errors.deathYear?.message ?? errors.deathDay?.message ?? errors.deathMonth?.message ?? errors.deathDate?.message}
               />
               </div>
-              <Field label="Место смерти" error={errors.deathPlace?.message}>
-                <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
-              </Field>
-              <Field label="Место захоронения или кладбище" error={errors.burialPlace?.message}>
-                <input {...register('burialPlace')} className={inputClass} autoComplete="off" />
-              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Место смерти" error={errors.deathPlace?.message}>
+                  <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
+                </Field>
+              </div>
+              <div className="sm:col-span-2">
+                <Field label="Место захоронения" error={errors.burialPlace?.message}>
+                  <input {...register('burialPlace')} className={inputClass} autoComplete="off" />
+                </Field>
+              </div>
             </div>
           ) : null}
 
@@ -395,6 +405,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
                       autoComplete="off"
                     />
                   </Field>
+                  <div className="sm:col-span-2">
                   <Field label="Место бракосочетания">
                     <input
                       value={marriage.marriagePlace}
@@ -404,6 +415,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
                       autoComplete="off"
                     />
                   </Field>
+                  </div>
                 </div>
               </section>
             );

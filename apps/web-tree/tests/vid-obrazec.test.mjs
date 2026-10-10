@@ -70,7 +70,9 @@ test('заливка и рамка карточки — полупрозрачн
   // Tailwind: `bg-white/5` — это те же 5%, `border-white/[0.12]` — те же 12%.
   assert.match(
     personNode,
-    /rounded-xl border bg-white\/5 /,
+    // С 10.10 контур — внутренняя тень 0.5 px того же цвета (замечание
+    // владельца «слишком жирное»), заливка прежняя.
+    /rounded-xl border-0 bg-white\/5 shadow-\[inset_0_0_0_0\.5px_rgba\(255,255,255,0\.12\)/,
     'заливка карточки снова сплошная'
   );
   assert.match(personNode, /border-white\/\[0\.12\]/);

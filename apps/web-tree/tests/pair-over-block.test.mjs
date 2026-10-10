@@ -202,6 +202,31 @@ test('супруг, вошедший в семью, стоит вплотную 
   }
 });
 
+test('каждый предок — ровно на поколение выше своего ребёнка, даже если его линия короче (положение 5)', () => {
+  // Снимок владельца 10.10, положение 5: род Manachos короче рода Martens, и
+  // Serafim с Harlampij стояли в самом верхнем ряду — от них шли линии через
+  // 5–6 рядов. Поколение считается от выбранного: родитель — на ряд выше.
+  const people = [
+    person('cornelius', 1764), person('jacobC', 1785), person('jacobJ', 1820), person('heinrich1880', 1880), person('susannaJ', 1882),
+    person('peter1911', 1911), person('helene', 1912), person('serafim', 1880), person('harampij', 1905), person('natalia', 1908),
+    person('johann1939', 1939), person('alexandra', 1940), person('gennadi', 1966)
+  ];
+  const rel = [
+    ...parent('cornelius', 'jacobC'), ...parent('jacobC', 'jacobJ'), ...parent('jacobJ', 'heinrich1880'),
+    spouse('heinrich1880', 'susannaJ'), ...parent('heinrich1880', 'peter1911'), ...parent('susannaJ', 'peter1911'),
+    spouse('peter1911', 'helene'), ...parent('peter1911', 'johann1939'), ...parent('helene', 'johann1939'),
+    ...parent('serafim', 'harampij'), spouse('harampij', 'natalia'), ...parent('harampij', 'alexandra'), ...parent('natalia', 'alexandra'),
+    spouse('johann1939', 'alexandra'), ...parent('johann1939', 'gennadi'), ...parent('alexandra', 'gennadi')
+  ];
+  const graph = buildTreeGraph(people, rel);
+  const result = calculateLayout([...graph.persons.values(), ...graph.unions.values()], graph.edges, undefined, undefined, 'gennadi');
+  const layer = new Map(result.nodes.map((entry) => [entry.id, entry.layer]));
+  for (const [parentId, childId] of [['serafim', 'harampij'], ['harampij', 'alexandra'], ['alexandra', 'gennadi'], ['cornelius', 'jacobC'], ['peter1911', 'johann1939']]) {
+    assert.equal(layer.get(childId) - layer.get(parentId), 1, `${parentId} — на поколение выше ${childId}`);
+  }
+  assert.equal(layer.get('harampij'), layer.get('peter1911'), 'деды по обеим линиям — в одном ряду');
+});
+
 // Снимок 15: родители есть только у одного из супругов; одинокий родитель.
 test('снимок 15: пара родителей — прямо над тем супругом, у кого они есть; одинокий родитель — над ребёнком', () => {
   const people = [

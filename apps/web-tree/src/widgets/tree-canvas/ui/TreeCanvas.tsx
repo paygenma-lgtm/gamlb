@@ -21,6 +21,7 @@ import { filterByName } from '@/features/person-list/model/ordering';
 import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
 import type { Point, Size } from '../model/keepAnchor';
 import { ChildEdge, PartnerEdge } from './edges';
+import { partnerLineSource } from '../model/sugiyamaLayout';
 
 /**
  * Типы узлов создаются один раз: новый объект на каждый рендер заставляет
@@ -34,7 +35,9 @@ const EDGE_TYPES = { partner: PartnerEdge, child: ChildEdge };
 /** Цвет линий один на всё дерево: и партнёрских, и родительских. */
 const EDGE_STYLE = {
   stroke: 'rgba(217,164,65,0.75)',
-  strokeWidth: 2,
+  // 1 px, как у MyHeritage (замечание владельца 10.10: «сделай все линии
+  // тоньше»; образец — раздел 8 `docs/GAMLB-myheritage-drevo_*.md`).
+  strokeWidth: 1,
   // Скруглённые концы и стыки: без них поворот «клюёт» острым углом.
   // Те же значения у `.htl-line` в виджете на главной.
   strokeLinecap: 'round',
@@ -81,8 +84,9 @@ interface Props {
 }
 
 /**
- * Сколько от начала линии к детям (низ кольца + точка выхода, 16 px от
- * центра кольца) до низа родителей вместе с подписью. По этому числу
+ * Сколько от начала линии к детям (низ кольца, 12 px от его центра: точка
+ * выхода с 10.10 нулевого размера и стоит на самом крае) до низа родителей
+ * вместе с подписью. По этому числу
  * перекладина встаёт посередине свободного места между рядами, а не
  * посередине между кольцом и ребёнком (замечания владельца 04.10: «линии
  * слились с карточками», перекладина шла по подписям).
@@ -93,7 +97,7 @@ interface Props {
  * она выходит за узел примерно на 14 px.
  */
 function busDrop(template: CardTemplate, album: boolean): number {
-  const OUT = 16;
+  const OUT = 12;
   const height = metricsFor(template).height;
   if (template === 'round') return height - ROUND_AVATAR_SIZE / 2 - OUT + (album ? 14 : 0);
   return height / 2 - OUT;
@@ -266,6 +270,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     singleParentUnions,
     formerMarriageUnions,
     childAnchors,
+    lateUnionRoutes,
     isLoading,
     isError,
     error,
@@ -335,12 +340,15 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           if (singleParentUnions.has(edge.target)) return [];
           const partnerStyle = formerMarriageUnions.has(edge.target) && !edge.isBackEdge ? FORMER_MARRIAGE_STYLE : style;
 
-          const personX = centreX.get(edge.source) ?? 0;
+          // Линия хозяина блока к позднему браку — от соседа позднего супруга,
+          // а не сквозь карточку прежней жены (замечание владельца 10.10).
+          const from = partnerLineSource(edge.source, edge.target, lateUnionRoutes);
+          const personX = centreX.get(from) ?? 0;
           const unionX = centreX.get(edge.target) ?? 0;
           return [
             {
               id: edge.id,
-              source: edge.source,
+              source: from,
               target: edge.target,
               sourceHandle: personX <= unionX ? 'marriage-right' : 'marriage-left',
               targetHandle: personX <= unionX ? 'partner-left' : 'partner-right',
@@ -378,7 +386,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           }
         ];
       });
-  }, [album, centreX, childAnchors, display.template, graphEdges, formerMarriageUnions, singleParentUnions]);
+  }, [album, centreX, childAnchors, display.template, graphEdges, formerMarriageUnions, lateUnionRoutes, singleParentUnions]);
 
 
   /**

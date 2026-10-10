@@ -18,7 +18,6 @@ export interface CardDisplaySettings {
   readonly showGhostButtons: boolean;
   readonly showEditIcon: boolean;
   readonly showLifeYears: boolean;
-  readonly showBirthPlace: boolean;
   readonly showAvatar: boolean;
   /** Умершие приглушаются прозрачностью. */
   readonly dimDeceased: boolean;
@@ -72,10 +71,35 @@ export interface CardMetrics {
  * Виджет на главной держит 196 px, но там имя мельче и без утолщения, а полных
  * дат он не показывает вовсе. Это сознательное расхождение с образцом.
  */
+/**
+ * Прямоугольные карточки — размером как у MyHeritage (замечание владельца
+ * 10.10.2026 со снимками: «подгони размер карточек как у них, если надо
+ * менять шрифт — меняй»). У MyHeritage карточка на экране 154 × 71 px
+ * (`docs/GAMLB-myheritage-drevo_*.md`, разделы 7 и 12а).
+ *
+ * Внутренняя раскладка остаётся прежней — 228 px шириной, со всеми расчётами
+ * ширины текста выше, — и выводится на экран уменьшенной в
+ * `RECT_CARD_SCALE` раз вместе со шрифтом и фото. Так всё, что помещалось
+ * раньше, помещается и теперь. Обычная карточка внутри стала 105 px высотой
+ * (было 96), чтобы снаружи вышло ровно 71, как у MyHeritage; компактная —`n * 86 (было 78): имя теперь переносится до трёх строк и должно помещаться.
+ */
+export const RECT_CARD_SCALE = 154 / 228;
+
+export const RECT_CARD_DESIGN: Record<Exclude<CardTemplate, 'round'>, CardMetrics> = {
+  compact: { width: 228, height: 86 },
+  standard: { width: 228, height: 105 },
+  detailed: { width: 228, height: 120 }
+};
+
+const scaled = (design: CardMetrics): CardMetrics => ({
+  width: Math.round(design.width * RECT_CARD_SCALE),
+  height: Math.round(design.height * RECT_CARD_SCALE)
+});
+
 export const CARD_METRICS: Record<CardTemplate, CardMetrics> = {
-  compact: { width: 228, height: 78 },
-  standard: { width: 228, height: 96 },
-  detailed: { width: 228, height: 120 },
+  compact: scaled(RECT_CARD_DESIGN.compact),
+  standard: scaled(RECT_CARD_DESIGN.standard),
+  detailed: scaled(RECT_CARD_DESIGN.detailed),
   round: { width: 108, height: 96 }
 };
 
@@ -98,7 +122,6 @@ export const DEFAULT_CARD_DISPLAY: CardDisplaySettings = {
   showGhostButtons: true,
   showEditIcon: true,
   showLifeYears: true,
-  showBirthPlace: true,
   showAvatar: true,
   dimDeceased: true,
   showCompleteness: false
@@ -135,7 +158,6 @@ export function parseDisplaySettings(raw: unknown): CardDisplaySettings {
     showGhostButtons: isBoolean(record['showGhostButtons']) ? record['showGhostButtons'] : DEFAULT_CARD_DISPLAY.showGhostButtons,
     showEditIcon: isBoolean(record['showEditIcon']) ? record['showEditIcon'] : DEFAULT_CARD_DISPLAY.showEditIcon,
     showLifeYears: isBoolean(record['showLifeYears']) ? record['showLifeYears'] : DEFAULT_CARD_DISPLAY.showLifeYears,
-    showBirthPlace: isBoolean(record['showBirthPlace']) ? record['showBirthPlace'] : DEFAULT_CARD_DISPLAY.showBirthPlace,
     showAvatar: isBoolean(record['showAvatar']) ? record['showAvatar'] : DEFAULT_CARD_DISPLAY.showAvatar,
     dimDeceased: isBoolean(record['dimDeceased']) ? record['dimDeceased'] : DEFAULT_CARD_DISPLAY.dimDeceased,
     showCompleteness: isBoolean(record['showCompleteness']) ? record['showCompleteness'] : DEFAULT_CARD_DISPLAY.showCompleteness

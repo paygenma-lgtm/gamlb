@@ -301,7 +301,7 @@ export function AddPersonModal({
         aria-modal="true"
         aria-labelledby={titleId}
         onKeyDown={handleKeyDown}
-        className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-5 text-white sm:max-w-lg sm:rounded-2xl"
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-panel p-5 text-white sm:max-w-2xl sm:rounded-2xl"
       >
         <h2 id={titleId} className="mb-1 text-lg font-semibold">
           {definition ? `${t('add.title')}: ${t(definition.labelKey).toLowerCase()}` : t('add.title')}
@@ -368,18 +368,24 @@ export function AddPersonModal({
             <Field label="Дата рождения" error={errors.birthDate?.message} hint="Можно неточно: 1890, ок. 1912">
               <input {...register('birthDate')} className={inputClass} autoComplete="off" />
             </Field>
-            <Field label="Место рождения" error={errors.birthPlace?.message}>
-              <input {...register('birthPlace')} className={inputClass} autoComplete="off" />
-            </Field>
+            {/* Места — во всю ширину, как в «Карточке» (замечание владельца
+                10.10, №2: длинные названия не помещались). */}
+            <div className="sm:col-span-2">
+              <Field label="Место рождения" error={errors.birthPlace?.message}>
+                <input {...register('birthPlace')} className={inputClass} autoComplete="off" />
+              </Field>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Дата смерти" error={errors.deathDate?.message}>
               <input {...register('deathDate')} className={inputClass} autoComplete="off" />
             </Field>
-            <Field label="Место смерти" error={errors.deathPlace?.message}>
-              <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
-            </Field>
+            <div className="sm:col-span-2">
+              <Field label="Место смерти" error={errors.deathPlace?.message}>
+                <input {...register('deathPlace')} className={inputClass} autoComplete="off" />
+              </Field>
+            </div>
           </div>
 
           {showLinks ? (

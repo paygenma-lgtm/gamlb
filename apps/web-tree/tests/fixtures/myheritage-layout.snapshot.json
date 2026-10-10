@@ -2,29 +2,29 @@
   "_summary": {
     "slices": 56,
     "persons": 1038,
-    "rowMismatches": 18,
-    "orderMismatches": 86,
+    "rowMismatches": 0,
+    "orderMismatches": 67,
     "overlaps": 3,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1
+        "min": 37.1,
+        "max": 37.1
       },
       "sibling": {
         "min": -220,
-        "max": 2048
+        "max": 2202.7
       },
       "other": {
-        "min": 23.2,
-        "max": 3531.7
+        "min": 34.3,
+        "max": 3788.9
       }
     },
-    "coupleOffsetMax": 131186.8,
-    "rowStep": 161.5,
+    "coupleOffsetMax": 8408.8,
+    "rowStep": 182.5,
     "cardMetrics": {
-      "width": 228,
-      "height": 96,
-      "scaleX": 1
+      "width": 154,
+      "height": 71,
+      "scaleX": 0.7
     }
   },
   "23500001_L1_C0_S1": {
@@ -37,23 +37,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 4
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500001_L1_C1_S1": {
     "persons": 10,
@@ -65,23 +65,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 4
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500003_L1_C0_S1": {
     "persons": 10,
@@ -93,19 +93,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 25.4,
+        "min": 34.3,
+        "max": 36.6,
         "n": 5
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500003_L1_C1_S1": {
     "persons": 10,
@@ -117,19 +117,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 25.4,
+        "min": 34.3,
+        "max": 36.6,
         "n": 5
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500003_L2_C0_S1": {
     "persons": 30,
@@ -141,23 +141,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 8
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 8
       },
       "other": {
-        "min": 25.1,
-        "max": 470.9,
+        "min": 37.1,
+        "max": 512.1,
         "n": 10
       }
     },
-    "coupleOffsetMax": 255.7,
-    "rowStep": 161.5
+    "coupleOffsetMax": 272.9,
+    "rowStep": 182.5
   },
   "23500003_L2_C1_S1": {
     "persons": 30,
@@ -169,23 +169,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 8
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 8
       },
       "other": {
-        "min": 25.1,
-        "max": 470.9,
+        "min": 37.1,
+        "max": 512.1,
         "n": 10
       }
     },
-    "coupleOffsetMax": 255.7,
-    "rowStep": 161.5
+    "coupleOffsetMax": 272.9,
+    "rowStep": 182.5
   },
   "23500003_L3_C1_S1": {
     "persons": 53,
@@ -197,99 +197,79 @@
     "overlaps": 1,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 14
       },
       "sibling": {
         "min": -220,
-        "max": 2048,
+        "max": 2179.4,
         "n": 15
       },
       "other": {
-        "min": 23.2,
-        "max": 3531.7,
+        "min": 34.3,
+        "max": 3747.2,
         "n": 18
       }
     },
-    "coupleOffsetMax": 3171,
-    "rowStep": 161.5
+    "coupleOffsetMax": 3359.3,
+    "rowStep": 182.5
   },
   "23500003_L4_C1_S1": {
     "persons": 57,
     "families": 22,
     "rows": 7,
-    "rowMismatches": 5,
-    "rowMismatchIds": [
-      "23500004",
-      "23500005",
-      "23500006",
-      "23500007",
-      "23500039"
-    ],
-    "orderMismatches": 16,
+    "rowMismatches": 0,
+    "rowMismatchIds": [],
+    "orderMismatches": 17,
     "overlaps": 1,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 15
       },
       "sibling": {
         "min": -220,
-        "max": 1885.1,
-        "n": 14
+        "max": 2184,
+        "n": 15
       },
       "other": {
-        "min": 23.2,
-        "max": 3247,
-        "n": 18
+        "min": 34.3,
+        "max": 3755.8,
+        "n": 20
       }
     },
-    "coupleOffsetMax": 4702.2,
-    "rowStep": 161.5
+    "coupleOffsetMax": 4986,
+    "rowStep": 182.5
   },
   "23500003_L7_C1_S1": {
     "persons": 65,
     "families": 27,
     "rows": 10,
-    "rowMismatches": 13,
-    "rowMismatchIds": [
-      "23500004",
-      "23500005",
-      "23500006",
-      "23500007",
-      "23500039",
-      "23500125",
-      "23500126",
-      "23500127",
-      "23501044",
-      "23501045",
-      "23501046",
-      "23501047",
-      "23501227"
-    ],
-    "orderMismatches": 37,
+    "rowMismatches": 0,
+    "rowMismatchIds": [],
+    "orderMismatches": 17,
     "overlaps": 1,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 18
       },
       "sibling": {
         "min": -220,
-        "max": 1913.2,
-        "n": 14
+        "max": 2202.7,
+        "n": 15
       },
       "other": {
-        "min": 23.2,
-        "max": 3289,
-        "n": 16
+        "min": 34.3,
+        "max": 3788.9,
+        "n": 22
       }
     },
-    "coupleOffsetMax": 131186.8,
-    "rowStep": 161.5
+    "coupleOffsetMax": 8408.8,
+    "rowStep": 182.5
   },
   "23500008_L1_C0_S1": {
     "persons": 9,
@@ -301,23 +281,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 3
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500013_L1_C1_S1": {
     "persons": 7,
@@ -329,23 +309,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 2
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500014_L1_C0_S1": {
     "persons": 16,
@@ -357,19 +337,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 60.5,
+        "min": 34.3,
+        "max": 73.3,
         "n": 11
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500014_L1_C1_S1": {
     "persons": 16,
@@ -381,19 +361,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 60.5,
+        "min": 34.3,
+        "max": 73.3,
         "n": 11
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500014_L2_C0_S1": {
     "persons": 90,
@@ -405,23 +385,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 12
       },
       "sibling": {
-        "min": 23.2,
-        "max": 1379.8,
+        "min": 34.3,
+        "max": 1461.4,
         "n": 54
       },
       "other": {
-        "min": 23.2,
-        "max": 1771,
+        "min": 34.3,
+        "max": 1888.1,
         "n": 19
       }
     },
-    "coupleOffsetMax": 245.1,
-    "rowStep": 161.5
+    "coupleOffsetMax": 257.1,
+    "rowStep": 182.5
   },
   "23500014_L2_C1_S1": {
     "persons": 90,
@@ -433,23 +413,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 12
       },
       "sibling": {
-        "min": 23.2,
-        "max": 1379.8,
+        "min": 34.3,
+        "max": 1461.4,
         "n": 54
       },
       "other": {
-        "min": 23.2,
-        "max": 1771,
+        "min": 34.3,
+        "max": 1888.1,
         "n": 19
       }
     },
-    "coupleOffsetMax": 245.1,
-    "rowStep": 161.5
+    "coupleOffsetMax": 257.1,
+    "rowStep": 182.5
   },
   "23500015_L1_C1_S1": {
     "persons": 13,
@@ -461,23 +441,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 7
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500019_L1_C0_S1": {
     "persons": 22,
@@ -489,23 +469,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 145.7,
+        "min": 34.3,
+        "max": 162.9,
         "n": 15
       },
       "other": {
-        "min": 25.1,
-        "max": 46.3,
+        "min": 37.1,
+        "max": 68.6,
         "n": 2
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500019_L1_C1_S1": {
     "persons": 22,
@@ -517,23 +497,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 145.7,
+        "min": 34.3,
+        "max": 162.9,
         "n": 15
       },
       "other": {
-        "min": 25.1,
-        "max": 46.3,
+        "min": 37.1,
+        "max": 68.6,
         "n": 2
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500021_L1_C1_S1": {
     "persons": 21,
@@ -545,23 +525,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 15
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500036_L1_C1_S1": {
     "persons": 11,
@@ -573,23 +553,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 329.5,
+        "min": 34.3,
+        "max": 355.7,
         "n": 2
       },
       "other": {
-        "min": 25.1,
-        "max": 46.3,
+        "min": 37.1,
+        "max": 68.6,
         "n": 4
       }
     },
-    "coupleOffsetMax": 245.1,
-    "rowStep": 161.5
+    "coupleOffsetMax": 257.1,
+    "rowStep": 182.5
   },
   "23500044_L1_C1_S1": {
     "persons": 5,
@@ -601,19 +581,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 1
       },
       "other": null
     },
-    "coupleOffsetMax": 122.5,
-    "rowStep": 161.5
+    "coupleOffsetMax": 128.6,
+    "rowStep": 182.5
   },
   "23500051_L1_C1_S1": {
     "persons": 19,
@@ -625,23 +605,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 13
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500053_L1_C1_S1": {
     "persons": 20,
@@ -653,23 +633,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 14
       },
       "other": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500059_L1_C1_S1": {
     "persons": 12,
@@ -681,19 +661,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 1
       },
       "sibling": {
-        "min": 23.2,
-        "max": 27.7,
+        "min": 34.3,
+        "max": 39,
         "n": 8
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500065_L1_C1_S1": {
     "persons": 6,
@@ -706,14 +686,14 @@
     "gaps": {
       "spouse": null,
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 3
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500067_L1_C1_S1": {
     "persons": 10,
@@ -725,23 +705,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 1
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 5
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500075_L1_C1_S1": {
     "persons": 19,
@@ -753,23 +733,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 13
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500125_L1_C1_S1": {
     "persons": 9,
@@ -781,19 +761,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 1
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 5
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500126_L1_C1_S1": {
     "persons": 9,
@@ -805,19 +785,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 1
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 5
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500128_L1_C1_S1": {
     "persons": 17,
@@ -829,23 +809,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 11
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500134_L1_C1_S1": {
     "persons": 10,
@@ -857,23 +837,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 4
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500136_L1_C1_S1": {
     "persons": 14,
@@ -885,23 +865,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 6
       },
       "other": {
-        "min": 23.2,
-        "max": 630.1,
+        "min": 34.3,
+        "max": 668.6,
         "n": 3
       }
     },
-    "coupleOffsetMax": 547.6,
-    "rowStep": 161.5
+    "coupleOffsetMax": 572.9,
+    "rowStep": 182.5
   },
   "23500145_L1_C1_S1": {
     "persons": 17,
@@ -913,23 +893,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 11
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500147_L1_C1_S1": {
     "persons": 13,
@@ -941,23 +921,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 7
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500150_L1_C1_S1": {
     "persons": 13,
@@ -969,19 +949,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 8
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500152_L1_C1_S1": {
     "persons": 14,
@@ -993,23 +973,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 8
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500284_L1_C1_S1": {
     "persons": 14,
@@ -1021,23 +1001,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 8
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500313_L1_C1_S1": {
     "persons": 18,
@@ -1049,23 +1029,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 12
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500330_L1_C1_S1": {
     "persons": 12,
@@ -1077,23 +1057,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 6
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500340_L1_C1_S1": {
     "persons": 11,
@@ -1105,23 +1085,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 6
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23500432_L1_C1_S1": {
     "persons": 16,
@@ -1133,23 +1113,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 10
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23501228_L1_C1_S1": {
     "persons": 11,
@@ -1161,23 +1141,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 5
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23501236_L1_C1_S1": {
     "persons": 12,
@@ -1189,19 +1169,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 7
       },
       "other": null
     },
-    "coupleOffsetMax": 61.3,
-    "rowStep": 161.5
+    "coupleOffsetMax": 64.3,
+    "rowStep": 182.5
   },
   "23501237_L1_C1_S1": {
     "persons": 11,
@@ -1213,23 +1193,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 6
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23501327_L1_C1_S1": {
     "persons": 8,
@@ -1241,23 +1221,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 1
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 3
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23501329_L1_C1_S1": {
     "persons": 20,
@@ -1269,23 +1249,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 12
       },
       "other": {
-        "min": 23.2,
-        "max": 1238,
+        "min": 34.3,
+        "max": 1304.3,
         "n": 3
       }
     },
-    "coupleOffsetMax": 851.5,
-    "rowStep": 161.5
+    "coupleOffsetMax": 890.7,
+    "rowStep": 182.5
   },
   "23501559_L1_C1_S1": {
     "persons": 15,
@@ -1297,23 +1277,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 472.5,
+        "min": 34.3,
+        "max": 505.7,
         "n": 9
       },
       "other": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       }
     },
-    "coupleOffsetMax": 367.6,
-    "rowStep": 161.5
+    "coupleOffsetMax": 385.7,
+    "rowStep": 182.5
   },
   "23501563_L1_C1_S1": {
     "persons": 13,
@@ -1325,23 +1305,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 8
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23501574_L1_C1_S1": {
     "persons": 11,
@@ -1353,23 +1333,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 3
       },
       "other": {
-        "min": 23.2,
-        "max": 143.8,
+        "min": 34.3,
+        "max": 160,
         "n": 3
       }
     },
-    "coupleOffsetMax": 304.4,
-    "rowStep": 161.5
+    "coupleOffsetMax": 318.6,
+    "rowStep": 182.5
   },
   "23501580_L1_C1_S1": {
     "persons": 7,
@@ -1381,19 +1361,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 2
       },
       "other": null
     },
-    "coupleOffsetMax": 61.3,
-    "rowStep": 161.5
+    "coupleOffsetMax": 64.3,
+    "rowStep": 182.5
   },
   "23501582_L1_C1_S1": {
     "persons": 5,
@@ -1405,15 +1385,15 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": null,
       "other": null
     },
-    "coupleOffsetMax": 61.3,
-    "rowStep": 161.5
+    "coupleOffsetMax": 64.3,
+    "rowStep": 182.5
   },
   "23502953_L1_C1_S1": {
     "persons": 14,
@@ -1425,19 +1405,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 9
       },
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23502964_L1_C1_S1": {
     "persons": 12,
@@ -1449,23 +1429,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 6
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23502981_L1_C1_S1": {
     "persons": 11,
@@ -1477,23 +1457,23 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 5
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   },
   "23502983_L1_C1_S1": {
     "persons": 5,
@@ -1505,19 +1485,19 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 1
       },
       "other": null
     },
-    "coupleOffsetMax": 122.5,
-    "rowStep": 161.5
+    "coupleOffsetMax": 128.6,
+    "rowStep": 182.5
   },
   "23503049_L1_C1_S1": {
     "persons": 13,
@@ -1529,22 +1509,22 @@
     "overlaps": 0,
     "gaps": {
       "spouse": {
-        "min": 25.1,
-        "max": 25.1,
+        "min": 37.1,
+        "max": 37.1,
         "n": 2
       },
       "sibling": {
-        "min": 23.2,
-        "max": 23.2,
+        "min": 34.3,
+        "max": 34.3,
         "n": 7
       },
       "other": {
-        "min": 46.3,
-        "max": 46.3,
+        "min": 68.6,
+        "max": 68.6,
         "n": 1
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 161.5
+    "rowStep": 182.5
   }
 }

@@ -142,7 +142,6 @@ export function TreeToolbar({
         ['showGhostButtons', 'display.ghostButtons'],
         ['showEditIcon', 'display.editIcon'],
         ['showLifeYears', 'display.lifeYears'],
-        ['showBirthPlace', 'display.birthPlace'],
         ['showAvatar', 'display.avatar'],
         ['dimDeceased', 'display.dimDeceased'],
         ['showCompleteness', 'display.completeness']

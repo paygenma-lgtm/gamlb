@@ -14,6 +14,7 @@ import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/
 import { asPersonId } from '@/entities/family-graph/model/types';
 import { offeredKinds } from '@/entities/relationship/model/relativeKinds';
 import { calculateLayout, LAYER_SPACING, LAYER_SPACING_WITH_ICONS, UNION_SIZE } from './sugiyamaLayout';
+import type { LateUnionRoute } from './sugiyamaLayout';
 import {
   anchorPersonId,
   keepVisible,
@@ -50,6 +51,8 @@ export interface UseFamilyTreeResult {
    * детям этого брака (Valeria — из-под карточки Natalia, решение 09.10).
    */
   childAnchors: ReadonlyMap<string, { readonly x: number; readonly y: number }>;
+  /** Поздние браки: от кого рисовать линию хозяина блока к кольцу (`partnerLineSource`). */
+  lateUnionRoutes: ReadonlyMap<string, LateUnionRoute>;
   /** Координата центра каждого узла — по ней холст выбирает порт союза. */
   centreX: ReadonlyMap<string, number>;
   /** Данные, которые граф пережил, но которые стоит показать человеку. */
@@ -391,6 +394,7 @@ export function useFamilyTree({
     singleParentUnions,
     formerMarriageUnions,
     childAnchors,
+    lateUnionRoutes: layout.lateUnionRoutes,
     centreX,
     anomalies: graph.anomalies.length,
     isLoading: peopleQuery.isLoading || relationshipsQuery.isLoading,

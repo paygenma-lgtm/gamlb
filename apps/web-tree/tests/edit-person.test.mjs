@@ -66,6 +66,29 @@ test('в форме: отчество, девичья фамилия, точно
   }
 });
 
+test('подпись «Место захоронения» — без «или кладбище»', () => {
+  // Замечание владельца 10.10: «Место захоронения или кладбище» укоротить.
+  assert.match(modal, /<Field label="Место захоронения" /);
+  assert.ok(!modal.includes('или кладбище'));
+});
+
+test('текст в полях виден: формы шире, «Приватность» в половину, места во всю ширину', () => {
+  // Замечание владельца 10.10, №2: «Участники дерева» обрезалось в трети
+  // строки, длинные места («г. Новомосковск, Тульская Обл., Россия») — в
+  // половине. Замер на домашней копии: всё помещается при ширине 1280.
+  const add = readFileSync(new URL('../src/features/add-person/ui/AddPersonModal.tsx', import.meta.url), 'utf8');
+  for (const form of [modal, add]) assert.match(form, /sm:max-w-2xl/, 'форма шириной 2xl');
+  assert.ok(!modal.includes('sm:grid-cols-3'), '«Приватность» не в трети строки');
+  for (const field of ['birthPlace', 'deathPlace', 'burialPlace']) {
+    const at = modal.indexOf(`register('${field}')`);
+    assert.ok(modal.lastIndexOf('sm:col-span-2', at) > modal.lastIndexOf('</div>', at), `${field} — во всю ширину`);
+  }
+  for (const field of ['birthPlace', 'deathPlace']) {
+    const at = add.indexOf(`register('${field}')`);
+    assert.ok(add.lastIndexOf('sm:col-span-2', at) > add.lastIndexOf('</div>', at), `${field} в добавлении — во всю ширину`);
+  }
+});
+
 test('в схеме формы нет служебных байтов, правило дат работает как прежде', async () => {
   // 03.10: в правиле дат стояли настоящие байты с кодами 0 и 31, и git считал
   // файл двоичным («Bin»). Теперь — экранированная запись \u0000-\u001f.
