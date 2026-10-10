@@ -329,11 +329,17 @@ test('боковая панель: кнопки одного размера, «�
   assert.match(show[1], /lineFor: id/);
 });
 
-test('линия к прежним бракам — пунктиром, к последнему — сплошная (09.10)', () => {
-  // Решение владельца 03.10 (№12) — пунктир ко второй и третьей жене;
-  // 09.10 по образцу MyHeritage — пунктир к прежним, к последней — сплошная.
-  assert.match(treeCanvas, /formerMarriageUnions\.has\(edge\.target\)/, 'холст не различает прежние браки');
-  assert.match(treeCanvas, /FORMER_MARRIAGE_STYLE = \{[^}]*strokeDasharray/, 'нет пунктирного стиля');
+test('линий от супругов к кольцу нет совсем (команда владельца 10.10)', () => {
+  // Команда владельца 10.10: «кольцо между мужем и женой — убери линии
+  // влево и вправо совсем». Это сознательное расхождение с образцом
+  // MyHeritage (раздел 8 `docs/GAMLB-myheritage-drevo_*.md`, там линия
+  // брака есть). Вместе с линиями ушли и черточки прежнего брака
+  // (решение 09.10): владелец решил 10.10 — прежний брак пока никак
+  // не выделяется. `partnerLineSource` в раскладке остаётся на случай,
+  // если владелец решит снова показывать прежние браки.
+  assert.match(treeCanvas, /if \(edge\.kind === 'partner'\) return \[\];/, 'линии к кольцу всё ещё рисуются');
+  assert.ok(!treeCanvas.includes('FORMER_MARRIAGE_STYLE'), 'пунктирный стиль прежнего брака остался без употребления');
+  assert.ok(!treeCanvas.includes('partnerLineSource('), 'холст всё ещё строит линию к кольцу');
 });
 
 test('«+» над карточкой открывает меню родни; щелчок по карточке — только выбор (№14)', () => {
@@ -355,9 +361,13 @@ test('«+» над карточкой открывает меню родни; щ
 test('главная персона выделена золотом со свечением, выбранная щелчком — светлой рамкой (№13)', () => {
   // Решение владельца 03.10: «главная персона должна быть выделена, и также та,
   // которая будет выбрана дальше» — выделение у корня линии и переходит с ним.
-  const FOCUS = 'border-accent ring-2 ring-accent/60 shadow-[0_0_16px_rgba(217,164,65,0.45)]';
+  // Замечание владельца 10.10: «золотая линия вокруг карточки сильно
+  // жирная, сделай тонкой» — обводка 1 px вместо 2, свечение мягче.
+  const FOCUS = 'border-accent ring-1 ring-accent/70 shadow-[0_0_10px_rgba(217,164,65,0.35)]';
   assert.ok(personNode.includes(FOCUS), 'нет выделения главной персоны');
-  assert.match(personNode, /isLineRoot\s*\?\s*'border-accent ring-2 ring-accent\/60/, 'карточка: золото — у корня линии');
+  assert.ok(!personNode.includes('ring-2 ring-accent'), 'золотая обводка всё ещё 2 px');
+  // Между `isLineRoot ?` и строкой классов стоит пояснение, почему 1 px.
+  assert.match(personNode, /isLineRoot[\s\S]{0,300}?\?\s*'border-accent ring-1 ring-accent\/70/, 'карточка: золото — у корня линии');
   assert.match(personNode, /selected\s*\?\s*'border-white\/70/, 'выбранная щелчком — светлая рамка');
   // С 04.10 в «Альбоме» золотом выделено и выбранное фото (решение владельца).
   assert.match(personNode, /<Avatar[^>]*focus=\{isLineRoot \|\| \(album && selected\)\}/, 'круглый шаблон: выделение вокруг фото');
@@ -403,10 +413,31 @@ test('линия от родителей кончается над «+», а н�
   assert.match(treeCanvas, /if \(template === 'round'\) return height - ROUND_AVATAR_SIZE \/ 2 - OUT \+ \(album \? 14 : 0\);/);
   assert.match(
     personNode,
-    /id="parent-in"[\s\S]{0,120}\{\.\.\.\(lifted \? \{ style: \{ top: -parentInLift\(round, metrics\.width\) \} \} : \{\}\)\}/
+    /id="parent-in"[\s\S]{0,160}\{\.\.\.\(lifted \? \{ style: \{ top: -parentInLift\(round, metrics\.width\) \} \} : \{\}\)\}/
+  );
+  // Замечание владельца 10.10: «линия проходит сквозь плюс». Класс точек
+  // от 10.10 ставил `!top-0` с пометкой «важно», и она перебивала поднятую
+  // точку входа: линия снова шла сквозь «+» до карточки. Пометка остаётся
+  // только там, где подъёма нет («Альбом»).
+  assert.match(
+    personNode,
+    /id="parent-in"\s+className=\{`\$\{HANDLE_CLASS\} \$\{lifted \? '' : '!top-0'\}`\}/,
+    '«!top-0» перебивает подъём точки входа — линия идёт сквозь «+»'
   );
   // Без нового замера точка входа оставалась поднятой и после перехода в
   // «Альбом»: линия обрывалась над фото (проверка 04.10).
   assert.match(personNode, /const lifted = Boolean\(onOpenMenu && onAddRelative\);/);
   assert.match(personNode, /updateNodeInternals\(id\);\s*\}, \[id, lifted, template, updateNodeInternals\]\);/);
+});
+
+// Замечание владельца 10.10: «скорость прокрутки медленная, увеличь».
+// Шаг стал 40 % (19.09: 10 % «слишком медленно» → 25 %; 10.10 — мало и их).
+// Вторая причина медленности: каждый щелчок анимируется 80 мс, и быстрые
+// щелчки считались от незавершённого масштаба — часть щелчков пропадала.
+// Теперь база шага — цель прошлого щелчка, пока щелчки идут подряд.
+test('масштаб колесом: шаг 40 %, быстрые щелчки не пропадают (10.10)', () => {
+  assert.match(treeCanvas, /const WHEEL_STEP = 1\.4;/, 'шаг масштаба не 40 %');
+  assert.match(treeCanvas, /event\.deltaY < 0 \? WHEEL_STEP : 1 \/ WHEEL_STEP/, 'шаг не применяется к колесу');
+  assert.match(treeCanvas, /wheelTarget\.current = \{ zoom, at: performance\.now\(\) \}/, 'цель щелчка не запоминается');
+  assert.match(treeCanvas, /zoomTo\(zoom, \{ duration: 80 \}\)/, 'масштаб не идёт к цели цепочки');
 });
