@@ -251,6 +251,17 @@ export function PersonDrawer({
             )}
           </>
         )}
+
+        {/* Жена и дети — на «Обзоре», после кнопок, с отступом после
+            «Удалить из дерева» (замечания владельца 10.10, №11: «в этой
+            карточке должны быть жена и дети»; «отступ после кнопки
+            Удалить из дерева»). */}
+        {active === 'overview' ? (
+          <div className="mt-6 space-y-4 text-sm">
+            <RelativeList title={t('drawer.spouses')} ids={relatives.spouses} byId={byId} onSelect={onSelectPerson} />
+            <RelativeList title={t('drawer.children')} ids={relatives.children} byId={byId} onSelect={onSelectPerson} />
+          </div>
+        ) : null}
       </div>
     </aside>
   );
