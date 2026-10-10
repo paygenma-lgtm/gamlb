@@ -72,10 +72,35 @@ export interface CardMetrics {
  * Виджет на главной держит 196 px, но там имя мельче и без утолщения, а полных
  * дат он не показывает вовсе. Это сознательное расхождение с образцом.
  */
+/**
+ * Прямоугольные карточки — размером как у MyHeritage (замечание владельца
+ * 10.10.2026 со снимками: «подгони размер карточек как у них, если надо
+ * менять шрифт — меняй»). У MyHeritage карточка на экране 154 × 71 px
+ * (`docs/GAMLB-myheritage-drevo_*.md`, разделы 7 и 12а).
+ *
+ * Внутренняя раскладка остаётся прежней — 228 px шириной, со всеми расчётами
+ * ширины текста выше, — и выводится на экран уменьшенной в
+ * `RECT_CARD_SCALE` раз вместе со шрифтом и фото. Так всё, что помещалось
+ * раньше, помещается и теперь. Обычная карточка внутри стала 105 px высотой
+ * (было 96), чтобы снаружи вышло ровно 71, как у MyHeritage; компактная —`n * 86 (было 78): имя теперь переносится до трёх строк и должно помещаться.
+ */
+export const RECT_CARD_SCALE = 154 / 228;
+
+export const RECT_CARD_DESIGN: Record<Exclude<CardTemplate, 'round'>, CardMetrics> = {
+  compact: { width: 228, height: 86 },
+  standard: { width: 228, height: 105 },
+  detailed: { width: 228, height: 120 }
+};
+
+const scaled = (design: CardMetrics): CardMetrics => ({
+  width: Math.round(design.width * RECT_CARD_SCALE),
+  height: Math.round(design.height * RECT_CARD_SCALE)
+});
+
 export const CARD_METRICS: Record<CardTemplate, CardMetrics> = {
-  compact: { width: 228, height: 78 },
-  standard: { width: 228, height: 96 },
-  detailed: { width: 228, height: 120 },
+  compact: scaled(RECT_CARD_DESIGN.compact),
+  standard: scaled(RECT_CARD_DESIGN.standard),
+  detailed: scaled(RECT_CARD_DESIGN.detailed),
   round: { width: 108, height: 96 }
 };
 

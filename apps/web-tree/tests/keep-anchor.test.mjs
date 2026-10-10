@@ -67,7 +67,7 @@ test('окно меняет размер: середина остаётся се
   assert.equal(next.y, 400 - 350 * 0.5);
   // Пределы масштаба React Flow не нарушаются.
   assert.equal(viewportOnResize({ x: 0, y: 0, zoom: 0.12 }, { width: 1000, height: 600 }, { width: 200, height: 600 }).zoom, 0.1);
-  assert.equal(viewportOnResize({ x: 0, y: 0, zoom: 1.2 }, { width: 500, height: 300 }, { width: 1000, height: 600 }).zoom, MAX_ZOOM);
+  assert.equal(viewportOnResize({ x: 0, y: 0, zoom: 1.8 }, { width: 500, height: 300 }, { width: 1000, height: 600 }).zoom, MAX_ZOOM);
   // Окно стало шире, высота та же — дерево не раздувается за верх и низ.
   assert.equal(viewportOnResize({ x: 0, y: 0, zoom: 0.7 }, { width: 1000, height: 800 }, { width: 1400, height: 800 }).zoom, 0.7);
   // Нулевая ширина (окно свёрнуто) окно не трогает.
@@ -86,6 +86,6 @@ test('самое крупное увеличение — как у MyHeritage: �
   // Замечание владельца 10.10 со снимками: на самом крупном увеличении у нас
   // карточка вдвое больше, чем у MyHeritage. У них предел 130 % от карточки
   // 220 единиц = 286 px (docs/GAMLB-myheritage-drevo, раздел 6); наша
-  // стандартная карточка — 228 px, значит предел 286 / 228 ≈ 1.25.
-  assert.ok(Math.abs(228 * MAX_ZOOM - 220 * 1.3) <= 2, `на максимуме карточка ${228 * MAX_ZOOM} px, у MyHeritage 286`);
+  // стандартная карточка с 10.10 — 154 px, как у них; предел 286 / 154 ≈ 1.86.
+  assert.ok(Math.abs(154 * MAX_ZOOM - 220 * 1.3) <= 2, `на максимуме карточка ${154 * MAX_ZOOM} px, у MyHeritage 286`);
 });

@@ -4,7 +4,7 @@ import type { Person } from '../model/types';
 import { lifeSpan, lifeYears, shownName } from '../model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
-import { DEFAULT_CARD_DISPLAY, metricsFor, ROUND_AVATAR_SIZE } from '../model/displaySettings';
+import { DEFAULT_CARD_DISPLAY, metricsFor, RECT_CARD_DESIGN, RECT_CARD_SCALE, ROUND_AVATAR_SIZE } from '../model/displaySettings';
 import { useLang } from '@/shared/i18n/useLang';
 
 export type { CardDisplaySettings, CardMetrics, CardTemplate };
@@ -477,7 +477,7 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
         // ровно та разница в цвете «внутри карточки и за ней», на которую
         // показал владелец 19.09. Полупрозрачная заливка всегда светлее того,
         // что под ней, на одну и ту же величину.
-        round ? 'items-center' : 'rounded-xl border bg-white/5 px-3 py-2 shadow-sm',
+        round ? 'items-center' : 'rounded-xl border bg-white/5 shadow-sm',
         // Главная персона — тот, вокруг кого построена линия (при открытии —
         // главное лицо, дальше — выбранный пилюлей, поиском или «Показать
         // семью»): золото со свечением, как голубая рамка у MyHeritage.
@@ -696,6 +696,18 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
           ) : null}
         </div>
       ) : (
+        // Содержимое прямоугольной карточки раскладывается в прежнем размере
+        // (228 px) и выводится уменьшенным до размера MyHeritage — вместе со
+        // шрифтом и фото (замечание владельца 10.10, `RECT_CARD_SCALE`).
+        <div
+          className="pointer-events-none absolute left-0 top-0 flex flex-col justify-center px-3 py-2"
+          style={{
+            width: RECT_CARD_DESIGN[template].width,
+            height: RECT_CARD_DESIGN[template].height,
+            transform: `scale(${RECT_CARD_SCALE})`,
+            transformOrigin: 'top left'
+          }}
+        >
         <div className="flex items-center gap-2 text-left">
           {/* Фото есть во всех прямоугольных шаблонах, включая компактный:
               в виджете `.tpl-compact .ht-avatar` — 46 px (замечание владельца
@@ -704,7 +716,9 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
             <Avatar person={person} name={name} size={template === 'compact' ? 46 : 36} />
           ) : null}
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold leading-tight">
+            {/* Длинное имя — на следующие строки (до трёх), как у MyHeritage, а не многоточие
+                (проверка 10.10: «Harlampij Serafimovich Manachos», «Николай Владимирович Бершадский» обрезались). */}
+            <div className="line-clamp-3 break-words text-sm font-semibold leading-tight">
               {name}
               <SexSign person={person} />
             </div>
@@ -719,7 +733,7 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
               </>
             ) : null}
             {template !== 'compact' && display.showBirthPlace && person.birthPlace ? (
-              <div className="truncate text-[11px] text-white/45">{person.birthPlace}</div>
+              <div className="line-clamp-2 break-words text-[11px] leading-tight text-white/45">{person.birthPlace}</div>
             ) : null}
             {template === 'detailed' && completeness !== null ? (
               <div
@@ -734,6 +748,7 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
               </div>
             ) : null}
           </div>
+        </div>
         </div>
       )}
 
