@@ -482,6 +482,52 @@ function assignLayers(
 }
 
 /**
+ * Ряды по поколениям от выбранного человека (замечание владельца 10.10 со
+ * снимком положения 5): родители — ровно на ряд выше ребёнка, супруги и их
+ * кольцо — в одном ряду. Общий расчёт (`assignLayers`) ставит верх каждой
+ * линии в самый верхний ряд, и короткая линия предков (род Manachos) висела
+ * на 5–6 рядов выше своих детей с длинными линиями через всё древо.
+ *
+ * Обход в ширину от выбранного. Если данные противоречат (человек — свой же
+ * предок, брак между поколениями) или кто-то не связан с выбранным,
+ * возвращается `null`, и раскладка берёт общий расчёт.
+ */
+function generationLayers(index: Indexed, nodes: readonly GraphNode[], centreId: string | null): Map<string, number> | null {
+  if (centreId === null || !index.byId.has(centreId)) return null;
+  const generation = new Map<string, number>([[centreId, 0]]);
+  const queue: string[] = [centreId];
+  let conflict = false;
+  const visit = (id: string, value: number): void => {
+    const known = generation.get(id);
+    if (known === undefined) {
+      generation.set(id, value);
+      queue.push(id);
+    } else if (known !== value) {
+      conflict = true;
+    }
+  };
+  while (queue.length > 0 && !conflict) {
+    const id = queue.shift() as string;
+    const value = generation.get(id) as number;
+    const node = index.byId.get(id);
+    if (!node) continue;
+    if (node.kind === 'union') {
+      (index.partnersOf.get(id) ?? []).forEach((partnerId) => visit(partnerId, value));
+      (index.childrenOf.get(id) ?? []).forEach((childId) => visit(childId, value + 1));
+    } else {
+      const origin = index.originOf.get(id);
+      if (origin !== undefined) visit(origin, value - 1);
+      (index.unionsOf.get(id) ?? []).forEach((unionId) => visit(unionId, value));
+    }
+  }
+  if (conflict || nodes.some((node) => !generation.has(node.id))) return null;
+  const lowest = Math.min(...generation.values());
+  const layers = new Map<string, number>();
+  generation.forEach((value, id) => layers.set(id, value - lowest));
+  return layers;
+}
+
+/**
  * Шаг 2. Начальный порядок внутри слоёв.
  *
  * Обход в глубину по семьям: человек, затем его браки в хронологическом
@@ -1519,7 +1565,12 @@ export function calculateLayout(
       });
     });
 
-  const { layers, inverted } = assignLayers(nodes, layerEdges);
+  // Есть выбранный и данные без противоречий — ряды по поколениям от него;
+  // иначе общий расчёт, как прежде.
+  const general = assignLayers(nodes, layerEdges);
+  const byGeneration = generationLayers(index, nodes, centreId);
+  const layers = byGeneration ?? general.layers;
+  const inverted = byGeneration ? [] : general.inverted;
   findMarriageBlocks(index, layers).forEach((block, personId) => index.blockOf.set(personId, block));
   const initialOrder = buildInitialOrder(index, layers, nodes);
   const order = minimiseCrossings(initialOrder, index);
