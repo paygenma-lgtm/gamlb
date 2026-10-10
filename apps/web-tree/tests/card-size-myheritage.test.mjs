@@ -27,3 +27,18 @@ test('карточка выводит содержимое уменьшенны�
   assert.match(node, /transform: `scale\(\$\{RECT_CARD_SCALE\}\)`/);
   assert.match(node, /transformOrigin: 'top left'/);
 });
+
+test('просвет между поколениями в «Древе» — 60, как у MyHeritage', () => {
+  // Замечание владельца 10.10 со снимком: «слишком большое расстояние». У
+  // MyHeritage при карточке 154 × 71 между рядами 60 px (снимки 1 и 12а),
+  // у нас было 80.
+  const layout = readFileSync(new URL('../src/widgets/tree-canvas/model/sugiyamaLayout.ts', import.meta.url), 'utf8');
+  assert.match(layout, /export const LAYER_SPACING_WITH_ICONS = 60;/);
+});
+
+test('контур обычной карточки — тонкий, 0.5 px (внутренней тенью: рамку браузер округляет)', () => {
+  // Замечание владельца 10.10: «обрамление вокруг карточки слишком жирное»;
+  // на самом крупном увеличении 1 px становился почти 2.
+  const node = readFileSync(new URL('../src/entities/person/ui/PersonNode.tsx', import.meta.url), 'utf8');
+  assert.match(node, /'rounded-xl border-0 bg-white\/5 shadow-\[inset_0_0_0_0\.5px_rgba\(255,255,255,0\.12\)/);
+});
