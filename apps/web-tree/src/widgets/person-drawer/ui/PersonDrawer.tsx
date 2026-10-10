@@ -5,7 +5,7 @@ import { lifeSpan, shownName } from '@/entities/person/model/mappers';
 import { useLang } from '@/shared/i18n/useLang';
 import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
-import { childrenOf, parentsOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
+import { childrenOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
 import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButton';
 
 type TabId = 'overview' | 'events' | 'relations';
@@ -34,6 +34,12 @@ interface Props {
    */
   album?: boolean;
   onOpenInTree?: (id: string) => void;
+  /**
+   * Участник дерева, а не владелец (план 1.24): «Редактировать», «Заменить
+   * фото» и «Удалить из дерева» не показываются — сервер их участнику не
+   * выполнит.
+   */
+  readOnly?: boolean;
 }
 
 /**
@@ -81,16 +87,18 @@ export function PersonDrawer({
   onEdit,
   onShowFamily,
   album = false,
-  onOpenInTree
+  onOpenInTree,
+  readOnly = false
 }: Props) {
   const { t } = useLang();
   const [active, setActive] = useState<TabId>('overview');
   const baseId = useId();
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
 
+  // Вкладка «Связи» — только супруги и дети (решение владельца 10.10, «5б»,
+  // правило для всех пользователей); родители видны на самом древе.
   const relatives = useMemo(
     () => ({
-      parents: parentsOf(person.id, relationships),
       children: childrenOf(person.id, relationships),
       spouses: spousesOf(person.id, relationships)
     }),
@@ -191,7 +199,6 @@ export function PersonDrawer({
 
         {active === 'relations' ? (
           <div className="space-y-4 text-sm">
-            <RelativeList title={t('drawer.parents')} ids={relatives.parents} byId={byId} onSelect={onSelectPerson} />
             <RelativeList title={t('drawer.spouses')} ids={relatives.spouses} byId={byId} onSelect={onSelectPerson} />
             <RelativeList title={t('drawer.children')} ids={relatives.children} byId={byId} onSelect={onSelectPerson} />
           </div>
@@ -208,19 +215,23 @@ export function PersonDrawer({
         ) : null}
         {album ? null : (
           <>
-            <button
-              type="button"
-              onClick={() => onEdit(person.id)}
-              className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm"
-            >
-              {t('drawer.edit')}
-            </button>
-    
-            {/* Загрузка фотографии (очередь 4.9, 25.09.2026). До неё на этом экране
-                фотографию можно было только смотреть: загружали её в старом виджете
-                на главной, куда вошедший больше не попадает. */}
-            <PersonPhotoButton person={person} className="mt-3" />
-    
+            {readOnly ? null : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onEdit(person.id)}
+                  className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2 text-sm"
+                >
+                  {t('drawer.edit')}
+                </button>
+
+                {/* Загрузка фотографии (очередь 4.9, 25.09.2026). До неё на этом экране
+                    фотографию можно было только смотреть: загружали её в старом виджете
+                    на главной, куда вошедший больше не попадает. */}
+                <PersonPhotoButton person={person} className="mt-3" />
+              </>
+            )}
+
             {/* «Показать семью» — того же размера, что соседние кнопки (решение
                 владельца 03.10, №9): на дереве остаются человек, его дети и внуки
                 с супругами. */}
@@ -233,9 +244,11 @@ export function PersonDrawer({
             </button>
     
             {/* Удаление — только здесь, с подтверждением; на карточке корзины нет намеренно. */}
-            <div className="mt-3">
-              <DeletePersonButton person={person} onDeleted={onClose} />
-            </div>
+            {readOnly ? null : (
+              <div className="mt-3">
+                <DeletePersonButton person={person} onDeleted={onClose} />
+              </div>
+            )}
           </>
         )}
       </div>

@@ -236,6 +236,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
               onEdit={openEditPerson}
               onShowFamily={showFamily}
               album={album && view === 'canvas'}
+              readOnly={role !== 'owner'}
               // «Открыть в древе»: обратно в «Древо», человек выбран, камера
               // едет к нему.
               onOpenInTree={(id) => {
