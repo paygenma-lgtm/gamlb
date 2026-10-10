@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchPersonNotes, personKeys } from '@/entities/person/api/personApi';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import { lifeSpan, shownName } from '@/entities/person/model/mappers';
@@ -9,14 +11,15 @@ import { childrenOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
 import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButton';
 import { byBirthOldestFirst } from '../model/birthOrder';
 
-type TabId = 'overview' | 'events' | 'relations';
+type TabId = 'overview' | 'events' | 'relations' | 'notes';
 
 // Список держит порядок и ключи; подписи берутся из словаря при отрисовке,
 // иначе они застынут на языке, который был при загрузке модуля.
 const TABS: Array<{ id: TabId; labelKey: string }> = [
   { id: 'overview', labelKey: 'drawer.tabOverview' },
   { id: 'events', labelKey: 'drawer.tabEvents' },
-  { id: 'relations', labelKey: 'drawer.tabRelations' }
+  { id: 'relations', labelKey: 'drawer.tabRelations' },
+  { id: 'notes', labelKey: 'drawer.tabNotes' }
 ];
 
 interface Props {
@@ -95,6 +98,15 @@ export function PersonDrawer({
   const [active, setActive] = useState<TabId>('overview');
   const baseId = useId();
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+
+  // Заметки грузятся, только когда открыта их вкладка; у скрытого живого их
+  // нет, и сервер ничего не отдаст.
+  const notesQuery = useQuery({
+    queryKey: personKeys.notes(person.treeId, person.id),
+    queryFn: ({ signal }) => fetchPersonNotes(person.treeId, person.id, signal),
+    enabled: active === 'notes' && !person.privacyMasked
+  });
+  const personNotes = (notesQuery.data ?? []).filter((note) => note.kind === 'note');
 
   // Вкладка «Связи» — только супруги и дети (решение владельца 10.10, «5б»,
   // правило для всех пользователей); родители видны на самом древе.
@@ -203,6 +215,20 @@ export function PersonDrawer({
           <div className="space-y-4 text-sm">
             <RelativeList title={t('drawer.spouses')} ids={relatives.spouses} byId={byId} onSelect={onSelectPerson} />
             <RelativeList title={t('drawer.children')} ids={relatives.children} byId={byId} onSelect={onSelectPerson} />
+          </div>
+        ) : null}
+
+        {active === 'notes' ? (
+          <div className="space-y-3 text-sm">
+            {personNotes.length > 0 ? (
+              personNotes.map((note) => (
+                <p key={note.id} className="whitespace-pre-line break-words text-white/85">
+                  {note.body}
+                </p>
+              ))
+            ) : (
+              <p className="text-white/60">{notesQuery.isPending && !person.privacyMasked ? '…' : t('drawer.empty')}</p>
+            )}
           </div>
         ) : null}
 

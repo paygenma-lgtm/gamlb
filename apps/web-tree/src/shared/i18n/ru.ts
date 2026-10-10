@@ -90,6 +90,7 @@ export const ru: Dictionary = {
   'drawer.tabOverview': 'Обзор',
   'drawer.tabEvents': 'События',
   'drawer.tabRelations': 'Связи',
+  'drawer.tabNotes': 'Заметки',
   'drawer.number': 'Номер',
   'drawer.numberMissing': 'не присвоен',
   'drawer.sex': 'Пол',

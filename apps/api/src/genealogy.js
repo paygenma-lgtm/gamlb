@@ -400,6 +400,48 @@ router.get('/trees/:treeId/people', async (req, res, next) => {
     next(e);
   }
 });
+// Заметки человека (вкладка «Заметки» боковой панели, миграция 020).
+// Отдаются только заметки к человеку и к его событиям; служебные записи
+// импорта (refn, chan и т. п.) наружу не идут. Приватность — как у списка
+// людей: скрытого человека нет (404), у чужого живого заметок не видно.
+router.get('/trees/:treeId/people/:personId/notes', async (req, res, next) => {
+  try {
+    const tree = await assertTreeRead(req.user.id, treeId(req));
+    const isOwner = !!tree.is_owner;
+    if (!z.string().uuid().safeParse(req.params.personId).success) {
+      return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
+    }
+    const person = (
+      await getDb().query(
+        `select p.id, p.living_status, d.date_original as death_date
+           from persons p
+           left join lateral (
+                select date_original from events
+                 where person_id=p.id and event_type='death' order by id limit 1
+           ) d on true
+          where p.id=$2 and p.tree_id=$1 and p.deleted_at is null and ` +
+          visibilityCondition('p', 3),
+        [treeId(req), req.params.personId, isOwner]
+      )
+    ).rows[0];
+    if (!person) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
+    if (!isOwner && isLiving(person)) return res.json({ notes: [] });
+
+    const { rows } = await getDb().query(
+      `select n.id, n.kind, n.body, e.event_type
+         from person_notes n
+         left join events e on e.id = n.event_id
+        where n.person_id=$1 and n.tree_id=$2 and n.kind in ('note','event_note')
+        order by n.kind, n.created_at, n.id`,
+      [person.id, treeId(req)]
+    );
+    res.json({
+      notes: rows.map((row) => ({ id: row.id, kind: row.kind, body: row.body, eventType: row.event_type ?? null }))
+    });
+  } catch (e) {
+    next(e);
+  }
+});
 router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));

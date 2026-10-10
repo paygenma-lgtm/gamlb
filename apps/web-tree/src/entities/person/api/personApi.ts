@@ -4,8 +4,25 @@ import type { Person, PersonDto, PersonInput } from '../model/types';
 
 /** Ключи кеша TanStack Query. Держим в одном месте, чтобы инвалидация не разъезжалась. */
 export const personKeys = {
-  all: (treeId: string) => ['people', treeId] as const
+  all: (treeId: string) => ['people', treeId] as const,
+  notes: (treeId: string, personId: string) => ['person-notes', treeId, personId] as const
 };
+
+/** Заметка человека или его события, как её отдаёт сервер (миграция 020). */
+export interface PersonNote {
+  readonly id: string;
+  readonly kind: 'note' | 'event_note';
+  readonly body: string;
+  readonly eventType: string | null;
+}
+
+/** GET /api/trees/:treeId/people/:personId/notes */
+export async function fetchPersonNotes(treeId: string, personId: string, signal?: AbortSignal): Promise<PersonNote[]> {
+  const body = await apiFetch<{ notes: PersonNote[] }>(`/trees/${treeId}/people/${personId}/notes`, {
+    ...(signal ? { signal } : {})
+  });
+  return body.notes;
+}
 
 /** GET /api/trees/:treeId/people */
 export async function fetchPeople(treeId: string, signal?: AbortSignal): Promise<Person[]> {
