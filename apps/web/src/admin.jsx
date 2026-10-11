@@ -101,10 +101,109 @@ function ModerationPage() {
   }
   return <><PageIntro eyebrow="БЕЗОПАСНОСТЬ" title="Модерация" description="Жалобы и решения модераторов по материалам платформы."/>{error && <InlineError text={error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{reports?.length ?? '—'} обращений</strong><span>Решения фиксируются в журнале</span></div>{reports === null ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Причина</th><th>Объект</th><th>Автор жалобы</th><th>Дата</th><th>Статус</th></tr></thead><tbody>{reports.map(report => <tr key={report.id}><td>{report.reason || 'Не указана'}</td><td>{report.targetType || '—'}: {report.targetId || '—'}</td><td>{report.reporterName || report.reporterId || '—'}</td><td>{formatDate(report.createdAt)}</td><td><select className="inline-select" value={report.status || 'new'} onChange={e => changeStatus(report, e.target.value)}><option value="new">new</option><option value="reviewing">reviewing</option><option value="resolved">resolved</option><option value="rejected">rejected</option></select></td></tr>)}</tbody></table></div>{!reports.length && <EmptyState text="Новых обращений нет"/>}</>}</section></>;
 }
+const JOURNAL_PAGE = 50;
+const JOURNAL_KINDS = {
+  audit: {
+    label: 'Действия администраторов',
+    path: '/audit',
+    filters: [['q', 'Поиск по действию, объекту, значениям'], ['action', 'Код действия, например USER_UPDATED']]
+  },
+  changes: {
+    label: 'Изменения в деревьях',
+    path: '/changes',
+    filters: [['entityType', 'Объект', [['', 'Любой объект'], ['person', 'Человек'], ['relationship', 'Связь']]], ['action', 'Действие', [['', 'Любое действие'], ['create', 'Создание'], ['update', 'Правка'], ['delete', 'Удаление']]]]
+  }
+};
+const NO_FILTERS = { q: '', action: '', entityType: '', from: '', to: '' };
+const CHANGE_ACTIONS = { create: 'Создание', update: 'Правка', delete: 'Удаление' };
+const CHANGE_ENTITIES = { person: 'человека', relationship: 'связи' };
+
 function AuditPage() {
-  const [entries, setEntries] = useState(null); const [error, setError] = useState('');
-  useEffect(() => { api('/audit').then(data => setEntries(data.entries || [])).catch(e => setError(e.message)); }, []);
-  return <><PageIntro eyebrow="БЕЗОПАСНОСТЬ" title="Журнал действий" description="История изменений, выполненных администраторами."/>{error && <InlineError text={error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>Последние операции</strong><span>Хранится до 500 записей</span></div>{entries === null ? <Loading/> : entries.length ? <div className="audit-list">{entries.map(item => <div className="audit-row" key={item.id}><span className="audit-icon"><FileClock size={16}/></span><div><strong>{item.action}</strong><small>Цель: {item.targetId}</small></div><time>{formatDate(item.createdAt)}</time></div>)}</div> : <EmptyState text="Действий пока нет"/>}</section></>;
+  const [kind, setKind] = useState('audit');
+  return <><PageIntro eyebrow="БЕЗОПАСНОСТЬ" title="Журнал действий" description="Что менялось, кто менял и как было раньше: действия администраторов и изменения людей и связей в деревьях."/><div className="journal-tabs">{Object.entries(JOURNAL_KINDS).map(([id, item]) => <button key={id} className={kind === id ? 'journal-tab active' : 'journal-tab'} onClick={() => setKind(id)}>{item.label}</button>)}</div><JournalList key={kind} kind={kind}/></>;
+}
+
+function JournalList({ kind }) {
+  const config = JOURNAL_KINDS[kind];
+  const [draft, setDraft] = useState(NO_FILTERS);
+  const [applied, setApplied] = useState(NO_FILTERS);
+  const [offset, setOffset] = useState(0);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    setData(null); setError('');
+    const params = new URLSearchParams({ limit: String(JOURNAL_PAGE), offset: String(offset) });
+    for (const [key, value] of Object.entries(applied)) if (value) params.set(key, value);
+    api(`${config.path}?${params}`).then(body => { if (!cancelled) setData(body); }).catch(e => { if (!cancelled) setError(e.message); });
+    return () => { cancelled = true; };
+  }, [config.path, applied, offset]);
+  const apply = () => { setOffset(0); setApplied(draft); };
+  const reset = () => { setOffset(0); setDraft(NO_FILTERS); setApplied(NO_FILTERS); };
+  const set = (key, value) => setDraft(current => ({ ...current, [key]: value }));
+  const entries = data?.entries || [];
+  const from = data && data.total ? data.offset + 1 : 0;
+  const to = data ? data.offset + entries.length : 0;
+  return <>
+    <div className="toolbar journal-filters">
+      {config.filters.map(([key, label, options]) => options
+        ? <select key={key} value={draft[key]} onChange={e => set(key, e.target.value)} aria-label={label}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
+        : <div className="admin-search" key={key}><Search size={16}/><input value={draft[key]} onChange={e => set(key, e.target.value)} onKeyDown={e => e.key === 'Enter' && apply()} placeholder={label}/></div>)}
+      <label className="journal-date">с <input type="date" value={draft.from} onChange={e => set('from', e.target.value)}/></label>
+      <label className="journal-date">по <input type="date" value={draft.to} onChange={e => set('to', e.target.value)}/></label>
+      <button className="primary-button" onClick={apply}>Применить</button>
+      <button className="table-action" onClick={reset}>Сбросить</button>
+    </div>
+    {error && <InlineError text={error}/>}
+    <section className="admin-card table-card">
+      <div className="table-caption"><strong>{data ? `${data.total} записей` : '—'}</strong><span>{data ? `показано ${from}–${to}` : ''}</span></div>
+      {data === null && !error ? <Loading/> : entries.length ? <div className="audit-list">{entries.map(item => <JournalRow key={item.id} kind={kind} item={item}/>)}</div> : data && <EmptyState text="Записей по этим условиям нет"/>}
+      {data && data.total > JOURNAL_PAGE && <div className="journal-pager"><button className="table-action" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - JOURNAL_PAGE))}>← Назад</button><span>{from}–{to} из {data.total}</span><button className="table-action" disabled={offset + JOURNAL_PAGE >= data.total} onClick={() => setOffset(offset + JOURNAL_PAGE)}>Вперёд →</button></div>}
+    </section>
+  </>;
+}
+
+function JournalRow({ kind, item }) {
+  const who = item.actorName || item.actorEmail || (item.actorId ? item.actorId : 'система');
+  const title = kind === 'audit' ? item.action : `${CHANGE_ACTIONS[item.action] || item.action} ${CHANGE_ENTITIES[item.entityType] || item.entityType}`;
+  const subject = kind === 'audit'
+    ? [item.targetType, item.targetId].filter(Boolean).join(': ')
+    : [item.treeName, item.entityId].filter(Boolean).join(' · ');
+  const hasBeforeAfter = kind === 'changes' || (item.details && ('before' in item.details || 'after' in item.details));
+  const lines = hasBeforeAfter
+    ? diffLines(kind === 'changes' ? item.before : item.details.before, kind === 'changes' ? item.after : item.details.after)
+    // Записи, сделанные до появления «было → стало», хранят только новые значения.
+    : diffLines(null, item.details);
+  return <div className="audit-row journal-row"><span className="audit-icon"><FileClock size={16}/></span><div><strong>{title}</strong><small>{who}{subject ? ` · ${subject}` : ''}</small>{lines.length > 0 && <div className="diff-lines">{lines.map(line => <div className="diff-line" key={line.key}><span>{line.key}</span>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</div>)}</div>}</div><time>{formatDateTime(item.createdAt)}</time></div>;
+}
+
+function showValue(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+// Строки «поле: было → стало». Создание (было нет) показывает заполненные поля,
+// удаление (стало нет) — прежние; правка — только изменившиеся.
+function diffLines(before, after) {
+  const was = before && typeof before === 'object' ? before : null;
+  const now = after && typeof after === 'object' ? after : null;
+  const keys = [...new Set([...Object.keys(was || {}), ...Object.keys(now || {})])];
+  const lines = [];
+  for (const key of keys) {
+    const a = was ? was[key] : undefined;
+    const b = now ? now[key] : undefined;
+    if (was && now) {
+      if (JSON.stringify(a) === JSON.stringify(b)) continue;
+      lines.push({ key, hasBefore: true, hasAfter: true, before: showValue(a), after: showValue(b) });
+    } else if (now) {
+      if (b === null || b === undefined || b === '') continue;
+      lines.push({ key, hasBefore: false, hasAfter: true, after: showValue(b) });
+    } else if (was) {
+      if (a === null || a === undefined || a === '') continue;
+      lines.push({ key, hasBefore: true, hasAfter: false, before: showValue(a) });
+    }
+  }
+  return lines;
 }
 function SettingsPage() {
   const [data, setData] = useState(null); const [error, setError] = useState('');
@@ -119,4 +218,5 @@ function Status({ status = 'active' }) { return <span className={`status-pill ${
 function EmptyState({ text }) { return <div className="admin-empty-state">{text}</div>; }
 function InlineError({ text }) { return <div className="admin-error">Ошибка: {text}</div>; }
 function Loading() { return <div className="admin-loading small">Загрузка…</div>; }
+function formatDateTime(value) { if (!value) return '—'; return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
 function formatDate(value) { if (!value) return '—'; return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).format(new Date(value)); }

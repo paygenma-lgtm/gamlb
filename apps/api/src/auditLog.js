@@ -6,6 +6,7 @@
 // «Активностью» пользователя и «Последними действиями» на главной.
 
 import { getDb } from './db.js';
+import { clampPage, upperBound } from './changeLog.js';
 
 const ENTRY_COLUMNS = `
   id,
@@ -47,6 +48,54 @@ export async function writeAuditEntry(entry) {
     ]
   );
   return rows[0];
+}
+
+function likePattern(text) {
+  return `%${String(text).replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+}
+
+/**
+ * Страница журнала с фильтрами; у записи есть имя и почта автора.
+ * @param {object} f  actorId, action, targetType, q, from, to, limit, offset
+ * @returns {Promise<{entries: object[], total: number, limit: number, offset: number}>}
+ */
+export async function searchAuditEntries(f = {}) {
+  const where = [];
+  const params = [];
+  const add = (sql, value) => {
+    params.push(value);
+    where.push(sql.replace('?', `$${params.length}`));
+  };
+  if (f.actorId) add('a.actor_id = ?', f.actorId);
+  if (f.action) add('a.action = ?', f.action);
+  if (f.targetType) add('a.target_type = ?', f.targetType);
+  if (f.q) {
+    params.push(likePattern(f.q));
+    const n = params.length;
+    where.push(`(a.action ilike $${n} escape '\\' or a.target_id ilike $${n} escape '\\' or a.details::text ilike $${n} escape '\\')`);
+  }
+  if (f.from) add('a.created_at >= ?::timestamptz', new Date(f.from).toISOString());
+  if (f.to) {
+    const bound = upperBound(f.to);
+    add(`a.created_at ${bound.sql} ?::timestamptz`, bound.value);
+  }
+  const { limit, offset } = clampPage(f);
+  const clause = where.length ? `where ${where.join(' and ')}` : '';
+  const db = getDb();
+  const total = (await db.query(`select count(*)::int as n from audit_log a ${clause}`, params)).rows[0].n;
+  const { rows } = await db.query(
+    `select a.id, a.created_at as "createdAt", a.actor_id as "actorId",
+            u.name as "actorName", u.email as "actorEmail",
+            a.action, a.target_type as "targetType", a.target_id as "targetId",
+            a.tree_id as "treeId", a.details
+     from audit_log a
+     left join users u on u.id = a.actor_id
+     ${clause}
+     order by a.created_at desc, a.id desc
+     limit ${limit} offset ${offset}`,
+    params
+  );
+  return { entries: rows, total, limit, offset };
 }
 
 /**
