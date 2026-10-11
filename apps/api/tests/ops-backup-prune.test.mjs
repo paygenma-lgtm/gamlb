@@ -32,14 +32,29 @@ const script = fileURLToPath(new URL('../../../ops/gamlb-backup.sh', import.meta
  * `C:\...` не видит, и все проверки падали, хотя скрипт исправен
  * (домашний ПК владельца, 09.10.2026). Такой bash считается отсутствующим.
  */
-function bashCanRunScript() {
+function bashCanRunScript(bash) {
   try {
-    execFileSync('bash', ['-c', 'test -r "$1" && test -d "$2"', 'bash', script, tmpdir()], { stdio: 'ignore' });
+    execFileSync(bash, ['-c', 'test -r "$1" && test -d "$2"', 'bash', script, tmpdir()], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
   }
 }
+
+/**
+ * Какой bash запускает скрипт: сначала `bash` из PATH (CI и сервер), затем
+ * Git Bash по обычному пути установки на Windows. Подходящего нет — null,
+ * тесты пропускаются с причиной.
+ */
+function findBash() {
+  const candidates = ['bash'];
+  if (process.platform === 'win32') {
+    candidates.push(join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe'));
+  }
+  return candidates.find(bashCanRunScript) ?? null;
+}
+
+const bash = findBash();
 
 /**
  * Каталог с копиями за `days` последних дней: по одному файлу каждого вида
@@ -62,7 +77,7 @@ function makeBackupDir(days) {
 
 function runPrune(dir, keep) {
   const log = join(dir, 'prune.log');
-  execFileSync('bash', [script], {
+  execFileSync(bash, [script], {
     env: {
       ...process.env,
       GAMLB_BACKUP_PRUNE_ONLY: '1',
@@ -75,7 +90,7 @@ function runPrune(dir, keep) {
   });
 }
 
-const skip = bashCanRunScript() ? false : 'нет bash, который видит скрипт и временный каталог';
+const skip = bash ? false :'нет bash, который видит скрипт и временный каталог';
 
 test('остаётся четырнадцать последних копий каждого вида', { skip }, () => {
   const dir = makeBackupDir(20);
@@ -149,7 +164,7 @@ test('срок хранения берётся из настройки, а не 
 /** Один прогон сравнения с подставленными числами вместо настоящей копии. */
 function runCompare(dir, { dbSize, uploadsCount }) {
   const log = join(dir, 'compare.log');
-  const res = spawnSync('bash', [script], {
+  const res = spawnSync(bash, [script], {
     env: {
       ...process.env,
       GAMLB_BACKUP_COMPARE_ONLY: '1',
