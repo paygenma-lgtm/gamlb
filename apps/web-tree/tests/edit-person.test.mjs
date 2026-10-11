@@ -77,7 +77,8 @@ test('текст в полях виден: формы шире, «Приватн
   // строки, длинные места («г. Новомосковск, Тульская Обл., Россия») — в
   // половине. Замер на домашней копии: всё помещается при ширине 1280.
   const add = readFileSync(new URL('../src/features/add-person/ui/AddPersonModal.tsx', import.meta.url), 'utf8');
-  for (const form of [modal, add]) assert.match(form, /sm:max-w-2xl/, 'форма шириной 2xl');
+  assert.match(add, /sm:max-w-2xl/, 'форма добавления шириной 2xl');
+  assert.match(modal, /sm:max-w-xl/, 'форма правки шириной xl (компактная, замечание 11.10)');
   assert.ok(!modal.includes('sm:grid-cols-3'), '«Приватность» не в трети строки');
   for (const field of ['birthPlace', 'deathPlace', 'burialPlace']) {
     const at = modal.indexOf(`register('${field}')`);
@@ -87,6 +88,24 @@ test('текст в полях виден: формы шире, «Приватн
     const at = add.indexOf(`register('${field}')`);
     assert.ok(add.lastIndexOf('sm:col-span-2', at) > add.lastIndexOf('</div>', at), `${field} в добавлении — во всю ширину`);
   }
+});
+
+test('форма правки компактная: мельче шрифт, поля и отступы, фото 48 px (замечание владельца 11.10)', () => {
+  // «Сделай компактной, чтобы можно было выиграть место для добавления нужной
+  // информации; она крупная в шрифте и размерам карточки».
+  const inputClass = modal.match(/const inputClass =\s*'([^']+)'/)?.[1] ?? '';
+  assert.match(inputClass, /text-\[13px\]/, 'шрифт полей 13 px');
+  assert.match(inputClass, /py-1\.5/, 'поля ниже: вертикальный отступ 1.5');
+  assert.match(inputClass, /px-2\.5/, 'поля уже: горизонтальный отступ 2.5');
+  assert.match(modal, /<label className="block text-xs"/, 'подписи полей 12 px');
+  assert.match(modal, /className="max-h-\[92vh\][^"]*\bp-4\b/, 'отступ окна 16 px');
+  assert.match(modal, /<h2 id=\{titleId\} className="mb-0\.5 text-base font-semibold">/, 'заголовок 16 px');
+  assert.match(modal, /h-12 w-12 shrink-0/, 'фото 48 px');
+  assert.match(modal, /<form onSubmit=\{submit\} noValidate className="space-y-2">/, 'промежутки между строками 8 px');
+  assert.ok(!/\bgap-3\b/.test(modal), 'расстояния между полями 8 px, а не 12');
+  // Прежнее правило 10.10 «расширь, чтобы не обрезалось» не нарушено: «Приватность»
+  // по-прежнему в половине строки, места — во всю ширину (проверено выше).
+  assert.match(modal, /sm:grid-cols-2/);
 });
 
 test('в схеме формы нет служебных байтов, правило дат работает как прежде', async () => {

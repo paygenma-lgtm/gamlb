@@ -89,6 +89,26 @@ export function shownName(person: Person, labels: NameLabels): string {
   return person.fullName.trim() || labels.noName;
 }
 
+/** Имя для прямоугольной карточки: две строки — имя и под ним фамилия. */
+export interface CardName {
+  readonly first: string;
+  readonly last: string;
+}
+
+/**
+ * Имя и фамилия для прямоугольной карточки (замечание владельца 11.10.2026,
+ * образец MyHeritage): имя первой строкой, фамилия — под ним. Скрытый живой
+ * остаётся одной подписью «<Скрыто> Фамилия (девичья)»; у человека с одной
+ * только фамилией она сама становится первой строкой.
+ */
+export function cardNameParts(person: Person, labels: NameLabels): CardName {
+  if (person.privacyMasked) return { first: shownName(person, labels), last: '' };
+  const first = person.givenName.trim();
+  const last = person.surname.trim();
+  if (!first && !last) return { first: labels.noName, last: '' };
+  return first ? { first, last } : { first: last, last: '' };
+}
+
 /** Годы жизни одной строкой: «1939 – 2024», «1966», либо пусто. */
 export function lifeSpan(person: Person): string {
   return [person.birthDate, person.deathDate].filter(Boolean).join(' – ');

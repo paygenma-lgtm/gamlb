@@ -21,6 +21,7 @@ import { filterByName } from '@/features/person-list/model/ordering';
 import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
 import type { Point, Size } from '../model/keepAnchor';
 import { partnerLineSource } from '../model/sugiyamaLayout';
+import { CARD_CLIP_ID, cardRectsOf, clipPathData } from '../model/cardClip';
 import { ChildEdge, PartnerEdge } from './edges';
 
 /**
@@ -572,6 +573,13 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     return `${t('canvas.found')} ${filterByName(people, query).length} ${t('canvas.of')} ${people.length}`;
   }, [people, query, t]);
 
+  // Вырез слоя линий по карточкам (замечание владельца 11.10): линия перед
+  // любой карточкой обрезается всегда. Контур в координатах холста, как и узлы.
+  const cardClip = useMemo(
+    () => clipPathData(cardRectsOf(nodes, metricsFor(display.template), display.template === 'round' ? ROUND_AVATAR_SIZE : null)),
+    [nodes, display.template]
+  );
+
   if (isLoading) return <TreeSkeleton />;
 
   if (isError) {
@@ -602,6 +610,13 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
       <p className="sr-only" aria-live="polite">
         {status}
       </p>
+      <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+        <defs>
+          <clipPath id={CARD_CLIP_ID} clipPathUnits="userSpaceOnUse">
+            <path d={cardClip} clipRule="evenodd" />
+          </clipPath>
+        </defs>
+      </svg>
       <ReactFlow
         nodes={nodes}
         edges={edges}

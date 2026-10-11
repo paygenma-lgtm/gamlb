@@ -99,6 +99,7 @@ export const de: Dictionary = {
   'drawer.tabOverview': 'Übersicht',
   'drawer.tabEvents': 'Ereignisse',
   'drawer.tabRelations': 'Verbindungen',
+  'drawer.tabNotes': 'Notizen',
   'drawer.number': 'Nummer',
   'drawer.numberMissing': 'nicht vergeben',
   'drawer.sex': 'Geschlecht',
