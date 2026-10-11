@@ -18,3 +18,11 @@
 .diff-line ins{color:#4e8b66;text-decoration:none;font-weight:700}
 .journal-pager{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;font-size:11px;color:#91a0a8}
 .journal-pager .table-action:disabled{opacity:.45;cursor:default}
+/* Двухэтапный вход администратора (план 2.3н) */
+.mfa-gate form,.mfa-setup form{display:grid;gap:10px;justify-items:center;margin-top:16px}
+.mfa-gate input,.mfa-setup input{height:39px;border:1px solid #dce5e8;background:#fff;border-radius:7px;color:#31546c;padding:0 12px;font-size:14px;text-align:center;letter-spacing:2px;min-width:230px}
+.mfa-gate .primary-button,.mfa-setup .primary-button{height:39px}
+.mfa-secret{display:block;font-size:14px;letter-spacing:2px;word-break:break-all;margin:8px 0}
+.mfa-codes{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.mfa-card{margin-top:18px}
+.mfa-card p{font-size:12px;color:#5f7684}

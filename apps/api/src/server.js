@@ -47,6 +47,7 @@ import userAvatarRouter from './user-avatar.js';
 import dnaRouter from './dna.js';
 import plansRouter from './plans.js';
 import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
+import { createAdminMfa } from './adminMfa.js';
 import searchRouter from './search.js';
 import grandmaRefRouter from './grandmaRef.js';
 import { searchRefreshAfterChanges, refreshSearchIndexOnStart } from './searchRefresh.js';
@@ -62,6 +63,7 @@ app.set('trust proxy', 1);
 const port = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 const cookieName = process.env.COOKIE_NAME || 'gamlb_session';
+const { router: adminMfaRouter, requireAdminMfa } = createAdminMfa({ cookieName, isProduction });
 const allowedOrigin = process.env.FRONTEND_ORIGIN || `http://localhost:${port}`;
 
 const EMAIL_VERIFY_TTL_MS = 30 * 60 * 1000;   // 30 минут
@@ -517,8 +519,13 @@ app.use('/api', searchRefreshAfterChanges);
 app.use('/api', requireUser, plansRouter);
 app.use('/api', requireUser, searchRouter);
 
-app.use('/api/admin', requireUser, requireAdmin, adminRouter);
-app.use('/api/grandma-ref', requireUser, requireAdmin, grandmaRefRouter);
+// Двухэтапный вход администратора: маршруты настройки и ввода кода открыты
+// любому вошедшему администратору, сама зона закрыта замком requireAdminMfa.
+// Считаются только неудачные попытки (код 4xx): 10 неверных кодов за 15 минут.
+app.use('/api/auth/totp', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, skip: req => req.method === 'GET' }));
+app.use('/api/auth/totp', requireUser, adminMfaRouter);
+app.use('/api/admin', requireUser, requireAdmin, requireAdminMfa, adminRouter);
+app.use('/api/grandma-ref', requireUser, requireAdmin, requireAdminMfa, grandmaRefRouter);
 
 app.post('/api/auth/logout', (req, res) => {
   clearSession(res);
