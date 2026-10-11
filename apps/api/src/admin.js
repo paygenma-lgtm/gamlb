@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { getDb } from './db.js';
-import { listUsers, publicUser, updateUser } from './store.js';
+import { listUsers, publicUser, updateUser, bumpSessionVersion } from './store.js';
 import { searchAuditEntries, writeAuditEntry } from './auditLog.js';
 import { journalPageQuery, readChanges } from './changeLog.js';
 
@@ -89,12 +89,26 @@ router.patch('/users/:id', async (req, res, next) => {
     if (patch.status !== undefined) before.status = current.status || 'active';
     if (patch.role !== undefined) before.role = current.role || 'user';
     const updated = await updateUser(current.id, patch);
+    // Заблокированному выданные раньше токены больше не нужны: после разблокировки
+    // входить придётся заново.
+    if (patch.status === 'blocked') await bumpSessionVersion(current.id);
     await writeAuditEntry({ actorId: req.user.id, action: 'USER_UPDATED', targetType: 'user', targetId: current.id, details: { before, after: patch } });
     res.json({ user: publicUser(updated) });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
     next(error);
   }
+});
+
+// Принудительный выход: все выданные пользователю сессии перестают действовать.
+router.post('/users/:id/logout', async (req, res, next) => {
+  try {
+    const current = (await listUsers()).find(user => user.id === req.params.id);
+    if (!current) return res.status(404).json({ error: 'USER_NOT_FOUND' });
+    const after = await bumpSessionVersion(current.id);
+    await writeAuditEntry({ actorId: req.user.id, action: 'SESSIONS_REVOKED', targetType: 'user', targetId: current.id, details: { before: { sessionVersion: current.sessionVersion ?? 0 }, after: { sessionVersion: after } } });
+    res.json({ user: publicUser(current) });
+  } catch (error) { next(error); }
 });
 
 async function readReports() {

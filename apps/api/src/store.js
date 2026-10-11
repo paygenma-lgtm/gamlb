@@ -7,6 +7,7 @@ const USER_COLUMNS = `
   avatar_visibility as "avatarVisibility", role, status,
   email_verified as "emailVerified", email_verify_code_hash as "emailVerifyCodeHash",
   email_verify_expires as "emailVerifyExpires",
+  session_version as "sessionVersion",
   created_at as "createdAt", updated_at as "updatedAt"
 `;
 
@@ -116,8 +117,20 @@ export async function updateUser(id, patch) {
 
 export function publicUser(user) {
   if (!user) return null;
-  const { passwordHash, providerId, emailVerifyCodeHash, emailVerifyExpires, ...safe } = user;
+  const { passwordHash, providerId, emailVerifyCodeHash, emailVerifyExpires, sessionVersion, ...safe } = user;
   return safe;
+}
+
+/**
+ * Отзывает все выданные пользователю сессии: увеличивает номер версии.
+ * Возвращает новый номер или null, если такого пользователя нет.
+ */
+export async function bumpSessionVersion(userId) {
+  const { rows } = await getDb().query(
+    'update users set session_version = session_version + 1 where id = $1 returning session_version as "sessionVersion"',
+    [userId]
+  );
+  return rows[0] ? rows[0].sessionVersion : null;
 }
 
 // ============ PASSWORD RESET CODES ============
