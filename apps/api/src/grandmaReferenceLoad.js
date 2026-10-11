@@ -96,32 +96,36 @@ async function writeFamilies(client, importId, batch, report) {
 // События, заметки и ссылки на источники: заметки и ссылки привязываются к
 // событию по паре (владелец, порядковый номер события в записи).
 async function writeDetails(client, items) {
+  // Номера событий выдаются заранее (из последовательности), поэтому заметки и
+  // ссылки на источники указывают на событие напрямую, без соединения с gm_events:
+  // соединение по (владелец, порядок) перебирало всю таблицу событий и замедляло
+  // загрузку с каждой пачкой (замер 12.10.2026: 344 тыс. человек и ни одной новой пачки за минуты).
   const events = items.flatMap((it) => it.events.map((e, seq) => ({ ...it.owner, seq, ...e })));
+  const eventIds = new Map();
   if (events.length) {
+    const { rows } = await client.query("select nextval('gm_events_id_seq') as id from generate_series(1, $1::int)", [events.length]);
+    events.forEach((e, i) => { e.id = rows[i].id; eventIds.set(`${e.gm ?? ''}|${e.fam ?? ''}|${e.seq}`, e.id); });
     await client.query(
-      `insert into gm_events(gm, fam, seq, event_type, tag, date_original, place, value)
-       select * from unnest($1::text[], $2::text[], $3::int[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[])`,
-      [col(events, 'gm'), col(events, 'fam'), col(events, 'seq'), col(events, 'event_type'), col(events, 'tag'), col(events, 'date_original'), col(events, 'place'), col(events, 'value')]
+      `insert into gm_events(id, gm, fam, seq, event_type, tag, date_original, place, value)
+       select * from unnest($1::bigint[], $2::text[], $3::text[], $4::int[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[])`,
+      [col(events, 'id'), col(events, 'gm'), col(events, 'fam'), col(events, 'seq'), col(events, 'event_type'), col(events, 'tag'), col(events, 'date_original'), col(events, 'place'), col(events, 'value')]
     );
   }
-  const notes = items.flatMap((it) => it.notes.map((n) => ({ ...it.owner, eventSeq: n.eventIndex, kind: n.kind, body: n.body })));
+  const eventIdOf = (owner, seq) => (seq === null || seq === undefined ? null : eventIds.get(`${owner.gm ?? ''}|${owner.fam ?? ''}|${seq}`) ?? null);
+  const notes = items.flatMap((it) => it.notes.map((n) => ({ ...it.owner, eventId: eventIdOf(it.owner, n.eventIndex), kind: n.kind, body: n.body })));
   if (notes.length) {
     await client.query(
       `insert into gm_notes(gm, fam, event_id, kind, body)
-       select x.gm, x.fam, e.id, x.kind, x.body
-         from unnest($1::text[], $2::text[], $3::int[], $4::text[], $5::text[]) as x(gm, fam, event_seq, kind, body)
-         left join gm_events e on e.gm is not distinct from x.gm and e.fam is not distinct from x.fam and e.seq = x.event_seq`,
-      [col(notes, 'gm'), col(notes, 'fam'), col(notes, 'eventSeq'), col(notes, 'kind'), col(notes, 'body')]
+       select * from unnest($1::text[], $2::text[], $3::bigint[], $4::text[], $5::text[])`,
+      [col(notes, 'gm'), col(notes, 'fam'), col(notes, 'eventId'), col(notes, 'kind'), col(notes, 'body')]
     );
   }
-  const cites = items.flatMap((it) => it.citations.map((c) => ({ ...it.owner, eventSeq: c.eventIndex, scope: c.scope, sourceRef: c.sourceRef, page: c.page })));
+  const cites = items.flatMap((it) => it.citations.map((c) => ({ ...it.owner, eventId: eventIdOf(it.owner, c.eventIndex), scope: c.scope, sourceRef: c.sourceRef, page: c.page })));
   if (cites.length) {
     await client.query(
       `insert into gm_citations(source_id, gm, fam, event_id, scope, page)
-       select x.source_id, x.gm, x.fam, e.id, x.scope, x.page
-         from unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::text[], $6::text[]) as x(source_id, gm, fam, event_seq, scope, page)
-         left join gm_events e on e.gm is not distinct from x.gm and e.fam is not distinct from x.fam and e.seq = x.event_seq`,
-      [col(cites, 'sourceRef'), col(cites, 'gm'), col(cites, 'fam'), col(cites, 'eventSeq'), col(cites, 'scope'), col(cites, 'page')]
+       select * from unnest($1::text[], $2::text[], $3::text[], $4::bigint[], $5::text[], $6::text[])`,
+      [col(cites, 'sourceRef'), col(cites, 'gm'), col(cites, 'fam'), col(cites, 'eventId'), col(cites, 'scope'), col(cites, 'page')]
     );
   }
 }

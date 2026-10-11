@@ -62,7 +62,7 @@ fs.writeFileSync(
       '0 @S99@ SOUR', '1 TITL Testquelle', '1 REPO @REPO1@',
       '0 @I9900001@ INDI', '1 NAME Testvorname /Gmreftest/', '1 SEX M', '1 REFN 9900001', '1 BIRT', '2 DATE 4 MAR 1990', '2 PLAC Berlin',
       '0 @I9900002@ INDI', '1 NAME Heinrich /Gmreftest/', '1 SEX M', '1 BIRT', '2 DATE 28 JAN 1869', '2 PLAC Wernersdorf',
-      '1 DEAT', '2 DATE 18 OCT 1942', '2 PLAC M\xfchlhausen', '1 SOUR @S99@', '2 PAGE 12', '1 NOTE Lehrer',
+      '1 DEAT', '2 DATE 18 OCT 1942', '2 PLAC M\xfchlhausen', '2 NOTE Ort bestaetigt', '1 SOUR @S99@', '2 PAGE 12', '1 NOTE Lehrer',
       '0 @I9900003@ INDI', '1 NAME Anna /Gmreftest/', '1 SEX F',
       '0 @I9900004@ INDI', '1 NAME Peter /Gmreftest/', '1 BIRT', '2 DATE 1900',
       '0 @F9900@ FAM', '1 HUSB @I9900002@', '1 WIFE @I9900003@', '1 CHIL @I9900001@', '1 MARR', '2 DATE 1 MAY 1890',
@@ -108,13 +108,17 @@ try {
             (select count(*)::int from gm_imports where file_name = 'sample.ged') as imports`,
     [GMS]
   )).rows[0];
-  check('повторная загрузка не плодит копии', counts.persons === 4 && counts.events === 5 && counts.notes === 1 && counts.citations === 1 && counts.imports === 1 && again.skippedExisting.people === 4, { counts, skipped: again.skippedExisting });
+  check('повторная загрузка не плодит копии', counts.persons === 4 && counts.events === 5 && counts.notes === 2 && counts.citations === 1 && counts.imports === 1 && again.skippedExisting.people === 4, { counts, skipped: again.skippedExisting });
 
   const stored = (await db.query('select * from gm_persons where gm = $1', ['9900002'])).rows[0];
   check('значения как в файле (дата, место, кодировка)', stored.birth_date === '28 JAN 1869' && stored.death_place === 'Mühlhausen' && stored.birth_year === 1869, stored);
   const statuses = Object.fromEntries((await db.query('select gm, living_status, living_basis from gm_persons where gm = any($1)', [GMS])).rows.map((r) => [r.gm, `${r.living_status}/${r.living_basis}`]));
   check('метки живой / умерший / неизвестно по правилу владельца', statuses['9900001'] === 'living/age' && statuses['9900002'] === 'deceased/death_record' && statuses['9900003'] === 'unknown/no_birth_year' && statuses['9900004'] === 'deceased/age', statuses);
-  const nullName = (await db.query('select given_name, surname from gm_persons where gm = $1', ['9900003'])).rows[0];
+  const eventNote = (await db.query(
+    `select n.body, e.event_type from gm_notes n join gm_events e on e.id = n.event_id where n.gm = '9900002' and n.kind = 'event_note'`
+  )).rows;
+  check('заметка к событию привязана к своему событию (смерть)', eventNote.length === 1 && eventNote[0].event_type === 'death' && eventNote[0].body === 'Ort bestaetigt', eventNote);
+  const nullName =(await db.query('select given_name, surname from gm_persons where gm = $1', ['9900003'])).rows[0];
   check('нет значения в файле — null (даты рождения у №9900003)', (await db.query('select birth_date from gm_persons where gm = $1', ['9900003'])).rows[0].birth_date === null && nullName.surname === 'Gmreftest');
 
   // ── Закрытость ──
@@ -143,7 +147,7 @@ try {
   check('неверный фильтр живых — 400', (await request('GET', '/persons?living=maybe')).status === 400);
 
   const card = await request('GET', '/persons/9900002');
-  check('карточка: события, заметка, источник, семья', card.status === 200 && card.body.events.length === 2 && card.body.notes.length === 1 && card.body.citations.length === 1 && card.body.citations[0].title === 'Testquelle' && card.body.familiesAsSpouse.length === 1 && card.body.familiesAsSpouse[0].children.length === 1, card.body);
+  check('карточка: события, заметка, источник, семья', card.status === 200 && card.body.events.length === 2 && card.body.notes.length === 2 && card.body.citations.length === 1 && card.body.citations[0].title === 'Testquelle' && card.body.familiesAsSpouse.length === 1 && card.body.familiesAsSpouse[0].children.length === 1, card.body);
   const child = await request('GET', '/persons/9900001');
   check('карточка ребёнка: родители', child.body.familiesAsChild.length === 1 && child.body.relatives['9900002'].surname === 'Gmreftest', child.body);
   check('нет такой записи — 404', (await request('GET', '/persons/9999999999')).status === 404);
