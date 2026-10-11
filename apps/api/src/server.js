@@ -46,6 +46,7 @@ import dnaRouter from './dna.js';
 import plansRouter from './plans.js';
 import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
 import searchRouter from './search.js';
+import grandmaRefRouter from './grandmaRef.js';
 import { searchRefreshAfterChanges, refreshSearchIndexOnStart } from './searchRefresh.js';
 import homeRouter from './home.js';
 import treeToolsRouter from './treeTools.js';
@@ -511,6 +512,7 @@ app.use('/api', requireUser, plansRouter);
 app.use('/api', requireUser, searchRouter);
 
 app.use('/api/admin', requireUser, requireAdmin, adminRouter);
+app.use('/api/grandma-ref', requireUser, requireAdmin, grandmaRefRouter);
 
 app.post('/api/auth/logout', (req, res) => {
   clearSession(res);

@@ -119,6 +119,8 @@ export function extractPerson(node) {
     given: name.given,
     surname: name.surname,
     nameSuffix: name.suffix,
+    // Строка NAME как в файле; null — строки в файле нет (splitName подставил бы «Unknown»).
+    nameRaw: nameNode ? nameNode.value : null,
     sex: sexValue === 'M' ? 'male' : sexValue === 'F' ? 'female' : null,
     grandmaNumber: refn.includes(gm) ? gm : null,
     refn: refn.filter((v) => v !== gm),
