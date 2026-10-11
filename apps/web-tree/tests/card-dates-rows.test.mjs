@@ -56,11 +56,13 @@ test('карточка рисует рождение и смерть двумя 
   assert.match(node, /card-dates-years/);
 });
 
-test('шрифт карточки мельче и не жирный: имя 13 px вес 500, даты 11 px', () => {
+test('шрифт карточки мельче и тоньше: имя 13 px вес 400, даты 11 px вес 300', () => {
   // Замечание владельца 10.10: «уменьши шрифт в карточках, сделай его не
-  // жирным или не сильно жирным». У MyHeritage имя 13 px, вес 500.
+  // жирным или не сильно жирным»; 11.10: «меняй шрифт по толщине» — имя было
+  // весом 500, стало обычным 400.
   const node = readFileSync(new URL('../src/entities/person/ui/PersonNode.tsx', import.meta.url), 'utf8');
-  assert.match(node, /break-words text-\[13px\] font-medium leading-tight/);
+  assert.match(node, /break-words text-\[13px\] font-normal leading-tight/);
+  assert.doesNotMatch(node, /line-clamp-3 break-words text-\[13px\] font-medium/);
   assert.doesNotMatch(node, /text-sm font-semibold/);
   // Даты тоньше и мельче имени (владелец 10.10): 11 px, вес 300.
   assert.match(node, /card-dates-full text-\[11px\] font-light/);

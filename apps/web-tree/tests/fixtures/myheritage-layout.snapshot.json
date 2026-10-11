@@ -20,10 +20,10 @@
       }
     },
     "coupleOffsetMax": 9057.9,
-    "rowStep": 195.6,
+    "rowStep": 200.5,
     "cardMetrics": {
       "width": 119,
-      "height": 61,
+      "height": 58,
       "scaleX": 0.5
     }
   },
@@ -53,7 +53,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500001_L1_C1_S1": {
     "persons": 10,
@@ -81,7 +81,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500003_L1_C0_S1": {
     "persons": 10,
@@ -105,7 +105,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500003_L1_C1_S1": {
     "persons": 10,
@@ -129,7 +129,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500003_L2_C0_S1": {
     "persons": 30,
@@ -157,7 +157,7 @@
       }
     },
     "coupleOffsetMax": 279.2,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500003_L2_C1_S1": {
     "persons": 30,
@@ -185,7 +185,7 @@
       }
     },
     "coupleOffsetMax": 279.2,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500003_L3_C1_S1": {
     "persons": 53,
@@ -213,7 +213,7 @@
       }
     },
     "coupleOffsetMax": 3618.1,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500003_L4_C1_S1": {
     "persons": 57,
@@ -241,7 +241,7 @@
       }
     },
     "coupleOffsetMax": 5367.2,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500003_L7_C1_S1": {
     "persons": 65,
@@ -269,7 +269,7 @@
       }
     },
     "coupleOffsetMax": 9057.9,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500008_L1_C0_S1": {
     "persons": 9,
@@ -297,7 +297,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500013_L1_C1_S1": {
     "persons": 7,
@@ -325,7 +325,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500014_L1_C0_S1": {
     "persons": 16,
@@ -349,7 +349,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500014_L1_C1_S1": {
     "persons": 16,
@@ -373,7 +373,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500014_L2_C0_S1": {
     "persons": 90,
@@ -401,7 +401,7 @@
       }
     },
     "coupleOffsetMax": 264.4,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500014_L2_C1_S1": {
     "persons": 90,
@@ -429,7 +429,7 @@
       }
     },
     "coupleOffsetMax": 264.4,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500015_L1_C1_S1": {
     "persons": 13,
@@ -457,7 +457,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500019_L1_C0_S1": {
     "persons": 22,
@@ -485,7 +485,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500019_L1_C1_S1": {
     "persons": 22,
@@ -513,7 +513,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500021_L1_C1_S1": {
     "persons": 21,
@@ -541,7 +541,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500036_L1_C1_S1": {
     "persons": 11,
@@ -569,7 +569,7 @@
       }
     },
     "coupleOffsetMax": 271.8,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500044_L1_C1_S1": {
     "persons": 5,
@@ -593,7 +593,7 @@
       "other": null
     },
     "coupleOffsetMax": 132.2,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500051_L1_C1_S1": {
     "persons": 19,
@@ -621,7 +621,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500053_L1_C1_S1": {
     "persons": 20,
@@ -649,7 +649,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500059_L1_C1_S1": {
     "persons": 12,
@@ -673,7 +673,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500065_L1_C1_S1": {
     "persons": 6,
@@ -693,7 +693,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500067_L1_C1_S1": {
     "persons": 10,
@@ -721,7 +721,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500075_L1_C1_S1": {
     "persons": 19,
@@ -749,7 +749,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500125_L1_C1_S1": {
     "persons": 9,
@@ -773,7 +773,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500126_L1_C1_S1": {
     "persons": 9,
@@ -797,7 +797,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500128_L1_C1_S1": {
     "persons": 17,
@@ -825,7 +825,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500134_L1_C1_S1": {
     "persons": 10,
@@ -853,7 +853,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500136_L1_C1_S1": {
     "persons": 14,
@@ -881,7 +881,7 @@
       }
     },
     "coupleOffsetMax": 639.2,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500145_L1_C1_S1": {
     "persons": 17,
@@ -909,7 +909,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500147_L1_C1_S1": {
     "persons": 13,
@@ -937,7 +937,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500150_L1_C1_S1": {
     "persons": 13,
@@ -961,7 +961,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500152_L1_C1_S1": {
     "persons": 14,
@@ -989,7 +989,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500284_L1_C1_S1": {
     "persons": 14,
@@ -1017,7 +1017,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500313_L1_C1_S1": {
     "persons": 18,
@@ -1045,7 +1045,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500330_L1_C1_S1": {
     "persons": 12,
@@ -1073,7 +1073,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500340_L1_C1_S1": {
     "persons": 11,
@@ -1101,7 +1101,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23500432_L1_C1_S1": {
     "persons": 16,
@@ -1129,7 +1129,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501228_L1_C1_S1": {
     "persons": 11,
@@ -1157,7 +1157,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501236_L1_C1_S1": {
     "persons": 12,
@@ -1181,7 +1181,7 @@
       "other": null
     },
     "coupleOffsetMax": 66.1,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501237_L1_C1_S1": {
     "persons": 11,
@@ -1209,7 +1209,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501327_L1_C1_S1": {
     "persons": 8,
@@ -1237,7 +1237,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501329_L1_C1_S1": {
     "persons": 20,
@@ -1265,7 +1265,7 @@
       }
     },
     "coupleOffsetMax": 1006.6,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501559_L1_C1_S1": {
     "persons": 15,
@@ -1293,7 +1293,7 @@
       }
     },
     "coupleOffsetMax": 396.6,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501563_L1_C1_S1": {
     "persons": 13,
@@ -1321,7 +1321,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501574_L1_C1_S1": {
     "persons": 11,
@@ -1349,7 +1349,7 @@
       }
     },
     "coupleOffsetMax": 345.3,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501580_L1_C1_S1": {
     "persons": 7,
@@ -1373,7 +1373,7 @@
       "other": null
     },
     "coupleOffsetMax": 66.1,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23501582_L1_C1_S1": {
     "persons": 5,
@@ -1393,7 +1393,7 @@
       "other": null
     },
     "coupleOffsetMax": 66.1,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23502953_L1_C1_S1": {
     "persons": 14,
@@ -1417,7 +1417,7 @@
       "other": null
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23502964_L1_C1_S1": {
     "persons": 12,
@@ -1445,7 +1445,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23502981_L1_C1_S1": {
     "persons": 11,
@@ -1473,7 +1473,7 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23502983_L1_C1_S1": {
     "persons": 5,
@@ -1497,7 +1497,7 @@
       "other": null
     },
     "coupleOffsetMax": 132.2,
-    "rowStep": 195.6
+    "rowStep": 200.5
   },
   "23503049_L1_C1_S1": {
     "persons": 13,
@@ -1525,6 +1525,6 @@
       }
     },
     "coupleOffsetMax": 0,
-    "rowStep": 195.6
+    "rowStep": 200.5
   }
 }

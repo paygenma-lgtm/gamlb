@@ -13,8 +13,8 @@ import { readFileSync } from 'node:fs';
 
 const { CARD_METRICS, RECT_CARD_DESIGN, RECT_CARD_SCALE } = await import('../src/entities/person/model/displaySettings.ts');
 
-test('обычная карточка — 119 × 61: уже и ниже прежней 154 × 71 (замечание владельца 11.10)', () => {
-  assert.deepEqual(CARD_METRICS.standard, { width: 119, height: 61 });
+test('обычная карточка — 119 × 58: уже и ниже прежней 154 × 71 (замечания владельца 11.10)', () => {
+  assert.deepEqual(CARD_METRICS.standard, { width: 119, height: 58 });
 });
 
 test('шрифт и фото прежние: масштаб содержимого не менялся', () => {
@@ -32,11 +32,11 @@ test('обычный и подробный шаблоны — 119 (внутри 
   }
 });
 
-test('в обычной карточке помещаются три строки имени и два ряда дат: 90 px внутри', () => {
+test('в обычной карточке помещаются три строки имени и два ряда дат: 86 px внутри', () => {
   // 4 px сверху и снизу + имя до трёх строк по 16.25 + два ряда дат по 13.75.
   const need = 8 + 3 * 16.25 + 2 * 13.75;
   assert.ok(RECT_CARD_DESIGN.standard.height >= need, `нужно ${need}, есть ${RECT_CARD_DESIGN.standard.height}`);
-  assert.equal(RECT_CARD_DESIGN.standard.height, 90);
+  assert.equal(RECT_CARD_DESIGN.standard.height, 86);
 });
 
 test('карточка выводит содержимое уменьшенным вместе со шрифтом и фото', () => {
