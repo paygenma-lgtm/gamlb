@@ -152,6 +152,14 @@ git status --short -uall; git diff --stat -- .claude/agents CLAUDE.md; Get-FileH
   Archive files=16; mismatches=0, все Match=True. Это подтверждает, что файлы архива равны
   суммам манифеста на момент проверки (после правок 13.10); сверка git blob ID против HEAD
   в этой проверке не выполнялась.
+- Индекс подготовлен владельцем 13.10.2026 (PowerShell 5.1, git add -- по каждому из 76 путей,
+  без commit): «В индексе: 76», M=6, D=10, A=60 (git diff --cached --no-renames --name-status).
+  Исключены и остались неотслеживаемыми 16 путей: .gitattributes, backups/2026-10-12/
+  gamlb_test_noutbuk.dump, test-accounts.local.txt и 13 прежних файлов docs/archive/ вне 2026-10-12/.
+  Предупреждения git: в рабочей копии docs/audit/findings.csv и docs/audit/evidence/repro-data.log
+  окончания CRLF, при следующем обращении git заменит их на LF (в индекс уйдёт LF). Commit и push
+  не выполнялись. Эта запись в STATE.md внесена ПОСЛЕ git add: STATE.md в рабочей копии отличается
+  от индексной версии, перед commit его нужно добавить заново (git add -- STATE.md).
 - Не выполнено: Get-FileHash 10 изменённых после патча файлов (новый эталон) и хеши четырёх
   определений агентов и пяти JSON в docs/review/package-evidence/.
 
