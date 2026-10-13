@@ -1,0 +1,16 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> build:web
+> npm --workspace apps/web run build
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> gamlb-web@1.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+<script src="/menu.js?v=20260904b"> in "/app.html" can't be bundled without type="module" attribute
+<script src="/session-guard.js?v=20260905a"> in "/app.html" can't be bundled without type="module" attribute
+<script src="/header.js?v=20260904b"> in "/app.html" can't be bundled without type="module" attribute
+transforming...
+✓ 1613 modules transformed.

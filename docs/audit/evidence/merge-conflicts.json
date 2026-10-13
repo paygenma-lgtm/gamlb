@@ -1,0 +1,50 @@
+[
+  {
+    "branches": [
+      "admin-journal",
+      "session-revoke"
+    ],
+    "file": "apps/api/src/admin.js",
+    "exit": 2
+  },
+  {
+    "branches": [
+      "admin-journal",
+      "session-revoke"
+    ],
+    "file": "package.json",
+    "exit": 1
+  },
+  {
+    "branches": [
+      "session-revoke",
+      "admin-totp"
+    ],
+    "file": "apps/api/src/store.js",
+    "exit": 2
+  },
+  {
+    "branches": [
+      "session-revoke",
+      "admin-totp"
+    ],
+    "file": "package.json",
+    "exit": 1
+  },
+  {
+    "branches": [
+      "admin-journal",
+      "admin-totp"
+    ],
+    "file": "apps/web/src/admin.css",
+    "exit": 1
+  },
+  {
+    "branches": [
+      "admin-journal",
+      "admin-totp"
+    ],
+    "file": "package.json",
+    "exit": 1
+  }
+]

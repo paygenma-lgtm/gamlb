@@ -1,0 +1,16 @@
+{
+  "date": "2026-10-12",
+  "scope": "documentation package only",
+  "imports_exist": true,
+  "markdown_links_exist": true,
+  "archives_byte_identical": true,
+  "duplicate_AGENTS_uploads_identical": true,
+  "active_documents": 15,
+  "independent_claude_agents_run": false,
+  "windows_or_claude_import_runtime_tested": false,
+  "github_modified": false,
+  "patch_apply_check_passed": true,
+  "patch_result_exactly_matches_package": true,
+  "checked_file_count": 34,
+  "source_markdown_hard_break_whitespace_preserved": true
+}

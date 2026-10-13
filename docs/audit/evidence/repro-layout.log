@@ -1,0 +1,4 @@
+{"template":"compact","overlapCount":1,"hits":[{"union":"union:f2+m1","person":"m2","dx":49.5,"dy":0}]}
+{"template":"standard","overlapCount":1,"hits":[{"union":"union:f2+m1","person":"m2","dx":47.75,"dy":0}]}
+{"template":"detailed","overlapCount":1,"hits":[{"union":"union:f2+m1","person":"m2","dx":47.75,"dy":0}]}
+{"template":"round","overlapCount":3,"hits":[{"union":"union:f1+m2","person":"f1","dx":56,"dy":0},{"union":"union:f1+m2","person":"m2","dx":56,"dy":0},{"union":"union:f2+m1","person":"m2","dx":55,"dy":0}]}

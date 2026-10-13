@@ -1,0 +1,29 @@
+
+> build:web
+> npm --workspace apps/web run build
+
+
+> gamlb-web@1.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 1613 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/assets/gamlb-mark-small-8pqTmetd.svg    0.41 kB │ gzip:   0.27 kB
+dist/assets/site-D9IzBQXZ.webmanifest        0.64 kB
+dist/app.html                                1.45 kB │ gzip:   0.92 kB
+dist/assets/app-u_nsjX2u.css               108.72 kB │ gzip:  25.56 kB
+dist/assets/app-C7Z1_TRn.js                642.36 kB │ gzip: 194.80 kB
+✓ built in 5.09s
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+<script src="/menu.js?v=20260904b"> in "/app.html" can't be bundled without type="module" attribute
+<script src="/session-guard.js?v=20260905a"> in "/app.html" can't be bundled without type="module" attribute
+<script src="/header.js?v=20260904b"> in "/app.html" can't be bundled without type="module" attribute
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.

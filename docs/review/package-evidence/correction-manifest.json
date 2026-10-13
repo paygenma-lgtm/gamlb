@@ -1,0 +1,106 @@
+[
+  {
+    "path": "AGENTS.md",
+    "sha256": "000828596f19b04f7e6ec14bbdd3b2d7bbfc5ef373dafd42a4b639e98f6dc9d7"
+  },
+  {
+    "path": "AUDIT.md",
+    "sha256": "4834087798b833bf484e56919430e41e9078bfd04525b6104b29a3d3c555a5ed"
+  },
+  {
+    "path": "DECISIONS.md",
+    "sha256": "d4fd10db3e7515f1fe6b30ec975029103489cccaeae25e3c71aefbab965f3575"
+  },
+  {
+    "path": "STATE.md",
+    "sha256": "1f14ae16b5fe6d0915f1776fed760da44a7320f44939226ad318f262f93c6395"
+  },
+  {
+    "path": "WORK_PLAN.md",
+    "sha256": "7baa55bd4f8a3e2a509d31e1c2016386afd916d6d36d85ecf5f582b532a212f5"
+  },
+  {
+    "path": "docs/BACKLOG_STAGES.md",
+    "sha256": "b826ea6187bb972edbc8a209e65b62d34e5886cb811cdb1968f839e856801e26"
+  },
+  {
+    "path": "docs/archive/SOURCE_MANIFEST.json",
+    "sha256": "7e9ad574399dfc7695d244e618c2cec4e192241859279310a19a0455614fe9c8"
+  },
+  {
+    "path": "docs/audit/evidence/branch-builds.json",
+    "sha256": "d6679571cf691dbaf4f7d09d108ec932323bccf8fc4d1a6ce7acba0df3c70fa1"
+  },
+  {
+    "path": "docs/audit/evidence/build-admin-journal.log",
+    "sha256": "5049a2e1b378a9bd1e1963ad3f2fc6b7f832cb3c67b8fad99db2e68288a72d74"
+  },
+  {
+    "path": "docs/audit/evidence/build-admin-totp.log",
+    "sha256": "0639fc2cb8aabb3d98596f642587f41d237134ae7d00e332918c700120f0d91d"
+  },
+  {
+    "path": "docs/audit/evidence/build-session-revoke.log",
+    "sha256": "189b60ff0c8778979d99bf997b69cdb212ae939c13b9635b44ff601ebc105c23"
+  },
+  {
+    "path": "docs/audit/evidence/build-tree.log",
+    "sha256": "9d06aeb1ef8c5298e315cefd802442285844ddd08de52dfda79269998dbbb1e4"
+  },
+  {
+    "path": "docs/audit/evidence/build-web.log",
+    "sha256": "6fa281f839a6765b4eeae5bc04ff83b6808b3b5b7d5df595afa515650ad41945"
+  },
+  {
+    "path": "docs/audit/evidence/merge-conflicts.json",
+    "sha256": "ec0119b6f04bc7ef7448aac1d789c1c5eb10f2570f0c4bbee11f87e353dfbc7d"
+  },
+  {
+    "path": "docs/audit/evidence/npm-audit-stderr.log",
+    "sha256": "7125f194612fcff2f454c05d848e7cb71facc1967b4d5017e25b34fdee3ba74f"
+  },
+  {
+    "path": "docs/audit/evidence/npm-audit.json",
+    "sha256": "e1167f5fa3206eb4d9db6e7ed02da3c571f06d2eee8d29bec03af92dcb6e41e9"
+  },
+  {
+    "path": "docs/audit/evidence/omitted-tests.log",
+    "sha256": "1717ef78135646e382b5dec24c708e8cf3200b5521920588eb22c8990f54b9c4"
+  },
+  {
+    "path": "docs/audit/evidence/repro-data.log",
+    "sha256": "4c663ccd8b9dfa8c7d415b2fa4490568eb77eaa17417db7263d54af2ddad5b2c"
+  },
+  {
+    "path": "docs/audit/evidence/repro-layout.log",
+    "sha256": "cf9c59dd399f0f886cd7ab1d2144eb3acd6b6424a5333da390e8514b28bf27ac"
+  },
+  {
+    "path": "docs/audit/evidence/repro-layout.mjs",
+    "sha256": "53a32dfbefb25de0f170f81814c9f9bf396cf02ae045567a74dd77c726d44f16"
+  },
+  {
+    "path": "docs/audit/evidence/routes.json",
+    "sha256": "b3e0691ccb00780fe5e322a9e26bd3850219124d27571a6fd0520663aa231788"
+  },
+  {
+    "path": "docs/audit/evidence/session-tests.log",
+    "sha256": "c29d5be2de742296323f090372ad856f41df6876379295500c2f8f69f68ebc3a"
+  },
+  {
+    "path": "docs/audit/evidence/syntax.json",
+    "sha256": "9fa0eaaf61c65614f3772ccb5a0906345acb4155718eaaf48933e86816e1a0f6"
+  },
+  {
+    "path": "docs/audit/evidence/test-host.log",
+    "sha256": "5950e35c0a60edec219e47b9d40fb62957529f0abcb70829cf712dfa4454d069"
+  },
+  {
+    "path": "docs/audit/evidence/totp-tests.log",
+    "sha256": "3426d51c6e6fa530e44245ec779b7bca2d533bf429fb407720eb0dad086f734c"
+  },
+  {
+    "path": "docs/audit/evidence/typecheck.log",
+    "sha256": "e213d09f24de2f7258fbba14f7a08c6528b774a30029fab9988ba735bbd0985a"
+  }
+]

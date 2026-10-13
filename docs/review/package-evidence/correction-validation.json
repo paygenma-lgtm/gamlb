@@ -1,0 +1,10 @@
+{
+  "patch_check": true,
+  "patch_apply_exact_match": true,
+  "archived_sources_sha256_match": true,
+  "corrected_references_exist": true,
+  "named_agents_run": false,
+  "windows_runtime_tested": false,
+  "github_modified": false,
+  "changed_or_added_files": 26
+}

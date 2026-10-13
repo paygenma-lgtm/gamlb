@@ -1,0 +1,1022 @@
+[
+  {
+    "file": "apps/api/src/sources.js",
+    "line": 30,
+    "method": "GET",
+    "route": "/trees/:treeId/sources"
+  },
+  {
+    "file": "apps/api/src/sources.js",
+    "line": 43,
+    "method": "POST",
+    "route": "/trees/:treeId/sources"
+  },
+  {
+    "file": "apps/api/src/sources.js",
+    "line": 56,
+    "method": "GET",
+    "route": "/trees/:treeId/sources/:sourceId"
+  },
+  {
+    "file": "apps/api/src/sources.js",
+    "line": 73,
+    "method": "PATCH",
+    "route": "/trees/:treeId/sources/:sourceId"
+  },
+  {
+    "file": "apps/api/src/sources.js",
+    "line": 90,
+    "method": "DELETE",
+    "route": "/trees/:treeId/sources/:sourceId"
+  },
+  {
+    "file": "apps/api/src/sources.js",
+    "line": 99,
+    "method": "POST",
+    "route": "/trees/:treeId/sources/:sourceId/citations"
+  },
+  {
+    "file": "apps/api/src/sources.js",
+    "line": 116,
+    "method": "DELETE",
+    "route": "/trees/:treeId/citations/:citationId"
+  },
+  {
+    "file": "apps/api/src/sources.js",
+    "line": 130,
+    "method": "GET",
+    "route": "/trees/:treeId/people/:personId/citations"
+  },
+  {
+    "file": "apps/api/src/home.js",
+    "line": 47,
+    "method": "GET",
+    "route": "/trees/:treeId/activity"
+  },
+  {
+    "file": "apps/api/src/home.js",
+    "line": 86,
+    "method": "GET",
+    "route": "/trees/:treeId/members"
+  },
+  {
+    "file": "apps/api/src/home.js",
+    "line": 107,
+    "method": "POST",
+    "route": "/trees/:treeId/invitations"
+  },
+  {
+    "file": "apps/api/src/home.js",
+    "line": 148,
+    "method": "DELETE",
+    "route": "/trees/:treeId/invitations/:invitationId"
+  },
+  {
+    "file": "apps/api/src/home.js",
+    "line": 175,
+    "method": "GET",
+    "route": "/trees/:treeId/anniversaries"
+  },
+  {
+    "file": "apps/api/src/timeline.js",
+    "line": 23,
+    "method": "GET",
+    "route": "/trees/:treeId/events"
+  },
+  {
+    "file": "apps/api/src/timeline.js",
+    "line": 41,
+    "method": "POST",
+    "route": "/trees/:treeId/events"
+  },
+  {
+    "file": "apps/api/src/timeline.js",
+    "line": 57,
+    "method": "PATCH",
+    "route": "/trees/:treeId/events/:eventId"
+  },
+  {
+    "file": "apps/api/src/timeline.js",
+    "line": 77,
+    "method": "DELETE",
+    "route": "/trees/:treeId/events/:eventId"
+  },
+  {
+    "file": "apps/api/src/timeline.js",
+    "line": 88,
+    "method": "GET",
+    "route": "/trees/:treeId/map"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 42,
+    "method": "GET",
+    "route": "/trees/:treeId/dna/profiles"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 58,
+    "method": "POST",
+    "route": "/trees/:treeId/dna/profiles"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 74,
+    "method": "POST",
+    "route": "/trees/:treeId/dna/profiles/:profileId/file"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 108,
+    "method": "POST",
+    "route": "/trees/:treeId/dna/profiles/:profileId/analyze"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 133,
+    "method": "PATCH",
+    "route": "/trees/:treeId/dna/profiles/:profileId"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 161,
+    "method": "POST",
+    "route": "/trees/:treeId/dna/profiles/:profileId/rematch"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 173,
+    "method": "DELETE",
+    "route": "/trees/:treeId/dna/profiles/:profileId"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 198,
+    "method": "GET",
+    "route": "/trees/:treeId/dna/profiles/:profileId/matches"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 297,
+    "method": "POST",
+    "route": "/trees/:treeId/dna/profiles/:profileId/matches"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 312,
+    "method": "PATCH",
+    "route": "/trees/:treeId/dna/matches/:matchId"
+  },
+  {
+    "file": "apps/api/src/dna.js",
+    "line": 333,
+    "method": "DELETE",
+    "route": "/trees/:treeId/dna/matches/:matchId"
+  },
+  {
+    "file": "apps/api/src/ydna.js",
+    "line": 72,
+    "method": "GET",
+    "route": "/trees/:treeId/ydna"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 49,
+    "method": "GET",
+    "route": "/overview"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 60,
+    "method": "GET",
+    "route": "/users"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 78,
+    "method": "PATCH",
+    "route": "/users/:id"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 105,
+    "method": "GET",
+    "route": "/trees"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 120,
+    "method": "PATCH",
+    "route": "/trees/:id"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 132,
+    "method": "GET",
+    "route": "/moderation/reports"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 135,
+    "method": "PATCH",
+    "route": "/moderation/reports/:id"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 147,
+    "method": "GET",
+    "route": "/audit"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 152,
+    "method": "GET",
+    "route": "/settings"
+  },
+  {
+    "file": "apps/api/src/admin.js",
+    "line": 168,
+    "method": "POST",
+    "route": "/messages/broadcast"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 93,
+    "method": "GET",
+    "route": "/forum/sections"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 122,
+    "method": "GET",
+    "route": "/forum/topics"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 199,
+    "method": "POST",
+    "route": "/forum/topics"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 230,
+    "method": "GET",
+    "route": "/forum/topics/:topicId"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 266,
+    "method": "POST",
+    "route": "/forum/topics/:topicId/posts"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 279,
+    "method": "DELETE",
+    "route": "/forum/topics/:topicId"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 300,
+    "method": "DELETE",
+    "route": "/forum/posts/:postId"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 320,
+    "method": "POST",
+    "route": "/forum/posts/:postId/attachments"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 351,
+    "method": "GET",
+    "route": "/forum/attachments/:attachmentId/file"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 366,
+    "method": "GET",
+    "route": "/forum/attachments/:attachmentId/thumbnail"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 379,
+    "method": "DELETE",
+    "route": "/forum/attachments/:attachmentId"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 449,
+    "method": "GET",
+    "route": "/forum/colonies"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 466,
+    "method": "POST",
+    "route": "/forum/colony-suggestions"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 483,
+    "method": "GET",
+    "route": "/forum/colony-suggestions"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 506,
+    "method": "POST",
+    "route": "/forum/colony-suggestions/:suggestionId/accept"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 529,
+    "method": "POST",
+    "route": "/forum/colony-suggestions/:suggestionId/reject"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 546,
+    "method": "GET",
+    "route": "/blog"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 557,
+    "method": "GET",
+    "route": "/blog/:postId"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 569,
+    "method": "POST",
+    "route": "/blog"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 581,
+    "method": "PATCH",
+    "route": "/blog/:postId"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 594,
+    "method": "DELETE",
+    "route": "/blog/:postId"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 612,
+    "method": "GET",
+    "route": "/events"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 621,
+    "method": "POST",
+    "route": "/events"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 632,
+    "method": "DELETE",
+    "route": "/events/:eventId"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 652,
+    "method": "GET",
+    "route": "/experts"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 659,
+    "method": "POST",
+    "route": "/experts"
+  },
+  {
+    "file": "apps/api/src/community.js",
+    "line": 670,
+    "method": "DELETE",
+    "route": "/experts/:expertId"
+  },
+  {
+    "file": "apps/api/src/user-avatar.js",
+    "line": 71,
+    "method": "POST",
+    "route": "/auth/avatar"
+  },
+  {
+    "file": "apps/api/src/user-avatar.js",
+    "line": 88,
+    "method": "DELETE",
+    "route": "/auth/avatar"
+  },
+  {
+    "file": "apps/api/src/user-avatar.js",
+    "line": 99,
+    "method": "GET",
+    "route": "/auth/avatar/:userId"
+  },
+  {
+    "file": "apps/api/src/user-avatar.js",
+    "line": 121,
+    "method": "PATCH",
+    "route": "/auth/avatar/visibility"
+  },
+  {
+    "file": "apps/api/src/plans.js",
+    "line": 14,
+    "method": "GET",
+    "route": "/plans"
+  },
+  {
+    "file": "apps/api/src/plans.js",
+    "line": 23,
+    "method": "GET",
+    "route": "/plans/:id"
+  },
+  {
+    "file": "apps/api/src/plans.js",
+    "line": 35,
+    "method": "GET",
+    "route": "/user/plan"
+  },
+  {
+    "file": "apps/api/src/plans.js",
+    "line": 55,
+    "method": "POST",
+    "route": "/user/plan/select"
+  },
+  {
+    "file": "apps/api/src/plans.js",
+    "line": 89,
+    "method": "POST",
+    "route": "/user/plan/cancel"
+  },
+  {
+    "file": "apps/api/src/messages.js",
+    "line": 7,
+    "method": "GET",
+    "route": "/messages"
+  },
+  {
+    "file": "apps/api/src/messages.js",
+    "line": 23,
+    "method": "PATCH",
+    "route": "/messages/:id/read"
+  },
+  {
+    "file": "apps/api/src/messages.js",
+    "line": 40,
+    "method": "POST",
+    "route": "/messages"
+  },
+  {
+    "file": "apps/api/src/messages.js",
+    "line": 55,
+    "method": "GET",
+    "route": "/messages/sent"
+  },
+  {
+    "file": "apps/api/src/search.js",
+    "line": 103,
+    "method": "GET",
+    "route": "/search"
+  },
+  {
+    "file": "apps/api/src/search.js",
+    "line": 327,
+    "method": "POST",
+    "route": "/search/refresh"
+  },
+  {
+    "file": "apps/api/src/search.js",
+    "line": 337,
+    "method": "GET",
+    "route": "/search/counts"
+  },
+  {
+    "file": "apps/api/src/treeTools.js",
+    "line": 109,
+    "method": "GET",
+    "route": "/trees/:treeId/consistency"
+  },
+  {
+    "file": "apps/api/src/treeTools.js",
+    "line": 165,
+    "method": "GET",
+    "route": "/trees/:treeId/duplicates"
+  },
+  {
+    "file": "apps/api/src/treeTools.js",
+    "line": 194,
+    "method": "POST",
+    "route": "/trees/:treeId/duplicates/merge"
+  },
+  {
+    "file": "apps/api/src/treeTools.js",
+    "line": 233,
+    "method": "GET",
+    "route": "/trees/:treeId/kinship"
+  },
+  {
+    "file": "apps/api/src/treeTools.js",
+    "line": 294,
+    "method": "GET",
+    "route": "/trees/:treeId/stats"
+  },
+  {
+    "file": "apps/api/src/treeTools.js",
+    "line": 364,
+    "method": "GET",
+    "route": "/trees/:treeId/tree-matches"
+  },
+  {
+    "file": "apps/api/src/backup.js",
+    "line": 13,
+    "method": "GET",
+    "route": "/trees/:treeId/backup"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 94,
+    "method": "GET",
+    "route": "/api/csrf-token"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 190,
+    "method": "GET",
+    "route": "/api/health"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 192,
+    "method": "POST",
+    "route": "/api/auth/register"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 236,
+    "method": "POST",
+    "route": "/api/auth/verify-email"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 262,
+    "method": "POST",
+    "route": "/api/auth/resend-verification"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 279,
+    "method": "GET",
+    "route": "/api/account/deletion-preview"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 289,
+    "method": "DELETE",
+    "route": "/api/account"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 313,
+    "method": "POST",
+    "route": "/api/auth/login"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 337,
+    "method": "POST",
+    "route": "/api/auth/forgot-password"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 356,
+    "method": "POST",
+    "route": "/api/auth/reset-password"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 388,
+    "method": "POST",
+    "route": "/api/auth/google"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 428,
+    "method": "POST",
+    "route": "/api/auth/google/code"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 466,
+    "method": "GET",
+    "route": "/api/auth/me"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 486,
+    "method": "PATCH",
+    "route": "/api/auth/profile"
+  },
+  {
+    "file": "apps/api/src/server.js",
+    "line": 517,
+    "method": "POST",
+    "route": "/api/auth/logout"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 116,
+    "method": "GET",
+    "route": "/trees"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 145,
+    "method": "POST",
+    "route": "/trees"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 159,
+    "method": "DELETE",
+    "route": "/trees/:treeId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 171,
+    "method": "PATCH",
+    "route": "/trees/:treeId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 214,
+    "method": "GET",
+    "route": "/trees/:treeId/summary"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 266,
+    "method": "GET",
+    "route": "/trees/:treeId/access"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 280,
+    "method": "POST",
+    "route": "/trees/:treeId/access"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 325,
+    "method": "DELETE",
+    "route": "/trees/:treeId/access/:userId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 344,
+    "method": "GET",
+    "route": "/trees/:treeId/people"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 407,
+    "method": "GET",
+    "route": "/trees/:treeId/people/:personId/notes"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 445,
+    "method": "PATCH",
+    "route": "/trees/:treeId/people/:personId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 603,
+    "method": "PATCH",
+    "route": "/trees/:treeId/relationships/:relationshipId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 644,
+    "method": "PATCH",
+    "route": "/trees/:treeId/people/:personId/avatar"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 706,
+    "method": "DELETE",
+    "route": "/trees/:treeId/people/:personId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 748,
+    "method": "POST",
+    "route": "/trees/:treeId/people"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 821,
+    "method": "GET",
+    "route": "/trees/:treeId/relatives"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 862,
+    "method": "GET",
+    "route": "/trees/:treeId/people-list"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 903,
+    "method": "GET",
+    "route": "/trees/:treeId/ancestry"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 924,
+    "method": "GET",
+    "route": "/trees/:treeId/descendancy"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 946,
+    "method": "GET",
+    "route": "/trees/:treeId/relationships"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 977,
+    "method": "POST",
+    "route": "/trees/:treeId/relationships"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1010,
+    "method": "DELETE",
+    "route": "/trees/:treeId/relationships/:relationshipId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1035,
+    "method": "POST",
+    "route": "/trees/:treeId/import/gedcom"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1128,
+    "method": "GET",
+    "route": "/trees/:treeId/export/gedcom"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1165,
+    "method": "POST",
+    "route": "/trees/:treeId/documents"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1208,
+    "method": "GET",
+    "route": "/trees/:treeId/documents/:documentId/thumbnail"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1226,
+    "method": "GET",
+    "route": "/trees/:treeId/documents"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1238,
+    "method": "GET",
+    "route": "/trees/:treeId/documents/:documentId/file"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1255,
+    "method": "PATCH",
+    "route": "/trees/:treeId/documents/:documentId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1278,
+    "method": "DELETE",
+    "route": "/trees/:treeId/documents/:documentId"
+  },
+  {
+    "file": "apps/api/src/genealogy.js",
+    "line": 1295,
+    "method": "POST",
+    "route": "/trees/:treeId/documents/:documentId/ocr"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 47,
+    "method": "GET",
+    "route": "/place-catalog/periods"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 63,
+    "method": "GET",
+    "route": "/place-catalog/tree"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 85,
+    "method": "GET",
+    "route": "/place-catalog/places"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 128,
+    "method": "GET",
+    "route": "/place-catalog/places/:placeId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 166,
+    "method": "GET",
+    "route": "/place-catalog/events"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 195,
+    "method": "GET",
+    "route": "/place-catalog/routes"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 224,
+    "method": "GET",
+    "route": "/place-catalog/sources"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 238,
+    "method": "POST",
+    "route": "/place-catalog/places"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 260,
+    "method": "PATCH",
+    "route": "/place-catalog/places/:placeId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 290,
+    "method": "DELETE",
+    "route": "/place-catalog/places/:placeId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 300,
+    "method": "POST",
+    "route": "/place-catalog/places/:placeId/names"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 314,
+    "method": "DELETE",
+    "route": "/place-catalog/names/:nameId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 322,
+    "method": "POST",
+    "route": "/place-catalog/places/:placeId/confessions"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 335,
+    "method": "DELETE",
+    "route": "/place-catalog/confessions/:confessionId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 343,
+    "method": "PUT",
+    "route": "/place-catalog/places/:placeId/periods"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 357,
+    "method": "POST",
+    "route": "/place-catalog/periods"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 373,
+    "method": "PATCH",
+    "route": "/place-catalog/periods/:periodId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 401,
+    "method": "DELETE",
+    "route": "/place-catalog/periods/:periodId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 409,
+    "method": "POST",
+    "route": "/place-catalog/routes"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 451,
+    "method": "DELETE",
+    "route": "/place-catalog/routes/:routeId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 459,
+    "method": "POST",
+    "route": "/place-catalog/events"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 483,
+    "method": "DELETE",
+    "route": "/place-catalog/events/:eventId"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 491,
+    "method": "POST",
+    "route": "/place-catalog/sources"
+  },
+  {
+    "file": "apps/api/src/place-catalog.js",
+    "line": 504,
+    "method": "DELETE",
+    "route": "/place-catalog/sources/:sourceId"
+  },
+  {
+    "file": "apps/api/src/grandmaRef.js",
+    "line": 41,
+    "method": "GET",
+    "route": "/status"
+  },
+  {
+    "file": "apps/api/src/grandmaRef.js",
+    "line": 57,
+    "method": "GET",
+    "route": "/persons"
+  },
+  {
+    "file": "apps/api/src/grandmaRef.js",
+    "line": 142,
+    "method": "GET",
+    "route": "/persons/:gm"
+  },
+  {
+    "file": "apps/api/src/grandmaRef.js",
+    "line": 172,
+    "method": "DELETE",
+    "route": "/persons/:gm"
+  },
+  {
+    "file": "apps/api/src/grandmaRef.js",
+    "line": 173,
+    "method": "POST",
+    "route": "/persons/:gm/restore"
+  },
+  {
+    "file": "apps/api/src/grandmaRef.js",
+    "line": 192,
+    "method": "GET",
+    "route": "/persons/:gm/compare"
+  },
+  {
+    "file": "apps/api/src/archive-catalog.js",
+    "line": 25,
+    "method": "GET",
+    "route": "/archive"
+  },
+  {
+    "file": "apps/api/src/archive-catalog.js",
+    "line": 47,
+    "method": "POST",
+    "route": "/archive"
+  },
+  {
+    "file": "apps/api/src/archive-catalog.js",
+    "line": 59,
+    "method": "PATCH",
+    "route": "/archive/:recordId"
+  },
+  {
+    "file": "apps/api/src/archive-catalog.js",
+    "line": 78,
+    "method": "DELETE",
+    "route": "/archive/:recordId"
+  }
+]

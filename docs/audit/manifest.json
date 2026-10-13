@@ -1,0 +1,9 @@
+{
+  "main": "fa52488652926d667f6d34bb993a63984a1379a4",
+  "findings": 47,
+  "source_files": 418,
+  "node": "24.19.0",
+  "npm": "11.9.0",
+  "production_access": false,
+  "code_changes": false
+}
