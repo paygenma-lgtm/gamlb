@@ -284,7 +284,7 @@ Swetlana, Natalia, Irina; линия к бывшим — двойная пунк
 
 ## 12. Сверка с GAMLB на 10.10.2026 (ед. MyHeritage × 0,7 = наши px)
 
-План работ по этой сверке — `docs/GAMLB-plan-drevo-myheritage_10.10.2026.md` (этапы, вопросы владельцу).
+План работ по этой сверке — `docs/GAMLB-plan-drevo-myheritage_12.10.2026.md` (этапы, вопросы владельцу).
 
 | Что | MyHeritage | К нам (× 0,7) | GAMLB сейчас |
 |---|---|---|---|

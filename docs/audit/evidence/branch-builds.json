@@ -1,0 +1,14 @@
+[
+  {
+    "branch": "admin-journal",
+    "webBuildExit": 0
+  },
+  {
+    "branch": "session-revoke",
+    "webBuildExit": 0
+  },
+  {
+    "branch": "admin-totp",
+    "webBuildExit": 0
+  }
+]

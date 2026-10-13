@@ -1,0 +1,28 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> build:tree
+> npm --workspace apps/web-tree run build
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> gamlb-web-tree@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v5.4.21 building for production...
+<script src="/menu.js?v=20260904b"> in "/index.html" can't be bundled without type="module" attribute
+<script src="/header.js?v=20260904b"> in "/index.html" can't be bundled without type="module" attribute
+
+/assets/header.css?v=20260913 doesn't exist at build time, it will remain unchanged to be resolved at runtime
+transforming...
+✓ 323 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.80 kB │ gzip:   0.55 kB
+dist/assets/index-B3Lqg_H4.css   31.10 kB │ gzip:   6.87 kB
+dist/assets/index-CdmLywLU.js   579.78 kB │ gzip: 182.67 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.80s

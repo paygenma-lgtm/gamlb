@@ -1,0 +1,19 @@
+GEDCOM alternate name and DEAT Y: {"people":[{"gedcomId":"I1","name":"Second /Other/","sex":null,"events":[{"type":"death","date":null,"place":null}]}],"families":[]}
+Windows-1252 name: "J�rg /Meyer/"
+backup calls export with relationships: 0 HEAD
+1 GEDC
+2 VERS 7.0
+1 CHAR UTF-8
+0 TRLR
+
+javascript accepted by zod url: true
+GEDCOM injected record: 0 HEAD
+1 GEDC
+2 VERS 7.0
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME First
+0 @I999@ INDI
+1 NAME Injected /Family/
+0 TRLR
+

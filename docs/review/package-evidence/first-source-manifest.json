@@ -1,0 +1,82 @@
+[
+  {
+    "source": "AGENTS(1).md",
+    "archive": "docs/archive/2026-10-12/AGENTS-source.md",
+    "sha256": "8ffd9a818dc77773416fb99acbdb9a42583b94d6b73e14fd4e1615fd68e738df"
+  },
+  {
+    "source": "CLAUDE.md",
+    "archive": "docs/archive/2026-10-12/CLAUDE-source.md",
+    "sha256": "d925c249bb9fbcef43e5aea655a3a373391d18cb117dc094224556476e8dd448"
+  },
+  {
+    "source": "CLAUDE.md  обязательный регламент работы над проектом.md",
+    "archive": "docs/archive/2026-10-12/GENERAL_REGULATION-source.md",
+    "sha256": "b82574fce888ee66979324391c2f06b3fa12f8e2c725edc9ed0480378bad9f01"
+  },
+  {
+    "source": "CLAUDE_CODE_RULES_12.10.2026.md",
+    "archive": "docs/archive/2026-10-12/CLAUDE_CODE_RULES_12.10.2026.md",
+    "sha256": "c4a95f5171df8e8a80f754152583bba9c89db5bed46692984cf33d5d9b64f17c"
+  },
+  {
+    "source": "GAMLB-audit-polnyj_12.10.2026.md",
+    "archive": "docs/archive/2026-10-12/GAMLB-audit-polnyj_12.10.2026.md",
+    "sha256": "65b3c0651728a48c2e6d56e0d563b1f570a10b5502da937ca28bdd2d5ea15edc"
+  },
+  {
+    "source": "GAMLB-audit_12.10.2026.md",
+    "archive": "docs/archive/2026-10-12/GAMLB-audit_12.10.2026.md",
+    "sha256": "5865a855bf8dfe6d07acf9921bf030479cbede1a780576829e3914afef707c27"
+  },
+  {
+    "source": "GAMLB-myheritage-drevo_10.10.2026.md",
+    "archive": "docs/archive/2026-10-12/GAMLB-myheritage-drevo_10.10.2026.md",
+    "sha256": "8232e01659430bc510627638f45f02440d9e2b90d1ee56159790e54f4517fc49"
+  },
+  {
+    "source": "GAMLB-plan-drevo-myheritage_12.10.2026.md",
+    "archive": "docs/archive/2026-10-12/GAMLB-plan-drevo-myheritage_12.10.2026.md",
+    "sha256": "c1b27cd0d129d8de46d6c544bbb950abdd14db0712e460c10a8a3905fab6643b"
+  },
+  {
+    "source": "GAMLB-plan-rabot_12.10.2026.md",
+    "archive": "docs/archive/2026-10-12/GAMLB-plan-rabot_12.10.2026.md",
+    "sha256": "474c675815e0e67edaf041da27196148980507690f676daf3cb7d32664fbb456"
+  },
+  {
+    "source": "GAMLB-razbor-oshibok_10.10.2026.md",
+    "archive": "docs/archive/2026-10-12/GAMLB-razbor-oshibok_10.10.2026.md",
+    "sha256": "bbda3e577d881c627593e6137a140e488fdd9d9483a1e52d78173e7fb5dc561b"
+  },
+  {
+    "source": "GAMLB-sostoyanie_12.10.2026.md",
+    "archive": "docs/archive/2026-10-12/GAMLB-sostoyanie_12.10.2026.md",
+    "sha256": "47f416f1420075e4716a50eddadba6a72f1c12ab57454199d8ea0ee3ef4018ea"
+  },
+  {
+    "source": "GAMLB-zhestkij-plan_12.10.2026.md",
+    "archive": "docs/archive/2026-10-12/GAMLB-zhestkij-plan_12.10.2026.md",
+    "sha256": "8ff05ca094087b2389f5624afa2cda97685551ead65fc45ff5342509b7a67c19"
+  },
+  {
+    "source": ".claude/agents/analitik-sosedej.md",
+    "archive": "docs/archive/2026-10-12/agents/analitik-sosedej.md",
+    "sha256": "3ca1e1c363550da5e45b10fdb8686811d71abb46e430d0a6147ac4333260553a"
+  },
+  {
+    "source": ".claude/agents/strazh-vladeltsa.md",
+    "archive": "docs/archive/2026-10-12/agents/strazh-vladeltsa.md",
+    "sha256": "ff06a53ee7f5dfbd6776c021bff4d78e75b5f439d8b8d27c1b392957af2ef7cd"
+  },
+  {
+    "source": ".claude/agents/kontrolyor.md",
+    "archive": "docs/archive/2026-10-12/agents/kontrolyor.md",
+    "sha256": "f62b5d4181c68dc8e598abee6c57b1d736b29622be48a86f396bbd30a7745fa7"
+  },
+  {
+    "source": ".claude/agents/raschetchik.md",
+    "archive": "docs/archive/2026-10-12/agents/raschetchik.md",
+    "sha256": "575d435cfcad9ff3c25275862fbd758abc6a74a9af46dabcd8e203c2b3940404"
+  }
+]
