@@ -1,9 +1,13 @@
 // Инструменты по древу: проверка согласованности, дубликаты, степень родства,
 // статистика и совпадения с деревьями других пользователей.
 import { Router } from 'express';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
 import { logActivity } from './home.js';
+import { writeAuditEntry } from './auditLog.js';
+import { lockOwnedTree } from './treeAudit.js';
+import { personSnapshot } from './changeLog.js';
 import { PRIVACY_PRIVATE } from './privacy.js';
 import { assertPersonsInTree } from './treeScope.js';
 
@@ -193,33 +197,68 @@ router.get('/trees/:treeId/duplicates', async (req, res, next) => {
 // Слияние: связи и документы второго переносятся на первого, второй удаляется.
 router.post('/trees/:treeId/duplicates/merge', async (req, res, next) => {
   try {
-    await assertTree(req.user.id, treeId(req));
     const d = z.object({ keepId: z.string().uuid(), removeId: z.string().uuid() }).parse(req.body);
     if (d.keepId === d.removeId) return res.status(400).json({ error: 'SAME_PERSON' });
     // Оба человека — из этого дерева: иначе запрос ниже, стирающий записи
     // семьи без условия на дерево, задел бы чужое дерево.
-    await assertPersonsInTree(treeId(req), [d.keepId, d.removeId]);
-
     await withTransaction(async c => {
-      await c.query('update relationships set from_person_id=$1 where from_person_id=$2 and tree_id=$3 and deleted_at is null', [d.keepId, d.removeId, treeId(req)]);
-      await c.query('update relationships set to_person_id=$1 where to_person_id=$2 and tree_id=$3 and deleted_at is null', [d.keepId, d.removeId, treeId(req)]);
-      await c.query('update documents set person_id=$1 where person_id=$2 and tree_id=$3', [d.keepId, d.removeId, treeId(req)]);
-      await c.query('update dna_profiles set person_id=$1 where person_id=$2 and tree_id=$3', [d.keepId, d.removeId, treeId(req)]);
+      const tree = await lockOwnedTree(c, treeId(req), req.user.id);
+      const people = (await c.query(
+        'select id, deleted_at from persons where tree_id=$1 and id=any($2::uuid[]) order by id for update',
+        [treeId(req), [d.keepId, d.removeId]]
+      )).rows;
+      if (people.length !== 2) { const e = new Error('PERSON_NOT_FOUND'); e.status = 404; throw e; }
+      const participants = [];
+      for (const p of people) participants.push({ id: p.id, deletedAt: p.deleted_at,
+        profile: await personSnapshot(c, p.id) });
+      const before = { rootPersonId: tree.root_person_id, participants,
+        relationships: (await c.query(
+          `select id, from_person_id, to_person_id, relation_type, marriage_date, marriage_place, status, deleted_at
+           from relationships where tree_id=$1 and deleted_at is null
+             and (from_person_id=$2 or to_person_id=$2 or from_person_id=to_person_id)
+           order by id for update`, [treeId(req), d.removeId]
+        )).rows,
+        documents: (await c.query('select id, person_id from documents where tree_id=$1 and person_id=$2 order by id for update', [treeId(req), d.removeId])).rows,
+        dnaProfiles: (await c.query('select id, person_id from dna_profiles where tree_id=$1 and person_id=$2 order by id for update', [treeId(req), d.removeId])).rows,
+        events: (await c.query('select id, person_id, event_type from events where tree_id=$1 and person_id=$2 order by id for update', [treeId(req), d.removeId])).rows,
+        familyMembers: (await c.query('select family_id, person_id, role from family_members where person_id=$1 order by family_id for update', [d.removeId])).rows };
+      const movedFrom = await c.query('update relationships set from_person_id=$1 where from_person_id=$2 and tree_id=$3 and deleted_at is null returning id', [d.keepId, d.removeId, treeId(req)]);
+      const movedTo = await c.query('update relationships set to_person_id=$1 where to_person_id=$2 and tree_id=$3 and deleted_at is null returning id', [d.keepId, d.removeId, treeId(req)]);
+      const documents = await c.query('update documents set person_id=$1 where person_id=$2 and tree_id=$3 returning id, person_id', [d.keepId, d.removeId, treeId(req)]);
+      const dnaProfiles = await c.query('update dna_profiles set person_id=$1 where person_id=$2 and tree_id=$3 returning id, person_id', [d.keepId, d.removeId, treeId(req)]);
       // События переносим только те, которых у оставляемого ещё нет.
-      await c.query(
+      const events = await c.query(
         `update events e set person_id=$1
          where e.person_id=$2 and e.tree_id=$3
-           and not exists (select 1 from events x where x.person_id=$1 and x.event_type=e.event_type)`,
+           and not exists (select 1 from events x where x.person_id=$1 and x.event_type=e.event_type)
+         returning e.id, e.person_id, e.event_type`,
         [d.keepId, d.removeId, treeId(req)]
       );
       // Поглощённый помечается удалённым, а не стирается (миграция 017):
       // так ошибочное слияние можно откатить. Проекция семей — производные
       // данные, прежде их стирал каскад внешнего ключа.
-      await c.query('update persons set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null', [d.removeId, treeId(req)]);
-      await c.query('delete from family_members where person_id=$1', [d.removeId]);
-      await c.query('update trees set root_person_id=$1 where id=$2 and root_person_id=$3', [d.keepId, treeId(req), d.removeId]);
+      const removedPerson = await c.query('update persons set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null returning id, deleted_at', [d.removeId, treeId(req)]);
+      const removedMembers = await c.query('delete from family_members where person_id=$1 returning family_id, person_id, role', [d.removeId]);
+      const root = await c.query('update trees set root_person_id=$1 where id=$2 and root_person_id=$3 returning root_person_id', [d.keepId, treeId(req), d.removeId]);
       // Связь человека с самим собой после переноса бессмысленна.
-      await c.query('update relationships set deleted_at=now() where from_person_id = to_person_id and tree_id=$1 and deleted_at is null', [treeId(req)]);
+      const selfLinks = await c.query('update relationships set deleted_at=now() where from_person_id = to_person_id and tree_id=$1 and deleted_at is null returning id', [treeId(req)]);
+      const changedIds = [...new Set([...movedFrom.rows, ...movedTo.rows, ...selfLinks.rows].map(r => r.id))];
+      const changed = changedIds.length || documents.rowCount || dnaProfiles.rowCount || events.rowCount
+        || removedPerson.rowCount || removedMembers.rowCount || root.rowCount;
+      if (changed) {
+        const relationships = changedIds.length ? (await c.query(
+          `select id, from_person_id, to_person_id, relation_type, marriage_date, marriage_place, status, deleted_at
+           from relationships where tree_id=$1 and id=any($2::uuid[]) order by id`, [treeId(req), changedIds]
+        )).rows : [];
+        await writeAuditEntry({ actorId: req.user.id, action: 'PERSON_MERGED', targetType: 'person',
+          targetId: d.keepId, treeId: treeId(req), details: {
+            operationId: crypto.randomUUID(), keepId: d.keepId, removeId: d.removeId, before,
+            after: { rootPersonId: root.rows[0]?.root_person_id ?? tree.root_person_id,
+              removedPerson: removedPerson.rows[0] || null, relationships,
+              documents: documents.rows, dnaProfiles: dnaProfiles.rows, events: events.rows,
+              removedFamilyMembers: removedMembers.rows }
+          } }, c);
+      }
     });
 
     await logActivity({ treeId: treeId(req), userId: req.user.id, action: 'merge', entityType: 'person', entityId: d.keepId });

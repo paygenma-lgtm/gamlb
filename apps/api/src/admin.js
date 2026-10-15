@@ -3,8 +3,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { getDb } from './db.js';
-import { listUsers, publicUser, updateUser } from './store.js';
-import { readAuditEntries, writeAuditEntry } from './auditLog.js';
+import { listUsers, publicUser, updateUser, bumpSessionVersion } from './store.js';
+import { searchAuditEntries, writeAuditEntry } from './auditLog.js';
+import { readChanges, MAX_OFFSET, DATE_FILTER_MIN, DATE_FILTER_MAX } from './changeLog.js';
 
 const router = express.Router();
 const reportsFile = path.resolve(process.env.ADMIN_REPORTS_FILE || './data/moderation-reports.json');
@@ -83,13 +84,31 @@ router.patch('/users/:id', async (req, res, next) => {
     if (current.id === req.user.id && (patch.status === 'blocked' || (patch.role && patch.role !== 'admin'))) {
       return res.status(400).json({ error: 'CANNOT_REMOVE_OWN_ADMIN_ACCESS' });
     }
+    // «Было → стало»: прежние значения тех полей, которые меняются.
+    const before = {};
+    if (patch.status !== undefined) before.status = current.status || 'active';
+    if (patch.role !== undefined) before.role = current.role || 'user';
     const updated = await updateUser(current.id, patch);
-    await writeAuditEntry({ actorId: req.user.id, action: 'USER_UPDATED', targetType: 'user', targetId: current.id, details: patch });
+    // Заблокированному выданные раньше токены больше не нужны: после разблокировки
+    // входить придётся заново.
+    if (patch.status === 'blocked') await bumpSessionVersion(current.id);
+    await writeAuditEntry({ actorId: req.user.id, action: 'USER_UPDATED', targetType: 'user', targetId: current.id, details: { before, after: patch } });
     res.json({ user: publicUser(updated) });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
     next(error);
   }
+});
+
+// Принудительный выход: все выданные пользователю сессии перестают действовать.
+router.post('/users/:id/logout', async (req, res, next) => {
+  try {
+    const current = (await listUsers()).find(user => user.id === req.params.id);
+    if (!current) return res.status(404).json({ error: 'USER_NOT_FOUND' });
+    const after = await bumpSessionVersion(current.id);
+    await writeAuditEntry({ actorId: req.user.id, action: 'SESSIONS_REVOKED', targetType: 'user', targetId: current.id, details: { before: { sessionVersion: current.sessionVersion ?? 0 }, after: { sessionVersion: after } } });
+    res.json({ user: publicUser(current) });
+  } catch (error) { next(error); }
 });
 
 async function readReports() {
@@ -121,9 +140,10 @@ router.patch('/trees/:id', async (req, res, next) => {
   try {
     const patch = treePatch.parse(req.body);
     const db = getDb();
+    const previous = (await db.query('select visibility from trees where id=$1', [req.params.id])).rows[0];
     const { rows } = await db.query('update trees set visibility=$1 where id=$2 returning id, owner_id as "ownerId", name, description, visibility, created_at as "createdAt"', [patch.visibility, req.params.id]);
     if (!rows[0]) return res.status(404).json({ error: 'TREE_NOT_FOUND' });
-    await writeAuditEntry({ actorId: req.user.id, action: 'TREE_VISIBILITY_UPDATED', targetType: 'tree', targetId: req.params.id, treeId: req.params.id, details: patch });
+    await writeAuditEntry({ actorId: req.user.id, action: 'TREE_VISIBILITY_UPDATED', targetType: 'tree', targetId: req.params.id, treeId: req.params.id, details: { before: { visibility: previous?.visibility ?? null }, after: patch } });
     res.json({ tree: rows[0] });
   } catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(error); }
 });
@@ -144,9 +164,42 @@ router.patch('/moderation/reports/:id', async (req, res, next) => {
   } catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(error); }
 });
 
-router.get('/audit', async (_req, res, next) => {
-  try { res.json({ entries: await readAuditEntries(100) }); }
-  catch (error) { next(error); }
+// Фильтры журналов: пустое значение в адресе = фильтра нет. limit больше 200
+// не ошибка, а 200; неверный uuid или дата — 400.
+const blankToUndefined = schema => z.preprocess(value => (value === '' ? undefined : value), schema.optional());
+const dateParam = z.string().max(40).refine(value => {
+  const time = Date.parse(value);
+  return !Number.isNaN(time) && time >= DATE_FILTER_MIN && time < DATE_FILTER_MAX;
+}, 'INVALID_DATE');
+const pageQuery = {
+  limit: blankToUndefined(z.coerce.number().int()),
+  offset: blankToUndefined(z.coerce.number().int().min(0).max(MAX_OFFSET)),
+  actorId: blankToUndefined(z.string().uuid()),
+  from: blankToUndefined(dateParam),
+  to: blankToUndefined(dateParam)
+};
+const auditQuery = z.object({
+  ...pageQuery,
+  action: blankToUndefined(z.string().max(80)),
+  targetType: blankToUndefined(z.string().max(40)),
+  q: blankToUndefined(z.string().trim().max(200))
+});
+const changesQuery = z.object({
+  ...pageQuery,
+  treeId: blankToUndefined(z.string().uuid()),
+  entityType: blankToUndefined(z.string().max(40)),
+  action: blankToUndefined(z.string().max(40))
+});
+
+router.get('/audit', async (req, res, next) => {
+  try { res.json(await searchAuditEntries(auditQuery.parse(req.query))); }
+  catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() }); next(error); }
+});
+
+// Журнал изменений людей и связей «было → стало» (таблица change_log).
+router.get('/changes', async (req, res, next) => {
+  try { res.json(await readChanges(changesQuery.parse(req.query))); }
+  catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() }); next(error); }
 });
 
 router.get('/settings', (_req, res) => {
