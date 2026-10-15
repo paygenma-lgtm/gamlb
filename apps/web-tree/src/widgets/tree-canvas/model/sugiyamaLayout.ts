@@ -19,7 +19,7 @@
 
 import type { GraphNode, RelationshipEdge } from '@/entities/family-graph/model/types';
 import type { CardMetrics } from '@/entities/person/model/displaySettings';
-import { CARD_METRICS } from '@/entities/person/model/displaySettings';
+import { CARD_METRICS, ROUND_AVATAR_SIZE } from '@/entities/person/model/displaySettings';
 
 /**
  * Размер карточки по умолчанию — стандартный шаблон.
@@ -80,6 +80,9 @@ const GAP = 40;
  */
 const PARTNER_GAP = 24;
 const PARTNER_GAP_ROUND = 4;
+
+/** Only absorbs arithmetic round-off at touching geometric boundaries. */
+const GEOMETRY_EPSILON = 1e-7;
 
 /**
  * Просвет внутри одной семьи — 24, как у MyHeritage (их 34 × 0,7; план
@@ -1609,6 +1612,7 @@ export function calculateLayout(
   centreCouplesOnUnions(order, x, index, metrics);
   placeUnions(order, x, index);
   alignChildrenUnderUnions(order, x, index, metrics, centreLine);
+  separateVisibleUnions(order, x, index, metrics);
 
   // Левый край приводится к нулю: холст не должен начинаться с отрицательных
   // координат, иначе React Flow покажет дерево со сдвигом.
@@ -1659,4 +1663,76 @@ export function calculateLayout(
     width: maxX,
     height: maxLayer * (metrics.height + layerSpacing) + metrics.height
   };
+}
+
+/**
+ * In remarriage chains a union's partners need not be adjacent. Their midpoint
+ * can fall on a third person's card. Keep the cards and child anchors intact,
+ * moving only a colliding badge to the nearest free point between its partners.
+ * The normal (already clear) midpoint and single-parent anchors are unchanged.
+ */
+function separateVisibleUnions(
+  order: readonly string[][],
+  x: Map<string, number>,
+  index: Indexed,
+  metrics: CardMetrics
+): void {
+  const radius = UNION_SIZE / 2;
+  const personHalf = (metrics === CARD_METRICS.round ? ROUND_AVATAR_SIZE : metrics.width) / 2;
+  order.forEach((layer) => {
+    const people = layer.filter((id) => index.byId.get(id)?.kind === 'person');
+    const unions = layer.filter((id) => {
+      const node = index.byId.get(id);
+      return node?.kind === 'union' && !node.isSingleParent;
+    }).sort((a, b) => {
+      const span = (id: string): number => {
+        const positions = (index.partnersOf.get(id) ?? []).map((partner) => x.get(partner) ?? 0);
+        return Math.max(...positions) - Math.min(...positions);
+      };
+      // Give constrained unions their slots before wider unions can occupy them.
+      return span(a) - span(b) || a.localeCompare(b);
+    });
+    const placed: number[] = [];
+    unions.forEach((id) => {
+      const original = x.get(id);
+      const partners = (index.partnersOf.get(id) ?? []).map((partner) => x.get(partner));
+      if (original === undefined || partners.length !== 2 || partners.some((value) => value === undefined)) return;
+      const left = Math.min(...(partners as number[]));
+      const right = Math.max(...(partners as number[]));
+      // All these shapes share a row and a vertical centre; the exact 2D
+      // circle/card separation therefore reduces to these open X intervals.
+      const forbidden: { left: number; right: number }[] = [];
+      people.forEach((person) => {
+        const centre = x.get(person);
+        if (centre !== undefined) forbidden.push({ left: centre - personHalf - radius, right: centre + personHalf + radius });
+      });
+      placed.forEach((centre) => {
+        forbidden.push({ left: centre - UNION_SIZE, right: centre + UNION_SIZE });
+      });
+      const merged: { left: number; right: number }[] = [];
+      forbidden.sort((a, b) => a.left - b.left || a.right - b.right).forEach((interval) => {
+        const previous = merged[merged.length - 1];
+        // Do not merge touching intervals: their shared endpoint is a slot.
+        if (previous && interval.left < previous.right - GEOMETRY_EPSILON) {
+          previous.right = Math.max(previous.right, interval.right);
+        } else {
+          merged.push({ ...interval });
+        }
+      });
+      if (original >= left && original <= right && merged.every((interval) =>
+        original <= interval.left + GEOMETRY_EPSILON || original >= interval.right - GEOMETRY_EPSILON)) {
+        placed.push(original);
+        return;
+      }
+      // The nearest point outside a union of open intervals is an endpoint.
+      // Keep touching endpoints: they may be the only available badge position.
+      const candidates = merged.flatMap((interval) => [interval.left, interval.right])
+        .filter((candidate) => candidate >= left - GEOMETRY_EPSILON && candidate <= right + GEOMETRY_EPSILON)
+        .sort((a, b) => Math.abs(a - original) - Math.abs(b - original) || a - b);
+      const chosen = candidates[0];
+      if (chosen !== undefined) x.set(id, chosen);
+      placed.push(chosen ?? original);
+      // If no point is available, keep the defect observable to geometry tests.
+    });
+  });
 }
