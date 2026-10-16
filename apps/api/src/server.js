@@ -10,6 +10,7 @@ import {
   verifyPassword,
   issueSession,
   verifySession,
+  isSessionCurrent,
   verifyGoogleCredential,
   exchangeGoogleCode,
   generateNumericCode,
@@ -28,7 +29,8 @@ import {
   getPlanByName,
   createPasswordReset,
   findActivePasswordResets,
-  markPasswordResetUsed
+  markPasswordResetUsed,
+  bumpSessionVersion
 } from './store.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from './mailer.js';
 import { getDb } from './db.js';
@@ -180,6 +182,8 @@ async function requireUser(req, res, next) {
     const user = await findUserById(claims.sub);
     if (!user) return res.status(401).json({ error: 'SESSION_USER_NOT_FOUND' });
     if ((user.status || 'active') === 'blocked') return res.status(403).json({ error: 'ACCOUNT_BLOCKED' });
+    // Отозванная сессия (сброс пароля, «выйти везде», принудительный выход).
+    if (!isSessionCurrent(claims, user)) return res.status(401).json({ error: 'SESSION_REVOKED' });
     req.user = user;
     next();
   } catch {
@@ -368,6 +372,8 @@ app.post('/api/auth/reset-password', async (req, res, next) => {
 
     await updateUser(user.id, { passwordHash: await hashPassword(data.newPassword) });
     await markPasswordResetUsed(matched.id);
+    // Пароль меняли потому, что мог утечь: выданные раньше сессии больше не действуют.
+    await bumpSessionVersion(user.id);
     return res.json({ ok: true });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
@@ -517,6 +523,15 @@ app.use('/api/grandma-ref', requireUser, requireAdmin, grandmaRefRouter);
 app.post('/api/auth/logout', (req, res) => {
   clearSession(res);
   res.status(204).end();
+});
+
+// «Выйти везде»: отзывает все сессии пользователя, в том числе текущую.
+app.post('/api/auth/logout-all', requireUser, async (req, res, next) => {
+  try {
+    await bumpSessionVersion(req.user.id);
+    clearSession(res);
+    res.status(204).end();
+  } catch (error) { next(error); }
 });
 
 app.use('/api', requireUser, genealogyRouter);
