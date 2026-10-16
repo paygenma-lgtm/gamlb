@@ -27,7 +27,10 @@ export default function AdminApp() {
   const [mobile, setMobile] = useState(false);
   const [me, setMe] = useState(null);
   const [error, setError] = useState('');
-  useEffect(() => { api('/settings').then(() => setMe(true)).catch(e => setError(e.message)); }, []);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => { api('/settings').then(() => { setError(''); setMe(true); }).catch(e => setError(e.message)); }, [attempt]);
+  // Двухэтапный вход: код или настройка, затем проверка доступа повторяется.
+  if (error === 'ADMIN_2FA_CODE_REQUIRED' || error === 'ADMIN_2FA_REQUIRED') return <MfaGate setup={error === 'ADMIN_2FA_REQUIRED'} onDone={() => { setError(''); setAttempt(n => n + 1); }}/>;
   if (error) return <AccessDenied error={error}/>;
   if (!me) return <div className="admin-loading">Проверка доступа…</div>;
   return <div className="admin-shell">
@@ -49,6 +52,80 @@ export default function AdminApp() {
       </div>
     </main>
   </div>;
+}
+
+async function totpApi(path, options = {}) {
+  const response = await fetch(`/api/auth/totp${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json' }, ...options });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body?.error || `HTTP_${response.status}`);
+  return body;
+}
+const MFA_ERRORS = {
+  INVALID_CODE: 'Неверный код.',
+  INVALID_INPUT: 'Введите код.',
+  ALREADY_ENABLED: 'Двухэтапный вход уже включён.',
+  SETUP_REQUIRED: 'Сначала начните настройку.',
+  HTTP_429: 'Слишком много неверных попыток. Подождите 15 минут.'
+};
+const mfaText = message => MFA_ERRORS[message] || `Ошибка: ${message}`;
+
+function MfaGate({ setup, onDone }) {
+  const [code, setCode] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setError('');
+    try { await totpApi('/verify', { method: 'POST', body: JSON.stringify({ code }) }); onDone(); }
+    catch (e) { setError(mfaText(e.message)); }
+    finally { setBusy(false); }
+  }
+  return <div className="admin-denied mfa-gate"><Shield size={44}/>{setup
+    ? <><h1>Включите двухэтапный вход</h1><p>Для входа в админку на этом сервере требуется код из приложения-аутентификатора.</p><MfaSetup onDone={onDone}/></>
+    : <><h1>Код подтверждения</h1><p>Введите шесть цифр из приложения-аутентификатора или резервный код.</p><form onSubmit={submit}><input autoFocus autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="123456"/><button className="primary-button" disabled={busy || !code.trim()}>Войти в админку</button></form>{error && <InlineError text={error}/>}</>}
+    <a href="/">Вернуться на сайт</a></div>;
+}
+
+// Настройка: ключ → первый код → резервные коды (показываются один раз).
+function MfaSetup({ onDone }) {
+  const [step, setStep] = useState('start'); const [setupData, setSetupData] = useState(null); const [code, setCode] = useState('');
+  const [backupCodes, setBackupCodes] = useState([]); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  async function begin() {
+    setBusy(true); setError('');
+    try { setSetupData(await totpApi('/setup', { method: 'POST' })); setStep('confirm'); }
+    catch (e) { setError(mfaText(e.message)); }
+    finally { setBusy(false); }
+  }
+  async function confirm(event) {
+    event.preventDefault(); setBusy(true); setError('');
+    try { const data = await totpApi('/enable', { method: 'POST', body: JSON.stringify({ code }) }); setBackupCodes(data.backupCodes || []); setStep('codes'); }
+    catch (e) { setError(mfaText(e.message)); }
+    finally { setBusy(false); }
+  }
+  return <div className="mfa-setup">
+    {step === 'start' && <button className="primary-button" onClick={begin} disabled={busy}>Начать настройку</button>}
+    {step === 'confirm' && setupData && <form onSubmit={confirm}>
+      <p>В приложении (Google Authenticator, Aegis, 1Password и т. п.) добавьте ключ вручную, тип «по времени»:</p>
+      <code className="mfa-secret">{setupData.secret}</code>
+      <p><small>Или адрес для приложения: {setupData.otpauthUri}</small></p>
+      <input autoFocus autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="Код из приложения"/>
+      <button className="primary-button" disabled={busy || !code.trim()}>Подтвердить</button>
+    </form>}
+    {step === 'codes' && <div>
+      <p>Сохраните резервные коды в надёжном месте. Каждый подходит один раз и больше не будет показан.</p>
+      <ul className="mfa-codes">{backupCodes.map(item => <li key={item}><code>{item}</code></li>)}</ul>
+      <button className="primary-button" onClick={onDone}>Я сохранил коды</button>
+    </div>}
+    {error && <InlineError text={error}/>}
+  </div>;
+}
+
+function TwoFactorCard() {
+  const [status, setStatus] = useState(null); const [error, setError] = useState(''); const [reload, setReload] = useState(0);
+  useEffect(() => { totpApi('/status').then(setStatus).catch(e => setError(mfaText(e.message))); }, [reload]);
+  return <section className="admin-card mfa-card"><CardHead title="Двухэтапный вход"/>
+    {error && <InlineError text={error}/>}
+    {status && (status.enrolled
+      ? <p>Включён. Резервных кодов осталось: {status.backupCodesLeft}.</p>
+      : <><p>{status.required ? 'Обязателен на этом сервере.' : 'Не включён. Рекомендуется для всех администраторов.'}</p><MfaSetup onDone={() => setReload(n => n + 1)}/></>)}
+  </section>;
 }
 
 function AccessDenied({ error }) { return <div className="admin-denied"><Shield size={44}/><h1>Доступ ограничен</h1><p>Для открытия административной панели необходима роль администратора.</p><code>{error}</code><a href="/">Вернуться на сайт</a></div>; }
@@ -214,7 +291,7 @@ function diffLines(before, after) {
 function SettingsPage() {
   const [data, setData] = useState(null); const [error, setError] = useState('');
   useEffect(() => { api('/settings').then(setData).catch(e => setError(e.message)); }, []);
-  return <><PageIntro eyebrow="КОНФИГУРАЦИЯ" title="Настройки системы" description="Техническое состояние и параметры административного доступа."/>{error && <InlineError text={error}/>} {data && <section className="admin-card settings-list">{Object.entries(data.settings).map(([key, value]) => <div key={key}><span>{key}</span><strong>{value}</strong></div>)}</section>}</>;
+  return <><PageIntro eyebrow="КОНФИГУРАЦИЯ" title="Настройки системы" description="Техническое состояние и параметры административного доступа."/>{error && <InlineError text={error}/>} {data && <section className="admin-card settings-list">{Object.entries(data.settings).map(([key, value]) => <div key={key}><span>{key}</span><strong>{value}</strong></div>)}</section>}<TwoFactorCard/></>;
 }
 function EmptyPage({ icon: Icon, title, description }) { return <><PageIntro eyebrow="МОДУЛЬ" title={title} description={description}/><section className="admin-empty"><Icon size={42}/><h2>Модуль подготовлен</h2><p>Структура раздела создана. Подключение реальных данных добавляется следующим этапом.</p></section></>; }
 function PageIntro({ eyebrow, title, description }) { return <div className="admin-page-intro"><span>{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>; }

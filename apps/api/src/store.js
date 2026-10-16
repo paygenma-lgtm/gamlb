@@ -8,6 +8,8 @@ const USER_COLUMNS = `
   email_verified as "emailVerified", email_verify_code_hash as "emailVerifyCodeHash",
   email_verify_expires as "emailVerifyExpires",
   session_version as "sessionVersion",
+  totp_secret_enc as "totpSecretEnc", totp_enabled as "totpEnabled",
+  totp_backup_hashes as "totpBackupHashes",
   created_at as "createdAt", updated_at as "updatedAt"
 `;
 
@@ -90,7 +92,9 @@ const PATCHABLE_COLUMNS = {
   address: 'address', passwordHash: 'password_hash', avatar: 'avatar',
   avatarFile: 'avatar_file', avatarVisibility: 'avatar_visibility', role: 'role',
   status: 'status', emailVerified: 'email_verified', providerId: 'provider_id',
-  emailVerifyCodeHash: 'email_verify_code_hash', emailVerifyExpires: 'email_verify_expires'
+  emailVerifyCodeHash: 'email_verify_code_hash', emailVerifyExpires: 'email_verify_expires',
+  // totpBackupHashes передаётся строкой JSON (jsonb), массив pg превратил бы в массив SQL.
+  totpSecretEnc: 'totp_secret_enc', totpEnabled: 'totp_enabled', totpBackupHashes: 'totp_backup_hashes'
 };
 
 export async function updateUser(id, patch) {
@@ -117,7 +121,7 @@ export async function updateUser(id, patch) {
 
 export function publicUser(user) {
   if (!user) return null;
-  const { passwordHash, providerId, emailVerifyCodeHash, emailVerifyExpires, sessionVersion, ...safe } = user;
+  const { passwordHash, providerId, emailVerifyCodeHash, emailVerifyExpires, sessionVersion, totpSecretEnc, totpBackupHashes, ...safe } = user;
   return safe;
 }
 
