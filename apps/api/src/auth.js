@@ -19,8 +19,7 @@ export async function verifyPassword(password, hash) {
 
 export function issueSession(user) {
   return jwt.sign(
-    // sv — номер версии сессии: его увеличение отзывает все выданные токены.
-    { sub: user.id, email: user.email, name: user.name, sv: user.sessionVersion ?? 0 },
+    { sub: user.id, email: user.email, name: user.name },
     process.env.JWT_SECRET,
     { algorithm: 'HS256', expiresIn: '7d', issuer: 'gamlb-api', audience: 'gamlb-web' }
   );
@@ -36,14 +35,6 @@ export function verifySession(token) {
     issuer: 'gamlb-api',
     audience: 'gamlb-web'
   });
-}
-
-/**
- * Действует ли сессия: номер в токене равен номеру пользователя. Токен без sv
- * выдан до появления отзыва и считается версией 0.
- */
-export function isSessionCurrent(claims, user) {
-  return (claims?.sv ?? 0) === (user?.sessionVersion ?? 0);
 }
 
 export async function exchangeGoogleCode(code) {

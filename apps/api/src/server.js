@@ -10,7 +10,6 @@ import {
   verifyPassword,
   issueSession,
   verifySession,
-  isSessionCurrent,
   verifyGoogleCredential,
   exchangeGoogleCode,
   generateNumericCode,
@@ -29,8 +28,7 @@ import {
   getPlanByName,
   createPasswordReset,
   findActivePasswordResets,
-  markPasswordResetUsed,
-  bumpSessionVersion
+  markPasswordResetUsed
 } from './store.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from './mailer.js';
 import { getDb } from './db.js';
@@ -47,7 +45,6 @@ import userAvatarRouter from './user-avatar.js';
 import dnaRouter from './dna.js';
 import plansRouter from './plans.js';
 import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
-import { createAdminMfa } from './adminMfa.js';
 import searchRouter from './search.js';
 import grandmaRefRouter from './grandmaRef.js';
 import { searchRefreshAfterChanges, refreshSearchIndexOnStart } from './searchRefresh.js';
@@ -63,7 +60,6 @@ app.set('trust proxy', 1);
 const port = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 const cookieName = process.env.COOKIE_NAME || 'gamlb_session';
-const { router: adminMfaRouter, requireAdminMfa, clearMfaCookie } = createAdminMfa({ cookieName, isProduction });
 const allowedOrigin = process.env.FRONTEND_ORIGIN || `http://localhost:${port}`;
 
 const EMAIL_VERIFY_TTL_MS = 30 * 60 * 1000;   // 30 минут
@@ -153,8 +149,6 @@ const resetPasswordSchema = z.object({
 });
 
 function setSession(res, user) {
-  // A fresh primary login always requires a fresh second-factor confirmation.
-  clearMfaCookie(res);
   res.cookie(cookieName, issueSession(user), {
     httpOnly: true,
     secure: isProduction,
@@ -166,7 +160,6 @@ function setSession(res, user) {
 
 function clearSession(res) {
   res.clearCookie(cookieName, { httpOnly: true, secure: isProduction, sameSite: 'lax', path: '/' });
-  clearMfaCookie(res);
 }
 
 async function issueEmailVerification(user) {
@@ -187,8 +180,6 @@ async function requireUser(req, res, next) {
     const user = await findUserById(claims.sub);
     if (!user) return res.status(401).json({ error: 'SESSION_USER_NOT_FOUND' });
     if ((user.status || 'active') === 'blocked') return res.status(403).json({ error: 'ACCOUNT_BLOCKED' });
-    // Отозванная сессия (сброс пароля, «выйти везде», принудительный выход).
-    if (!isSessionCurrent(claims, user)) return res.status(401).json({ error: 'SESSION_REVOKED' });
     req.user = user;
     next();
   } catch {
@@ -377,8 +368,6 @@ app.post('/api/auth/reset-password', async (req, res, next) => {
 
     await updateUser(user.id, { passwordHash: await hashPassword(data.newPassword) });
     await markPasswordResetUsed(matched.id);
-    // Пароль меняли потому, что мог утечь: выданные раньше сессии больше не действуют.
-    await bumpSessionVersion(user.id);
     return res.json({ ok: true });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
@@ -522,26 +511,12 @@ app.use('/api', searchRefreshAfterChanges);
 app.use('/api', requireUser, plansRouter);
 app.use('/api', requireUser, searchRouter);
 
-// Двухэтапный вход администратора: маршруты настройки и ввода кода открыты
-// любому вошедшему администратору, сама зона закрыта замком requireAdminMfa.
-// Считаются только неудачные попытки (код 4xx): 10 неверных кодов за 15 минут.
-app.use('/api/auth/totp', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, skip: req => req.method === 'GET' }));
-app.use('/api/auth/totp', requireUser, adminMfaRouter);
-app.use('/api/admin', requireUser, requireAdmin, requireAdminMfa, adminRouter);
-app.use('/api/grandma-ref', requireUser, requireAdmin, requireAdminMfa, grandmaRefRouter);
+app.use('/api/admin', requireUser, requireAdmin, adminRouter);
+app.use('/api/grandma-ref', requireUser, requireAdmin, grandmaRefRouter);
 
 app.post('/api/auth/logout', (req, res) => {
   clearSession(res);
   res.status(204).end();
-});
-
-// «Выйти везде»: отзывает все сессии пользователя, в том числе текущую.
-app.post('/api/auth/logout-all', requireUser, async (req, res, next) => {
-  try {
-    await bumpSessionVersion(req.user.id);
-    clearSession(res);
-    res.status(204).end();
-  } catch (error) { next(error); }
 });
 
 app.use('/api', requireUser, genealogyRouter);

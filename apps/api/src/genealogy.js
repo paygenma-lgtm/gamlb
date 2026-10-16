@@ -8,9 +8,6 @@ import { getDb, withTransaction } from './db.js';
 import { geocodeAndUpsertPlace } from './geocode.js';
 import { sendMail } from './mailer.js';
 import { logActivity } from './home.js';
-import { personSnapshot, recordChange } from './changeLog.js';
-import { writeAuditEntry } from './auditLog.js';
-import { lockOwnedTree, archiveTreeHistory, relationshipAuditSnapshot } from './treeAudit.js';
 import {
   projectRelationship,
   unprojectRelationship,
@@ -161,15 +158,11 @@ router.post('/trees', async (req, res, next) => {
 });
 router.delete('/trees/:treeId', async (req, res, next) => {
   try {
-    await withTransaction(async c => {
-      await lockOwnedTree(c, treeId(req), req.user.id);
-      const operationId = crypto.randomUUID();
-      const archived = await archiveTreeHistory(c, treeId(req), operationId);
-      const deleted = await c.query('delete from trees where id=$1 and owner_id=$2', [treeId(req), req.user.id]);
-      if (deleted.rowCount !== 1) { const e = new Error('TREE_NOT_FOUND'); e.status = 404; throw e; }
-      await writeAuditEntry({ actorId: req.user.id, action: 'TREE_DELETED', targetType: 'tree',
-        targetId: treeId(req), treeId: treeId(req), details: { operationId, archived } }, c);
-    });
+    const { rowCount } = await getDb().query('delete from trees where id=$1 and owner_id=$2', [
+      treeId(req),
+      req.user.id
+    ]);
+    if (!rowCount) return res.status(404).json({ error: 'TREE_NOT_FOUND' });
     res.status(204).end();
   } catch (e) {
     next(e);
@@ -286,24 +279,18 @@ router.get('/trees/:treeId/access', async (req, res, next) => {
 });
 router.post('/trees/:treeId/access', async (req, res, next) => {
   try {
+    const tree = await assertTree(req.user.id, treeId(req));
     const data = z.object({ email: z.string().trim().toLowerCase().email() }).parse(req.body);
-    const { tree, target, granted } = await withTransaction(async c => {
-      const tree = await lockOwnedTree(c, treeId(req), req.user.id);
-      const target = (await c.query('select id,email,name from users where email=$1', [data.email])).rows[0];
-      if (!target) { const e = new Error('USER_NOT_FOUND'); e.status = 404; throw e; }
-      if (target.id === req.user.id) { const e = new Error('CANNOT_GRANT_SELF'); e.status = 400; throw e; }
-      const granted = (await c.query(
-        'insert into tree_access(tree_id,user_id,granted_by) values($1,$2,$3) on conflict (tree_id,user_id) do nothing returning *',
-        [treeId(req), target.id, req.user.id]
-      )).rows[0];
-      if (granted) await writeAuditEntry({ actorId: req.user.id, action: 'TREE_ACCESS_GRANTED',
-        targetType: 'tree_access', targetId: granted.id, treeId: treeId(req),
-        details: { operationId: crypto.randomUUID(), before: null, after: {
-          userId: granted.user_id, grantedBy: granted.granted_by, permission: 'read' } } }, c);
-      return { tree, target, granted };
-    });
-    // No audit/notification for an idempotent repeat of an existing grant.
-    if (!granted) return res.status(201).json({ ok: true });
+    const { rows: userRows } = await getDb().query('select id,email,name from users where email=$1', [
+      data.email
+    ]);
+    const target = userRows[0];
+    if (!target) return res.status(404).json({ error: 'USER_NOT_FOUND' });
+    if (target.id === req.user.id) return res.status(400).json({ error: 'CANNOT_GRANT_SELF' });
+    await getDb().query(
+      'insert into tree_access(tree_id,user_id,granted_by) values($1,$2,$3) on conflict (tree_id,user_id) do nothing',
+      [treeId(req), target.id, req.user.id]
+    );
     await getDb()
       .query('insert into messages(recipient_id,sender_id,title,body) values($1,$2,$3,$4)', [
         target.id,
@@ -337,15 +324,11 @@ router.post('/trees/:treeId/access', async (req, res, next) => {
 });
 router.delete('/trees/:treeId/access/:userId', async (req, res, next) => {
   try {
-    await withTransaction(async c => {
-      await lockOwnedTree(c, treeId(req), req.user.id);
-      const removed = (await c.query('delete from tree_access where tree_id=$1 and user_id=$2 returning *',
-        [treeId(req), req.params.userId])).rows[0];
-      if (removed) await writeAuditEntry({ actorId: req.user.id, action: 'TREE_ACCESS_REVOKED',
-        targetType: 'tree_access', targetId: removed.id, treeId: treeId(req),
-        details: { operationId: crypto.randomUUID(), before: {
-          userId: removed.user_id, grantedBy: removed.granted_by, permission: 'read' }, after: null } }, c);
-    });
+    await assertTree(req.user.id, treeId(req));
+    await getDb().query('delete from tree_access where tree_id=$1 and user_id=$2', [
+      treeId(req),
+      req.params.userId
+    ]);
     res.status(204).end();
   } catch (e) {
     next(e);
@@ -465,8 +448,6 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
     const d = personSchema.partial().parse(req.body);
     const birthPlace = d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace) : null;
     const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace) : null;
-    let before = null;
-    let after = null;
     await withTransaction(async (c) => {
       const owns = (
         await c.query('select id from persons where id=$1 and tree_id=$2 and deleted_at is null', [req.params.personId, treeId(req)])
@@ -476,7 +457,6 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
         e.status = 404;
         throw e;
       }
-      before = await personSnapshot(c, req.params.personId);
       if (d.givenName !== undefined || d.surname !== undefined || d.patronymic !== undefined) {
         await c.query(
           'update person_names set given_name=coalesce($1,given_name), surname=coalesce($2,surname), patronymic=coalesce($3,patronymic) where person_id=$4 and is_primary=true',
@@ -604,7 +584,6 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
             [treeId(req), req.params.personId, d.burialPlace, burialPlace ? burialPlace.id : null]
           );
       }
-      after = await personSnapshot(c, req.params.personId);
     });
     await logActivity({
       treeId: treeId(req),
@@ -612,15 +591,6 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
       action: 'update',
       entityType: 'person',
       entityId: req.params.personId
-    });
-    await recordChange({
-      treeId: treeId(req),
-      actorId: req.user.id,
-      entityType: 'person',
-      entityId: req.params.personId,
-      action: 'update',
-      before,
-      after
     });
     res.json({ ok: true });
   } catch (e) {
@@ -632,15 +602,9 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
 // Детали брака на связи: дата/место свадьбы, статус (женаты/разведены/вдовец).
 router.patch('/trees/:treeId/relationships/:relationshipId', async (req, res, next) => {
   try {
+    await assertTree(req.user.id, treeId(req));
     const d = relationshipUpdateSchema.parse(req.body);
     const relationship = await withTransaction(async (c) => {
-      await lockOwnedTree(c, treeId(req), req.user.id);
-      const previous = (await c.query(
-        'select * from relationships where id=$1 and tree_id=$2 and deleted_at is null for update',
-        [req.params.relationshipId, treeId(req)]
-      )).rows[0];
-      if (!previous) return null;
-      const before = await relationshipAuditSnapshot(c, previous);
       const { rows } = await c.query(
         // Переданное поле записывается как есть: пустая строка очищает дату и
         // место (10.10), статус null — снимает статус (этап Б, 03.10).
@@ -659,11 +623,6 @@ router.patch('/trees/:treeId/relationships/:relationshipId', async (req, res, ne
       );
       if (!rows[0]) return null;
       await syncMarriageEvent(c, rows[0]);
-      const after = await relationshipAuditSnapshot(c, rows[0]);
-      if (JSON.stringify(before) !== JSON.stringify(after)) await writeAuditEntry({
-        actorId: req.user.id, action: 'RELATIONSHIP_UPDATED', targetType: 'relationship',
-        targetId: rows[0].id, treeId: treeId(req),
-        details: { operationId: crypto.randomUUID(), before, after } }, c);
       return rows[0];
     });
     if (!relationship) return res.status(404).json({ error: 'RELATIONSHIP_NOT_FOUND' });
@@ -752,9 +711,7 @@ router.delete('/trees/:treeId/people/:personId', async (req, res, next) => {
     // вернёт человека вместе с его связями одним действием. Проекция семей
     // (family_members) — производные данные, прежде их стирал каскад
     // внешнего ключа; здесь она снимается явно, как при удалении связи.
-    let before = null;
     const removed = await withTransaction(async (c) => {
-      before = await personSnapshot(c, req.params.personId);
       const { rows } = await c.query(
         'update persons set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null returning id',
         [req.params.personId, treeId(req)]
@@ -782,14 +739,6 @@ router.delete('/trees/:treeId/people/:personId', async (req, res, next) => {
       action: 'delete',
       entityType: 'person',
       entityId: req.params.personId
-    });
-    await recordChange({
-      treeId: treeId(req),
-      actorId: req.user.id,
-      entityType: 'person',
-      entityId: req.params.personId,
-      action: 'delete',
-      before
     });
     res.status(204).end();
   } catch (e) {
@@ -853,22 +802,6 @@ router.post('/trees/:treeId/people', async (req, res, next) => {
       entityType: 'person',
       entityId: person.id,
       summary: [d.givenName, d.surname].filter(Boolean).join(' ')
-    });
-    // Человек уже создан и закоммичен: сбой снимка для журнала не должен
-    // превращать успешный ответ в 500.
-    let created = null;
-    try {
-      created = await personSnapshot(getDb(), person.id);
-    } catch (err) {
-      console.error('[change_log] снимок созданного человека не получен:', err.message);
-    }
-    await recordChange({
-      treeId: treeId(req),
-      actorId: req.user.id,
-      entityType: 'person',
-      entityId: person.id,
-      action: 'create',
-      after: created
     });
     res.status(201).json({ person });
   } catch (e) {
@@ -1067,18 +1000,6 @@ router.post('/trees/:treeId/relationships', async (req, res, next) => {
       entityId: relationship.id,
       summary: d.relationType
     });
-    await recordChange({
-      treeId: treeId(req),
-      actorId: req.user.id,
-      entityType: 'relationship',
-      entityId: relationship.id,
-      action: 'create',
-      after: {
-        fromPersonId: relationship.from_person_id,
-        toPersonId: relationship.to_person_id,
-        relationType: relationship.relation_type
-      }
-    });
     res.status(201).json({ relationship });
   } catch (e) {
     if (e instanceof z.ZodError)
@@ -1105,18 +1026,6 @@ router.delete('/trees/:treeId/relationships/:relationshipId', async (req, res, n
       action: 'delete',
       entityType: 'relationship',
       entityId: req.params.relationshipId
-    });
-    await recordChange({
-      treeId: treeId(req),
-      actorId: req.user.id,
-      entityType: 'relationship',
-      entityId: req.params.relationshipId,
-      action: 'delete',
-      before: {
-        fromPersonId: removed.from_person_id,
-        toPersonId: removed.to_person_id,
-        relationType: removed.relation_type
-      }
     });
     res.status(204).end();
   } catch (e) {
