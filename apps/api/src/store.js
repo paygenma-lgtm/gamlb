@@ -7,9 +7,6 @@ const USER_COLUMNS = `
   avatar_visibility as "avatarVisibility", role, status,
   email_verified as "emailVerified", email_verify_code_hash as "emailVerifyCodeHash",
   email_verify_expires as "emailVerifyExpires",
-  session_version as "sessionVersion",
-  totp_secret_enc as "totpSecretEnc", totp_enabled as "totpEnabled",
-  totp_backup_hashes as "totpBackupHashes",
   created_at as "createdAt", updated_at as "updatedAt"
 `;
 
@@ -92,9 +89,7 @@ const PATCHABLE_COLUMNS = {
   address: 'address', passwordHash: 'password_hash', avatar: 'avatar',
   avatarFile: 'avatar_file', avatarVisibility: 'avatar_visibility', role: 'role',
   status: 'status', emailVerified: 'email_verified', providerId: 'provider_id',
-  emailVerifyCodeHash: 'email_verify_code_hash', emailVerifyExpires: 'email_verify_expires',
-  // totpBackupHashes передаётся строкой JSON (jsonb), массив pg превратил бы в массив SQL.
-  totpSecretEnc: 'totp_secret_enc', totpEnabled: 'totp_enabled', totpBackupHashes: 'totp_backup_hashes'
+  emailVerifyCodeHash: 'email_verify_code_hash', emailVerifyExpires: 'email_verify_expires'
 };
 
 export async function updateUser(id, patch) {
@@ -121,35 +116,8 @@ export async function updateUser(id, patch) {
 
 export function publicUser(user) {
   if (!user) return null;
-  const { passwordHash, providerId, emailVerifyCodeHash, emailVerifyExpires, sessionVersion, totpSecretEnc, totpBackupHashes, ...safe } = user;
+  const { passwordHash, providerId, emailVerifyCodeHash, emailVerifyExpires, ...safe } = user;
   return safe;
-}
-
-/**
- * Отзывает все выданные пользователю сессии: увеличивает номер версии.
- * Возвращает новый номер или null, если такого пользователя нет.
- */
-export async function bumpSessionVersion(userId) {
-  const { rows } = await getDb().query(
-    'update users set session_version = session_version + 1 where id = $1 returning session_version as "sessionVersion"',
-    [userId]
-  );
-  return rows[0] ? rows[0].sessionVersion : null;
-}
-
-// Compare-and-swap: only one request can consume a particular backup code.
-// A concurrent revocation, block or MFA change must not grant confirmation.
-export async function consumeTotpBackupCode(user, remainingHashes) {
-  const { rows } = await getDb().query(
-    `update users set totp_backup_hashes = $1::jsonb, updated_at = now()
-     where id = $2 and session_version = $3 and totp_secret_enc = $4
-       and totp_enabled = true and status is distinct from 'blocked'
-       and totp_backup_hashes = $5::jsonb
-     returning ${USER_COLUMNS}`,
-    [JSON.stringify(remainingHashes), user.id, user.sessionVersion ?? 0,
-      user.totpSecretEnc, JSON.stringify(user.totpBackupHashes || [])]
-  );
-  return rows[0] || null;
 }
 
 // ============ PASSWORD RESET CODES ============
