@@ -1,4 +1,5 @@
 import { getDb } from './db.js';
+import { escapeLike } from './adminPaging.js';
 
 const USER_COLUMNS = `
   id, number, email, name, last_name as "lastName", first_name as "firstName",
@@ -34,6 +35,35 @@ export async function findUserById(id) {
 export async function listUsers() {
   const db = getDb();
   const { rows } = await db.query(`select ${USER_COLUMNS} from users order by created_at desc`);
+  return rows;
+}
+
+/** Страница пользователей для админки: поиск по имени и почте, статус, всего по тем же условиям. */
+export async function listUsersPage({ q, status, limit, offset }) {
+  const db = getDb();
+  const where = [];
+  const params = [];
+  if (q) {
+    params.push(`%${escapeLike(q)}%`);
+    where.push(`(name ilike $${params.length} or email ilike $${params.length})`);
+  }
+  if (status) {
+    params.push(status);
+    where.push(`status = $${params.length}`);
+  }
+  const condition = where.length ? `where ${where.join(' and ')}` : '';
+  const total = (await db.query(`select count(*)::int as n from users ${condition}`, params)).rows[0].n;
+  const { rows } = await db.query(
+    `select ${USER_COLUMNS} from users ${condition} order by created_at desc, id limit $${params.length + 1} offset $${params.length + 2}`,
+    [...params, limit, offset]
+  );
+  return { rows, total };
+}
+
+export async function listUsersByIds(ids) {
+  if (!ids.length) return [];
+  const db = getDb();
+  const { rows } = await db.query(`select ${USER_COLUMNS} from users where id = any($1::uuid[])`, [ids]);
   return rows;
 }
 

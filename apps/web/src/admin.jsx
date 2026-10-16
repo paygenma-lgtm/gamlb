@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity, BarChart3, ChevronDown, Database, FileClock, LayoutDashboard,
   LogOut, Menu, Search, Settings, Shield, TreePine, UserCheck, Users, X
 } from 'lucide-react';
+import { ADMIN_PAGE, pagerState } from './adminPager.js';
 import './admin.css';
 
 async function api(path, options = {}) {
@@ -138,41 +139,66 @@ function Dashboard({ onNavigate }) {
   const s = data.stats || {};
   return <><PageIntro eyebrow="ОБЗОР СИСТЕМЫ" title="Добро пожаловать в GAMLB Admin" description="Контроль пользователей, данных и активности платформы."/><div className="metrics-grid"><Metric icon={Users} label="Пользователи" value={s.fileUsers ?? s.users ?? 0} tone="blue" note="в системе"/><Metric icon={TreePine} label="Семейные деревья" value={s.trees ?? 0} tone="gold" note="в базе данных"/><Metric icon={UserCheck} label="Персоны" value={s.persons ?? 0} tone="green" note="сохранено"/><Metric icon={Activity} label="События" value={s.events ?? 0} tone="violet" note="в деревьях"/></div><div className="admin-grid-two"><section className="admin-card"><CardHead title="Последние пользователи" action={<button onClick={() => onNavigate('users')}>Все пользователи →</button>}/>{data.recentUsers?.length ? <div className="admin-list">{data.recentUsers.map(user => <div className="admin-list-row" key={user.id}><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><div><strong>{user.name}</strong><small>{user.email}</small></div><Status status={user.status}/></div>)}</div> : <EmptyState text="Пользователи пока не найдены"/>}</section><section className="admin-card system-card"><CardHead title="Состояние системы"/><SystemRow icon={Database} label="PostgreSQL" value={s.database === 'connected' ? 'Подключена' : 'Не проверена'} ok={s.database === 'connected'}/><SystemRow icon={Shield} label="Окружение" value={data.environment}/><SystemRow icon={BarChart3} label="Админ-маршруты" value="Активны" ok/></section></div></>;
 }
+const NO_PAGE_FILTERS = {};
+
+// Список с серверной пагинацией. Прежняя страница остаётся на экране, пока грузится новая.
+function usePagedList(path, filters, tick) {
+  const [offset, setOffset] = useState(0);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true); setError('');
+    const params = new URLSearchParams({ limit: String(ADMIN_PAGE), offset: String(offset) });
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    api(`${path}?${params}`)
+      .then(body => { if (!cancelled) { setData(body); setLoading(false); } })
+      .catch(e => { if (!cancelled) { setError(e.message); setLoading(false); } });
+    return () => { cancelled = true; };
+  }, [path, filters, offset, tick]);
+  return { data, error, loading, offset, setOffset };
+}
+
+function Pager({ data, count, loading, onPage }) {
+  if (!data) return null;
+  const state = pagerState({ total: data.total, limit: data.limit, offset: data.offset, count });
+  if (!state.visible) return null;
+  return <div className="journal-pager"><button className="table-action" disabled={loading || !state.canPrev} onClick={() => onPage(state.prevOffset)}>← Назад</button>{state.outOfRange ? <button className="table-action" onClick={() => onPage(state.lastOffset)}>К последней странице</button> : <span>{state.from}–{state.to} из {data.total}</span>}<button className="table-action" disabled={loading || !state.canNext} onClick={() => onPage(state.nextOffset)}>Вперёд →</button></div>;
+}
+
 function UsersPage() {
-  const [users, setUsers] = useState([]); const [query, setQuery] = useState(''); const [status, setStatus] = useState(''); const [error, setError] = useState('');
-  const load = async (nextQuery = query, nextStatus = status) => {
-    setError('');
-    try {
-      const data = await api(`/users?q=${encodeURIComponent(nextQuery)}&status=${encodeURIComponent(nextStatus)}`);
-      setUsers(data.users || []);
-    } catch (e) { setError(e.message); }
-  };
-  useEffect(() => { load(); }, []);
-  const visible = useMemo(() => users, [users]);
+  const [draft, setDraft] = useState(''); const [status, setStatus] = useState('');
+  const [applied, setApplied] = useState({ q: '', status: '' }); const [tick, setTick] = useState(0);
+  const [actionError, setActionError] = useState('');
+  const { data, error, loading, setOffset } = usePagedList('/users', applied, tick);
+  const users = data?.users || [];
+  const apply = (nextStatus = status) => { setOffset(0); setApplied({ q: draft.trim(), status: nextStatus }); setTick(value => value + 1); };
   async function patch(user, patch) {
-    setError('');
+    setActionError('');
     try {
-      const data = await api(`/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
-      setUsers(items => items.map(item => item.id === user.id ? data.user : item));
-    } catch (e) { setError(e.message); }
+      await api(`/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+      setTick(value => value + 1);
+    } catch (e) { setActionError(e.message); }
   }
   async function endSessions(user) {
     if (!window.confirm(`Завершить все сессии пользователя ${user.email}? Ему придётся войти заново.`)) return;
-    setError('');
+    setActionError('');
     try { await api(`/users/${user.id}/logout`, { method: 'POST' }); }
-    catch (e) { setError(e.message); }
+    catch (e) { setActionError(e.message); }
   }
-  return <><PageIntro eyebrow="УПРАВЛЕНИЕ АККАУНТАМИ" title="Пользователи" description="Поиск, статусы и роли пользователей платформы."/><div className="toolbar"><div className="admin-search"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && load()} placeholder="Поиск по имени или email"/></div><select value={status} onChange={e => { const nextStatus = e.target.value; setStatus(nextStatus); load(query, nextStatus); }}><option value="">Все статусы</option><option value="active">Активные</option><option value="blocked">Заблокированные</option></select><button className="primary-button" onClick={() => load()}>Обновить</button></div>{error && <InlineError text={error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{visible.length} пользователей</strong><span>Действия записываются в журнал</span></div><div className="table-scroll"><table><thead><tr><th>Пользователь</th><th>Дата регистрации</th><th>Роль</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{visible.map(user => <tr key={user.id}><td><div className="table-user"><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></td><td>{formatDate(user.createdAt)}</td><td><select className="inline-select" value={user.role || 'user'} onChange={e => patch(user, { role: e.target.value })}><option value="user">user</option><option value="moderator">moderator</option><option value="support">support</option><option value="content">content</option><option value="admin">admin</option></select></td><td><Status status={user.status}/></td><td><button className="table-action" onClick={() => patch(user, { status: user.status === 'blocked' ? 'active' : 'blocked' })}>{user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'}</button> <button className="table-action" onClick={() => endSessions(user)}>Завершить сессии</button></td></tr>)}</tbody></table></div>{!visible.length && <EmptyState text="Пользователи не найдены"/>}</section></>;
+  return <><PageIntro eyebrow="УПРАВЛЕНИЕ АККАУНТАМИ" title="Пользователи" description="Поиск, статусы и роли пользователей платформы."/><div className="toolbar"><div className="admin-search"><Search size={16}/><input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && apply()} placeholder="Поиск по имени или email"/></div><select value={status} onChange={e => { const nextStatus = e.target.value; setStatus(nextStatus); apply(nextStatus); }}><option value="">Все статусы</option><option value="active">Активные</option><option value="blocked">Заблокированные</option></select><button className="primary-button" onClick={() => apply()}>Обновить</button></div>{(error || actionError) && <InlineError text={error || actionError}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{data ? data.total : '—'} пользователей</strong><span>Действия записываются в журнал</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Пользователь</th><th>Дата регистрации</th><th>Роль</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{users.map(user => <tr key={user.id}><td><div className="table-user"><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></td><td>{formatDate(user.createdAt)}</td><td><select className="inline-select" value={user.role || 'user'} onChange={e => patch(user, { role: e.target.value })}><option value="user">user</option><option value="moderator">moderator</option><option value="support">support</option><option value="content">content</option><option value="admin">admin</option></select></td><td><Status status={user.status}/></td><td><button className="table-action" onClick={() => patch(user, { status: user.status === 'blocked' ? 'active' : 'blocked' })}>{user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'}</button> <button className="table-action" onClick={() => endSessions(user)}>Завершить сессии</button></td></tr>)}</tbody></table></div>{!users.length && data && data.total === 0 && <EmptyState text="Пользователи не найдены"/>}<Pager data={data} count={users.length} loading={loading} onPage={setOffset}/></>}</section></>;
 }
 function TreesPage() {
-  const [trees, setTrees] = useState(null); const [error, setError] = useState('');
-  useEffect(() => { api('/trees').then(data => setTrees(data.trees || [])).catch(e => setError(e.message)); }, []);
+  const [tick, setTick] = useState(0); const [actionError, setActionError] = useState('');
+  const { data, error, loading, setOffset } = usePagedList('/trees', NO_PAGE_FILTERS, tick);
+  const trees = data?.trees || [];
   async function changeVisibility(tree, visibility) {
-    setError('');
-    try { const { tree: updated } = await api(`/trees/${tree.id}`, { method: 'PATCH', body: JSON.stringify({ visibility }) }); setTrees(items => items.map(item => item.id === tree.id ? { ...item, ...updated } : item)); }
-    catch (e) { setError(e.message); }
+    setActionError('');
+    try { await api(`/trees/${tree.id}`, { method: 'PATCH', body: JSON.stringify({ visibility }) }); setTick(value => value + 1); }
+    catch (e) { setActionError(e.message); }
   }
-  return <><PageIntro eyebrow="ДАННЫЕ ПЛАТФОРМЫ" title="Семейные деревья" description="Все деревья, владельцы, количество персон и уровень видимости."/>{error && <InlineError text={error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{trees?.length ?? '—'} деревьев</strong><span>Изменения фиксируются в журнале</span></div>{trees === null ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Дерево</th><th>Владелец</th><th>Персон</th><th>Создано</th><th>Видимость</th></tr></thead><tbody>{trees.map(tree => <tr key={tree.id}><td><strong>{tree.name}</strong><br/><small>{tree.description || 'Без описания'}</small></td><td>{tree.owner?.name || tree.ownerId}</td><td>{tree.personsCount}</td><td>{formatDate(tree.createdAt)}</td><td><select className="inline-select" value={tree.visibility || 'private'} onChange={e => changeVisibility(tree, e.target.value)}><option value="private">private</option><option value="tree_members">tree_members</option><option value="public">public</option></select></td></tr>)}</tbody></table></div>{!trees.length && <EmptyState text="Семейные деревья пока не созданы"/>}</>}</section></>;
+  return <><PageIntro eyebrow="ДАННЫЕ ПЛАТФОРМЫ" title="Семейные деревья" description="Все деревья, владельцы, количество персон и уровень видимости."/>{(error || actionError) && <InlineError text={error || actionError}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{data ? data.total : '—'} деревьев</strong><span>Изменения фиксируются в журнале</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Дерево</th><th>Владелец</th><th>Персон</th><th>Создано</th><th>Видимость</th></tr></thead><tbody>{trees.map(tree => <tr key={tree.id}><td><strong>{tree.name}</strong><br/><small>{tree.description || 'Без описания'}</small></td><td>{tree.owner?.name || tree.ownerId}</td><td>{tree.personsCount}</td><td>{formatDate(tree.createdAt)}</td><td><select className="inline-select" value={tree.visibility || 'private'} onChange={e => changeVisibility(tree, e.target.value)}><option value="private">private</option><option value="tree_members">tree_members</option><option value="public">public</option></select></td></tr>)}</tbody></table></div>{!trees.length && data && data.total === 0 && <EmptyState text="Семейные деревья пока не созданы"/>}<Pager data={data} count={trees.length} loading={loading} onPage={setOffset}/></>}</section></>;
 }
 function ModerationPage() {
   const [reports, setReports] = useState(null); const [error, setError] = useState('');

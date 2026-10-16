@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { getDb } from './db.js';
-import { listUsers, publicUser, updateUser, bumpSessionVersion } from './store.js';
+import { listUsers, listUsersPage, listUsersByIds, publicUser, updateUser, bumpSessionVersion } from './store.js';
+import { adminPageQuery, adminUsersQuery } from './adminPaging.js';
 import { searchAuditEntries, writeAuditEntry } from './auditLog.js';
 import { journalPageQuery, readChanges } from './changeLog.js';
 
@@ -58,17 +59,16 @@ router.get('/overview', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Страница пользователей: total — всего по условиям поиска, а не длина страницы.
 router.get('/users', async (req, res, next) => {
   try {
-    const query = String(req.query.q || '').trim().toLowerCase();
-    const status = String(req.query.status || '').trim();
-    const users = (await listUsers()).filter(user => {
-      const matchesQuery = !query || `${user.name} ${user.email}`.toLowerCase().includes(query);
-      const matchesStatus = !status || (user.status || 'active') === status;
-      return matchesQuery && matchesStatus;
-    });
-    res.json({ users: users.map(publicUser), total: users.length });
-  } catch (error) { next(error); }
+    const params = adminUsersQuery.parse(req.query);
+    const { rows, total } = await listUsersPage(params);
+    res.json({ users: rows.map(publicUser), total, limit: params.limit, offset: params.offset });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
+    next(error);
+  }
 });
 
 const userPatch = z.object({
@@ -121,18 +121,25 @@ async function writeReports(reports) {
   await fs.writeFile(reportsFile, JSON.stringify(reports, null, 2));
 }
 
-router.get('/trees', async (_req, res, next) => {
+// Страница деревьев. Людей считаем только у деревьев этой страницы, владельцев берём
+// одним запросом по их id.
+router.get('/trees', async (req, res, next) => {
   try {
+    const { limit, offset } = adminPageQuery.parse(req.query);
     const db = getDb();
+    const total = (await db.query('select count(*)::int as n from trees')).rows[0].n;
     const { rows } = await db.query(`
       select t.id, t.owner_id as "ownerId", t.name, t.description, t.visibility,
-             t.created_at as "createdAt", count(p.id)::int as "personsCount"
-      from trees t left join persons p on p.tree_id = t.id and p.deleted_at is null
-      group by t.id order by t.created_at desc
-    `);
-    const owners = new Map((await listUsers()).map(user => [user.id, publicUser(user)]));
-    res.json({ trees: rows.map(tree => ({ ...tree, owner: owners.get(tree.ownerId) || null })) });
-  } catch (error) { next(error); }
+             t.created_at as "createdAt",
+             (select count(*)::int from persons p where p.tree_id = t.id and p.deleted_at is null) as "personsCount"
+      from trees t order by t.created_at desc, t.id limit $1 offset $2
+    `, [limit, offset]);
+    const owners = new Map((await listUsersByIds([...new Set(rows.map(tree => tree.ownerId))])).map(user => [user.id, publicUser(user)]));
+    res.json({ trees: rows.map(tree => ({ ...tree, owner: owners.get(tree.ownerId) || null })), total, limit, offset });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
+    next(error);
+  }
 });
 
 const treePatch = z.object({ visibility: z.enum(['private', 'tree_members', 'public']) });
