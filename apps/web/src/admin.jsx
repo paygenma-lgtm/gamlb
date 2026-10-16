@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Activity, BarChart3, ChevronDown, Database, FileClock, LayoutDashboard,
-  LogOut, Menu, Search, Settings, Shield, TreePine, UserCheck, Users, X
+  Activity, BarChart3, ChevronDown, ChevronsLeft, ChevronsRight, Database, FileClock, Flag, HardDrive,
+  LayoutDashboard, LogOut, Maximize, Menu, Minimize, RefreshCw, Search, Settings, Shield, TreePine,
+  UserCheck, Users, X
 } from 'lucide-react';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
+import { formatBytes } from './adminFormat.js';
 import './admin.css';
 
 async function api(path, options = {}) {
@@ -23,28 +25,169 @@ const nav = [
   ['settings', 'Настройки', Settings]
 ];
 
-export default function AdminApp() {
+// Выбор режима в блоке с логотипом: «Админ» — эта панель, «Пользователь» — личные
+// разделы. Во встроенном в кабинет виде переключает режим кабинета, отдельно
+// (адрес /admin) открывает сайт.
+function ModeSwitch({ onSwitchToUser }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  const trigger = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const items = () => [...root.current.querySelectorAll('[role=menuitem]')];
+    items()[0]?.focus();
+    const onDown = event => { if (root.current && !root.current.contains(event.target)) setOpen(false); };
+    const onKey = event => {
+      if (event.key === 'Escape') { setOpen(false); trigger.current?.focus(); return; }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      const list = items();
+      const at = list.indexOf(document.activeElement);
+      const next = event.key === 'ArrowDown' ? (at + 1) % list.length : (at - 1 + list.length) % list.length;
+      list[next]?.focus();
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const toUser = () => {
+    setOpen(false);
+    if (onSwitchToUser) onSwitchToUser(); else window.location.href = '/';
+  };
+  return <div className="mode-switch" ref={root}>
+    <button ref={trigger} type="button" className="mode-trigger" aria-haspopup="menu" aria-expanded={open} aria-label="Режим: Админ. Выбрать режим" onClick={() => setOpen(value => !value)}>
+      <span className="admin-logo">G</span>
+      <span className="mode-text"><strong>GAMLB</strong><span className="mode-current">Админ <ChevronDown size={12}/></span></span>
+    </button>
+    {open && <div className="mode-menu" role="menu">
+      <button type="button" role="menuitem" className="mode-item admin" aria-current="true" onClick={() => { setOpen(false); trigger.current?.focus(); }}>Админ</button>
+      <button type="button" role="menuitem" className="mode-item user" onClick={toUser}>Пользователь</button>
+    </div>}
+  </div>;
+}
+
+// Окно подтверждения вместо window.confirm: ask({ title, text, confirmLabel }) → Promise<boolean>.
+function useConfirm() {
+  const [request, setRequest] = useState(null);
+  const ask = useCallback(options => new Promise(resolve => setRequest({ ...options, resolve })), []);
+  const close = result => { request.resolve(result); setRequest(null); };
+  return [request ? <ConfirmDialog request={request} onClose={close}/> : null, ask];
+}
+
+function ConfirmDialog({ request, onClose }) {
+  const cancel = useRef(null);
+  const modal = useRef(null);
+  const opener = useRef(document.activeElement);
+  // Esc и ловушка Tab слушаются на документе: клик по тексту окна не лишает их силы.
+  useEffect(() => {
+    cancel.current?.focus();
+    const back = opener.current;
+    const onKey = event => {
+      if (event.key === 'Escape') { event.stopPropagation(); onClose(false); return; }
+      if (event.key !== 'Tab') return;
+      const buttons = [...modal.current.querySelectorAll('button')];
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (!modal.current.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('keydown', onKey, true); back?.focus?.(); };
+  }, []);
+  return <div className="admin-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(false); }}>
+    <div ref={modal} className="admin-modal" role="alertdialog" aria-modal="true" aria-labelledby="admin-modal-title" aria-describedby="admin-modal-text">
+      <h3 id="admin-modal-title">{request.title}</h3>
+      <p id="admin-modal-text">{request.text}</p>
+      <div className="admin-modal-actions">
+        <button ref={cancel} type="button" className="table-action" onClick={() => onClose(false)}>Отмена</button>
+        <button type="button" className="primary-button" onClick={() => onClose(true)}>{request.confirmLabel || 'Подтвердить'}</button>
+      </div>
+    </div>
+  </div>;
+}
+
+// Независимая загрузка блока: сбой одного блока не гасит остальные.
+function useLoaded(load, key) {
+  const [state, setState] = useState({ data: null, error: '' });
+  useEffect(() => {
+    let cancelled = false;
+    load().then(data => { if (!cancelled) setState({ data, error: '' }); }).catch(e => { if (!cancelled) setState({ data: null, error: e.message }); });
+    return () => { cancelled = true; };
+  }, [key]);
+  return state;
+}
+
+export default function AdminApp({ onSwitchToUser }) {
   const [active, setActive] = useState('dashboard');
   const [mobile, setMobile] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [me, setMe] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  const [overview, setOverview] = useState({ data: null, error: '' });
+  const shell = useRef(null);
   useEffect(() => { api('/settings').then(() => { setError(''); setMe(true); }).catch(e => setError(e.message)); }, [attempt]);
+  useEffect(() => {
+    if (!me) return undefined;
+    let cancelled = false;
+    api('/overview')
+      .then(data => { if (!cancelled) setOverview({ data, error: '' }); })
+      .catch(e => { if (!cancelled) setOverview({ data: null, error: e.message }); });
+    return () => { cancelled = true; };
+  }, [me, refresh]);
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  useEffect(() => {
+    if (!mobile) return undefined;
+    const onKey = event => { if (event.key === 'Escape') setMobile(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobile]);
   // Двухэтапный вход: код или настройка, затем проверка доступа повторяется.
   if (error === 'ADMIN_2FA_CODE_REQUIRED' || error === 'ADMIN_2FA_REQUIRED') return <MfaGate setup={error === 'ADMIN_2FA_REQUIRED'} onDone={() => { setError(''); setAttempt(n => n + 1); }}/>;
   if (error) return <AccessDenied error={error}/>;
   if (!me) return <div className="admin-loading">Проверка доступа…</div>;
-  return <div className="admin-shell">
-    <aside className={mobile ? 'admin-sidebar open' : 'admin-sidebar'}>
-      <div className="admin-brand"><span className="admin-logo">G</span><div><strong>GAMLB</strong><small>ADMINISTRATION</small></div></div>
-      <div className="admin-context"><span>РАБОЧАЯ ОБЛАСТЬ</span><strong>Панель управления</strong><small><i/> Тестовая среда</small></div>
-      <nav className="admin-nav">{nav.map(([id, label, Icon]) => <button key={id} className={active === id ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => { setActive(id); setMobile(false); }}><Icon size={17}/><span>{label}</span></button>)}</nav>
-      <div className="admin-side-footer"><div className="admin-security"><Shield size={16}/><span><strong>Защита включена</strong><small>Доступ по роли admin</small></span></div><button className="admin-nav-item" onClick={() => { window.location.href = '/'; }}><LogOut size={17}/><span>Вернуться на сайт</span></button></div>
+  const stats = overview.data?.stats;
+  const dbOk = stats?.database === 'connected';
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else shell.current?.requestFullscreen?.().catch(() => {});
+  };
+  return <div ref={shell} className={collapsed ? 'admin-shell collapsed' : 'admin-shell'}>
+    <aside id="admin-sidebar" className={mobile ? 'admin-sidebar open' : 'admin-sidebar'} aria-label="Меню администратора">
+      <div className="admin-brand">
+        <ModeSwitch onSwitchToUser={onSwitchToUser}/>
+        <button type="button" className="admin-collapse" aria-label={collapsed ? 'Развернуть меню' : 'Свернуть меню'} aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? <ChevronsRight size={18}/> : <ChevronsLeft size={18}/>}</button>
+      </div>
+      <div className="admin-context-label">Рабочая область</div>
+      <nav className="admin-nav">{nav.map(([id, label, Icon]) => <button key={id} type="button" title={label} aria-label={label} aria-current={active === id ? 'page' : undefined} className={active === id ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => { setActive(id); setMobile(false); }}><Icon size={18}/><span className="lbl">{label}</span></button>)}</nav>
+      <div className="admin-side-footer">
+        <div className="side-media" role="group" title="Документы деревьев" aria-label={`Документы деревьев: ${formatBytes(stats?.mediaBytes)}`}><HardDrive size={18}/><span className="lbl"><strong>{formatBytes(stats?.mediaBytes)}</strong><small>{stats?.mediaFiles != null ? `${stats.mediaFiles} файлов · документы деревьев` : 'хранилище: нет данных'}</small></span></div>
+        <div className={dbOk ? 'side-db ok' : 'side-db'} role="group" title="PostgreSQL" aria-label={stats ? (dbOk ? 'PostgreSQL: подключена' : 'PostgreSQL: не проверена') : 'PostgreSQL: нет данных'}><i/><span className="lbl">{stats ? (dbOk ? 'PostgreSQL: подключена' : 'PostgreSQL: не проверена') : 'PostgreSQL: нет данных'}</span></div>
+        <div className="admin-security" role="group" title="Защита включена. Доступ по роли admin" aria-label="Защита включена. Доступ по роли admin"><Shield size={16}/><span className="lbl"><strong>Защита включена</strong><small>Доступ по роли admin</small></span></div>
+        <button type="button" className="admin-nav-item" title="Вернуться на сайт" aria-label="Вернуться на сайт" onClick={() => { window.location.href = '/'; }}><LogOut size={18}/><span className="lbl">Вернуться на сайт</span></button>
+      </div>
     </aside>
+    {mobile && <button type="button" className="admin-scrim" aria-label="Закрыть меню" onClick={() => setMobile(false)}/>}
     <main className="admin-main">
-      <header className="admin-topbar"><button className="admin-mobile-menu" onClick={() => setMobile(!mobile)}>{mobile ? <X/> : <Menu/>}</button><div><span className="admin-breadcrumb">GAMLB / ADMIN</span><h1>{nav.find(item => item[0] === active)?.[1]}</h1></div><div className="admin-user"><span className="admin-avatar">A</span><span><strong>Administrator</strong><small>Системный доступ</small></span><ChevronDown size={15}/></div></header>
+      <header className="admin-topbar">
+        <div className="admin-topbar-left">
+          <button type="button" className="admin-icon-button admin-mobile-menu" aria-label={mobile ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={mobile} aria-controls="admin-sidebar" onClick={() => setMobile(value => !value)}>{mobile ? <X size={20}/> : <Menu size={20}/>}</button>
+          <div><span className="admin-breadcrumb">GAMLB / ADMIN</span><h1>{nav.find(item => item[0] === active)?.[1]}</h1></div>
+        </div>
+        <div className="admin-topbar-right">
+          {document.fullscreenEnabled && <button type="button" className="admin-icon-button" aria-label={fullscreen ? 'Выйти из полноэкранного режима' : 'Полный экран'} title={fullscreen ? 'Выйти из полноэкранного режима' : 'Полный экран'} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={18}/> : <Maximize size={18}/>}</button>}
+          <div className="admin-user"><span className="admin-avatar">A</span><span><strong>Administrator</strong><small>Системный доступ</small></span></div>
+        </div>
+      </header>
       <div className="admin-content">
-        {active === 'dashboard' && <Dashboard onNavigate={setActive}/>} 
+        {active === 'dashboard' && <Dashboard overview={overview} refresh={refresh} onRefresh={() => setRefresh(n => n + 1)} onNavigate={setActive}/>}
         {active === 'users' && <UsersPage/>}
         {active === 'trees' && <TreesPage/>}
         {active === 'moderation' && <ModerationPage/>}
@@ -130,14 +273,65 @@ function TwoFactorCard() {
 }
 
 function AccessDenied({ error }) { return <div className="admin-denied"><Shield size={44}/><h1>Доступ ограничен</h1><p>Для открытия административной панели необходима роль администратора.</p><code>{error}</code><a href="/">Вернуться на сайт</a></div>; }
-function Metric({ icon: Icon, label, value, tone, note }) { return <article className="metric"><span className={`metric-icon ${tone}`}><Icon size={19}/></span><div><small>{label}</small><strong>{value}</strong><em>{note}</em></div></article>; }
-function Dashboard({ onNavigate }) {
-  const [data, setData] = useState(null); const [error, setError] = useState('');
-  useEffect(() => { api('/overview').then(setData).catch(e => setError(e.message)); }, []);
-  if (error) return <InlineError text={error}/>;
-  if (!data) return <Loading/>;
-  const s = data.stats || {};
-  return <><PageIntro eyebrow="ОБЗОР СИСТЕМЫ" title="Добро пожаловать в GAMLB Admin" description="Контроль пользователей, данных и активности платформы."/><div className="metrics-grid"><Metric icon={Users} label="Пользователи" value={s.fileUsers ?? s.users ?? 0} tone="blue" note="в системе"/><Metric icon={TreePine} label="Семейные деревья" value={s.trees ?? 0} tone="gold" note="в базе данных"/><Metric icon={UserCheck} label="Персоны" value={s.persons ?? 0} tone="green" note="сохранено"/><Metric icon={Activity} label="События" value={s.events ?? 0} tone="violet" note="в деревьях"/></div><div className="admin-grid-two"><section className="admin-card"><CardHead title="Последние пользователи" action={<button onClick={() => onNavigate('users')}>Все пользователи →</button>}/>{data.recentUsers?.length ? <div className="admin-list">{data.recentUsers.map(user => <div className="admin-list-row" key={user.id}><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><div><strong>{user.name}</strong><small>{user.email}</small></div><Status status={user.status}/></div>)}</div> : <EmptyState text="Пользователи пока не найдены"/>}</section><section className="admin-card system-card"><CardHead title="Состояние системы"/><SystemRow icon={Database} label="PostgreSQL" value={s.database === 'connected' ? 'Подключена' : 'Не проверена'} ok={s.database === 'connected'}/><SystemRow icon={Shield} label="Окружение" value={data.environment}/><SystemRow icon={BarChart3} label="Админ-маршруты" value="Активны" ok/></section></div></>;
+function Metric({ icon: Icon, label, value, tone, note }) { return <article className="metric"><span className={`metric-icon ${tone}`}><Icon size={20}/></span><div><small>{label}</small><strong>{value}</strong><em>{note}</em></div></article>; }
+const REPORT_LABELS = { new: 'Новая', reviewing: 'В работе', resolved: 'Решена', rejected: 'Отклонена' };
+const REPORT_NEXT = { new: [['reviewing', 'В работу'], ['rejected', 'Отклонить']], reviewing: [['resolved', 'Решена'], ['rejected', 'Отклонить']] };
+
+function Dashboard({ overview, refresh, onRefresh, onNavigate }) {
+  const { data, error } = overview;
+  const s = data?.stats || {};
+  const shown = value => (data ? value ?? '—' : '—');
+  // При сбое подсчёта сервер отдаёт нули и database: 'unavailable': ноль не показываем.
+  const connected = s.database === 'connected';
+  const counted = value => (connected ? shown(value) : '—');
+  const reportsState = useLoaded(() => api('/moderation/reports'), refresh);
+  const auditState = useLoaded(() => api('/audit?limit=6'), refresh);
+  const [reportError, setReportError] = useState('');
+  const [changed, setChanged] = useState({});
+  const reports = reportsState.data ? reportsState.data.reports.map(report => (changed[report.id] ? { ...report, ...changed[report.id] } : report)) : null;
+  const openReports = reports ? reports.filter(report => (report.status || 'new') === 'new' || report.status === 'reviewing').length : null;
+  const latestReports = reports ? [...reports].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5) : null;
+  async function changeStatus(report, status) {
+    setReportError('');
+    try { const { report: updated } = await api(`/moderation/reports/${report.id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); setChanged(items => ({ ...items, [report.id]: updated })); }
+    catch (e) { setReportError(e.message); }
+  }
+  return <>
+    <PageIntro eyebrow="ОБЗОР СИСТЕМЫ" title="Панель управления" description="Статистика платформы, обращения и действия администраторов." actions={<button type="button" className="primary-button" onClick={onRefresh}><RefreshCw size={14}/> Обновить</button>}/>
+    {error && <InlineError text={error}/>}
+    <div className="metrics-grid">
+      <Metric icon={Users} label="Пользователи" value={shown(s.fileUsers ?? s.users)} tone="blue" note="в системе"/>
+      <Metric icon={TreePine} label="Семейные деревья" value={counted(s.trees)} tone="gold" note={connected ? 'в базе данных' : 'нет данных'}/>
+      <Metric icon={UserCheck} label="Персоны" value={counted(s.persons)} tone="green" note={connected ? 'сохранено' : 'нет данных'}/>
+      <Metric icon={Activity} label="События" value={counted(s.events)} tone="violet" note={connected ? 'в деревьях' : 'нет данных'}/>
+      <Metric icon={Flag} label="Жалобы" value={openReports ?? '—'} tone="rose" note={reportsState.error ? 'нет данных' : 'открытых обращений'}/>
+      <Metric icon={HardDrive} label="Хранилище медиа" value={formatBytes(s.mediaBytes)} tone="teal" note={s.mediaFiles != null ? `${s.mediaFiles} файлов · документы деревьев` : 'нет данных'}/>
+    </div>
+    <div className="admin-grid-two">
+      <section className="admin-card">
+        <CardHead title="Жалобы" action={<button type="button" onClick={() => onNavigate('moderation')}>Все обращения →</button>}/>
+        {(reportsState.error || reportError) && <InlineError text={reportsState.error || reportError}/>}
+        {reports === null ? (reportsState.error ? null : <Loading/>) : latestReports.length ? <div className="table-scroll"><table><thead><tr><th>Причина</th><th>Объект</th><th>Дата</th><th>Статус</th><th>Действия</th></tr></thead><tbody>{latestReports.map(report => <tr key={report.id}><td>{report.reason || 'Не указана'}</td><td>{report.targetType || '—'}: {report.targetId || '—'}</td><td>{formatDate(report.createdAt)}</td><td><span className={`status-pill ${report.status || 'new'}`}><i/>{REPORT_LABELS[report.status || 'new'] || report.status}</span></td><td>{(REPORT_NEXT[report.status || 'new'] || []).map(([next, label]) => <button type="button" key={next} className="table-action" onClick={() => changeStatus(report, next)}>{label}</button>)}</td></tr>)}</tbody></table></div> : <EmptyState text="Обращений пока нет"/>}
+      </section>
+      <section className="admin-card">
+        <CardHead title="Журнал действий" action={<button type="button" onClick={() => onNavigate('audit')}>Весь журнал →</button>}/>
+        {auditState.error && <InlineError text={auditState.error}/>}
+        {auditState.data === null ? (auditState.error ? null : <Loading/>) : auditState.data.entries.length ? <div className="audit-list">{auditState.data.entries.map(item => <JournalRow key={item.id} kind="audit" item={item}/>)}</div> : <EmptyState text="Записей в журнале пока нет"/>}
+      </section>
+    </div>
+    <div className="admin-grid-two">
+      <section className="admin-card">
+        <CardHead title="Последние пользователи" action={<button type="button" onClick={() => onNavigate('users')}>Все пользователи →</button>}/>
+        {!data ? (error ? null : <Loading/>) : data.recentUsers?.length ? <div className="admin-list">{data.recentUsers.map(user => <div className="admin-list-row" key={user.id}><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><div><strong>{user.name}</strong><small>{user.email}</small></div><Status status={user.status}/></div>)}</div> : <EmptyState text="Пользователи пока не найдены"/>}
+      </section>
+      <section className="admin-card system-card">
+        <CardHead title="Состояние системы"/>
+        <SystemRow icon={Database} label="PostgreSQL" value={data ? (s.database === 'connected' ? 'Подключена' : 'Не проверена') : 'Нет данных'} ok={s.database === 'connected'}/>
+        <SystemRow icon={Shield} label="Окружение" value={data?.environment ?? '—'}/>
+        <SystemRow icon={BarChart3} label="Админ-маршруты" value="Активны" ok/>
+      </section>
+    </div>
+  </>;
 }
 const NO_PAGE_FILTERS = {};
 
@@ -171,6 +365,7 @@ function UsersPage() {
   const [draft, setDraft] = useState(''); const [status, setStatus] = useState('');
   const [applied, setApplied] = useState({ q: '', status: '' }); const [tick, setTick] = useState(0);
   const [actionError, setActionError] = useState('');
+  const [confirmDialog, confirm] = useConfirm();
   const { data, error, loading, setOffset } = usePagedList('/users', applied, tick);
   const users = data?.users || [];
   const apply = (nextStatus = status) => { setOffset(0); setApplied({ q: draft.trim(), status: nextStatus }); setTick(value => value + 1); };
@@ -182,12 +377,12 @@ function UsersPage() {
     } catch (e) { setActionError(e.message); }
   }
   async function endSessions(user) {
-    if (!window.confirm(`Завершить все сессии пользователя ${user.email}? Ему придётся войти заново.`)) return;
+    if (!(await confirm({ title: 'Завершить все сессии?', text: `Пользователю ${user.email} придётся войти заново.`, confirmLabel: 'Завершить' }))) return;
     setActionError('');
     try { await api(`/users/${user.id}/logout`, { method: 'POST' }); }
     catch (e) { setActionError(e.message); }
   }
-  return <><PageIntro eyebrow="УПРАВЛЕНИЕ АККАУНТАМИ" title="Пользователи" description="Поиск, статусы и роли пользователей платформы."/><div className="toolbar"><div className="admin-search"><Search size={16}/><input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && apply()} placeholder="Поиск по имени или email"/></div><select value={status} onChange={e => { const nextStatus = e.target.value; setStatus(nextStatus); apply(nextStatus); }}><option value="">Все статусы</option><option value="active">Активные</option><option value="blocked">Заблокированные</option></select><button className="primary-button" onClick={() => apply()}>Обновить</button></div>{(error || actionError) && <InlineError text={error || actionError}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{data ? data.total : '—'} пользователей</strong><span>Действия записываются в журнал</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Пользователь</th><th>Дата регистрации</th><th>Роль</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{users.map(user => <tr key={user.id}><td><div className="table-user"><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></td><td>{formatDate(user.createdAt)}</td><td><select className="inline-select" value={user.role || 'user'} onChange={e => patch(user, { role: e.target.value })}><option value="user">user</option><option value="moderator">moderator</option><option value="support">support</option><option value="content">content</option><option value="admin">admin</option></select></td><td><Status status={user.status}/></td><td><button className="table-action" onClick={() => patch(user, { status: user.status === 'blocked' ? 'active' : 'blocked' })}>{user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'}</button> <button className="table-action" onClick={() => endSessions(user)}>Завершить сессии</button></td></tr>)}</tbody></table></div>{!users.length && data && data.total === 0 && <EmptyState text="Пользователи не найдены"/>}<Pager data={data} count={users.length} loading={loading} onPage={setOffset}/></>}</section></>;
+  return <>{confirmDialog}<PageIntro eyebrow="УПРАВЛЕНИЕ АККАУНТАМИ" title="Пользователи" description="Поиск, статусы и роли пользователей платформы."/><div className="toolbar"><div className="admin-search"><Search size={16}/><input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && apply()} placeholder="Поиск по имени или email"/></div><select value={status} onChange={e => { const nextStatus = e.target.value; setStatus(nextStatus); apply(nextStatus); }}><option value="">Все статусы</option><option value="active">Активные</option><option value="blocked">Заблокированные</option></select><button className="primary-button" onClick={() => apply()}>Обновить</button></div>{(error || actionError) && <InlineError text={error || actionError}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{data ? data.total : '—'} пользователей</strong><span>Действия записываются в журнал</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Пользователь</th><th>Дата регистрации</th><th>Роль</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{users.map(user => <tr key={user.id}><td><div className="table-user"><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></td><td>{formatDate(user.createdAt)}</td><td><select className="inline-select" value={user.role || 'user'} onChange={e => patch(user, { role: e.target.value })}><option value="user">user</option><option value="moderator">moderator</option><option value="support">support</option><option value="content">content</option><option value="admin">admin</option></select></td><td><Status status={user.status}/></td><td><button className="table-action" onClick={() => patch(user, { status: user.status === 'blocked' ? 'active' : 'blocked' })}>{user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'}</button> <button className="table-action" onClick={() => endSessions(user)}>Завершить сессии</button></td></tr>)}</tbody></table></div>{!users.length && data && data.total === 0 && <EmptyState text="Пользователи не найдены"/>}<Pager data={data} count={users.length} loading={loading} onPage={setOffset}/></>}</section></>;
 }
 function TreesPage() {
   const [tick, setTick] = useState(0); const [actionError, setActionError] = useState('');
@@ -320,7 +515,7 @@ function SettingsPage() {
   return <><PageIntro eyebrow="КОНФИГУРАЦИЯ" title="Настройки системы" description="Техническое состояние и параметры административного доступа."/>{error && <InlineError text={error}/>} {data && <section className="admin-card settings-list">{Object.entries(data.settings).map(([key, value]) => <div key={key}><span>{key}</span><strong>{value}</strong></div>)}</section>}<TwoFactorCard/></>;
 }
 function EmptyPage({ icon: Icon, title, description }) { return <><PageIntro eyebrow="МОДУЛЬ" title={title} description={description}/><section className="admin-empty"><Icon size={42}/><h2>Модуль подготовлен</h2><p>Структура раздела создана. Подключение реальных данных добавляется следующим этапом.</p></section></>; }
-function PageIntro({ eyebrow, title, description }) { return <div className="admin-page-intro"><span>{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>; }
+function PageIntro({ eyebrow, title, description, actions }) { return <div className="admin-page-intro"><div><span>{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>{actions && <div className="admin-page-actions">{actions}</div>}</div>; }
 function CardHead({ title, action }) { return <div className="card-head"><h3>{title}</h3>{action}</div>; }
 function SystemRow({ icon: Icon, label, value, ok }) { return <div className="system-row"><Icon size={17}/><span>{label}</span><strong className={ok ? 'ok' : ''}>{value}</strong></div>; }
 function Status({ status = 'active' }) { return <span className={`status-pill ${status === 'blocked' ? 'blocked' : 'active'}`}><i/> {status === 'blocked' ? 'Заблокирован' : 'Активен'}</span>; }

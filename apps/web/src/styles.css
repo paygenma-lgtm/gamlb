@@ -322,7 +322,12 @@
 .cabinet-switch button { border: none; background: none; border-radius: 16px; padding: 7px 18px; cursor: pointer;
   font: inherit; font-size: 0.9rem; color: #fff; white-space: nowrap; }
 .cabinet-switch button:hover { color: var(--accent, #d1a762); }
-.cabinet-switch button.active { background: var(--accent, #d1a762); color: #142b40; font-weight: 600; }
+/* Режимы различаются цветом текста (решение владельца, D46): «Админ» — золотом,
+   «Пользователь» — белым; активный выделен подложкой. */
+.cabinet-switch button.mode-admin { color: #d9a441; }
+.cabinet-switch button.mode-user { color: #fff; }
+.cabinet-switch button.mode-admin.active { background: rgba(217,164,65,.16); box-shadow: inset 0 0 0 1px #d9a441; font-weight: 600; }
+.cabinet-switch button.mode-user.active { background: rgba(255,255,255,.14); font-weight: 600; }
 .cabinet-tabs { margin-bottom: 18px; }
 /* Кабинет «Настройки»: списки деревьев на вкладках «Мои деревья» и «Деревья с доступом». */
 .cabinet-tree-list { display: grid; gap: 0; }
@@ -336,6 +341,13 @@
    здесь не занимает и живёт как обычный блок. */
 .cabinet-admin-embed .admin-shell { min-height: 0; border-radius: 12px; overflow: hidden; }
 .cabinet-admin-embed .admin-loading, .cabinet-admin-embed .admin-denied { min-height: 240px; }
+/* На телефоне выезжающее меню админки привязано к её блоку, а не к окну:
+   иначе оно перекрыло бы шапку сайта. */
+@media (max-width: 720px) {
+  .cabinet-admin-embed .admin-shell { position: relative; min-height: 70vh; }
+  .cabinet-admin-embed .admin-sidebar { position: absolute; height: 100%; }
+  .cabinet-admin-embed .admin-scrim { position: absolute; }
+}
 
 /* ── Раздел ДНК: вкладки и сводка ── */
 .dna-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
@@ -642,10 +654,9 @@ body, .app-shell { background: #0f2133; }
 .app-shell { color-scheme: dark; }
 .app-shell select option, .app-shell select optgroup { background: #12293c; color: #fff; }
 .app-shell select option:checked { background: #d9a441; color: #0f2133; }
-/* Админка встроена в кабинет, но она светлая — её списки остаются светлыми. */
-.app-shell .admin-shell { color-scheme: light; }
-.app-shell .admin-shell select option, .app-shell .admin-shell select optgroup { background: #fff; color: #16324a; }
-.app-shell .admin-shell select option:checked { background: #d1a762; color: #16324a; }
+/* Админка, встроенная в кабинет, тёмная (решение владельца, D46): списки тёмные. */
+.app-shell .admin-shell { color-scheme: dark; }
+.app-shell .admin-shell select option:checked { background: #d9a441; color: #0f2133; }
 /* Фильтр архива стоял без оформления — белые поле и список на тёмной
    странице. Оформление — как у фильтра ленты событий. */
 .panel .form-grid input:not([type=checkbox]):not([type=radio]), .panel .form-grid select {

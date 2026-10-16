@@ -4,8 +4,8 @@
 // «Мои деревья»). Причина была одна: `admin.css` объявлял `table`, `th`
 // и `td` без области действия, и `th { background:#fbfcfc }` красил
 // заголовки всех таблиц сайта в белый. Правила админки действуют теперь
-// только внутри `.admin-shell`; сама админка остаётся светлой — это её
-// собственный дизайн.
+// только внутри `.admin-shell`. Админка тёмная (решение владельца, D46:
+// заменило прежнее «светлая — это её дизайн»).
 //
 // Запуск: node --test apps/web/tests/table-headers.test.mjs
 
@@ -25,10 +25,11 @@ test('admin.css не объявляет table, th и td на весь сайт',
   assert.doesNotMatch(adminCss, /[};]\s*td\s*\{/, 'голый селектор td');
 });
 
-test('таблицы админки сохраняют свой вид внутри .admin-shell', () => {
+test('таблицы админки сохраняют свой вид внутри .admin-shell (тёмный, D46)', () => {
   assert.match(adminCss, /\.admin-shell table\{/, 'нет правила таблицы админки');
   assert.match(adminCss, /\.admin-shell th,\.admin-shell td\{/, 'нет общего правила ячеек админки');
-  assert.match(adminCss, /\.admin-shell th\{[^}]*background:#fbfcfc/, 'админка потеряла свой светлый заголовок');
+  assert.match(adminCss, /\.admin-shell th\{[^}]*background:var\(--a-head\)/, 'у заголовка таблицы нет тёмного фона админки');
+  assert.doesNotMatch(adminCss, /\.admin-shell th\{[^}]*background:#fbfcfc/, 'остался светлый заголовок');
   assert.match(adminCss, /\.admin-shell td\{/, 'нет правила td админки');
 });
 

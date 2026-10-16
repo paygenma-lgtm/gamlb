@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getDb } from './db.js';
 import { listUsers, listUsersPage, listUsersByIds, publicUser, updateUser, bumpSessionVersion } from './store.js';
 import { adminPageQuery, adminUsersQuery } from './adminPaging.js';
+import { readMediaStats } from './adminMedia.js';
 import { searchAuditEntries, writeAuditEntry } from './auditLog.js';
 import { journalPageQuery, readChanges } from './changeLog.js';
 
@@ -51,8 +52,9 @@ async function counts() {
 router.get('/overview', async (_req, res, next) => {
   try {
     const users = await listUsers();
+    const media = await readMediaStats(getDb);
     res.json({
-      stats: { ...(await counts()), fileUsers: users.length },
+      stats: { ...(await counts()), fileUsers: users.length, mediaFiles: media?.files ?? null, mediaBytes: media?.bytes ?? null },
       recentUsers: users.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 8).map(publicUser),
       environment: process.env.NODE_ENV || 'development'
     });
