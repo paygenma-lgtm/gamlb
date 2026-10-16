@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getDb } from './db.js';
 import { listUsers, publicUser, updateUser } from './store.js';
 import { searchAuditEntries, writeAuditEntry } from './auditLog.js';
-import { readChanges } from './changeLog.js';
+import { journalPageQuery, readChanges } from './changeLog.js';
 
 const router = express.Router();
 const reportsFile = path.resolve(process.env.ADMIN_REPORTS_FILE || './data/moderation-reports.json');
@@ -153,22 +153,12 @@ router.patch('/moderation/reports/:id', async (req, res, next) => {
 // Фильтры журналов: пустое значение в адресе = фильтра нет. limit больше 200
 // не ошибка, а 200; неверный uuid или дата — 400.
 const blankToUndefined = schema => z.preprocess(value => (value === '' ? undefined : value), schema.optional());
-const dateParam = z.string().max(40).refine(value => !Number.isNaN(Date.parse(value)), 'INVALID_DATE');
-const pageQuery = {
-  limit: blankToUndefined(z.coerce.number().int()),
-  offset: blankToUndefined(z.coerce.number().int().min(0)),
-  actorId: blankToUndefined(z.string().uuid()),
-  from: blankToUndefined(dateParam),
-  to: blankToUndefined(dateParam)
-};
-const auditQuery = z.object({
-  ...pageQuery,
+const auditQuery = journalPageQuery.extend({
   action: blankToUndefined(z.string().max(80)),
   targetType: blankToUndefined(z.string().max(40)),
   q: blankToUndefined(z.string().trim().max(200))
 });
-const changesQuery = z.object({
-  ...pageQuery,
+const changesQuery = journalPageQuery.extend({
   treeId: blankToUndefined(z.string().uuid()),
   entityType: blankToUndefined(z.string().max(40)),
   action: blankToUndefined(z.string().max(40))

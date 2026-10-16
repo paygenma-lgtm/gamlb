@@ -5,9 +5,49 @@
 // состояние до и после. Схема не меняется: записи только добавляются.
 // Читается панелью администратора (GET /api/admin/changes).
 
+import { z } from 'zod';
 import { getDb } from './db.js';
 
 const LOG_ERROR_PREFIX = '[change_log] запись не сохранена:';
+const SNAPSHOT_ERROR_PREFIX = '[change_log] снимок не снят:';
+
+// Пределы параметров журнала. Без них offset 1e300 и дата с шестизначным годом
+// доходили до SQL и давали ответ 500 вместо 400.
+const MAX_OFFSET = 1_000_000;
+const MIN_DATE_MS = Date.UTC(1970, 0, 1);
+const MAX_DATE_MS = Date.UTC(9999, 0, 1); // строго меньше: «до даты» прибавляет сутки
+
+const blankToUndefined = (schema) => z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+const dateParam = z
+  .string()
+  .max(40)
+  .refine((value) => {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) && ms >= MIN_DATE_MS && ms < MAX_DATE_MS;
+  }, 'INVALID_DATE');
+
+/** Общие параметры страниц и фильтров журналов (audit_log и change_log). */
+export const journalPageQuery = z.object({
+  limit: blankToUndefined(z.coerce.number().int()),
+  offset: blankToUndefined(z.coerce.number().int().min(0).max(MAX_OFFSET)),
+  actorId: blankToUndefined(z.string().uuid()),
+  from: blankToUndefined(dateParam),
+  to: blankToUndefined(dateParam)
+});
+
+/**
+ * Снимок человека для журнала, который не бросает исключение: сбой снимка не
+ * должен отменять правку или удаление человека. Вызывать вне транзакции с
+ * данными: сбойный запрос внутри транзакции Postgres прерывает её целиком.
+ */
+export async function safeSnapshot(db, personId) {
+  try {
+    return await personSnapshot(db, personId);
+  } catch (err) {
+    console.error(SNAPSHOT_ERROR_PREFIX, err.message);
+    return null;
+  }
+}
 
 /**
  * Состояние человека для журнала: основное имя, пол, статусы, номер GRANDMA,

@@ -8,7 +8,7 @@ import { getDb, withTransaction } from './db.js';
 import { geocodeAndUpsertPlace } from './geocode.js';
 import { sendMail } from './mailer.js';
 import { logActivity } from './home.js';
-import { personSnapshot, recordChange } from './changeLog.js';
+import { recordChange, safeSnapshot } from './changeLog.js';
 import {
   projectRelationship,
   unprojectRelationship,
@@ -449,8 +449,9 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
     const d = personSchema.partial().parse(req.body);
     const birthPlace = d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace) : null;
     const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace) : null;
-    let before = null;
-    let after = null;
+    // Снимки для журнала — вне транзакции и через safeSnapshot: сбой снимка не
+    // должен прерывать транзакцию и отменять правку.
+    const before = await safeSnapshot(getDb(), req.params.personId);
     await withTransaction(async (c) => {
       const owns = (
         await c.query('select id from persons where id=$1 and tree_id=$2 and deleted_at is null', [req.params.personId, treeId(req)])
@@ -460,7 +461,6 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
         e.status = 404;
         throw e;
       }
-      before = await personSnapshot(c, req.params.personId);
       if (d.givenName !== undefined || d.surname !== undefined || d.patronymic !== undefined) {
         await c.query(
           'update person_names set given_name=coalesce($1,given_name), surname=coalesce($2,surname), patronymic=coalesce($3,patronymic) where person_id=$4 and is_primary=true',
@@ -588,8 +588,8 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
             [treeId(req), req.params.personId, d.burialPlace, burialPlace ? burialPlace.id : null]
           );
       }
-      after = await personSnapshot(c, req.params.personId);
     });
+    const after = await safeSnapshot(getDb(), req.params.personId);
     await logActivity({
       treeId: treeId(req),
       userId: req.user.id,
@@ -725,9 +725,8 @@ router.delete('/trees/:treeId/people/:personId', async (req, res, next) => {
     // вернёт человека вместе с его связями одним действием. Проекция семей
     // (family_members) — производные данные, прежде их стирал каскад
     // внешнего ключа; здесь она снимается явно, как при удалении связи.
-    let before = null;
+    const before = await safeSnapshot(getDb(), req.params.personId);
     const removed = await withTransaction(async (c) => {
-      before = await personSnapshot(c, req.params.personId);
       const { rows } = await c.query(
         'update persons set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null returning id',
         [req.params.personId, treeId(req)]
@@ -833,7 +832,7 @@ router.post('/trees/:treeId/people', async (req, res, next) => {
       entityType: 'person',
       entityId: person.id,
       action: 'create',
-      after: await personSnapshot(getDb(), person.id)
+      after: await safeSnapshot(getDb(), person.id)
     });
     res.status(201).json({ person });
   } catch (e) {
