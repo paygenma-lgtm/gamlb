@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import {
   Bell, ChevronDown, ChevronsLeft, ChevronsRight, Database, FileClock, Flag, HardDrive, Hourglass, Image,
   LayoutDashboard, Menu, Maximize, Minimize, Network, RefreshCw, RotateCcw, Search, Settings, Shield,
-  ShieldCheck, Trash2, TreePine, Upload, Users, Zap
+  ShieldCheck, Trash2, TreePine, Upload, Users, Zap, Globe
 } from 'lucide-react';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
 import { badgeText, countOpenReports, formatBytes } from './adminFormat.js';
@@ -32,6 +32,7 @@ const NAV_MAIN = [
 ];
 const NAV_SECURITY = [
   ['privacy', 'nav.privacy', ShieldCheck],
+  ['ip', 'nav.ip', Globe],
   ['audit', 'nav.audit', FileClock],
   ['settings', 'nav.settings', Settings]
 ];
@@ -254,6 +255,7 @@ function AdminPanel({ onSwitchToUser }) {
         {active === 'media' && <MediaPage/>}
         {active === 'db' && <DbPage/>}
         {active === 'privacy' && <PrivacyPage/>}
+        {active === 'ip' && <IpPage/>}
         {active === 'audit' && <AuditPage/>}
         {active === 'settings' && <SettingsPage/>}
       </div>
@@ -420,7 +422,7 @@ function TwoFactorCard() {
 
 function AccessDenied({ error }) {
   const { t } = useText();
-  return <div className="admin-denied"><Shield size={44}/><h1>{t('denied.title')}</h1><p>{t('denied.text')}</p><code>{error}</code><a href="/">{t('nav.backToSite')}</a></div>;
+  return <div className="admin-denied"><Shield size={44}/><h1>{t('denied.title')}</h1><p>{error === 'ADMIN_IP_NOT_ALLOWED' ? t('denied.ipText') : t('denied.text')}</p><code>{error}</code><a href="/">{t('nav.backToSite')}</a></div>;
 }
 
 function Metric({ icon: Icon, label, value, tone, pill, pillTone, note, progress }) {
@@ -852,6 +854,37 @@ function RecordsPanel({ item, onClose }) {
   </section>;
 }
 
+// IP и страна (D50): страны за 7 или 30 дней и последние входы с полным IP. Страна —
+// по локальному файлу DB-IP (лицензия CC BY 4.0 требует ссылку на источник).
+const countryName = (code, lang) => {
+  if (!code) return null;
+  try { return new Intl.DisplayNames([lang], { type: 'region' }).of(code) || code; } catch { return code; }
+};
+const ipReason = (t, code) => { const text = t(`ip.reason.${code}`); return text === `ip.reason.${code}` ? code : text; };
+
+function IpPage() {
+  const { t, lang, number, dateTime } = useText();
+  const [days, setDays] = useState(30);
+  const stats = useLoaded(() => api(`/ip/stats?days=${days}`), days);
+  const { data, error, loading, setOffset } = usePagedList('/ip/logins', NO_PAGE_FILTERS, 0);
+  const countries = stats.data?.countries;
+  const geoip = stats.data?.geoip;
+  const entries = data?.entries || [];
+  const country = code => (code ? `${countryName(code, lang)} (${code})` : t('ip.unknownCountry'));
+  return <><PageIntro title={t('nav.ip')} description={t('ip.text', { days: stats.data?.retentionDays ?? 30 })} actions={<div className="adm-seg" role="group" aria-label={t('ip.period')}>{[7, 30].map(d => <button key={d} type="button" className={days === d ? 'active' : ''} aria-pressed={days === d} onClick={() => setDays(d)}>{t('ip.days', { days: d })}</button>)}</div>}/>
+    {stats.error && <InlineError text={stats.error}/>}
+    {geoip && geoip.status !== 'ready' && <p className="adm-hint adm-ip-note">{t(`ip.geoip.${geoip.status}`)}</p>}
+    <section className="admin-card table-card"><div className="table-caption"><strong>{t('ip.countriesTitle', { days })}</strong><span>{t('ip.note')}</span></div>
+      {stats.data === null && !stats.error ? <Loading/> : stats.data && countries === null ? <EmptyState text={t('ip.notInstalled')}/> : stats.data && <><div className="table-scroll"><table><thead><tr><th>{t('ip.country')}</th><th>{t('ip.logins')}</th><th>{t('ip.failures')}</th><th>{t('ip.users')}</th></tr></thead><tbody>{countries.map(row => <tr key={row.country || '—'}><td>{country(row.country)}</td><td>{number(row.logins)}</td><td>{number(row.failures)}</td><td>{number(row.users)}</td></tr>)}</tbody></table></div>{!countries.length && <EmptyState text={t('ip.empty')}/>}</>}
+    </section>
+    <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('ip.recentTitle', { count: data ? data.total : '—' })}</strong><span>{t('ip.recentNote')}</span></div>
+      {error && <InlineError text={error}/>}
+      {data === null && !error ? <Loading/> : data && data.entries === null ? <EmptyState text={t('ip.notInstalled')}/> : data && <><div className="table-scroll"><table><thead><tr><th>{t('ip.when')}</th><th>{t('ip.result')}</th><th>{t('ip.who')}</th><th>{t('ip.address')}</th><th>{t('ip.country')}</th><th>{t('ip.how')}</th></tr></thead><tbody>{entries.map(row => <tr key={`${row.kind}-${row.id}`}><td>{dateTime(row.createdAt)}</td><td><span className={`status-pill ${row.kind === 'ok' ? 'resolved' : 'rejected'}`}>{row.kind === 'ok' ? t('ip.ok') : t('ip.failed')}</span></td><td>{row.userName || row.email || '—'}{row.userName && row.email ? <small className="adm-cell-note">{row.email}</small> : null}</td><td className="adm-mono">{row.ip || '—'}</td><td>{country(row.country)}</td><td>{row.kind === 'ok' ? t(`ip.method.${row.detail}`) === `ip.method.${row.detail}` ? row.detail : t(`ip.method.${row.detail}`) : ipReason(t, row.detail)}</td></tr>)}</tbody></table></div>{!entries.length && <EmptyState text={t('ip.empty')}/>}<Pager data={data} count={entries.length} loading={loading} onPage={setOffset}/></>}
+    </section>
+    <p className="adm-hint adm-ip-note"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>
+  </>;
+}
+
 // GDPR и приватность: видимость деревьев, живые и скрытые люди, согласия ДНК.
 function PrivacyPage() {
   const { t, number } = useText();
@@ -969,7 +1002,42 @@ function SettingsPage() {
   const [data, setData] = useState(null); const [error, setError] = useState('');
   useEffect(() => { api('/settings').then(setData).catch(e => setError(e.message)); }, []);
   const value = (key, raw) => (raw === 'configured' ? t('settings.configured') : raw === 'missing' ? t('settings.missing') : raw);
-  return <><PageIntro title={t('nav.settings')} description={t('settings.text')}/>{error && <InlineError text={error}/>}{data && <section className="admin-card settings-list">{SETTING_KEYS.filter(key => key in data.settings).map(key => <div key={key}><span>{t(`settings.${key}`)}</span><strong>{value(key, data.settings[key])}</strong></div>)}</section>}<SearchSettingCard/><TwoFactorCard/></>;
+  return <><PageIntro title={t('nav.settings')} description={t('settings.text')}/>{error && <InlineError text={error}/>}{data && <section className="admin-card settings-list">{SETTING_KEYS.filter(key => key in data.settings).map(key => <div key={key}><span>{t(`settings.${key}`)}</span><strong>{value(key, data.settings[key])}</strong></div>)}</section>}<SearchSettingCard/><IpAllowlistCard/><TwoFactorCard/></>;
+}
+
+// Список разрешённых IP для админки (D50): по одному адресу или подсети в строке.
+const allowlistError = (t, code, extra) => { const text = t(`settings.ipErr.${code}`, extra); return text === `settings.ipErr.${code}` ? code : text; };
+function IpAllowlistCard() {
+  const { t } = useText();
+  const [state, setState] = useState(null);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api('/settings/ip-allowlist').then(body => { setState(body); setDraft(body.list.join('\n')); }).catch(e => setError(allowlistError(t, e.message))); }, []);
+  async function save() {
+    setBusy(true); setError(''); setSaved(false);
+    try {
+      const response = await fetch('/api/admin/settings/ip-allowlist', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ list: draft.split(/\r?\n/) }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw Object.assign(new Error(body.error || `HTTP_${response.status}`), { extra: { entry: body.entry || '', ip: body.currentIp || '' } });
+      setState(body); setDraft(body.list.join('\n')); setSaved(true);
+    } catch (e) { setError(allowlistError(t, e.message, e.extra)); }
+    finally { setBusy(false); }
+  }
+  return <section className="admin-card mfa-card"><CardHead title={t('settings.ipTitle')} description={t('settings.ipText')}/>
+    {error && <InlineError text={error}/>}
+    {state && <>
+      <p className="adm-hint">{t('settings.ipCurrent', { ip: state.currentIp || '—' })}</p>
+      {state.switchedOff && <p className="adm-hint">{t('settings.ipSwitchedOff')}</p>}
+      <textarea className="adm-ip-list" rows={5} value={draft} onChange={e => { setDraft(e.target.value); setSaved(false); }} disabled={busy || !state.available} aria-label={t('settings.ipTitle')} placeholder={t('settings.ipPlaceholder')}/>
+      <div className="admin-page-actions"><button type="button" className="primary-button" disabled={busy || !state.available} onClick={save}>{t('settings.ipSave')}</button>{draft.trim() && state.currentIp && <button type="button" className="table-action" disabled={busy} onClick={() => setDraft(draft.split(/\r?\n/).concat(state.currentIp).filter((v, i, all) => v.trim() && all.indexOf(v) === i).join('\n'))}>{t('settings.ipAddMine')}</button>}</div>
+      <p className="adm-hint">{state.list.length ? t('settings.ipOn', { count: state.list.length }) : t('settings.ipOff')}</p>
+      {saved && <p className="adm-hint" role="status">{t('settings.ipSaved')}</p>}
+      <p className="adm-hint">{t('settings.ipProxyNote')}</p>
+      {!state.available && <p className="adm-hint">{t('settings.searchNeedsMigration')}</p>}
+    </>}
+  </section>;
 }
 
 // Переключатель поиска людей во всех деревьях (только сверка совпадений).

@@ -47,7 +47,9 @@ import userAvatarRouter from './user-avatar.js';
 import dnaRouter from './dna.js';
 import plansRouter from './plans.js';
 import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
-import { recordLoginFailure, touchLastLogin } from './adminActivity.js';
+import { recordLogin, recordLoginFailure, startLoginRetention, touchLastLogin } from './adminActivity.js';
+import { startGeoIp } from './geoip.js';
+import { requireAllowedIp } from './adminIpAllowlist.js';
 import { createAdminMfa } from './adminMfa.js';
 import searchRouter from './search.js';
 import grandmaRefRouter from './grandmaRef.js';
@@ -153,7 +155,7 @@ const resetPasswordSchema = z.object({
   newPassword: z.string().min(8).max(128)
 });
 
-function setSession(res, user) {
+function setSession(res, user, req, method) {
   res.cookie(cookieName, issueSession(user), {
     httpOnly: true,
     secure: isProduction,
@@ -161,8 +163,10 @@ function setSession(res, user) {
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/'
   });
-  // Время входа для панели администратора («Активных сегодня»); вход не ждёт записи.
+  // Время входа и запись входа с IP и страной для панели администратора (D50);
+  // вход не ждёт записи.
   touchLastLogin(user.id);
+  recordLogin({ userId: user.id, method, ip: req.ip });
 }
 
 function clearSession(res) {
@@ -260,7 +264,7 @@ app.post('/api/auth/verify-email', async (req, res, next) => {
       emailVerifyExpires: null
     });
     const userPlan = await getUserPlan(updated.id);
-    setSession(res, updated);
+    setSession(res, updated, req, 'email_verified');
     return res.json({ user: publicUser(updated), plan: userPlan || null });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
@@ -334,7 +338,7 @@ app.post('/api/auth/login', async (req, res, next) => {
 
     const userPlan = await getUserPlan(user.id);
 
-    setSession(res, user);
+    setSession(res, user, req, 'password');
     return res.json({
       user: publicUser(user),
       plan: userPlan || null
@@ -423,7 +427,7 @@ app.post('/api/auth/google', async (req, res, next) => {
 
     const userPlan = await getUserPlan(user.id);
 
-    setSession(res, user);
+    setSession(res, user, req, 'google');
     return res.json({
       user: publicUser(user),
       plan: userPlan || null
@@ -432,6 +436,7 @@ app.post('/api/auth/google', async (req, res, next) => {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
     if (/Google|Token|Wrong number|Invalid/i.test(error.message)) {
       logGoogleAuthFailure('google', error);
+      recordLoginFailure({ ip: req.ip, reason: 'INVALID_GOOGLE_TOKEN' });
       return res.status(401).json({ error: 'INVALID_GOOGLE_TOKEN' });
     }
     next(error);
@@ -461,7 +466,7 @@ app.post('/api/auth/google/code', async (req, res, next) => {
 
     const userPlan = await getUserPlan(user.id);
 
-    setSession(res, user);
+    setSession(res, user, req, 'google');
     return res.json({
       user: publicUser(user),
       plan: userPlan || null
@@ -470,6 +475,7 @@ app.post('/api/auth/google/code', async (req, res, next) => {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
     if (/Google|Token|Wrong number|Invalid/i.test(error.message)) {
       logGoogleAuthFailure('google/code', error);
+      recordLoginFailure({ ip: req.ip, reason: 'INVALID_GOOGLE_CODE' });
       return res.status(401).json({ error: 'INVALID_GOOGLE_CODE' });
     }
     next(error);
@@ -529,7 +535,8 @@ app.use('/api', requireUser, searchRouter);
 // Считаются только неудачные попытки (код 4xx): 10 неверных кодов за 15 минут.
 app.use('/api/auth/totp', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, skip: req => req.method === 'GET' }));
 app.use('/api/auth/totp', requireUser, adminMfaRouter);
-app.use('/api/admin', requireUser, requireAdmin, requireAdminMfa, adminRouter);
+// Список разрешённых IP (D50) действует только на /api/admin.
+app.use('/api/admin', requireUser, requireAdmin, requireAllowedIp(), requireAdminMfa, adminRouter);
 app.use('/api/grandma-ref', requireUser, requireAdmin, requireAdminMfa, grandmaRefRouter);
 
 app.post('/api/auth/logout', (req, res) => {
@@ -591,6 +598,10 @@ const start = async () => {
   // тело остальных запросов — 30 МБ на nginx.
   httpServer.requestTimeout = 30 * 60 * 1000;
   refreshSearchIndexOnStart();
+  // Страна по IP (файл DB-IP из GEOIP_CSV, в фоне) и удаление записей входов старше
+  // 30 дней — при старте и раз в сутки (D50).
+  startGeoIp().then(state => { if (state.status === 'ready') console.log(`[geoip] диапазонов загружено: ${state.ranges}`); });
+  startLoginRetention();
 
   // Тесты, загруженные до появления автоматического сравнения, ставим в очередь
   // после старта. Задержка — чтобы не соревноваться за процессор с запуском.

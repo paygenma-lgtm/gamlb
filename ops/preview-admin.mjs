@@ -53,6 +53,7 @@ const entries = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 const flags = { searchTreePersons: { value: true, available: true } };
+const allowlist = [];
 // Архив документов и разбор таблицы — выдуманные строки, не файл владельца.
 const archive = [
   { id: '11111111-1111-4111-8111-111111111111', fileName: 'Перепись_тест.xlsx', extension: '.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', sizeBytes: 24576, sha256: 'b1946ac92492d2347c6235b4d2611184b1946ac92492d2347c6235b4d2611184', createdAt: minutesAgo(30), deletedAt: null, uploadedBy: 'Тест Иван 1', records: 0 },
@@ -117,6 +118,31 @@ const server = http.createServer(async (req, res) => {
     if (rest === '/records') return json(res, { total: 3, limit: 50, offset: 0, referenceInstalled: true, records: [
       { id: '1', sheet: 'Sheet1', row: 24, village: 'Тестдорф', villageRow: 23, name: 'Тестов, Иван', gm: 'nm', gmNumber: null, p: null, father: null, comment: null, gmGivenName: null, gmSurname: null, gmBirth: null },
       { id: '2', sheet: 'Sheet1', row: 25, village: 'Тестдорф', villageRow: 23, name: 'Тестова, Анна', gm: '660559', gmNumber: '660559', p: '551', father: '543', comment: '(1718-)', gmGivenName: 'Johann', gmSurname: 'Martens', gmBirth: 'ABT 1804' }] });
+  }
+  if (p === '/api/admin/ip/stats') {
+    const days = Number(url.searchParams.get('days')) === 7 ? 7 : 30;
+    return json(res, { days, retentionDays: 30, geoip: { status: 'ready', ranges: 710834 }, countries: days === 7
+      ? [{ country: 'DE', logins: 9, failures: 1, users: 3 }, { country: null, logins: 2, failures: 0, users: 1 }]
+      : [{ country: 'DE', logins: 41, failures: 4, users: 6 }, { country: 'RU', logins: 7, failures: 2, users: 2 }, { country: 'US', logins: 1, failures: 3, users: 1 }, { country: null, logins: 5, failures: 0, users: 1 }] });
+  }
+  if (p === '/api/admin/ip/logins') {
+    const list = [
+      { kind: 'ok', id: '1', createdAt: minutesAgo(5), ip: '203.0.113.5', country: 'DE', detail: 'password', userName: 'Тест Иван 1', email: 'test0@example.test' },
+      { kind: 'failed', id: '2', createdAt: minutesAgo(40), ip: '198.51.100.23', country: 'RU', detail: 'INVALID_CREDENTIALS', userName: null, email: 'unknown@example.test' },
+      { kind: 'ok', id: '3', createdAt: minutesAgo(90), ip: '2001:db8::5', country: 'NL', detail: 'google', userName: 'Test Anna 3', email: 'test2@example.test' },
+      { kind: 'failed', id: '4', createdAt: minutesAgo(200), ip: '203.0.113.9', country: 'DE', detail: 'INVALID_2FA_CODE', userName: 'Тест Иван 1', email: 'test0@example.test' }
+    ];
+    const r = page(url, list);
+    return json(res, { entries: r.slice, total: r.total, limit: r.limit, offset: r.offset });
+  }
+  if (p === '/api/admin/settings/ip-allowlist') {
+    if (req.method === 'PUT') {
+      const body = await readBody(req);
+      const next = (body.list || []).map((s) => String(s).trim()).filter(Boolean);
+      if (next.length && !next.includes('127.0.0.1')) return json(res, { error: 'OWN_IP_REQUIRED', currentIp: '127.0.0.1' }, 409);
+      allowlist.length = 0; allowlist.push(...next);
+    }
+    return json(res, { list: allowlist, available: true, currentIp: '127.0.0.1', switchedOff: false, max: 100 });
   }
   if (p === '/api/admin/security') return json(res, { failures: [{ id: 'f1', email: 'unknown@example.test', ip: '203.0.113.5', reason: 'INVALID_CREDENTIALS', createdAt: minutesAgo(15) }] });
   if (p === '/api/admin/moderation/reports') return json(res, { reports });

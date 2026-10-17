@@ -9,8 +9,10 @@ import { readMediaStats } from './adminMedia.js';
 import { averageResponseHours, growthPercent, readDiskUsage, readGrowth, readLastImport } from './adminStats.js';
 import { escapeLike } from './adminPaging.js';
 import { notLivingSql } from './privacy.js';
-import { readActiveToday, readLoginFailures } from './adminActivity.js';
-import { SEARCH_TREE_PERSONS, listGedcomImports, readSetting, writeSetting } from './adminSettings.js';
+import { LOGIN_RETENTION_DAYS, readActiveToday, readCountryStats, readLoginFailures, readRecentLogins } from './adminActivity.js';
+import { geoipState, normalizeIp } from './geoip.js';
+import { ADMIN_IP_ALLOWLIST, SEARCH_TREE_PERSONS, listGedcomImports, readSetting, writeSetting } from './adminSettings.js';
+import { MAX_ALLOWLIST, allowlistSwitchedOff, forgetAllowlist, ipAllowed, parseAllowlist } from './adminIpAllowlist.js';
 import { applyUpload, cancelUpload, currentJob, gmUpload, listImports, softDeleteSupported, startCheck, startDeleteOrRestore } from './adminDb.js';
 import { acceptArchiveFile, archiveErrorCode, archiveFileForDownload, auditDownload, downloadNeedsAudit, archiveInstalled, archiveUpload, checkRecords, listArchive, listRecords, parseMapping, previewSheets, saveRecords, setArchiveFileHidden } from './adminFiles.js';
 
@@ -470,6 +472,29 @@ router.get('/db/files/:id/records', async (req, res, next) => {
   }
 });
 
+// «IP и страна» (D50): страны за 7 или 30 дней и последние входы с полным IP.
+// Без миграции 029 — null; страна определяется по локальному файлу DB-IP.
+const ipStatsQuery = z.object({ days: z.coerce.number().int().refine((d) => d === 7 || d === 30).default(30) });
+router.get('/ip/stats', async (req, res, next) => {
+  try {
+    const { days } = ipStatsQuery.parse(req.query);
+    const { status, ranges, loadedAt } = geoipState();
+    res.json({ days, countries: await readCountryStats(getDb(), days), geoip: { status, ranges, loadedAt }, retentionDays: LOGIN_RETENTION_DAYS });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+router.get('/ip/logins', async (req, res, next) => {
+  try {
+    const page = await readRecentLogins(getDb(), adminPageQuery.parse(req.query));
+    res.json(page || { entries: null, total: 0, limit: 0, offset: 0 });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
 // Неудачные входы для «Мониторинга безопасности»; без миграции 024 — null.
 router.get('/security', async (_req, res, next) => {
   try { res.json({ failures: await readLoginFailures(getDb(), 10) }); } catch (error) { next(error); }
@@ -482,6 +507,27 @@ router.get('/settings', (_req, res) => {
     uploads: process.env.UPLOAD_DIR || './data/uploads',
     adminEmail: adminEmail() ? 'configured' : 'missing'
   }});
+});
+
+// Список разрешённых IP для панели (D50): чтение с текущим адресом администратора и
+// сохранение. Список без своего адреса не сохраняется; в журнал пишется сам список.
+router.get('/settings/ip-allowlist', async (req, res, next) => {
+  try {
+    const { value, available } = await readSetting(getDb(), ADMIN_IP_ALLOWLIST);
+    res.json({ list: parseAllowlist(value).list || [], available, currentIp: normalizeIp(req.ip), switchedOff: allowlistSwitchedOff(), max: MAX_ALLOWLIST });
+  } catch (error) { next(error); }
+});
+router.put('/settings/ip-allowlist', async (req, res, next) => {
+  try {
+    const parsed = parseAllowlist(req.body?.list);
+    if (parsed.error) return res.status(400).json({ error: parsed.error, entry: parsed.entry });
+    if (parsed.list.length && !ipAllowed(parsed.list, req.ip)) return res.status(409).json({ error: 'OWN_IP_REQUIRED', currentIp: normalizeIp(req.ip) });
+    const result = await writeSetting(getDb(), ADMIN_IP_ALLOWLIST, parsed.list, req.user.id);
+    if (result.error) return res.status(409).json({ error: result.error });
+    forgetAllowlist();
+    await writeAuditEntry({ actorId: req.user.id, action: 'ADMIN_SETTING_UPDATED', targetType: 'admin_setting', targetId: ADMIN_IP_ALLOWLIST, details: { before: { list: result.before }, after: { list: result.after } } });
+    res.json({ list: parsed.list, available: true, currentIp: normalizeIp(req.ip), switchedOff: allowlistSwitchedOff(), max: MAX_ALLOWLIST });
+  } catch (error) { next(error); }
 });
 
 // Переключатели панели (миграция 026): поиск людей во всех деревьях для сверки совпадений.

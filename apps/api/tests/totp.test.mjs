@@ -129,7 +129,8 @@ test('токен «код введён» не годится как токен �
 const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 test('server.js: зона администратора закрыта проверкой кода', () => {
-  assert.match(server, /app\.use\('\/api\/admin', requireUser, requireAdmin, requireAdminMfa, adminRouter\)/);
+  // Между проверкой администратора и кодом — список разрешённых IP (D50, 17.10.2026).
+  assert.match(server, /app\.use\('\/api\/admin', requireUser, requireAdmin, requireAllowedIp\(\), requireAdminMfa, adminRouter\)/);
   assert.match(server, /app\.use\('\/api\/grandma-ref', requireUser, requireAdmin, requireAdminMfa, grandmaRefRouter\)/);
 });
 

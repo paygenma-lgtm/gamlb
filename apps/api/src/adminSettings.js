@@ -7,7 +7,9 @@ import { getDb } from './db.js';
 // Поиск людей во всех деревьях только для сверки совпадений: разрешён по решению
 // владельца 17.10.2026, администратор может его выключить.
 export const SEARCH_TREE_PERSONS = 'search_tree_persons';
-const DEFAULTS = { [SEARCH_TREE_PERSONS]: true };
+// Список разрешённых IP для панели администратора (D50); пустой — проверка выключена.
+export const ADMIN_IP_ALLOWLIST = 'admin_ip_allowlist';
+const DEFAULTS = { [SEARCH_TREE_PERSONS]: true, [ADMIN_IP_ALLOWLIST]: [] };
 
 const settingsTable = async (db) => (await db.query("select to_regclass('public.admin_settings') is not null as ok")).rows[0].ok;
 

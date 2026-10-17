@@ -220,6 +220,15 @@
 .adm-row-action svg{vertical-align:-2px}
 .adm-row-action:disabled{opacity:.45;cursor:default}
 @media(min-width:1024px){.adm-db-report{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* IP и страна: выбор периода, подпись источника */
+.adm-seg{display:inline-flex;border:1px solid var(--a-field-line);border-radius:9px;overflow:hidden;background:var(--a-field)}
+.adm-seg button{min-height:36px;padding:0 14px;background:transparent;border:0;border-right:1px solid var(--a-field-line);color:var(--a-text);font-size:13px;cursor:pointer}
+.adm-seg button:last-child{border-right:0}
+.adm-seg button.active{background:var(--a-gold);color:#0f2133}
+.adm-ip-note{margin:0 0 14px}
+.adm-ip-list{display:block;width:100%;max-width:520px;margin:10px 0 12px;padding:10px 12px;background:var(--a-field);border:1px solid var(--a-field-line);border-radius:9px;color:var(--a-text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}
+.adm-ip-list:focus{outline:0;border-color:var(--a-gold)}
+.adm-ip-note a{color:var(--a-gold-text)}
 /* Архив документов и разбор таблицы Excel */
 .adm-row-actions{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 a.adm-row-action{display:inline-flex;align-items:center;color:var(--a-gold-text);text-decoration:none}

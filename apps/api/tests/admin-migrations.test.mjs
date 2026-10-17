@@ -11,9 +11,9 @@ const read = (name) => readFileSync(new URL(name, dir), 'utf8');
 // Комментарии (в том числе строки отката) не исполняются — их не проверяем.
 const code = (sql) => sql.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n').toLowerCase();
 
-const ADDED = ['024_admin_activity.sql', '025_gm_import_admin.sql', '026_admin_settings_gedcom.sql', '027_admin_files.sql', '028_source_records.sql'];
+const ADDED = ['024_admin_activity.sql', '025_gm_import_admin.sql', '026_admin_settings_gedcom.sql', '027_admin_files.sql', '028_source_records.sql', '029_login_events.sql'];
 
-test('024–028 идут следом за 023, имена по правилу мигратора', () => {
+test('024–029 идут следом за 023, имена по правилу мигратора', () => {
   const names = readdirSync(dir).filter((name) => /^\d{3}_[a-z0-9_]+\.sql$/.test(name)).sort();
   const at = names.indexOf('023_admin_totp.sql');
   assert.deepEqual(names.slice(at + 1, at + 1 + ADDED.length), ADDED);
