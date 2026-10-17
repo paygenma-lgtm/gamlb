@@ -380,6 +380,7 @@ export default function SearchPage() {
   const [filters, dispatch] = useReducer(filterReducer, INITIAL_FILTERS);
   const { loading, data, error, hasQuery } = useSearch(filters);
   const [counts, setCounts] = useState(null);
+  const searchInputRef = useRef(null);
 
   // Local UI-only state: whether the full filter accordion is open. This
   // never touches `filters`, never triggers a fetch, and never changes the
@@ -451,17 +452,18 @@ export default function SearchPage() {
 
         <div className="sp__searchbar" role="search">
           <input
+            ref={searchInputRef}
             className="sp__searchbar__input"
             type="search"
             placeholder="Введите имя, фамилию или ключевое слово…"
-            defaultValue={filters.q}
+            value={filters.q}
             onChange={handleSearchInput}
             onKeyDown={handleGlobalSearch}
             aria-label="Глобальный поиск"
           />
           <button
             className="sp__searchbar__btn"
-            onClick={() => set('q')(document.querySelector('.sp__searchbar__input').value)}
+            onClick={() => set('q')(searchInputRef.current?.value ?? '')}
             type="button"
           >
             <Search size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
