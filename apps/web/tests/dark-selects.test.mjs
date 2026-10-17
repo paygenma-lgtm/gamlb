@@ -3,8 +3,8 @@
 // Замечание владельца 04.10.2026: список «Мать» раскрывался светлым, «то же
 // самое и в других разделах — всё должно быть в дизайне нашего сайта и никак
 // иначе». Браузер рисует раскрытый <select> системным оформлением; тёмным
-// разделам нужен color-scheme: dark и явный цвет пунктов. Светлая админка
-// встроена в кабинет — у неё схема светлая. Цвета пунктов — как у панели
+// разделам нужен color-scheme: dark и явный цвет пунктов. У админки рабочая область
+// светлая (D48, картинка владельца): её списки светлые. Цвета пунктов — как у панели
 // «Настройки отображения» древа (образец владельца 04.10): #12293c, белый,
 // выбранный — золото #d9a441.
 //
@@ -27,9 +27,25 @@ test('форум: пункты в тех же цветах', () => {
   assert.match(styles, /\.modal-card select\.forum-select option\{background:#12293c;color:#fff\}/);
 });
 
-test('встроенная в кабинет админка остаётся светлой', () => {
+test('рабочая область админки светлая (D48, по картинке владельца): светлая схема и светлые пункты', () => {
   assert.match(styles, /\.app-shell \.admin-shell \{ color-scheme: light; \}/);
-  assert.match(styles, /\.app-shell \.admin-shell select option, \.app-shell \.admin-shell select optgroup \{ background: #fff;/);
+  assert.doesNotMatch(styles, /\.app-shell \.admin-shell \{ color-scheme: dark; \}/);
+  assert.match(styles, /\.app-shell \.admin-shell select option, \.app-shell \.admin-shell select optgroup \{ background: #fff; color: #16324a; \}/);
+});
+
+test('админка в кабинете — во весь формат: предел ширины страницы снят', () => {
+  assert.match(styles, /\.content:has\(\.cabinet-admin-embed\) \{ max-width: none; \}/);
+});
+
+test('белой вспышки при загрузке кабинета нет: фон документа тёмный, как у сайта', () => {
+  const appHtml = readFileSync(new URL('../app.html', import.meta.url), 'utf8');
+  assert.match(appHtml, /<style>html\{background:#0f2133\}<\/style>/);
+  assert.doesNotMatch(appHtml, /html\{background:#f6f8f9\}/);
+});
+
+test('переключатель режимов: «Админ» золотом, «Пользователь» белым', () => {
+  assert.match(styles, /\.cabinet-switch button\.mode-admin \{[^}]*color: #d9a441;/);
+  assert.match(styles, /\.cabinet-switch button\.mode-user \{[^}]*color: #fff;/);
 });
 
 test('лента событий: пункты не тёмные по тёмному', () => {

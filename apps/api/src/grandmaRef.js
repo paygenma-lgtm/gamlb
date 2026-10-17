@@ -153,9 +153,15 @@ router.get('/persons/:gm', async (req, res, next) => {
 async function setDeleted(req, res, next, deleted) {
   try {
     if (!GM.test(req.params.gm)) throw httpError(400, 'INVALID_GM');
+    // Поштучное решение важнее скрытия загрузки целиком (миграция 025): метка
+    // deleted_import_id снимается, и восстановление загрузки этого человека не вернёт.
+    const byImport = (await getDb().query(
+      "select exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'gm_persons' and column_name = 'deleted_import_id') as ok"
+    )).rows[0].ok;
+    const clearMark = byImport ? ', deleted_import_id = null' : '';
     const sql = deleted
-      ? 'update gm_persons set deleted_at = now() where gm = $1 and deleted_at is null'
-      : 'update gm_persons set deleted_at = null where gm = $1 and deleted_at is not null';
+      ? `update gm_persons set deleted_at = now()${clearMark} where gm = $1 and deleted_at is null`
+      : `update gm_persons set deleted_at = null${clearMark} where gm = $1 and deleted_at is not null`;
     const { rowCount } = await getDb().query(sql, [req.params.gm]);
     if (!rowCount) throw httpError(404, deleted ? 'GM_PERSON_NOT_FOUND' : 'GM_PERSON_NOT_DELETED');
     await writeAuditEntry({

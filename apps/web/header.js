@@ -448,6 +448,8 @@
         state.unreadCount = patch.unreadCount || 0;
         badge.textContent = String(state.unreadCount);
         badge.hidden = state.unreadCount <= 0;
+        // Есть непрочитанные — значок золотой (решение владельца 16.10.2026).
+        msgBtn.classList.toggle('has-unread', state.unreadCount > 0);
       }
       if ('activeSection' in patch) {
         cabinetLink.classList.toggle('current', patch.activeSection === 'cabinet');

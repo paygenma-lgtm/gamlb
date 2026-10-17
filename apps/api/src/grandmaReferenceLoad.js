@@ -130,6 +130,24 @@ async function writeDetails(client, items) {
   }
 }
 
+const EXISTING_SQL = {
+  gm_persons: 'select count(*)::int as n from gm_persons where gm = any($1::text[])',
+  gm_families: 'select count(*)::int as n from gm_families where fam = any($1::text[])'
+};
+
+/**
+ * Сколько записей пачки будет пропущено при записи (проверка без записи): ключи, которые
+ * уже есть в справочнике, и повторы ключа внутри пачки — как считает запись.
+ */
+export async function countExisting(reader, table, keys) {
+  const sql = EXISTING_SQL[table];
+  if (!sql) throw new Error(`Unknown reference table: ${table}`);
+  if (!keys.length) return 0;
+  const unique = [...new Set(keys)];
+  const { rows } = await reader.query(sql, [unique]);
+  return rows[0].n + (keys.length - unique.length);
+}
+
 async function inTransaction(client, fn) {
   await client.query('begin');
   try {
@@ -141,12 +159,17 @@ async function inTransaction(client, fn) {
   }
 }
 
-export async function loadGrandmaReference({ file, apply = false, asOfYear = new Date().getFullYear(), log = () => {} }) {
+// fileName — имя для записи о загрузке: при загрузке через сайт файл лежит во
+// временной папке под служебным именем, а в списке нужно исходное.
+// countExisting — при проверке без записи посчитать чтением, сколько людей и семей
+// уже есть в справочнике (они будут пропущены при записи).
+export async function loadGrandmaReference({ file, fileName = null, apply = false, countExisting: countKnown = false, asOfYear = new Date().getFullYear(), log = () => {} }) {
   const report = newReport();
   const sha = await sha256OfFile(file);
   let headerDate = null;
   let importId = null;
   const client = apply ? await getDb().connect() : null;
+  const reader = !apply && countKnown ? getDb() : null;
   const people = [];
   const families = [];
 
@@ -154,11 +177,13 @@ export async function loadGrandmaReference({ file, apply = false, asOfYear = new
     if (!people.length) return;
     const batch = people.splice(0);
     if (client) await inTransaction(client, () => writePersons(client, importId, batch, report));
+    else if (reader) report.skippedExisting.people += await countExisting(reader, 'gm_persons', batch.map((b) => b.person.gm));
   };
   const flushFamilies = async () => {
     if (!families.length) return;
     const batch = families.splice(0);
     if (client) await inTransaction(client, () => writeFamilies(client, importId, batch, report));
+    else if (reader) report.skippedExisting.families += await countExisting(reader, 'gm_families', batch.map((b) => b.fam.fam));
   };
 
   try {
@@ -183,7 +208,7 @@ export async function loadGrandmaReference({ file, apply = false, asOfYear = new
           await client.query(
             `insert into gm_imports(file_name, file_sha256, file_header_date, living_as_of_year, people, families, sources)
              values ($1, $2, $3, $4, 0, 0, 0) returning id`,
-            [file.split(/[\\/]/).pop(), sha, headerDate, asOfYear]
+            [fileName || file.split(/[\\/]/).pop(), sha, headerDate, asOfYear]
           )
         ).rows[0].id;
       }
@@ -234,5 +259,5 @@ export async function loadGrandmaReference({ file, apply = false, asOfYear = new
   } finally {
     client?.release();
   }
-  return { sha256: sha, headerDate, asOfYear, mode: apply ? 'запись' : 'отчёт без записи', ...report };
+  return { sha256: sha, headerDate, asOfYear, importId, mode: apply ? 'запись' : 'отчёт без записи', ...report };
 }

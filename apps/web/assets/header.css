@@ -408,8 +408,11 @@
 .site-header.auth-known-user .btn-register { visibility: hidden; }
 
 /* Кнопки шапки — серые, как все кнопки сайта (решение владельца 10.10.2026):
-   конверт сообщений и языки. При наведении вид не меняется; выбранный язык
-   отличается только белым текстом. */
+   конверт сообщений и языки. При наведении вид не меняется. Буквы выбранного
+   языка и значок при непрочитанных письмах — золотые (решение владельца
+   16.10.2026); кружок с числом при нуле не показывается. */
 .nav-icon-btn, .nav-icon-btn:hover, .lang-btn, .lang-btn:hover, .lang-btn.active {
       background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec; }
-.lang-btn.active { color: #fff; }
+.lang-btn.active { color: #d9a441; }
+.nav-icon-btn.has-unread, .nav-icon-btn.has-unread:hover { color: #d9a441; border-color: rgba(217,164,65,.6); }
+.nav-badge[hidden] { display: none; }

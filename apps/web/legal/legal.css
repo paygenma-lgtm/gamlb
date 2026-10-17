@@ -72,7 +72,7 @@ body {
 
 .legal-langs button[aria-pressed='true'] {
   background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  color: #d9a441;
   border-color: var(--accent);
 }
 

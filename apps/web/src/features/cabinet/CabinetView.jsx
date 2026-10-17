@@ -28,7 +28,8 @@ import AdminApp from '../../admin.jsx';
  * вкладки разложено то, что уже было; новые функции — следующими шагами.
  * Сообщения сюда не входят: они открываются значком-конвертом в шапке.
  * Режим «Админ»: на той же странице панель администрирования целиком
- * (компонент AdminApp с собственным меню); её тема — светлая, это её стиль.
+ * (компонент AdminApp с собственным меню); её тема тёмная (D46, заменило
+ * прежнее «светлая»). Выбор режима в этом случае — в блоке с логотипом панели.
  */
 const CABINET_TABS = ['account', 'privacy', 'trees', 'shared', 'prefs', 'plan'];
 
@@ -40,17 +41,18 @@ function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTre
   const ownsTree = Boolean(tree && tree.role === 'owner');
 
   return <div className="cabinet-view">
-    <div className="cabinet-head">
+    {/* В режиме «Админ» выбор режима живёт в блоке с логотипом самой панели. */}
+    {mode === 'user' && <div className="cabinet-head">
       {isAdmin
         ? <div className="cabinet-switch" role="tablist" aria-label={t('nav-cabinet')}>
             <button type="button" role="tab" aria-selected={mode === 'user'}
-              className={mode === 'user' ? 'active' : ''} onClick={() => setMode('user')}>{t('cabinet-mode-user')}</button>
+              className={mode === 'user' ? 'mode-user active' : 'mode-user'} onClick={() => setMode('user')}>{t('cabinet-mode-user')}</button>
             <button type="button" role="tab" aria-selected={mode === 'admin'}
-              className={mode === 'admin' ? 'active' : ''} onClick={() => setMode('admin')}>{t('cabinet-mode-admin')}</button>
+              className="mode-admin" onClick={() => setMode('admin')}>{t('cabinet-mode-admin')}</button>
           </div>
         : <span/>}
-      {mode === 'user' && <button type="button" className="text-button" onClick={onLogout}><LogOut size={16}/> {t('logout')}</button>}
-    </div>
+      <button type="button" className="text-button" onClick={onLogout}><LogOut size={16}/> {t('logout')}</button>
+    </div>}
 
     {mode === 'user' && <>
       <div className="dna-tabs cabinet-tabs" role="tablist">
@@ -80,7 +82,7 @@ function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTre
       {tab === 'plan'    && <PlanView plan={plan}/>}
     </>}
 
-    {mode === 'admin' && <div className="cabinet-admin-embed"><AdminApp/></div>}
+    {mode === 'admin' && <div className="cabinet-admin-embed"><AdminApp onSwitchToUser={() => setMode('user')}/></div>}
   </div>;
 }
 
@@ -211,6 +213,8 @@ export function MessagesView({ user }) {
   async function markRead(id) {
     await apiFetch('/messages/' + id + '/read', { method: 'PATCH' }).catch(() => {});
     load();
+    // Значок сообщений в шапке пересчитывает непрочитанные.
+    window.dispatchEvent(new Event('gamlb:messages-changed'));
   }
 
   const list = tab === 'inbox' ? inbox : sent;
