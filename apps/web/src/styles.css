@@ -339,8 +339,13 @@
 .cabinet-tree-actions a.button { text-decoration: none; }
 /* Панель администрирования встроена в кабинет: свою высоту «во весь экран» она
    здесь не занимает и живёт как обычный блок. */
-.cabinet-admin-embed .admin-shell { min-height: 0; border-radius: 12px; overflow: hidden; }
+.cabinet-admin-embed .admin-shell { min-height: 0; border-radius: 12px; overflow: clip; }
 .cabinet-admin-embed .admin-loading, .cabinet-admin-embed .admin-denied { min-height: 240px; }
+/* Админка во весь формат и в кабинете (D48): предел ширины страницы 1400 px снимается,
+   верхняя полоса и боковая панель прилипают под шапкой сайта. */
+.content:has(.cabinet-admin-embed) { max-width: none; }
+.cabinet-admin-embed .admin-topbar { top: var(--nav-h, 0px); }
+.cabinet-admin-embed .admin-sidebar { top: var(--nav-h, 0px); height: calc(100vh - var(--nav-h, 0px)); }
 /* На телефоне выезжающее меню админки привязано к её блоку, а не к окну:
    иначе оно перекрыло бы шапку сайта. */
 @media (max-width: 720px) {
@@ -654,8 +659,8 @@ body, .app-shell { background: #0f2133; }
 .app-shell { color-scheme: dark; }
 .app-shell select option, .app-shell select optgroup { background: #12293c; color: #fff; }
 .app-shell select option:checked { background: #d9a441; color: #0f2133; }
-/* Админка, встроенная в кабинет, тёмная (решение владельца, D46): списки тёмные. */
-.app-shell .admin-shell { color-scheme: dark; }
+/* Рабочая область админки светлая (решение владельца, D48): её списки светлые. */
+.app-shell .admin-shell { color-scheme: light; }
 .app-shell .admin-shell select option:checked { background: #d9a441; color: #0f2133; }
 /* Фильтр архива стоял без оформления — белые поле и список на тёмной
    странице. Оформление — как у фильтра ленты событий. */
@@ -766,7 +771,7 @@ body, .app-shell { background: #0f2133; }
 }
 .tcm-sep { background: rgba(255,255,255,.12); }
 .form-error { background: rgba(239,68,68,.10); border-left-color: rgba(248,113,113,.4); color: #fee2e2; }
-.app-shell .admin-shell select option, .app-shell .admin-shell select optgroup { background: #16293e; color: #e8eef4; }
+.app-shell .admin-shell select option, .app-shell .admin-shell select optgroup { background: #fff; color: #16324a; }
 
 /* Выбранное — как было на сайте в тёмном виде (.hti-sex-btn.active) */
 .sex-btn.active, .conv-item.active, .tree-person.selected .tree-person-dna {

@@ -1,0 +1,49 @@
+// Панель администратора переведена на языки сайта (DE / EN / RU): каждый ключ,
+// который использует admin.jsx, есть во всех трёх словарях, и словари одинаковы
+// по составу. Замечание владельца 16.10.2026: «перевод в админке не работает».
+// Запуск: node --test apps/web/tests/admin-i18n.test.mjs
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { ADMIN_TEXTS, ADMIN_LANGS, adminTranslator } from '../src/adminI18n.js';
+
+const source = readFileSync(new URL('../src/admin.jsx', import.meta.url), 'utf8');
+
+// Ключи вида t('nav.users') и строки 'journal.audit' в таблицах настроек экранов.
+const usedKeys = new Set([...source.matchAll(/['`]((?:mode|common|nav|status|screen|top|search|report|bell|mfa|denied|hero|kpi|queue|security|pager|users|trees|visibility|moderation|media|db|privacy|journal|settings)\.[a-zA-Z_.]+)['`]/g)].map(match => match[1]));
+
+test('все ключи из admin.jsx есть во всех трёх языках и не пустые', () => {
+  assert.ok(usedKeys.size > 150, `найдено ключей: ${usedKeys.size}`);
+  for (const lang of ADMIN_LANGS) {
+    const missing = [...usedKeys].filter(key => !ADMIN_TEXTS[lang][key]);
+    assert.deepEqual(missing, [], `${lang}: нет ключей`);
+  }
+});
+
+test('ключи, собранные из шаблонов (статусы, экраны, видимость, журнал), тоже переведены', () => {
+  const dynamic = [
+    ...['new', 'reviewing', 'resolved', 'rejected'].map(s => `report.${s}`),
+    ...['ultrawide', 'desktop', 'tablet', 'mobile'].map(s => `screen.${s}`),
+    ...['private', 'tree_members', 'public'].map(s => `visibility.${s}`),
+    ...['create', 'update', 'delete'].map(s => `journal.${s}`),
+    ...['person', 'relationship'].map(s => `journal.of.${s}`),
+    ...['environment', 'database', 'uploads', 'adminEmail'].map(s => `settings.${s}`)
+  ];
+  for (const lang of ADMIN_LANGS) for (const key of dynamic) assert.ok(ADMIN_TEXTS[lang][key], `${lang}: ${key}`);
+});
+
+test('словари одинаковы по составу', () => {
+  const ru = Object.keys(ADMIN_TEXTS.ru).sort();
+  for (const lang of ['de', 'en']) assert.deepEqual(Object.keys(ADMIN_TEXTS[lang]).sort(), ru, lang);
+});
+
+test('переводчик подставляет значения и форматирует по языку; неизвестный язык — немецкий', () => {
+  assert.equal(adminTranslator('ru').t('users.count', { count: 7 }), 'Пользователей: 7');
+  assert.equal(adminTranslator('en').t('hero.queue', { count: 2 }), 'Edit queue (2)');
+  assert.equal(adminTranslator('xx').lang, 'de');
+  assert.equal(adminTranslator('de').bytes(1536), '1,5 KB');
+  assert.equal(adminTranslator('en').number(1234567), '1,234,567');
+  assert.equal(adminTranslator('ru').date('не дата'), '—');
+});

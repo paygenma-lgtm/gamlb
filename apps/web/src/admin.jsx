@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Activity, BarChart3, ChevronDown, ChevronsLeft, ChevronsRight, Database, FileClock, Flag, HardDrive,
-  LayoutDashboard, LogOut, Maximize, Menu, Minimize, RefreshCw, Search, Settings, Shield, TreePine,
-  UserCheck, Users, X
+  Bell, ChevronDown, ChevronsLeft, ChevronsRight, Database, FileClock, Flag, HardDrive, Hourglass, Image,
+  LayoutDashboard, Menu, Maximize, Minimize, Network, RefreshCw, RotateCcw, Search, Settings, Shield,
+  ShieldCheck, Trash2, TreePine, Upload, Users, Zap
 } from 'lucide-react';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
-import { formatBytes } from './adminFormat.js';
+import { badgeText, countOpenReports, formatBytes } from './adminFormat.js';
+import { adminTranslator } from './adminI18n.js';
+import { useLang } from './i18n.jsx';
 import './admin.css';
 
 async function api(path, options = {}) {
@@ -16,19 +18,56 @@ async function api(path, options = {}) {
   return body;
 }
 
-const nav = [
-  ['dashboard', 'Dashboard', LayoutDashboard],
-  ['users', 'Пользователи', Users],
-  ['trees', 'Семейные деревья', TreePine],
-  ['moderation', 'Модерация', Shield],
-  ['audit', 'Журнал действий', FileClock],
-  ['settings', 'Настройки', Settings]
+// Тексты панели на языке сайта (DE / EN / RU): переводчик кладётся в контекст.
+const AdminText = createContext(adminTranslator('ru'));
+const useText = () => useContext(AdminText);
+
+const NAV_MAIN = [
+  ['dashboard', 'nav.dashboard', LayoutDashboard],
+  ['users', 'nav.users', Users],
+  ['trees', 'nav.trees', TreePine],
+  ['moderation', 'nav.moderation', Hourglass],
+  ['media', 'nav.media', Image],
+  ['db', 'nav.db', Database]
 ];
+const NAV_SECURITY = [
+  ['privacy', 'nav.privacy', ShieldCheck],
+  ['audit', 'nav.audit', FileClock],
+  ['settings', 'nav.settings', Settings]
+];
+const NAV_ALL = [...NAV_MAIN, ...NAV_SECURITY];
+
+// Размер окна: подпись режима экрана в верхней полосе и размер в подвале панели.
+function useViewport() {
+  const read = () => ({ width: window.innerWidth, height: window.innerHeight });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const onResize = () => setSize(read());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return size;
+}
+const screenMode = width => (width >= 2560 ? 'ultrawide' : width >= 1280 ? 'desktop' : width >= 768 ? 'tablet' : 'mobile');
+
+// Узкий экран (до 720 px): панель выезжает; шире — сворачивается в рейку.
+function useIsMobile() {
+  const query = '(max-width:720px)';
+  const [mobile, setMobile] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const onChange = () => setMobile(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return mobile;
+}
 
 // Выбор режима в блоке с логотипом: «Админ» — эта панель, «Пользователь» — личные
 // разделы. Во встроенном в кабинет виде переключает режим кабинета, отдельно
 // (адрес /admin) открывает сайт.
 function ModeSwitch({ onSwitchToUser }) {
+  const { t } = useText();
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
@@ -37,8 +76,9 @@ function ModeSwitch({ onSwitchToUser }) {
     const items = () => [...root.current.querySelectorAll('[role=menuitem]')];
     items()[0]?.focus();
     const onDown = event => { if (root.current && !root.current.contains(event.target)) setOpen(false); };
+    // Фаза перехвата и preventDefault: один Esc закрывает только верхний слой (меню, а не панель).
     const onKey = event => {
-      if (event.key === 'Escape') { setOpen(false); trigger.current?.focus(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); setOpen(false); trigger.current?.focus(); return; }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
       event.preventDefault();
       const list = items();
@@ -47,21 +87,21 @@ function ModeSwitch({ onSwitchToUser }) {
       list[next]?.focus();
     };
     document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+    document.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey, true); };
   }, [open]);
   const toUser = () => {
     setOpen(false);
     if (onSwitchToUser) onSwitchToUser(); else window.location.href = '/';
   };
-  return <div className="mode-switch" ref={root}>
-    <button ref={trigger} type="button" className="mode-trigger" aria-haspopup="menu" aria-expanded={open} aria-label="Режим: Админ. Выбрать режим" onClick={() => setOpen(value => !value)}>
-      <span className="admin-logo">G</span>
-      <span className="mode-text"><strong>GAMLB</strong><span className="mode-current">Админ <ChevronDown size={12}/></span></span>
+  return <div className="adm-mode-switch" ref={root}>
+    <button ref={trigger} type="button" className="adm-mode-trigger" aria-haspopup="menu" aria-expanded={open} aria-label={t('mode.label')} onClick={() => setOpen(value => !value)}>
+      <span className="adm-mark" aria-hidden="true">G</span>
+      <span className="adm-brand"><strong className="adm-name">GAMLB</strong><span className="adm-badge">{t('mode.admin')} <ChevronDown size={12}/></span></span>
     </button>
-    {open && <div className="mode-menu" role="menu">
-      <button type="button" role="menuitem" className="mode-item admin" aria-current="true" onClick={() => { setOpen(false); trigger.current?.focus(); }}>Админ</button>
-      <button type="button" role="menuitem" className="mode-item user" onClick={toUser}>Пользователь</button>
+    {open && <div className="adm-mode-menu" role="menu">
+      <button type="button" role="menuitem" className="adm-mode-item admin" aria-current="true" onClick={() => { setOpen(false); trigger.current?.focus(); }}>{t('mode.admin')}</button>
+      <button type="button" role="menuitem" className="adm-mode-item user" onClick={toUser}>{t('mode.user')}</button>
     </div>}
   </div>;
 }
@@ -75,6 +115,7 @@ function useConfirm() {
 }
 
 function ConfirmDialog({ request, onClose }) {
+  const { t } = useText();
   const cancel = useRef(null);
   const modal = useRef(null);
   const opener = useRef(document.activeElement);
@@ -100,8 +141,8 @@ function ConfirmDialog({ request, onClose }) {
       <h3 id="admin-modal-title">{request.title}</h3>
       <p id="admin-modal-text">{request.text}</p>
       <div className="admin-modal-actions">
-        <button ref={cancel} type="button" className="table-action" onClick={() => onClose(false)}>Отмена</button>
-        <button type="button" className="primary-button" onClick={() => onClose(true)}>{request.confirmLabel || 'Подтвердить'}</button>
+        <button ref={cancel} type="button" className="table-action" onClick={() => onClose(false)}>{t('common.cancel')}</button>
+        <button type="button" className="primary-button" onClick={() => onClose(true)}>{request.confirmLabel || t('common.confirm')}</button>
       </div>
     </div>
   </div>;
@@ -119,15 +160,26 @@ function useLoaded(load, key) {
 }
 
 export default function AdminApp({ onSwitchToUser }) {
+  const { lang } = useLang();
+  const text = useMemo(() => adminTranslator(lang), [lang]);
+  return <AdminText.Provider value={text}><AdminPanel onSwitchToUser={onSwitchToUser}/></AdminText.Provider>;
+}
+
+function AdminPanel({ onSwitchToUser }) {
+  const { t } = useText();
+  const isMobile = useIsMobile();
+  const viewport = useViewport();
   const [active, setActive] = useState('dashboard');
-  const [mobile, setMobile] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [usersQuery, setUsersQuery] = useState('');
+  const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1000);
   const [fullscreen, setFullscreen] = useState(false);
   const [me, setMe] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [overview, setOverview] = useState({ data: null, error: '' });
+  const [reports, setReports] = useState({ data: null, error: '' });
   const shell = useRef(null);
   useEffect(() => { api('/settings').then(() => { setError(''); setMe(true); }).catch(e => setError(e.message)); }, [attempt]);
   useEffect(() => {
@@ -136,6 +188,9 @@ export default function AdminApp({ onSwitchToUser }) {
     api('/overview')
       .then(data => { if (!cancelled) setOverview({ data, error: '' }); })
       .catch(e => { if (!cancelled) setOverview({ data: null, error: e.message }); });
+    api('/moderation/reports')
+      .then(body => { if (!cancelled) setReports({ data: body.reports || [], error: '' }); })
+      .catch(e => { if (!cancelled) setReports({ data: null, error: e.message }); });
     return () => { cancelled = true; };
   }, [me, refresh]);
   useEffect(() => {
@@ -143,58 +198,167 @@ export default function AdminApp({ onSwitchToUser }) {
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
+  useEffect(() => { if (!isMobile) setDrawer(false); }, [isMobile]);
   useEffect(() => {
-    if (!mobile) return undefined;
-    const onKey = event => { if (event.key === 'Escape') setMobile(false); };
+    if (!drawer) return undefined;
+    const onKey = event => { if (event.key === 'Escape' && !event.defaultPrevented) setDrawer(false); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [mobile]);
+  }, [drawer]);
+  // Статус жалобы меняют и дашборд, и экран «Модерация»: общее состояние держит панель,
+  // поэтому число на пункте меню и на кнопке очереди не отстаёт.
+  const changeReport = useCallback(async (report, status) => {
+    const { report: updated } = await api(`/moderation/reports/${report.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    setReports(state => ({ ...state, data: state.data.map(item => (item.id === report.id ? updated : item)) }));
+  }, []);
   // Двухэтапный вход: код или настройка, затем проверка доступа повторяется.
   if (error === 'ADMIN_2FA_CODE_REQUIRED' || error === 'ADMIN_2FA_REQUIRED') return <MfaGate setup={error === 'ADMIN_2FA_REQUIRED'} onDone={() => { setError(''); setAttempt(n => n + 1); }}/>;
   if (error) return <AccessDenied error={error}/>;
-  if (!me) return <div className="admin-loading">Проверка доступа…</div>;
+  if (!me) return <div className="admin-loading">{t('common.checkingAccess')}</div>;
   const stats = overview.data?.stats;
   const dbOk = stats?.database === 'connected';
+  const openReports = countOpenReports(reports.data);
+  const badge = badgeText(openReports);
+  const go = id => { setActive(id); setDrawer(false); };
+  const toggleMenu = () => (isMobile ? setDrawer(value => !value) : setCollapsed(value => !value));
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else shell.current?.requestFullscreen?.().catch(() => {});
   };
+  const navButton = ([id, key, Icon]) => {
+    const label = t(key);
+    const counted = id === 'moderation' && badge;
+    const name = counted ? t('nav.withOpen', { label, count: openReports }) : label;
+    return <button key={id} type="button" title={name} aria-label={name} aria-current={active === id ? 'page' : undefined} className={active === id ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => go(id)}><Icon size={18}/><span className="lbl">{label}</span>{counted && <span className="adm-nav-badge">{badge}</span>}</button>;
+  };
+  const sizeText = `${viewport.width}×${viewport.height}`;
   return <div ref={shell} className={collapsed ? 'admin-shell collapsed' : 'admin-shell'}>
-    <aside id="admin-sidebar" className={mobile ? 'admin-sidebar open' : 'admin-sidebar'} aria-label="Меню администратора">
+    <aside id="admin-sidebar" className={drawer ? 'admin-sidebar open' : 'admin-sidebar'} aria-label={t('nav.aria')}>
       <div className="admin-brand">
         <ModeSwitch onSwitchToUser={onSwitchToUser}/>
-        <button type="button" className="admin-collapse" aria-label={collapsed ? 'Развернуть меню' : 'Свернуть меню'} aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? <ChevronsRight size={18}/> : <ChevronsLeft size={18}/>}</button>
+        {!isMobile && <button type="button" className="admin-collapse" aria-label={collapsed ? t('nav.expand') : t('nav.collapse')} aria-expanded={!collapsed} aria-controls="admin-sidebar" onClick={toggleMenu}>{collapsed ? <ChevronsRight size={16}/> : <ChevronsLeft size={16}/>}</button>}
       </div>
-      <div className="admin-context-label">Рабочая область</div>
-      <nav className="admin-nav">{nav.map(([id, label, Icon]) => <button key={id} type="button" title={label} aria-label={label} aria-current={active === id ? 'page' : undefined} className={active === id ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => { setActive(id); setMobile(false); }}><Icon size={18}/><span className="lbl">{label}</span></button>)}</nav>
+      <div className="admin-context-label">{t('nav.groupMain')}</div>
+      <nav className="admin-nav">{NAV_MAIN.map(navButton)}</nav>
+      <div className="admin-context-label">{t('nav.groupSecurity')}</div>
+      <nav className="admin-nav">{NAV_SECURITY.map(navButton)}</nav>
       <div className="admin-side-footer">
-        <div className="side-media" role="group" title="Документы деревьев" aria-label={`Документы деревьев: ${formatBytes(stats?.mediaBytes)}`}><HardDrive size={18}/><span className="lbl"><strong>{formatBytes(stats?.mediaBytes)}</strong><small>{stats?.mediaFiles != null ? `${stats.mediaFiles} файлов · документы деревьев` : 'хранилище: нет данных'}</small></span></div>
-        <div className={dbOk ? 'side-db ok' : 'side-db'} role="group" title="PostgreSQL" aria-label={stats ? (dbOk ? 'PostgreSQL: подключена' : 'PostgreSQL: не проверена') : 'PostgreSQL: нет данных'}><i/><span className="lbl">{stats ? (dbOk ? 'PostgreSQL: подключена' : 'PostgreSQL: не проверена') : 'PostgreSQL: нет данных'}</span></div>
-        <div className="admin-security" role="group" title="Защита включена. Доступ по роли admin" aria-label="Защита включена. Доступ по роли admin"><Shield size={16}/><span className="lbl"><strong>Защита включена</strong><small>Доступ по роли admin</small></span></div>
-        <button type="button" className="admin-nav-item" title="Вернуться на сайт" aria-label="Вернуться на сайт" onClick={() => { window.location.href = '/'; }}><LogOut size={18}/><span className="lbl">Вернуться на сайт</span></button>
+        <div className="adm-side-status" role="group" aria-label={stats ? (dbOk ? t('status.dbOk') : t('status.dbDown')) : t('status.dbUnknown')}>
+          <span className={dbOk ? 'adm-side-db ok' : 'adm-side-db'}><i/><span className="lbl">{stats ? (dbOk ? t('status.dbOk') : t('status.dbDown')) : t('status.dbUnknown')}</span></span>
+          <span className="adm-size lbl" title={t('status.screen')}>{sizeText}</span>
+        </div>
+        <button type="button" className="adm-portal" title={t('nav.portal')} aria-label={t('nav.portal')} onClick={() => { window.location.href = '/'; }}><Zap size={16}/><span className="lbl">{t('nav.portal')}</span></button>
       </div>
     </aside>
-    {mobile && <button type="button" className="admin-scrim" aria-label="Закрыть меню" onClick={() => setMobile(false)}/>}
+    {drawer && <button type="button" className="admin-scrim" aria-label={t('nav.closeMenu')} onClick={() => setDrawer(false)}/>}
     <main className="admin-main">
       <header className="admin-topbar">
-        <div className="admin-topbar-left">
-          <button type="button" className="admin-icon-button admin-mobile-menu" aria-label={mobile ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={mobile} aria-controls="admin-sidebar" onClick={() => setMobile(value => !value)}>{mobile ? <X size={20}/> : <Menu size={20}/>}</button>
-          <div><span className="admin-breadcrumb">GAMLB / ADMIN</span><h1>{nav.find(item => item[0] === active)?.[1]}</h1></div>
-        </div>
+        {isMobile && <button type="button" className="admin-icon-button" aria-label={t('nav.menu')} aria-expanded={drawer} aria-controls="admin-sidebar" onClick={toggleMenu}><Menu size={20}/></button>}
+        <GlobalSearch onOpenUser={email => { setUsersQuery(email); go('users'); }} onOpenTrees={() => go('trees')}/>
         <div className="admin-topbar-right">
-          {document.fullscreenEnabled && <button type="button" className="admin-icon-button" aria-label={fullscreen ? 'Выйти из полноэкранного режима' : 'Полный экран'} title={fullscreen ? 'Выйти из полноэкранного режима' : 'Полный экран'} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={18}/> : <Maximize size={18}/>}</button>}
-          <div className="admin-user"><span className="admin-avatar">A</span><span><strong>Administrator</strong><small>Системный доступ</small></span></div>
+          {!isMobile && <span className="adm-mode-pill"><i/>{t(`screen.${screenMode(viewport.width)}`)}</span>}
+          {document.fullscreenEnabled && <button type="button" className="admin-icon-button" aria-label={fullscreen ? t('top.exitFullscreen') : t('top.fullscreen')} title={fullscreen ? t('top.exitFullscreen') : t('top.fullscreen')} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={18}/> : <Maximize size={18}/>}</button>}
+          <NotificationBell reports={reports.data} recentUsers={overview.data?.recentUsers} onOpen={go}/>
+          <div className="admin-user"><span className="admin-avatar">A</span><span className="admin-user-text"><strong>Administrator</strong><small>{t('top.systemAccess')}</small></span></div>
         </div>
       </header>
       <div className="admin-content">
-        {active === 'dashboard' && <Dashboard overview={overview} refresh={refresh} onRefresh={() => setRefresh(n => n + 1)} onNavigate={setActive}/>}
-        {active === 'users' && <UsersPage/>}
+        {active === 'dashboard' && <Dashboard overview={overview} reports={reports} openReports={openReports} onReportChange={changeReport} refresh={refresh} onRefresh={() => setRefresh(n => n + 1)} onNavigate={go} viewport={sizeText}/>}
+        {active === 'users' && <UsersPage initialQuery={usersQuery}/>}
         {active === 'trees' && <TreesPage/>}
-        {active === 'moderation' && <ModerationPage/>}
+        {active === 'moderation' && <ModerationPage reports={reports} onChange={changeReport}/>}
+        {active === 'media' && <MediaPage/>}
+        {active === 'db' && <DbPage/>}
+        {active === 'privacy' && <PrivacyPage/>}
         {active === 'audit' && <AuditPage/>}
         {active === 'settings' && <SettingsPage/>}
       </div>
     </main>
+  </div>;
+}
+
+// Поиск по панели: пользователи, деревья и справочник GRanDMA.
+function GlobalSearch({ onOpenUser, onOpenTrees }) {
+  const { t, date } = useText();
+  const [query, setQuery] = useState('');
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  useEffect(() => {
+    const value = query.trim();
+    if (value.length < 2) { setResult(null); setError(''); return undefined; }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api(`/search?q=${encodeURIComponent(value)}`)
+        .then(body => { if (!cancelled) { setResult(body); setError(''); setOpen(true); } })
+        .catch(e => { if (!cancelled) { setError(e.message); setOpen(true); } });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = event => { if (root.current && !root.current.contains(event.target)) setOpen(false); };
+    const onKey = event => { if (event.key === 'Escape') { event.preventDefault(); setOpen(false); } };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey, true); };
+  }, [open]);
+  const empty = result && !result.users.length && !result.trees.length && !result.reference.length;
+  return <div className="adm-search" ref={root}>
+    <Search size={16} aria-hidden="true"/>
+    <input value={query} onChange={e => setQuery(e.target.value)} onFocus={() => result && setOpen(true)} placeholder={t('top.searchPlaceholder')} aria-label={t('top.searchPlaceholder')}/>
+    {open && (result || error) && <div className="adm-search-results" role="listbox">
+      {error && <InlineError text={error}/>}
+      {empty && <div className="adm-search-empty">{t('search.nothing')}</div>}
+      {result?.users.length > 0 && <div className="adm-search-group"><span>{t('search.users')}</span>{result.users.map(user => <button type="button" key={user.id} onClick={() => { setOpen(false); onOpenUser(user.email); }}><strong>{user.name}</strong><small>{user.email}</small></button>)}</div>}
+      {result?.trees.length > 0 && <div className="adm-search-group"><span>{t('search.trees')}</span>{result.trees.map(tree => <button type="button" key={tree.id} onClick={() => { setOpen(false); onOpenTrees(); }}><strong>{tree.name}</strong><small>{tree.ownerName || '—'}</small></button>)}</div>}
+      {result?.reference.length > 0 && <div className="adm-search-group"><span>{t('search.reference')}</span>{result.reference.map(person => <div className="adm-search-item" key={person.gm}><strong>{[person.givenName, person.surname].filter(Boolean).join(' ') || '—'}</strong><small>#{person.gm}{person.birthDate ? ` · ${person.birthDate}` : ''}</small></div>)}</div>}
+      {result && <div className="adm-search-note">{t('search.note')} · {date(new Date())}</div>}
+    </div>}
+  </div>;
+}
+
+// Колокольчик: новые жалобы и новые пользователи с последнего просмотра (отметка в браузере).
+const SEEN_KEY = 'gamlb_admin_seen_at';
+function readSeen() { try { return Number(localStorage.getItem(SEEN_KEY)) || 0; } catch { return 0; } }
+function writeSeen(value) { try { localStorage.setItem(SEEN_KEY, String(value)); } catch { /* приватный режим: отметка не сохранится */ } }
+function NotificationBell({ reports, recentUsers, onOpen }) {
+  const { t, dateTime } = useText();
+  const [open, setOpen] = useState(false);
+  const [seen, setSeen] = useState(readSeen);
+  const root = useRef(null);
+  const items = useMemo(() => {
+    const list = [];
+    for (const report of reports || []) {
+      const at = Date.parse(report.createdAt);
+      if (Number.isFinite(at) && at > seen) list.push({ id: `r-${report.id}`, at, kind: 'report', text: report.reason || t('report.noReason') });
+    }
+    for (const user of recentUsers || []) {
+      const at = Date.parse(user.createdAt);
+      if (Number.isFinite(at) && at > seen) list.push({ id: `u-${user.id}`, at, kind: 'user', text: `${user.name} · ${user.email}` });
+    }
+    return list.sort((a, b) => b.at - a.at);
+  }, [reports, recentUsers, seen, t]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = event => { if (root.current && !root.current.contains(event.target)) setOpen(false); };
+    const onKey = event => { if (event.key === 'Escape') { event.preventDefault(); setOpen(false); } };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey, true); };
+  }, [open]);
+  const toggle = () => {
+    if (open) { const now = Date.now(); writeSeen(now); setSeen(now); }
+    setOpen(value => !value);
+  };
+  const count = items.length;
+  return <div className="adm-bell" ref={root}>
+    <button type="button" className={count ? 'admin-icon-button has-new' : 'admin-icon-button'} aria-label={count ? t('bell.labelNew', { count }) : t('bell.label')} aria-expanded={open} onClick={toggle}><Bell size={18}/>{count > 0 && <span className="adm-bell-dot"/>}</button>
+    {open && <div className="adm-bell-panel">
+      <strong>{t('bell.title')}</strong>
+      {count === 0 ? <div className="adm-search-empty">{t('bell.empty')}</div> : items.map(item => <button type="button" key={item.id} onClick={() => { setOpen(false); onOpen(item.kind === 'report' ? 'moderation' : 'users'); }}><span>{item.kind === 'report' ? t('bell.report') : t('bell.user')}</span><strong>{item.text}</strong><small>{dateTime(item.at)}</small></button>)}
+    </div>}
   </div>;
 }
 
@@ -204,133 +368,149 @@ async function totpApi(path, options = {}) {
   if (!response.ok) throw new Error(body?.error || `HTTP_${response.status}`);
   return body;
 }
-const MFA_ERRORS = {
-  INVALID_CODE: 'Неверный код.',
-  INVALID_INPUT: 'Введите код.',
-  ALREADY_ENABLED: 'Двухэтапный вход уже включён.',
-  SETUP_REQUIRED: 'Сначала начните настройку.',
-  HTTP_429: 'Слишком много неверных попыток. Подождите 15 минут.'
-};
-const mfaText = message => MFA_ERRORS[message] || `Ошибка: ${message}`;
+const MFA_ERRORS = { INVALID_CODE: 'mfa.errInvalid', INVALID_INPUT: 'mfa.errInput', ALREADY_ENABLED: 'mfa.errEnabled', SETUP_REQUIRED: 'mfa.errSetup', HTTP_429: 'mfa.errTooMany' };
+const mfaText = (t, message) => (MFA_ERRORS[message] ? t(MFA_ERRORS[message]) : `${t('common.error')}: ${message}`);
 
 function MfaGate({ setup, onDone }) {
+  const { t } = useText();
   const [code, setCode] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   async function submit(event) {
     event.preventDefault(); setBusy(true); setError('');
     try { await totpApi('/verify', { method: 'POST', body: JSON.stringify({ code }) }); onDone(); }
-    catch (e) { setError(mfaText(e.message)); }
+    catch (e) { setError(mfaText(t, e.message)); }
     finally { setBusy(false); }
   }
   return <div className="admin-denied mfa-gate"><Shield size={44}/>{setup
-    ? <><h1>Включите двухэтапный вход</h1><p>Для входа в админку на этом сервере требуется код из приложения-аутентификатора.</p><MfaSetup onDone={onDone}/></>
-    : <><h1>Код подтверждения</h1><p>Введите шесть цифр из приложения-аутентификатора или резервный код.</p><form onSubmit={submit}><input autoFocus autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="123456"/><button className="primary-button" disabled={busy || !code.trim()}>Войти в админку</button></form>{error && <InlineError text={error}/>}</>}
-    <a href="/">Вернуться на сайт</a></div>;
+    ? <><h1>{t('mfa.enableTitle')}</h1><p>{t('mfa.enableText')}</p><MfaSetup onDone={onDone}/></>
+    : <><h1>{t('mfa.codeTitle')}</h1><p>{t('mfa.codeText')}</p><form onSubmit={submit}><input autoFocus autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="123456"/><button className="primary-button" disabled={busy || !code.trim()}>{t('mfa.enter')}</button></form>{error && <InlineError text={error} raw/>}</>}
+    <a href="/">{t('nav.backToSite')}</a></div>;
 }
 
 // Настройка: ключ → первый код → резервные коды (показываются один раз).
 function MfaSetup({ onDone }) {
+  const { t } = useText();
   const [step, setStep] = useState('start'); const [setupData, setSetupData] = useState(null); const [code, setCode] = useState('');
   const [backupCodes, setBackupCodes] = useState([]); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   async function begin() {
     setBusy(true); setError('');
     try { setSetupData(await totpApi('/setup', { method: 'POST' })); setStep('confirm'); }
-    catch (e) { setError(mfaText(e.message)); }
+    catch (e) { setError(mfaText(t, e.message)); }
     finally { setBusy(false); }
   }
   async function confirm(event) {
     event.preventDefault(); setBusy(true); setError('');
     try { const data = await totpApi('/enable', { method: 'POST', body: JSON.stringify({ code }) }); setBackupCodes(data.backupCodes || []); setStep('codes'); }
-    catch (e) { setError(mfaText(e.message)); }
+    catch (e) { setError(mfaText(t, e.message)); }
     finally { setBusy(false); }
   }
   return <div className="mfa-setup">
-    {step === 'start' && <button className="primary-button" onClick={begin} disabled={busy}>Начать настройку</button>}
+    {step === 'start' && <button className="primary-button" onClick={begin} disabled={busy}>{t('mfa.start')}</button>}
     {step === 'confirm' && setupData && <form onSubmit={confirm}>
-      <p>В приложении (Google Authenticator, Aegis, 1Password и т. п.) добавьте ключ вручную, тип «по времени»:</p>
+      <p>{t('mfa.addKey')}</p>
       <code className="mfa-secret">{setupData.secret}</code>
-      <p><small>Или адрес для приложения: {setupData.otpauthUri}</small></p>
-      <input autoFocus autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="Код из приложения"/>
-      <button className="primary-button" disabled={busy || !code.trim()}>Подтвердить</button>
+      <p><small>{t('mfa.uri')} {setupData.otpauthUri}</small></p>
+      <input autoFocus autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder={t('mfa.codePlaceholder')}/>
+      <button className="primary-button" disabled={busy || !code.trim()}>{t('common.confirm')}</button>
     </form>}
     {step === 'codes' && <div>
-      <p>Сохраните резервные коды в надёжном месте. Каждый подходит один раз и больше не будет показан.</p>
+      <p>{t('mfa.saveCodes')}</p>
       <ul className="mfa-codes">{backupCodes.map(item => <li key={item}><code>{item}</code></li>)}</ul>
-      <button className="primary-button" onClick={onDone}>Я сохранил коды</button>
+      <button className="primary-button" onClick={onDone}>{t('mfa.savedCodes')}</button>
     </div>}
-    {error && <InlineError text={error}/>}
+    {error && <InlineError text={error} raw/>}
   </div>;
 }
 
 function TwoFactorCard() {
+  const { t } = useText();
   const [status, setStatus] = useState(null); const [error, setError] = useState(''); const [reload, setReload] = useState(0);
-  useEffect(() => { totpApi('/status').then(setStatus).catch(e => setError(mfaText(e.message))); }, [reload]);
-  return <section className="admin-card mfa-card"><CardHead title="Двухэтапный вход"/>
-    {error && <InlineError text={error}/>}
+  useEffect(() => { totpApi('/status').then(setStatus).catch(e => setError(mfaText(t, e.message))); }, [reload, t]);
+  return <section className="admin-card mfa-card"><CardHead title={t('mfa.title')}/>
+    {error && <InlineError text={error} raw/>}
     {status && (status.enrolled
-      ? <p>Включён. Резервных кодов осталось: {status.backupCodesLeft}.</p>
-      : <><p>{status.required ? 'Обязателен на этом сервере.' : 'Не включён. Рекомендуется для всех администраторов.'}</p><MfaSetup onDone={() => setReload(n => n + 1)}/></>)}
+      ? <p>{t('mfa.enabled', { count: status.backupCodesLeft })}</p>
+      : <><p>{status.required ? t('mfa.required') : t('mfa.recommended')}</p><MfaSetup onDone={() => setReload(n => n + 1)}/></>)}
   </section>;
 }
 
-function AccessDenied({ error }) { return <div className="admin-denied"><Shield size={44}/><h1>Доступ ограничен</h1><p>Для открытия административной панели необходима роль администратора.</p><code>{error}</code><a href="/">Вернуться на сайт</a></div>; }
-function Metric({ icon: Icon, label, value, tone, note }) { return <article className="metric"><span className={`metric-icon ${tone}`}><Icon size={20}/></span><div><small>{label}</small><strong>{value}</strong><em>{note}</em></div></article>; }
-const REPORT_LABELS = { new: 'Новая', reviewing: 'В работе', resolved: 'Решена', rejected: 'Отклонена' };
-const REPORT_NEXT = { new: [['reviewing', 'В работу'], ['rejected', 'Отклонить']], reviewing: [['resolved', 'Решена'], ['rejected', 'Отклонить']] };
+function AccessDenied({ error }) {
+  const { t } = useText();
+  return <div className="admin-denied"><Shield size={44}/><h1>{t('denied.title')}</h1><p>{t('denied.text')}</p><code>{error}</code><a href="/">{t('nav.backToSite')}</a></div>;
+}
 
-function Dashboard({ overview, refresh, onRefresh, onNavigate }) {
+function Metric({ icon: Icon, label, value, tone, pill, pillTone, note, progress }) {
+  return <article className="metric">
+    <div className="adm-metric-top"><small>{label}</small><span className={`metric-icon ${tone}`}><Icon size={18}/></span></div>
+    <div className="adm-metric-value"><strong>{value}</strong>{pill && <span className={`adm-pill ${pillTone || tone}`}>{pill}</span>}</div>
+    {progress != null && <div className="adm-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }}/></div>}
+    {note && <em>{note}</em>}
+  </article>;
+}
+
+const REPORT_STATUS = ['new', 'reviewing', 'resolved', 'rejected'];
+const REPORT_NEXT = { new: [['reviewing', 'report.accept', 'green'], ['rejected', 'report.reject', 'rose']], reviewing: [['resolved', 'report.resolve', 'green'], ['rejected', 'report.reject', 'rose']] };
+
+// Цвет и значок строки ленты по коду действия.
+function feedKind(action = '') {
+  if (/SESSION|BLOCK|DELETE|REVOKE/.test(action)) return { tone: 'rose', Icon: Shield };
+  if (/TREE/.test(action)) return { tone: 'green', Icon: TreePine };
+  if (/MODERATION|REPORT/.test(action)) return { tone: 'purple', Icon: Flag };
+  return { tone: 'blue', Icon: Users };
+}
+
+function Dashboard({ overview, reports, openReports, onReportChange, refresh, onRefresh, onNavigate, viewport }) {
+  const { t, number, bytes, date, dateTime, relative } = useText();
   const { data, error } = overview;
   const s = data?.stats || {};
-  const shown = value => (data ? value ?? '—' : '—');
+  const shown = value => (data && value != null ? number(value) : '—');
   // При сбое подсчёта сервер отдаёт нули и database: 'unavailable': ноль не показываем.
   const connected = s.database === 'connected';
   const counted = value => (connected ? shown(value) : '—');
-  const reportsState = useLoaded(() => api('/moderation/reports'), refresh);
   const auditState = useLoaded(() => api('/audit?limit=6'), refresh);
   const [reportError, setReportError] = useState('');
-  const [changed, setChanged] = useState({});
-  const reports = reportsState.data ? reportsState.data.reports.map(report => (changed[report.id] ? { ...report, ...changed[report.id] } : report)) : null;
-  const openReports = reports ? reports.filter(report => (report.status || 'new') === 'new' || report.status === 'reviewing').length : null;
-  const latestReports = reports ? [...reports].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5) : null;
+  const latestReports = reports.data ? [...reports.data].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5) : null;
   async function changeStatus(report, status) {
     setReportError('');
-    try { const { report: updated } = await api(`/moderation/reports/${report.id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); setChanged(items => ({ ...items, [report.id]: updated })); }
+    try { await onReportChange(report, status); }
     catch (e) { setReportError(e.message); }
   }
+  const growth = s.usersGrowthPercent;
+  const usersPill = growth != null ? t('kpi.growth', { value: `${growth > 0 ? '+' : ''}${number(growth)}` }) : (s.newUsers30 != null ? t('kpi.newUsers', { count: number(s.newUsers30) }) : null);
+  const disk = s.disk;
   return <>
-    <PageIntro eyebrow="ОБЗОР СИСТЕМЫ" title="Панель управления" description="Статистика платформы, обращения и действия администраторов." actions={<button type="button" className="primary-button" onClick={onRefresh}><RefreshCw size={14}/> Обновить</button>}/>
+    <section className="adm-hero">
+      <div>
+        <span className="adm-hero-eyebrow">{t('hero.eyebrow')} · {viewport}</span>
+        <h1>{t('hero.title')}</h1>
+        <p>{t('hero.text')}</p>
+      </div>
+      <div className="adm-hero-actions">
+        <button type="button" className="adm-ghost" onClick={onRefresh}><RefreshCw size={16}/> {t('common.refresh')}</button>
+        <button type="button" className="primary-button" onClick={() => onNavigate('moderation')}><Zap size={16}/> {t('hero.queue', { count: openReports ?? 0 })}</button>
+      </div>
+    </section>
     {error && <InlineError text={error}/>}
     <div className="metrics-grid">
-      <Metric icon={Users} label="Пользователи" value={shown(s.fileUsers ?? s.users)} tone="blue" note="в системе"/>
-      <Metric icon={TreePine} label="Семейные деревья" value={counted(s.trees)} tone="gold" note={connected ? 'в базе данных' : 'нет данных'}/>
-      <Metric icon={UserCheck} label="Персоны" value={counted(s.persons)} tone="green" note={connected ? 'сохранено' : 'нет данных'}/>
-      <Metric icon={Activity} label="События" value={counted(s.events)} tone="violet" note={connected ? 'в деревьях' : 'нет данных'}/>
-      <Metric icon={Flag} label="Жалобы" value={openReports ?? '—'} tone="rose" note={reportsState.error ? 'нет данных' : 'открытых обращений'}/>
-      <Metric icon={HardDrive} label="Хранилище медиа" value={formatBytes(s.mediaBytes)} tone="teal" note={s.mediaFiles != null ? `${s.mediaFiles} файлов · документы деревьев` : 'нет данных'}/>
+      <Metric icon={Users} label={t('kpi.users')} value={shown(s.fileUsers ?? s.users)} tone="green" pill={usersPill} note={s.newUsers30 != null ? t('kpi.newUsersNote', { count: number(s.newUsers30) }) : t('common.noData')}/>
+      <Metric icon={Network} label={t('kpi.persons')} value={counted(s.persons)} tone="blue" pill={connected && s.relationships != null ? t('kpi.relations', { count: number(s.relationships) }) : null} note={connected ? t('kpi.trees', { count: number(s.trees) }) : t('common.noData')}/>
+      <Metric icon={Hourglass} label={t('kpi.moderation')} value={openReports != null ? number(openReports) : '—'} tone="amber" pill={openReports ? t('kpi.attention') : null} note={reports.error ? t('common.noData') : t('kpi.avgResponse', { value: s.averageResponseHours != null ? t('kpi.hours', { value: number(s.averageResponseHours) }) : '—' })}/>
+      <Metric icon={HardDrive} label={t('kpi.storage')} value={bytes(s.mediaBytes)} tone="purple" pill={disk ? t('kpi.ofDisk', { total: bytes(disk.total) }) : null} pillTone="muted" progress={disk ? disk.percent : null} note={disk ? t('kpi.diskUsed', { percent: number(disk.percent), files: number(s.mediaFiles ?? 0) }) : t('kpi.diskUnknown')}/>
+      <Metric icon={Upload} label={t('kpi.import')} value={s.lastImport ? relative(s.lastImport.loadedAt) : '—'} tone="blue" pill={s.lastImport ? t('kpi.importOk') : null} note={s.lastImport ? t('kpi.lastFile', { name: s.lastImport.fileName }) : t('kpi.noImport')}/>
     </div>
-    <div className="admin-grid-two">
+    <div className="admin-lower">
       <section className="admin-card">
-        <CardHead title="Жалобы" action={<button type="button" onClick={() => onNavigate('moderation')}>Все обращения →</button>}/>
-        {(reportsState.error || reportError) && <InlineError text={reportsState.error || reportError}/>}
-        {reports === null ? (reportsState.error ? null : <Loading/>) : latestReports.length ? <div className="table-scroll"><table><thead><tr><th>Причина</th><th>Объект</th><th>Дата</th><th>Статус</th><th>Действия</th></tr></thead><tbody>{latestReports.map(report => <tr key={report.id}><td>{report.reason || 'Не указана'}</td><td>{report.targetType || '—'}: {report.targetId || '—'}</td><td>{formatDate(report.createdAt)}</td><td><span className={`status-pill ${report.status || 'new'}`}><i/>{REPORT_LABELS[report.status || 'new'] || report.status}</span></td><td>{(REPORT_NEXT[report.status || 'new'] || []).map(([next, label]) => <button type="button" key={next} className="table-action" onClick={() => changeStatus(report, next)}>{label}</button>)}</td></tr>)}</tbody></table></div> : <EmptyState text="Обращений пока нет"/>}
+        <CardHead title={t('queue.title')} description={t('queue.text')} action={<button type="button" onClick={() => onNavigate('moderation')}>{t('queue.all')} →</button>}/>
+        {(reports.error || reportError) && <InlineError text={reports.error || reportError}/>}
+        {latestReports === null ? (reports.error ? null : <Loading/>) : latestReports.length ? <div className="table-scroll"><table><thead><tr><th>ID</th><th>{t('queue.user')}</th><th>{t('queue.type')}</th><th>{t('queue.target')}</th><th>{t('queue.date')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{latestReports.map(report => { const status = REPORT_STATUS.includes(report.status) ? report.status : 'new'; return <tr key={report.id}><td className="adm-mono">#{report.id}</td><td>{report.reporterName || report.reporterId || '—'}</td><td><span className="adm-type">{report.targetType || '—'}</span></td><td><span className="adm-mono">{report.targetId || '—'}</span><small className="adm-cell-note">{report.reason || t('report.noReason')}</small></td><td>{dateTime(report.createdAt)}</td><td><span className={`status-pill ${status}`}>{t(`report.${status}`)}</span></td><td className="adm-right">{(REPORT_NEXT[status] || []).map(([next, key, tone]) => <button type="button" key={next} className={`adm-row-action ${tone}`} onClick={() => changeStatus(report, next)}>{t(key)}</button>)}</td></tr>; })}</tbody></table></div> : <EmptyState text={t('queue.empty')}/>}
       </section>
       <section className="admin-card">
-        <CardHead title="Журнал действий" action={<button type="button" onClick={() => onNavigate('audit')}>Весь журнал →</button>}/>
+        <CardHead title={t('security.title')} description={t('security.text')}/>
         {auditState.error && <InlineError text={auditState.error}/>}
-        {auditState.data === null ? (auditState.error ? null : <Loading/>) : auditState.data.entries.length ? <div className="audit-list">{auditState.data.entries.map(item => <JournalRow key={item.id} kind="audit" item={item}/>)}</div> : <EmptyState text="Записей в журнале пока нет"/>}
+        {auditState.data === null ? (auditState.error ? null : <Loading/>) : auditState.data.entries.length ? <div className="adm-feed">{auditState.data.entries.map(item => { const { tone, Icon } = feedKind(item.action); const who = item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system')); const subject = [item.targetType, item.targetId].filter(Boolean).join(': '); return <div className="adm-feed-item" key={item.id}><span className={`adm-feed-icon ${tone}`}><Icon size={14}/></span><div><strong>{who} — {item.action}</strong><small>{dateTime(item.createdAt)}{subject ? ` • ${subject}` : ''}</small></div></div>; })}</div> : <EmptyState text={t('security.empty')}/>}
+        <div className="adm-card-foot"><span>{t('security.db')}: <b className={connected ? 'ok' : ''}>{data ? (connected ? t('status.connected') : t('status.notChecked')) : '—'}</b></span><button type="button" onClick={() => onNavigate('audit')}>{t('security.all')} →</button></div>
       </section>
     </div>
-    <div className="admin-grid-two">
-      <section className="admin-card">
-        <CardHead title="Последние пользователи" action={<button type="button" onClick={() => onNavigate('users')}>Все пользователи →</button>}/>
-        {!data ? (error ? null : <Loading/>) : data.recentUsers?.length ? <div className="admin-list">{data.recentUsers.map(user => <div className="admin-list-row" key={user.id}><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><div><strong>{user.name}</strong><small>{user.email}</small></div><Status status={user.status}/></div>)}</div> : <EmptyState text="Пользователи пока не найдены"/>}
-      </section>
-      <section className="admin-card system-card">
-        <CardHead title="Состояние системы"/>
-        <SystemRow icon={Database} label="PostgreSQL" value={data ? (s.database === 'connected' ? 'Подключена' : 'Не проверена') : 'Нет данных'} ok={s.database === 'connected'}/>
-        <SystemRow icon={Shield} label="Окружение" value={data?.environment ?? '—'}/>
-        <SystemRow icon={BarChart3} label="Админ-маршруты" value="Активны" ok/>
-      </section>
-    </div>
+    <p className="adm-updated">{t('common.updated')}: {date(new Date())}</p>
   </>;
 }
 const NO_PAGE_FILTERS = {};
@@ -355,15 +535,17 @@ function usePagedList(path, filters, tick) {
 }
 
 function Pager({ data, count, loading, onPage }) {
+  const { t } = useText();
   if (!data) return null;
   const state = pagerState({ total: data.total, limit: data.limit, offset: data.offset, count });
   if (!state.visible) return null;
-  return <div className="journal-pager"><button className="table-action" disabled={loading || !state.canPrev} onClick={() => onPage(state.prevOffset)}>← Назад</button>{state.outOfRange ? <button className="table-action" onClick={() => onPage(state.lastOffset)}>К последней странице</button> : <span>{state.from}–{state.to} из {data.total}</span>}<button className="table-action" disabled={loading || !state.canNext} onClick={() => onPage(state.nextOffset)}>Вперёд →</button></div>;
+  return <div className="journal-pager"><button className="table-action" disabled={loading || !state.canPrev} onClick={() => onPage(state.prevOffset)}>← {t('pager.prev')}</button>{state.outOfRange ? <button className="table-action" onClick={() => onPage(state.lastOffset)}>{t('pager.last')}</button> : <span>{t('pager.range', { from: state.from, to: state.to, total: data.total })}</span>}<button className="table-action" disabled={loading || !state.canNext} onClick={() => onPage(state.nextOffset)}>{t('pager.next')} →</button></div>;
 }
 
-function UsersPage() {
-  const [draft, setDraft] = useState(''); const [status, setStatus] = useState('');
-  const [applied, setApplied] = useState({ q: '', status: '' }); const [tick, setTick] = useState(0);
+function UsersPage({ initialQuery = '' }) {
+  const { t, date } = useText();
+  const [draft, setDraft] = useState(initialQuery); const [status, setStatus] = useState('');
+  const [applied, setApplied] = useState({ q: initialQuery, status: '' }); const [tick, setTick] = useState(0);
   const [actionError, setActionError] = useState('');
   const [confirmDialog, confirm] = useConfirm();
   const { data, error, loading, setOffset } = usePagedList('/users', applied, tick);
@@ -377,14 +559,15 @@ function UsersPage() {
     } catch (e) { setActionError(e.message); }
   }
   async function endSessions(user) {
-    if (!(await confirm({ title: 'Завершить все сессии?', text: `Пользователю ${user.email} придётся войти заново.`, confirmLabel: 'Завершить' }))) return;
+    if (!(await confirm({ title: t('users.endTitle'), text: t('users.endText', { email: user.email }), confirmLabel: t('users.endConfirm') }))) return;
     setActionError('');
     try { await api(`/users/${user.id}/logout`, { method: 'POST' }); }
     catch (e) { setActionError(e.message); }
   }
-  return <>{confirmDialog}<PageIntro eyebrow="УПРАВЛЕНИЕ АККАУНТАМИ" title="Пользователи" description="Поиск, статусы и роли пользователей платформы."/><div className="toolbar"><div className="admin-search"><Search size={16}/><input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && apply()} placeholder="Поиск по имени или email"/></div><select value={status} onChange={e => { const nextStatus = e.target.value; setStatus(nextStatus); apply(nextStatus); }}><option value="">Все статусы</option><option value="active">Активные</option><option value="blocked">Заблокированные</option></select><button className="primary-button" onClick={() => apply()}>Обновить</button></div>{(error || actionError) && <InlineError text={error || actionError}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{data ? data.total : '—'} пользователей</strong><span>Действия записываются в журнал</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Пользователь</th><th>Дата регистрации</th><th>Роль</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{users.map(user => <tr key={user.id}><td><div className="table-user"><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></td><td>{formatDate(user.createdAt)}</td><td><select className="inline-select" value={user.role || 'user'} onChange={e => patch(user, { role: e.target.value })}><option value="user">user</option><option value="moderator">moderator</option><option value="support">support</option><option value="content">content</option><option value="admin">admin</option></select></td><td><Status status={user.status}/></td><td><button className="table-action" onClick={() => patch(user, { status: user.status === 'blocked' ? 'active' : 'blocked' })}>{user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'}</button> <button className="table-action" onClick={() => endSessions(user)}>Завершить сессии</button></td></tr>)}</tbody></table></div>{!users.length && data && data.total === 0 && <EmptyState text="Пользователи не найдены"/>}<Pager data={data} count={users.length} loading={loading} onPage={setOffset}/></>}</section></>;
+  return <>{confirmDialog}<PageIntro title={t('nav.users')} description={t('users.text')}/><div className="toolbar"><div className="admin-search"><Search size={16}/><input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && apply()} placeholder={t('users.search')} aria-label={t('users.search')}/></div><select value={status} aria-label={t('users.status')} onChange={e => { const nextStatus = e.target.value; setStatus(nextStatus); apply(nextStatus); }}><option value="">{t('users.allStatuses')}</option><option value="active">{t('users.active')}</option><option value="blocked">{t('users.blocked')}</option></select><button className="primary-button" onClick={() => apply()}>{t('common.refresh')}</button></div>{(error || actionError) && <InlineError text={error || actionError}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('users.count', { count: data ? data.total : '—' })}</strong><span>{t('common.logged')}</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>{t('users.user')}</th><th>{t('users.registered')}</th><th>{t('users.role')}</th><th>{t('users.status')}</th><th>{t('queue.actions')}</th></tr></thead><tbody>{users.map(user => <tr key={user.id}><td><div className="table-user"><span className="user-dot">{(user.name || '?').slice(0,1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></td><td>{date(user.createdAt)}</td><td><select className="inline-select" aria-label={t('users.role')} value={user.role || 'user'} onChange={e => patch(user, { role: e.target.value })}><option value="user">user</option><option value="moderator">moderator</option><option value="support">support</option><option value="content">content</option><option value="admin">admin</option></select></td><td><Status status={user.status}/></td><td><button className="table-action" onClick={() => patch(user, { status: user.status === 'blocked' ? 'active' : 'blocked' })}>{user.status === 'blocked' ? t('users.unblock') : t('users.block')}</button> <button className="table-action" onClick={() => endSessions(user)}>{t('users.endSessions')}</button></td></tr>)}</tbody></table></div>{!users.length && data && data.total === 0 && <EmptyState text={t('users.empty')}/>}<Pager data={data} count={users.length} loading={loading} onPage={setOffset}/></>}</section></>;
 }
 function TreesPage() {
+  const { t, number, date } = useText();
   const [tick, setTick] = useState(0); const [actionError, setActionError] = useState('');
   const { data, error, loading, setOffset } = usePagedList('/trees', NO_PAGE_FILTERS, tick);
   const trees = data?.trees || [];
@@ -393,41 +576,65 @@ function TreesPage() {
     try { await api(`/trees/${tree.id}`, { method: 'PATCH', body: JSON.stringify({ visibility }) }); setTick(value => value + 1); }
     catch (e) { setActionError(e.message); }
   }
-  return <><PageIntro eyebrow="ДАННЫЕ ПЛАТФОРМЫ" title="Семейные деревья" description="Все деревья, владельцы, количество персон и уровень видимости."/>{(error || actionError) && <InlineError text={error || actionError}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{data ? data.total : '—'} деревьев</strong><span>Изменения фиксируются в журнале</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Дерево</th><th>Владелец</th><th>Персон</th><th>Создано</th><th>Видимость</th></tr></thead><tbody>{trees.map(tree => <tr key={tree.id}><td><strong>{tree.name}</strong><br/><small>{tree.description || 'Без описания'}</small></td><td>{tree.owner?.name || tree.ownerId}</td><td>{tree.personsCount}</td><td>{formatDate(tree.createdAt)}</td><td><select className="inline-select" value={tree.visibility || 'private'} onChange={e => changeVisibility(tree, e.target.value)}><option value="private">private</option><option value="tree_members">tree_members</option><option value="public">public</option></select></td></tr>)}</tbody></table></div>{!trees.length && data && data.total === 0 && <EmptyState text="Семейные деревья пока не созданы"/>}<Pager data={data} count={trees.length} loading={loading} onPage={setOffset}/></>}</section></>;
+  return <><PageIntro title={t('nav.trees')} description={t('trees.text')}/>{(error || actionError) && <InlineError text={error || actionError}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('trees.count', { count: data ? data.total : '—' })}</strong><span>{t('common.logged')}</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>{t('trees.tree')}</th><th>{t('trees.owner')}</th><th>{t('trees.persons')}</th><th>{t('trees.created')}</th><th>{t('trees.visibility')}</th></tr></thead><tbody>{trees.map(tree => <tr key={tree.id}><td><strong>{tree.name}</strong><small className="adm-cell-note">{tree.description || t('trees.noDescription')}</small></td><td>{tree.owner?.name || tree.ownerId}</td><td>{number(tree.personsCount)}</td><td>{date(tree.createdAt)}</td><td><select className="inline-select" aria-label={t('trees.visibility')} value={tree.visibility || 'private'} onChange={e => changeVisibility(tree, e.target.value)}><option value="private">{t('visibility.private')}</option><option value="tree_members">{t('visibility.tree_members')}</option><option value="public">{t('visibility.public')}</option></select></td></tr>)}</tbody></table></div>{!trees.length && data && data.total === 0 && <EmptyState text={t('trees.empty')}/>}<Pager data={data} count={trees.length} loading={loading} onPage={setOffset}/></>}</section></>;
 }
-function ModerationPage() {
-  const [reports, setReports] = useState(null); const [error, setError] = useState('');
-  useEffect(() => { api('/moderation/reports').then(data => setReports(data.reports || [])).catch(e => setError(e.message)); }, []);
+function ModerationPage({ reports, onChange }) {
+  const { t, date } = useText();
+  const [error, setError] = useState('');
+  const list = reports.data;
   async function changeStatus(report, status) {
     setError('');
-    try { const { report: updated } = await api(`/moderation/reports/${report.id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); setReports(items => items.map(item => item.id === report.id ? updated : item)); }
+    try { await onChange(report, status); }
     catch (e) { setError(e.message); }
   }
-  return <><PageIntro eyebrow="БЕЗОПАСНОСТЬ" title="Модерация" description="Жалобы и решения модераторов по материалам платформы."/>{error && <InlineError text={error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{reports?.length ?? '—'} обращений</strong><span>Решения фиксируются в журнале</span></div>{reports === null ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>Причина</th><th>Объект</th><th>Автор жалобы</th><th>Дата</th><th>Статус</th></tr></thead><tbody>{reports.map(report => <tr key={report.id}><td>{report.reason || 'Не указана'}</td><td>{report.targetType || '—'}: {report.targetId || '—'}</td><td>{report.reporterName || report.reporterId || '—'}</td><td>{formatDate(report.createdAt)}</td><td><select className="inline-select" value={report.status || 'new'} onChange={e => changeStatus(report, e.target.value)}><option value="new">new</option><option value="reviewing">reviewing</option><option value="resolved">resolved</option><option value="rejected">rejected</option></select></td></tr>)}</tbody></table></div>{!reports.length && <EmptyState text="Новых обращений нет"/>}</>}</section></>;
+  return <><PageIntro title={t('nav.moderation')} description={t('moderation.text')}/>{(error || reports.error) && <InlineError text={error || reports.error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('moderation.count', { count: list?.length ?? '—' })}</strong><span>{t('common.logged')}</span></div>{list === null ? (reports.error ? null : <Loading/>) : <><div className="table-scroll"><table><thead><tr><th>{t('moderation.reason')}</th><th>{t('queue.target')}</th><th>{t('moderation.author')}</th><th>{t('queue.date')}</th><th>{t('queue.status')}</th></tr></thead><tbody>{list.map(report => <tr key={report.id}><td>{report.reason || t('report.noReason')}</td><td>{report.targetType || '—'}: {report.targetId || '—'}</td><td>{report.reporterName || report.reporterId || '—'}</td><td>{date(report.createdAt)}</td><td><select className="inline-select" aria-label={t('queue.status')} value={REPORT_STATUS.includes(report.status) ? report.status : 'new'} onChange={e => changeStatus(report, e.target.value)}>{REPORT_STATUS.map(status => <option key={status} value={status}>{t(`report.${status}`)}</option>)}</select></td></tr>)}</tbody></table></div>{!list.length && <EmptyState text={t('queue.empty')}/>}</>}</section></>;
 }
+
+// Медиафайлы: описание файлов без открытия; сырые файлы ДНК не показываются.
+function MediaPage() {
+  const { t, bytes, dateTime } = useText();
+  const { data, error, loading, setOffset } = usePagedList('/media', NO_PAGE_FILTERS, 0);
+  const files = data?.files || [];
+  return <><PageIntro title={t('nav.media')} description={t('media.text')}/>{error && <InlineError text={error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('media.count', { count: data ? data.total : '—' })}</strong><span>{t('media.note')}</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>{t('media.file')}</th><th>{t('media.type')}</th><th>{t('media.size')}</th><th>{t('trees.tree')}</th><th>{t('trees.owner')}</th><th>{t('media.uploaded')}</th></tr></thead><tbody>{files.map(file => <tr key={file.id}><td><strong>{file.name}</strong></td><td className="adm-mono">{file.mimeType}</td><td>{bytes(file.sizeBytes)}</td><td>{file.treeName}</td><td>{file.ownerName || '—'}</td><td>{dateTime(file.createdAt)}</td></tr>)}</tbody></table></div>{!files.length && data && data.total === 0 && <EmptyState text={t('media.empty')}/>}<Pager data={data} count={files.length} loading={loading} onPage={setOffset}/></>}</section></>;
+}
+
+// БД: загрузки закрытого справочника GRanDMA — что, объём, когда.
+function DbPage() {
+  const { t, number, dateTime } = useText();
+  const [tick] = useState(0);
+  const state = useLoaded(() => api('/db'), tick);
+  const imports = state.data?.imports || [];
+  return <><PageIntro title={t('nav.db')} description={t('db.text')}/>{state.error && <InlineError text={state.error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>{state.data === null && !state.error ? <Loading/> : state.data && !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>SHA-256</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong></td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td className="adm-mono" title={item.sha256}>{String(item.sha256 || '').slice(0, 12)}…</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}</>}</section></>;
+}
+
+// GDPR и приватность: видимость деревьев, живые и скрытые люди, согласия ДНК.
+function PrivacyPage() {
+  const { t, number } = useText();
+  const state = useLoaded(() => api('/privacy'), 0);
+  const data = state.data;
+  const visibility = Object.fromEntries((data?.visibility || []).map(row => [row.visibility, row.count]));
+  return <><PageIntro title={t('nav.privacy')} description={t('privacy.text')}/>{state.error && <InlineError text={state.error}/>}{data === null && !state.error ? <Loading/> : data && <div className="adm-privacy-grid">
+    <section className="admin-card"><CardHead title={t('privacy.trees')}/>{['private', 'tree_members', 'public'].map(key => <div className="adm-kv" key={key}><span>{t(`visibility.${key}`)}</span><strong>{number(visibility[key] || 0)}</strong></div>)}</section>
+    <section className="admin-card"><CardHead title={t('privacy.persons')}/><div className="adm-kv"><span>{t('privacy.personsTotal')}</span><strong>{number(data.persons.total)}</strong></div><div className="adm-kv"><span>{t('privacy.living')}</span><strong>{number(data.persons.living)}</strong></div><div className="adm-kv"><span>{t('privacy.private')}</span><strong>{number(data.persons.private)}</strong></div><p className="adm-hint">{t('privacy.livingNote')}</p></section>
+    <section className="admin-card"><CardHead title={t('privacy.dna')}/><div className="adm-kv"><span>{t('privacy.dnaTotal')}</span><strong>{number(data.dna.total)}</strong></div><div className="adm-kv"><span>{t('privacy.dnaSharing')}</span><strong>{number(data.dna.sharing)}</strong></div><p className="adm-hint">{t('privacy.dnaNote')}</p></section>
+  </div>}</>;
+}
+
 const JOURNAL_PAGE = 50;
 const JOURNAL_KINDS = {
-  audit: {
-    label: 'Действия администраторов',
-    path: '/audit',
-    filters: [['q', 'Поиск по действию, объекту, значениям'], ['action', 'Код действия, например USER_UPDATED']]
-  },
-  changes: {
-    label: 'Изменения в деревьях',
-    path: '/changes',
-    filters: [['entityType', 'Объект', [['', 'Любой объект'], ['person', 'Человек'], ['relationship', 'Связь']]], ['action', 'Действие', [['', 'Любое действие'], ['create', 'Создание'], ['update', 'Правка'], ['delete', 'Удаление']]]]
-  }
+  audit: { label: 'journal.audit', path: '/audit', filters: [['q', 'journal.searchAudit'], ['action', 'journal.actionCode']] },
+  changes: { label: 'journal.changes', path: '/changes', filters: [['entityType', 'journal.entity', [['', 'journal.anyEntity'], ['person', 'journal.person'], ['relationship', 'journal.relationship']]], ['action', 'journal.action', [['', 'journal.anyAction'], ['create', 'journal.create'], ['update', 'journal.update'], ['delete', 'journal.delete']]]] }
 };
 const NO_FILTERS = { q: '', action: '', entityType: '', from: '', to: '' };
-const CHANGE_ACTIONS = { create: 'Создание', update: 'Правка', delete: 'Удаление' };
-const CHANGE_ENTITIES = { person: 'человека', relationship: 'связи' };
 
 function AuditPage() {
+  const { t } = useText();
   const [kind, setKind] = useState('audit');
-  return <><PageIntro eyebrow="БЕЗОПАСНОСТЬ" title="Журнал действий" description="Что менялось, кто менял и как было раньше: действия администраторов и изменения людей и связей в деревьях."/><div className="journal-tabs">{Object.entries(JOURNAL_KINDS).map(([id, item]) => <button key={id} className={kind === id ? 'journal-tab active' : 'journal-tab'} onClick={() => setKind(id)}>{item.label}</button>)}</div><JournalList key={kind} kind={kind}/></>;
+  return <><PageIntro title={t('nav.audit')} description={t('journal.text')}/><div className="journal-tabs">{Object.entries(JOURNAL_KINDS).map(([id, item]) => <button key={id} className={kind === id ? 'journal-tab active' : 'journal-tab'} onClick={() => setKind(id)}>{t(item.label)}</button>)}</div><JournalList key={kind} kind={kind}/></>;
 }
 
 function JournalList({ kind }) {
+  const { t } = useText();
   const config = JOURNAL_KINDS[kind];
   const [draft, setDraft] = useState(NO_FILTERS);
   const [applied, setApplied] = useState(NO_FILTERS);
@@ -451,25 +658,26 @@ function JournalList({ kind }) {
   return <>
     <div className="toolbar journal-filters">
       {config.filters.map(([key, label, options]) => options
-        ? <select key={key} value={draft[key]} onChange={e => set(key, e.target.value)} aria-label={label}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
-        : <div className="admin-search" key={key}><Search size={16}/><input value={draft[key]} onChange={e => set(key, e.target.value)} onKeyDown={e => e.key === 'Enter' && apply()} placeholder={label}/></div>)}
-      <label className="journal-date">с <input type="date" value={draft.from} onChange={e => set('from', e.target.value)}/></label>
-      <label className="journal-date">по <input type="date" value={draft.to} onChange={e => set('to', e.target.value)}/></label>
-      <button className="primary-button" onClick={apply}>Применить</button>
-      <button className="table-action" onClick={reset}>Сбросить</button>
+        ? <select key={key} value={draft[key]} onChange={e => set(key, e.target.value)} aria-label={t(label)}>{options.map(([value, textKey]) => <option key={value} value={value}>{t(textKey)}</option>)}</select>
+        : <div className="admin-search" key={key}><Search size={16}/><input value={draft[key]} onChange={e => set(key, e.target.value)} onKeyDown={e => e.key === 'Enter' && apply()} placeholder={t(label)} aria-label={t(label)}/></div>)}
+      <label className="journal-date">{t('journal.from')} <input type="date" value={draft.from} onChange={e => set('from', e.target.value)}/></label>
+      <label className="journal-date">{t('journal.to')} <input type="date" value={draft.to} onChange={e => set('to', e.target.value)}/></label>
+      <button className="primary-button" onClick={apply}>{t('journal.apply')}</button>
+      <button className="table-action" onClick={reset}>{t('journal.reset')}</button>
     </div>
     {error && <InlineError text={error}/>}
     <section className="admin-card table-card">
-      <div className="table-caption"><strong>{data ? `${data.total} записей` : '—'}</strong><span>{data ? `показано ${from}–${to}` : ''}</span></div>
-      {data === null && !error ? <Loading/> : entries.length ? <div className="audit-list">{entries.map(item => <JournalRow key={item.id} kind={kind} item={item}/>)}</div> : data && <EmptyState text="Записей по этим условиям нет"/>}
-      {data && data.total > JOURNAL_PAGE && <div className="journal-pager"><button className="table-action" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - JOURNAL_PAGE))}>← Назад</button><span>{from}–{to} из {data.total}</span><button className="table-action" disabled={offset + JOURNAL_PAGE >= data.total} onClick={() => setOffset(offset + JOURNAL_PAGE)}>Вперёд →</button></div>}
+      <div className="table-caption"><strong>{data ? t('journal.count', { count: data.total }) : '—'}</strong><span>{data ? t('journal.shown', { from, to }) : ''}</span></div>
+      {data === null && !error ? <Loading/> : entries.length ? <div className="audit-list">{entries.map(item => <JournalRow key={item.id} kind={kind} item={item}/>)}</div> : data && <EmptyState text={t('journal.empty')}/>}
+      {data && data.total > JOURNAL_PAGE && <div className="journal-pager"><button className="table-action" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - JOURNAL_PAGE))}>← {t('pager.prev')}</button><span>{t('pager.range', { from, to, total: data.total })}</span><button className="table-action" disabled={offset + JOURNAL_PAGE >= data.total} onClick={() => setOffset(offset + JOURNAL_PAGE)}>{t('pager.next')} →</button></div>}
     </section>
   </>;
 }
 
 function JournalRow({ kind, item }) {
-  const who = item.actorName || item.actorEmail || (item.actorId ? item.actorId : 'система');
-  const title = kind === 'audit' ? item.action : `${CHANGE_ACTIONS[item.action] || item.action} ${CHANGE_ENTITIES[item.entityType] || item.entityType}`;
+  const { t, dateTime } = useText();
+  const who = item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system'));
+  const title = kind === 'audit' ? item.action : t('journal.changeTitle', { action: t(`journal.${item.action}`), entity: t(`journal.of.${item.entityType}`) });
   const subject = kind === 'audit'
     ? [item.targetType, item.targetId].filter(Boolean).join(': ')
     : [item.treeName, item.entityId].filter(Boolean).join(' · ');
@@ -478,7 +686,7 @@ function JournalRow({ kind, item }) {
     ? diffLines(kind === 'changes' ? item.before : item.details.before, kind === 'changes' ? item.after : item.details.after)
     // Записи, сделанные до появления «было → стало», хранят только новые значения.
     : diffLines(null, item.details);
-  return <div className="audit-row journal-row"><span className="audit-icon"><FileClock size={16}/></span><div><strong>{title}</strong><small>{who}{subject ? ` · ${subject}` : ''}</small>{lines.length > 0 && <div className="diff-lines">{lines.map(line => <div className="diff-line" key={line.key}><span>{line.key}</span>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</div>)}</div>}</div><time>{formatDateTime(item.createdAt)}</time></div>;
+  return <div className="audit-row journal-row"><span className="audit-icon"><FileClock size={16}/></span><div><strong>{title}</strong><small>{who}{subject ? ` · ${subject}` : ''}</small>{lines.length > 0 && <div className="diff-lines">{lines.map(line => <div className="diff-line" key={line.key}><span>{line.key}</span>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</div>)}</div>}</div><time>{dateTime(item.createdAt)}</time></div>;
 }
 
 function showValue(value) {
@@ -509,18 +717,18 @@ function diffLines(before, after) {
   }
   return lines;
 }
+
+const SETTING_KEYS = ['environment', 'database', 'uploads', 'adminEmail'];
 function SettingsPage() {
+  const { t } = useText();
   const [data, setData] = useState(null); const [error, setError] = useState('');
   useEffect(() => { api('/settings').then(setData).catch(e => setError(e.message)); }, []);
-  return <><PageIntro eyebrow="КОНФИГУРАЦИЯ" title="Настройки системы" description="Техническое состояние и параметры административного доступа."/>{error && <InlineError text={error}/>} {data && <section className="admin-card settings-list">{Object.entries(data.settings).map(([key, value]) => <div key={key}><span>{key}</span><strong>{value}</strong></div>)}</section>}<TwoFactorCard/></>;
+  const value = (key, raw) => (raw === 'configured' ? t('settings.configured') : raw === 'missing' ? t('settings.missing') : raw);
+  return <><PageIntro title={t('nav.settings')} description={t('settings.text')}/>{error && <InlineError text={error}/>}{data && <section className="admin-card settings-list">{SETTING_KEYS.filter(key => key in data.settings).map(key => <div key={key}><span>{t(`settings.${key}`)}</span><strong>{value(key, data.settings[key])}</strong></div>)}</section>}<TwoFactorCard/></>;
 }
-function EmptyPage({ icon: Icon, title, description }) { return <><PageIntro eyebrow="МОДУЛЬ" title={title} description={description}/><section className="admin-empty"><Icon size={42}/><h2>Модуль подготовлен</h2><p>Структура раздела создана. Подключение реальных данных добавляется следующим этапом.</p></section></>; }
-function PageIntro({ eyebrow, title, description, actions }) { return <div className="admin-page-intro"><div><span>{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>{actions && <div className="admin-page-actions">{actions}</div>}</div>; }
-function CardHead({ title, action }) { return <div className="card-head"><h3>{title}</h3>{action}</div>; }
-function SystemRow({ icon: Icon, label, value, ok }) { return <div className="system-row"><Icon size={17}/><span>{label}</span><strong className={ok ? 'ok' : ''}>{value}</strong></div>; }
-function Status({ status = 'active' }) { return <span className={`status-pill ${status === 'blocked' ? 'blocked' : 'active'}`}><i/> {status === 'blocked' ? 'Заблокирован' : 'Активен'}</span>; }
+function PageIntro({ title, description, actions }) { return <div className="admin-page-intro"><div><h1>{title}</h1><p>{description}</p></div>{actions && <div className="admin-page-actions">{actions}</div>}</div>; }
+function CardHead({ title, description, action }) { return <div className="card-head"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>; }
+function Status({ status = 'active' }) { const { t } = useText(); return <span className={`status-pill ${status === 'blocked' ? 'blocked' : 'active'}`}>{status === 'blocked' ? t('users.statusBlocked') : t('users.statusActive')}</span>; }
 function EmptyState({ text }) { return <div className="admin-empty-state">{text}</div>; }
-function InlineError({ text }) { return <div className="admin-error">Ошибка: {text}</div>; }
-function Loading() { return <div className="admin-loading small">Загрузка…</div>; }
-function formatDateTime(value) { if (!value) return '—'; return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
-function formatDate(value) { if (!value) return '—'; return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).format(new Date(value)); }
+function InlineError({ text, raw }) { const { t } = useText(); return <div className="admin-error">{raw ? text : `${t('common.error')}: ${text}`}</div>; }
+function Loading() { const { t } = useText(); return <div className="admin-loading small">{t('common.loading')}</div>; }

@@ -65,7 +65,18 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   if (p === '/api/auth/me') return json(res, { user: { id: 'u0', role: 'admin', isAdmin: true } });
   if (p === '/api/admin/settings') return json(res, { settings: { environment: 'preview', database: 'не используется', uploads: '—', adminEmail: 'configured' } });
-  if (p === '/api/admin/overview') return json(res, { stats: { users: users.length, fileUsers: users.length, trees: trees.length, persons: 10, events: 9, database: 'connected', mediaFiles: 12, mediaBytes: 50331648 }, recentUsers: users.slice(0, 7), environment: 'preview' });
+  if (p === '/api/admin/overview') return json(res, { stats: { users: users.length, fileUsers: users.length, trees: trees.length, persons: 10, events: 9, database: 'connected', mediaFiles: 12, mediaBytes: 50331648, relationships: 14, usersGrowthPercent: 12, newUsers30: 13, disk: { total: 5 * 1024 ** 4, used: 1.2 * 1024 ** 4, available: 3.8 * 1024 ** 4, percent: 24 }, lastImport: { fileName: 'gm2610.ged', people: 1688018, loadedAt: minutesAgo(120) }, averageResponseHours: 2.4 }, recentUsers: users.slice(0, 7), environment: 'preview' });
+  if (p === '/api/admin/search') {
+    const q = (url.searchParams.get('q') || '').toLowerCase();
+    return json(res, { users: users.filter((u) => `${u.name} ${u.email}`.toLowerCase().includes(q)).slice(0, 5), trees: trees.filter((t) => t.name.toLowerCase().includes(q)).map((t) => ({ id: t.id, name: t.name, ownerName: t.owner.name })).slice(0, 5), reference: q ? [{ gm: '660559', givenName: 'Johann', surname: 'Martens', birthDate: 'ABT 1804' }] : [] });
+  }
+  if (p === '/api/admin/media') {
+    const files = Array.from({ length: 12 }, (_, i) => ({ id: `d${i}`, name: `foto_${1890 + i}.jpg`, mimeType: 'image/jpeg', sizeBytes: 1024 * 1024 * (i + 1), createdAt: minutesAgo(i * 300), treeName: trees[i % trees.length].name, ownerName: trees[i % trees.length].owner.name }));
+    const r = page(url, files);
+    return json(res, { files: r.slice, total: r.total, limit: r.limit, offset: r.offset });
+  }
+  if (p === '/api/admin/privacy') return json(res, { visibility: [{ visibility: 'private', count: 4 }, { visibility: 'public', count: 1 }, { visibility: 'tree_members', count: 2 }], persons: { total: 10, living: 6, private: 1 }, dna: { total: 3, sharing: 2 } });
+  if (p === '/api/admin/db') return json(res, { available: true, imports: [{ id: '1', fileName: 'gm2610.ged', sha256: 'a3f19c0d5e7b2c4f8e1a9d6b3c5e7f9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e', people: 1688018, families: 540381, sources: 12121, loadedAt: minutesAgo(120) }] });
   if (p === '/api/admin/moderation/reports') return json(res, { reports });
   const reportPatch = p.match(/^\/api\/admin\/moderation\/reports\/([^/]+)$/);
   if (reportPatch && req.method === 'PATCH') {

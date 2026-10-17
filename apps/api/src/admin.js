@@ -6,6 +6,12 @@ import { getDb } from './db.js';
 import { listUsers, listUsersPage, listUsersByIds, publicUser, updateUser, bumpSessionVersion } from './store.js';
 import { adminPageQuery, adminUsersQuery } from './adminPaging.js';
 import { readMediaStats } from './adminMedia.js';
+import { averageResponseHours, growthPercent, readDiskUsage, readGrowth, readLastImport } from './adminStats.js';
+import { escapeLike } from './adminPaging.js';
+import { notLivingSql } from './privacy.js';
+
+const uploadsDir = () => path.resolve(process.env.UPLOAD_DIR || './data/uploads');
+const tableExists = async (db, name) => (await db.query('select to_regclass($1) is not null as ok', [`public.${name}`])).rows[0].ok;
 import { searchAuditEntries, writeAuditEntry } from './auditLog.js';
 import { journalPageQuery, readChanges } from './changeLog.js';
 
@@ -53,8 +59,26 @@ router.get('/overview', async (_req, res, next) => {
   try {
     const users = await listUsers();
     const media = await readMediaStats(getDb);
+    let db = null;
+    try { db = getDb(); } catch (error) { console.error('Admin overview: database unavailable:', error.message); }
+    const growth = db ? await readGrowth(db) : null;
+    const lastImport = db ? await readLastImport(db) : null;
+    const disk = await readDiskUsage(uploadsDir());
+    let reports = null;
+    try { reports = await readReports(); } catch (error) { console.error('Admin overview: reports unavailable:', error.message); }
     res.json({
-      stats: { ...(await counts()), fileUsers: users.length, mediaFiles: media?.files ?? null, mediaBytes: media?.bytes ?? null },
+      stats: {
+        ...(await counts()),
+        fileUsers: users.length,
+        mediaFiles: media?.files ?? null,
+        mediaBytes: media?.bytes ?? null,
+        relationships: growth?.relationships ?? null,
+        usersGrowthPercent: growth ? growthPercent(growth.usersNow, growth.usersBefore) : null,
+        newUsers30: growth ? growth.usersNow - growth.usersBefore : null,
+        disk,
+        lastImport,
+        averageResponseHours: averageResponseHours(reports)
+      },
       recentUsers: users.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 8).map(publicUser),
       environment: process.env.NODE_ENV || 'development'
     });
@@ -196,6 +220,85 @@ router.get('/audit', async (req, res, next) => {
 router.get('/changes', async (req, res, next) => {
   try { res.json(await readChanges(changesQuery.parse(req.query))); }
   catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() }); next(error); }
+});
+
+// Поиск по панели: пользователи (имя, почта), деревья (название) и справочник GRanDMA
+// (имя, фамилия, номер). Люди из деревьев пользователей не ищутся: просмотр чужих
+// деревьев администратором не решён (WORK_PLAN, раздел 9, вопрос 8).
+const searchQuery = z.object({ q: z.string().trim().min(2).max(100) });
+router.get('/search', async (req, res, next) => {
+  try {
+    const { q } = searchQuery.parse(req.query);
+    const db = getDb();
+    const like = `%${escapeLike(q)}%`;
+    const users = (await db.query(
+      'select id, name, email, status from users where name ilike $1 or email ilike $1 order by created_at desc, id limit 5', [like])).rows;
+    const trees = (await db.query(
+      `select t.id, t.name, u.name as "ownerName" from trees t left join users u on u.id = t.owner_id
+       where t.name ilike $1 order by t.created_at desc, t.id limit 5`, [like])).rows;
+    let reference = [];
+    if (await tableExists(db, 'gm_persons')) {
+      reference = (await db.query(
+        `select gm, given_name as "givenName", surname, birth_date as "birthDate" from gm_persons
+         where deleted_at is null and (gm = $2 or given_name ilike $1 or surname ilike $1)
+         order by surname, given_name, gm limit 5`, [like, q])).rows;
+    }
+    res.json({ users, trees, reference });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
+    next(error);
+  }
+});
+
+// Медиафайлы: только описание файлов (имя, тип, размер, дерево, владелец, дата), без
+// открытия и скачивания. Сырые файлы ДНК — особая категория данных — не показываются.
+router.get('/media', async (req, res, next) => {
+  try {
+    const { limit, offset } = adminPageQuery.parse(req.query);
+    const db = getDb();
+    const where = 'where not exists (select 1 from dna_profiles p where p.raw_file_document_id = d.id)';
+    const total = (await db.query(`select count(*)::int as n from documents d ${where}`)).rows[0].n;
+    const { rows } = await db.query(`
+      select d.id, d.original_name as "name", d.mime_type as "mimeType", d.size_bytes::text as "sizeBytes",
+             d.created_at as "createdAt", t.name as "treeName", u.name as "ownerName"
+      from documents d join trees t on t.id = d.tree_id left join users u on u.id = t.owner_id
+      ${where}
+      order by d.created_at desc, d.id limit $1 offset $2`, [limit, offset]);
+    res.json({ files: rows.map((row) => ({ ...row, sizeBytes: Number(row.sizeBytes) })), total, limit, offset });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
+    next(error);
+  }
+});
+
+// Сводка приватности: видимость деревьев, живые и скрытые люди, согласия на сравнение ДНК.
+router.get('/privacy', async (_req, res, next) => {
+  try {
+    const db = getDb();
+    const visibility = (await db.query(
+      'select visibility, count(*)::int as count from trees group by visibility order by visibility')).rows;
+    const persons = (await db.query(`
+      select count(*)::int as total,
+             count(*) filter (where not ${notLivingSql('p')})::int as living,
+             count(*) filter (where p.privacy_status = 'private')::int as private
+      from persons p where p.deleted_at is null`)).rows[0];
+    const dna = (await db.query(
+      'select count(*)::int as total, count(*) filter (where share_for_matching)::int as sharing from dna_profiles')).rows[0];
+    res.json({ visibility, persons, dna });
+  } catch (error) { next(error); }
+});
+
+// БД: загрузки закрытого справочника GRanDMA (что, объём, когда).
+router.get('/db', async (_req, res, next) => {
+  try {
+    const db = getDb();
+    if (!(await tableExists(db, 'gm_imports'))) return res.json({ available: false, imports: [] });
+    const { rows } = await db.query(`
+      select id::text, file_name as "fileName", file_sha256 as "sha256", people, families, sources,
+             loaded_at as "loadedAt"
+      from gm_imports order by loaded_at desc, id desc`);
+    res.json({ available: true, imports: rows });
+  } catch (error) { next(error); }
 });
 
 router.get('/settings', (_req, res) => {

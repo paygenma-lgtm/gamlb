@@ -41,6 +41,14 @@ test('округление не показывает 1024 в прежней ед
   assert.equal(formatBytes(1024 * 1024 - 1), '1,0 МБ');
 });
 
+test('единицы и десятичный знак — на языке сайта', () => {
+  assert.equal(formatBytes(1536, 'de'), '1,5 KB');
+  assert.equal(formatBytes(1536, 'en'), '1.5 KB');
+  assert.equal(formatBytes(5 * 1024 ** 4, 'en'), '5.0 TB');
+  assert.equal(formatBytes(512, 'de'), '512 B');
+  assert.equal(formatBytes(1536, 'xx'), '1,5 КБ');
+});
+
 test('нет данных — прочерк, а не ноль', () => {
   for (const bad of [null, undefined, NaN, -1, Infinity, '12']) assert.equal(formatBytes(bad), '—', String(bad));
 });

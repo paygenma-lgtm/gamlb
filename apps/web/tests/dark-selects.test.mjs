@@ -3,8 +3,8 @@
 // Замечание владельца 04.10.2026: список «Мать» раскрывался светлым, «то же
 // самое и в других разделах — всё должно быть в дизайне нашего сайта и никак
 // иначе». Браузер рисует раскрытый <select> системным оформлением; тёмным
-// разделам нужен color-scheme: dark и явный цвет пунктов. Админка, встроенная
-// в кабинет, теперь тоже тёмная (D46, заменило прежнее «светлая»). Цвета пунктов — как у панели
+// разделам нужен color-scheme: dark и явный цвет пунктов. У админки рабочая область
+// светлая (D48, картинка владельца): её списки светлые. Цвета пунктов — как у панели
 // «Настройки отображения» древа (образец владельца 04.10): #12293c, белый,
 // выбранный — золото #d9a441.
 //
@@ -27,11 +27,14 @@ test('форум: пункты в тех же цветах', () => {
   assert.match(styles, /\.modal-card select\.forum-select option\{background:#12293c;color:#fff\}/);
 });
 
-test('встроенная в кабинет админка тёмная (D46): тёмная схема и тёмные пункты', () => {
-  assert.match(styles, /\.app-shell \.admin-shell \{ color-scheme: dark; \}/);
-  assert.doesNotMatch(styles, /\.app-shell \.admin-shell \{ color-scheme: light; \}/);
-  assert.doesNotMatch(styles, /\.app-shell \.admin-shell select option, \.app-shell \.admin-shell select optgroup \{ background: #fff;/);
-  assert.match(styles, /\.app-shell \.admin-shell select option, \.app-shell \.admin-shell select optgroup \{ background: #16293e;/);
+test('рабочая область админки светлая (D48, по картинке владельца): светлая схема и светлые пункты', () => {
+  assert.match(styles, /\.app-shell \.admin-shell \{ color-scheme: light; \}/);
+  assert.doesNotMatch(styles, /\.app-shell \.admin-shell \{ color-scheme: dark; \}/);
+  assert.match(styles, /\.app-shell \.admin-shell select option, \.app-shell \.admin-shell select optgroup \{ background: #fff; color: #16324a; \}/);
+});
+
+test('админка в кабинете — во весь формат: предел ширины страницы снят', () => {
+  assert.match(styles, /\.content:has\(\.cabinet-admin-embed\) \{ max-width: none; \}/);
 });
 
 test('белой вспышки при загрузке кабинета нет: фон документа тёмный, как у сайта', () => {
