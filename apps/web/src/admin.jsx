@@ -37,7 +37,7 @@ const NAV_SECURITY = [
 ];
 const NAV_ALL = [...NAV_MAIN, ...NAV_SECURITY];
 
-// Размер окна: подпись режима экрана в верхней полосе и размер в подвале панели.
+// Размер окна: подпись в подвале панели.
 function useViewport() {
   const read = () => ({ width: window.innerWidth, height: window.innerHeight });
   const [size, setSize] = useState(read);
@@ -48,7 +48,6 @@ function useViewport() {
   }, []);
   return size;
 }
-const screenMode = width => (width >= 2560 ? 'ultrawide' : width >= 1280 ? 'desktop' : width >= 768 ? 'tablet' : 'mobile');
 
 // Узкий экран (до 720 px): панель выезжает; шире — сворачивается в рейку.
 function useIsMobile() {
@@ -256,14 +255,13 @@ function AdminPanel({ onSwitchToUser }) {
         {isMobile && <button type="button" className="admin-icon-button" aria-label={t('nav.menu')} aria-expanded={drawer} aria-controls="admin-sidebar" onClick={toggleMenu}><Menu size={20}/></button>}
         <GlobalSearch onOpenUser={email => { setUsersQuery(email); go('users'); }} onOpenTrees={() => go('trees')}/>
         <div className="admin-topbar-right">
-          {!isMobile && <span className="adm-mode-pill"><i/>{t(`screen.${screenMode(viewport.width)}`)}</span>}
           {document.fullscreenEnabled && <button type="button" className="admin-icon-button" aria-label={fullscreen ? t('top.exitFullscreen') : t('top.fullscreen')} title={fullscreen ? t('top.exitFullscreen') : t('top.fullscreen')} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={18}/> : <Maximize size={18}/>}</button>}
           <NotificationBell reports={reports.data} recentUsers={overview.data?.recentUsers} onOpen={go}/>
           <div className="admin-user"><span className="admin-avatar">A</span><span className="admin-user-text"><strong>Administrator</strong><small>{t('top.systemAccess')}</small></span></div>
         </div>
       </header>
       <div className="admin-content">
-        {active === 'dashboard' && <Dashboard overview={overview} reports={reports} openReports={openReports} onReportChange={changeReport} refresh={refresh} onRefresh={() => setRefresh(n => n + 1)} onNavigate={go} viewport={sizeText}/>}
+        {active === 'dashboard' && <Dashboard overview={overview} reports={reports} openReports={openReports} onReportChange={changeReport} refresh={refresh} onRefresh={() => setRefresh(n => n + 1)} onNavigate={go}/>}
         {active === 'users' && <UsersPage initialQuery={usersQuery}/>}
         {active === 'trees' && <TreesPage/>}
         {active === 'moderation' && <ModerationPage reports={reports} onChange={changeReport}/>}
@@ -459,7 +457,7 @@ function feedKind(action = '') {
   return { tone: 'blue', Icon: Users };
 }
 
-function Dashboard({ overview, reports, openReports, onReportChange, refresh, onRefresh, onNavigate, viewport }) {
+function Dashboard({ overview, reports, openReports, onReportChange, refresh, onRefresh, onNavigate }) {
   const { t, number, bytes, date, dateTime, relative } = useText();
   const { data, error } = overview;
   const s = data?.stats || {};
@@ -487,7 +485,6 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
   return <>
     <section className="adm-hero">
       <div>
-        <span className="adm-hero-eyebrow">{t('hero.eyebrow')} · {viewport}</span>
         <h1>{t('hero.title')}</h1>
         <p>{t('hero.text')}</p>
       </div>
@@ -693,9 +690,180 @@ function DbPage() {
     <section className="admin-card table-card"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>
       {state.data === null && !state.error ? <Loading/> : state.data && !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td><td>{item.fileSize == null ? '—' : bytes(item.fileSize)}</td><td>{item.uploadedBy || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td><span className={`status-pill ${item.deletedAt ? 'rejected' : 'resolved'}`}>{item.deletedAt ? t('db.hidden') : t('db.active')}</span></td><td className="adm-right">{state.data.softDelete ? (item.deletedAt ? <button type="button" className="adm-row-action green" disabled={busy} onClick={() => restore(item)}><RotateCcw size={13}/> {t('db.restore')}</button> : <button type="button" className="adm-row-action rose" disabled={busy} onClick={() => hide(item)}><Trash2 size={13}/> {t('db.hide')}</button>) : '—'}</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}{!state.data.softDelete && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noSoftDelete')}</p>}</>}
     </section>
+    <ArchiveSection/>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.treeTitle')}</strong><span>{t('db.treeText')}</span></div>
       {state.data === null && !state.error ? <Loading/> : state.data && state.data.treeImports === null ? <EmptyState text={t('db.treeNotInstalled')}/> : state.data && <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.tree')}</th><th>{t('db.user')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.relations')}</th><th>{t('db.loaded')}</th></tr></thead><tbody>{state.data.treeImports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong></td><td>{bytes(item.sizeBytes)}</td><td>{item.treeName || '—'}</td><td>{item.userName || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.relationships)}</td><td>{dateTime(item.createdAt)}</td></tr>)}</tbody></table></div>{!state.data.treeImports.length && <EmptyState text={t('db.treeEmpty')}/>}</>}
     </section></>;
+}
+
+// Архив документов (PDF, Excel, Word) — хранится как есть; таблицу .xlsx можно разобрать
+// в записи источника. Не зависит от того, установлен ли справочник GRanDMA.
+const ARCHIVE_ACCEPT = '.pdf,.xlsx,.xls,.docx,.doc';
+const RECORD_FIELDS = ['village', 'name', 'gm', 'p', 'father', 'comment'];
+
+function ArchiveSection() {
+  const { t, dateTime, bytes, number } = useText();
+  const [tick, setTick] = useState(0);
+  const [confirmDialog, confirm] = useConfirm();
+  const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [parsing, setParsing] = useState(null);
+  const [viewing, setViewing] = useState(null);
+  const state = useLoaded(() => api('/db/files'), tick);
+  const reload = () => setTick(n => n + 1);
+  const files = state.data?.files || [];
+  async function upload(event) {
+    event.preventDefault();
+    if (!file) return;
+    const form = event.currentTarget;
+    setUploading(true); setActionError(''); setMessage('');
+    try {
+      const data = new FormData();
+      data.append('file', file);
+      const response = await fetch('/api/admin/db/files', { method: 'POST', credentials: 'include', body: data });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error || `HTTP_${response.status}`);
+      setMessage(t('db.files.uploaded', { name: file.name })); setFile(null); form.reset(); reload();
+    } catch (e) { setActionError(dbError(t, e.message)); }
+    finally { setUploading(false); }
+  }
+  async function toggle(item) {
+    const hide = !item.deletedAt;
+    if (!(await confirm(hide
+      ? { title: t('db.files.hideTitle'), text: t('db.files.hideText', { name: item.fileName }), confirmLabel: t('db.hide') }
+      : { title: t('db.files.restoreTitle'), text: t('db.files.restoreText', { name: item.fileName }), confirmLabel: t('db.restore') }))) return;
+    setActionError(''); setMessage('');
+    try {
+      await api(hide ? `/db/files/${item.id}` : `/db/files/${item.id}/restore`, { method: hide ? 'DELETE' : 'POST' });
+      if (hide && parsing?.id === item.id) setParsing(null);
+      if (hide && viewing?.id === item.id) setViewing(null);
+      reload();
+    } catch (e) { setActionError(dbError(t, e.message)); }
+  }
+  return <>{confirmDialog}
+    <section className="admin-card adm-db-upload adm-section-gap">
+      <CardHead title={t('db.files.title')} description={t('db.files.text')}/>
+      {state.data && !state.data.available ? <EmptyState text={t('db.files.notInstalled')}/> : <form className="toolbar" onSubmit={upload}>
+        <label className="adm-file"><Upload size={16}/><span>{file ? `${file.name} · ${bytes(file.size)}` : t('db.files.choose')}</span><input type="file" accept={ARCHIVE_ACCEPT} onChange={e => setFile(e.target.files?.[0] || null)} disabled={uploading}/></label>
+        <button className="primary-button" disabled={!file || uploading}>{uploading ? t('db.sending') : t('db.files.upload')}</button>
+      </form>}
+      {message && <p className="adm-hint" role="status">{message}</p>}
+      {actionError && <InlineError text={actionError}/>}
+    </section>
+    <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.files.count', { count: state.data ? files.length : '—' })}</strong><span>{t('db.note')}</span></div>
+      {state.error && <InlineError text={dbError(t, state.error)}/>}
+      {state.data === null && !state.error ? <Loading/> : state.data && state.data.available && <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.files.type')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.loaded')}</th><th>{t('db.files.records')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{files.map(item => <tr key={item.id}>
+        <td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td>
+        <td className="adm-mono">{String(item.extension || '').replace('.', '').toUpperCase()}</td>
+        <td>{bytes(item.sizeBytes)}</td>
+        <td>{item.uploadedBy || '—'}</td>
+        <td>{dateTime(item.createdAt)}</td>
+        <td>{item.records == null ? '—' : number(item.records)}</td>
+        <td><span className={`status-pill ${item.deletedAt ? 'rejected' : 'resolved'}`}>{item.deletedAt ? t('db.hidden') : t('db.active')}</span></td>
+        <td className="adm-right"><span className="adm-row-actions">
+          {!item.deletedAt && <a className="adm-row-action" href={`/api/admin/db/files/${item.id}/download`}>{t('db.files.download')}</a>}
+          {!item.deletedAt && item.extension === '.xlsx' && state.data.records && <button type="button" className="adm-row-action" onClick={() => { setViewing(null); setParsing(item); }}>{t('db.files.parse')}</button>}
+          {!item.deletedAt && item.records > 0 && <button type="button" className="adm-row-action" onClick={() => { setParsing(null); setViewing(item); }}>{t('db.files.view')}</button>}
+          {item.deletedAt ? <button type="button" className="adm-row-action green" onClick={() => toggle(item)}><RotateCcw size={13}/> {t('db.restore')}</button> : <button type="button" className="adm-row-action rose" onClick={() => toggle(item)}><Trash2 size={13}/> {t('db.hide')}</button>}
+        </span></td></tr>)}</tbody></table></div>{!files.length && <EmptyState text={t('db.files.empty')}/>}{!state.data.records && <p className="adm-hint adm-pad">{t('db.rec.notInstalled')}</p>}</>}
+    </section>
+    {parsing && <ParsePanel key={parsing.id} item={parsing} onClose={() => setParsing(null)} onSaved={reload}/>}
+    {viewing && <RecordsPanel key={viewing.id} item={viewing} onClose={() => setViewing(null)}/>}
+  </>;
+}
+
+const recordReason = (t, code) => { const text = t(`db.rec.reason.${code}`); return text === `db.rec.reason.${code}` ? code : text; };
+
+// Разбор таблицы .xlsx: лист, строка заголовка, последняя строка, колонки → пробный отчёт → сохранение.
+function ParsePanel({ item, onClose, onSaved }) {
+  const { t, number } = useText();
+  const [sheet, setSheet] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState('');
+  const [headerRow, setHeaderRow] = useState('');
+  const [endRow, setEndRow] = useState('');
+  const [columns, setColumns] = useState({});
+  const [report, setReport] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    setError(''); setReport(null); setSaved(null);
+    api(`/db/files/${item.id}/sheets${sheet ? `?sheet=${encodeURIComponent(sheet)}` : ''}`)
+      .then(body => { if (!cancelled) { setPreview(body); if (!sheet && body.sheet) setSheet(body.sheet); } })
+      .catch(e => { if (!cancelled) setError(dbError(t, e.message)); });
+    return () => { cancelled = true; };
+  }, [item.id, sheet]);
+  const mapping = () => ({ sheet, headerRow: headerRow === '' ? 0 : Number(headerRow), endRow: endRow === '' ? null : Number(endRow), columns });
+  async function check() {
+    setBusy(true); setError(''); setReport(null); setSaved(null);
+    try { setReport(await api(`/db/files/${item.id}/records/check`, { method: 'POST', body: JSON.stringify(mapping()) })); }
+    catch (e) { setError(dbError(t, e.message)); }
+    finally { setBusy(false); }
+  }
+  async function save() {
+    setBusy(true); setError('');
+    try { setSaved(await api(`/db/files/${item.id}/records`, { method: 'POST', body: JSON.stringify(mapping()) })); setReport(null); onSaved(); }
+    catch (e) { setError(dbError(t, e.message)); }
+    finally { setBusy(false); }
+  }
+  const letters = preview?.columns || [];
+  const change = setter => value => { setter(value); setReport(null); setSaved(null); };
+  return <section className="admin-card adm-section-gap adm-parse">
+    <CardHead title={t('db.rec.title', { name: item.fileName })} description={t('db.rec.text')} action={<button type="button" className="table-action" onClick={onClose}>{t('db.close')}</button>}/>
+    {error && <InlineError text={error}/>}
+    {!preview && !error ? <Loading/> : preview && <>
+      <div className="adm-parse-form">
+        <label><span>{t('db.rec.sheet')}</span><select value={sheet} onChange={e => change(setSheet)(e.target.value)}>{preview.sheets.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+        <label><span>{t('db.rec.headerRow')}</span><input type="number" min="0" value={headerRow} onChange={e => change(setHeaderRow)(e.target.value)}/></label>
+        <label><span>{t('db.rec.endRow')}</span><input type="number" min="1" value={endRow} onChange={e => change(setEndRow)(e.target.value)} placeholder={t('db.rec.endRowHint')}/></label>
+        {RECORD_FIELDS.map(field => <label key={field}><span>{t(`db.rec.col.${field}`)}{field === 'name' ? ' *' : ''}</span><select value={columns[field] || ''} onChange={e => change(setColumns)({ ...columns, [field]: e.target.value || undefined })}><option value="">—</option>{letters.map(letter => <option key={letter} value={letter}>{letter}</option>)}</select></label>)}
+      </div>
+      <p className="adm-hint">{t('db.rec.villageRule')}</p>
+      <div className="table-caption"><strong>{t('db.rec.previewTitle', { shown: preview.rows.length })}</strong></div>
+      <div className="table-scroll adm-parse-preview"><table><thead><tr><th>#</th>{letters.map(letter => <th key={letter}>{letter}</th>)}</tr></thead><tbody>{preview.rows.map(row => <tr key={row.row}><td className="adm-mono">{row.row}</td>{letters.map(letter => <td key={letter} title={row.cells[letter] || ''}>{String(row.cells[letter] || '').slice(0, 80)}</td>)}</tr>)}</tbody></table></div>
+      <div className="admin-page-actions"><button type="button" className="primary-button" disabled={busy || !sheet || !columns.name} onClick={check}>{busy && !report ? t('db.rec.checking') : t('db.rec.check')}</button></div>
+    </>}
+    {saved && <p className="adm-hint" role="status">{t('db.rec.saved', { inserted: number(saved.inserted), skipped: number(saved.skipped) })}</p>}
+    {report && <RecordsReport report={report} busy={busy} onSave={save} onCancel={() => setReport(null)}/>}
+  </section>;
+}
+
+function RecordsReport({ report, busy, onSave, onCancel }) {
+  const { t, number } = useText();
+  return <div className="adm-job ready" role="status">
+    <p><strong>{t('db.rec.reportTitle', { sheet: report.sheet })}</strong></p>
+    <div className="adm-db-report">
+      <div className="adm-kv"><span>{t('db.rec.reportRecords')}</span><strong>{number(report.records)}</strong></div>
+      <div className="adm-kv"><span>{t('db.rec.reportVillages')}</span><strong>{number(report.villages)}</strong></div>
+      <div className="adm-kv"><span>{t('db.rec.reportLinked')}</span><strong>{number(report.linked)}</strong></div>
+      <div className="adm-kv"><span>{t('db.rec.reportNotLinked')}</span><strong>{number(report.notLinkedTotal)}</strong></div>
+      <div className="adm-kv"><span>{t('db.rec.reportWithoutName')}</span><strong>{number(report.withoutNameTotal)}</strong></div>
+      <div className="adm-kv"><span>{t('db.rec.reportSaved')}</span><strong>{number(report.alreadySaved)}</strong></div>
+    </div>
+    {!report.referenceInstalled && <p className="adm-hint">{t('db.rec.noReference')}</p>}
+    <h3 className="adm-sub">{t('db.rec.sampleTitle', { shown: report.sample.length, total: number(report.records) })}</h3>
+    <div className="table-scroll"><table><thead><tr><th>#</th><th>{t('db.rec.col.village')}</th><th>{t('db.rec.col.name')}</th><th>{t('db.rec.col.gm')}</th><th>{t('db.rec.col.p')}</th><th>{t('db.rec.col.father')}</th><th>{t('db.rec.col.comment')}</th></tr></thead><tbody>{report.sample.map(r => <tr key={r.row}><td className="adm-mono">{r.row}</td><td>{r.village || '—'}{r.villageRow && r.villageRow !== r.row ? <small className="adm-cell-note">{t('db.rec.fromRow', { row: r.villageRow })}</small> : null}</td><td>{r.name}</td><td className="adm-mono">{r.gm || '—'}</td><td>{r.p || '—'}</td><td>{r.father || '—'}</td><td>{r.comment || '—'}</td></tr>)}</tbody></table></div>
+    {report.notLinked.length > 0 && <><h3 className="adm-sub">{t('db.rec.notLinkedTitle', { shown: report.notLinked.length, total: number(report.notLinkedTotal) })}</h3>
+      <div className="table-scroll"><table><thead><tr><th>#</th><th>{t('db.rec.col.name')}</th><th>{t('db.rec.col.gm')}</th><th>{t('db.rec.reason')}</th></tr></thead><tbody>{report.notLinked.map(r => <tr key={r.row}><td className="adm-mono">{r.row}</td><td>{r.name}</td><td className="adm-mono">{r.gm || '—'}</td><td>{recordReason(t, r.reason)}</td></tr>)}</tbody></table></div></>}
+    {report.withoutName.length > 0 && <><h3 className="adm-sub">{t('db.rec.withoutNameTitle', { shown: report.withoutName.length, total: number(report.withoutNameTotal) })}</h3>
+      <div className="table-scroll"><table><thead><tr><th>#</th><th>{t('db.rec.cells')}</th></tr></thead><tbody>{report.withoutName.map(r => <tr key={r.row}><td className="adm-mono">{r.row}</td><td>{Object.entries(r.cells).map(([letter, value]) => `${letter}: ${String(value).slice(0, 80)}`).join(' · ')}</td></tr>)}</tbody></table></div></>}
+    <div className="admin-page-actions"><button type="button" className="primary-button" disabled={busy || report.records === 0} onClick={onSave}>{t('db.rec.save')}</button><button type="button" className="table-action" disabled={busy} onClick={onCancel}>{t('common.cancel')}</button></div>
+  </div>;
+}
+
+// Сохранённые записи файла с совпадением в справочнике GRanDMA.
+function RecordsPanel({ item, onClose }) {
+  const { t } = useText();
+  const { data, error, loading, setOffset } = usePagedList(`/db/files/${item.id}/records`, NO_PAGE_FILTERS, 0);
+  const records = data?.records || [];
+  return <section className="admin-card table-card adm-section-gap">
+    <div className="table-caption"><strong>{t('db.rec.listTitle', { name: item.fileName, count: data ? data.total : '—' })}</strong><button type="button" className="table-action" onClick={onClose}>{t('db.close')}</button></div>
+    {error && <InlineError text={dbError(t, error)}/>}
+    {data === null && !error ? <Loading/> : data && <><div className="table-scroll"><table><thead><tr><th>{t('db.rec.sheet')}</th><th>#</th><th>{t('db.rec.col.village')}</th><th>{t('db.rec.col.name')}</th><th>{t('db.rec.col.gm')}</th><th>{t('db.rec.match')}</th><th>{t('db.rec.col.p')}</th><th>{t('db.rec.col.father')}</th><th>{t('db.rec.col.comment')}</th></tr></thead><tbody>{records.map(r => <tr key={r.id}><td>{r.sheet}</td><td className="adm-mono">{r.row}</td><td>{r.village || '—'}</td><td>{r.name}</td><td className="adm-mono">{r.gm || '—'}</td><td>{r.gmSurname || r.gmGivenName ? <>{[r.gmGivenName, r.gmSurname].filter(Boolean).join(' ')}{r.gmBirth ? <small className="adm-cell-note">{r.gmBirth}</small> : null}</> : '—'}</td><td>{r.p || '—'}</td><td>{r.father || '—'}</td><td>{r.comment || '—'}</td></tr>)}</tbody></table></div>{!records.length && <EmptyState text={t('db.rec.empty')}/>}<Pager data={data} count={records.length} loading={loading} onPage={setOffset}/></>}
+  </section>;
 }
 
 // GDPR и приватность: видимость деревьев, живые и скрытые люди, согласия ДНК.

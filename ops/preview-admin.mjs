@@ -53,6 +53,20 @@ const entries = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 const flags = { searchTreePersons: { value: true, available: true } };
+// Архив документов и разбор таблицы — выдуманные строки, не файл владельца.
+const archive = [
+  { id: '11111111-1111-4111-8111-111111111111', fileName: 'Перепись_тест.xlsx', extension: '.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', sizeBytes: 24576, sha256: 'b1946ac92492d2347c6235b4d2611184b1946ac92492d2347c6235b4d2611184', createdAt: minutesAgo(30), deletedAt: null, uploadedBy: 'Тест Иван 1', records: 0 },
+  { id: '22222222-2222-4222-8222-222222222222', fileName: 'Kirchenbuch_test.pdf', extension: '.pdf', mimeType: 'application/pdf', sizeBytes: 3500000, sha256: 'c2946ac92492d2347c6235b4d2611184b1946ac92492d2347c6235b4d2611184', createdAt: minutesAgo(300), deletedAt: null, uploadedBy: 'Тест Иван 1', records: null }
+];
+const sheetRows = [
+  { row: 1, cells: { F: 'Тестовая перепись (подставные данные)' } },
+  { row: 22, cells: { B: 'VILLAGE / RESIDENT', D: 'GM-#', E: 'P-#', F: "Father's P-#", G: 'COMMENTS' } },
+  { row: 23, cells: { B: 'Тестдорф' } },
+  { row: 24, cells: { C: 'Тестов, Иван', D: 'nm' } },
+  { row: 25, cells: { C: 'Тестова, Анна', D: '660559', E: '551', F: '543', G: '(1718-)' } },
+  { row: 26, cells: { C: 'Третий, Пётр', D: '100?' } },
+  { row: 41, cells: { B: 'REFERENCES:' } }
+];
 const json = (res, body, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 const readBody = (req) => new Promise((resolve) => { let data = ''; req.on('data', (c) => { data += c; }); req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } }); });
 const page = (url, list) => {
@@ -82,6 +96,28 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/api/admin/privacy') return json(res, { visibility: [{ visibility: 'private', count: 4 }, { visibility: 'public', count: 1 }, { visibility: 'tree_members', count: 2 }], persons: { total: 10, living: 6, private: 1 }, dna: { total: 3, sharing: 2 } });
   if (p === '/api/admin/db') return json(res, { available: true, softDelete: true, job: null, imports: [{ id: '1', fileName: 'gm2610.ged', sha256: 'a3f19c0d5e7b2c4f8e1a9d6b3c5e7f9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e', people: 1688018, families: 540381, sources: 12121, loadedAt: minutesAgo(120), fileSize: 562036736, uploadedBy: 'Тест Иван 1', deletedAt: null }], treeImports: [{ id: '1', fileName: 'familie.ged', sizeBytes: 482304, people: 412, families: 130, relationships: 540, createdAt: minutesAgo(600), treeName: trees[0].name, userName: trees[0].owner.name }] });
+  if (p === '/api/admin/db/files' && req.method === 'GET') return json(res, { available: true, records: true, files: archive });
+  if (p === '/api/admin/db/files' && req.method === 'POST') { req.resume(); return json(res, { error: 'FILE_DUPLICATE' }, 409); }
+  const fileAction = p.match(/^\/api\/admin\/db\/files\/([^/]+)(\/.*)?$/);
+  if (fileAction) {
+    const item = archive.find((f) => f.id === fileAction[1]);
+    const rest = fileAction[2] || '';
+    if (!item) return json(res, { error: 'FILE_NOT_FOUND' }, 404);
+    if (rest === '' && req.method === 'DELETE') { item.deletedAt = new Date().toISOString(); return json(res, { ok: true }); }
+    if (rest === '/restore') { item.deletedAt = null; return json(res, { ok: true }); }
+    if (rest === '/sheets') return json(res, { sheets: ['Sheet1', 'Sheet2'], sheet: 'Sheet1', totalRows: sheetRows.length, columns: ['B', 'C', 'D', 'E', 'F', 'G'], rows: sheetRows });
+    if (rest === '/records/check') {
+      const body = await readBody(req);
+      const recs = sheetRows.filter((r) => r.row > Number(body.headerRow || 0) && (!body.endRow || r.row <= Number(body.endRow)) && r.cells[body.columns?.name]);
+      return json(res, { sheet: body.sheet, records: recs.length, villages: 1, linked: 2, alreadySaved: 0, referenceInstalled: true, notLinkedTotal: 1, withoutNameTotal: 0, villageRows: [{ row: 23, village: 'Тестдорф' }], withoutName: [],
+        sample: recs.map((r) => ({ row: r.row, village: 'Тестдорф', villageRow: 23, name: r.cells.C, gm: r.cells.D || null, gmNumber: /^\d+$/.test(r.cells.D || '') ? r.cells.D : null, p: r.cells.E || null, father: r.cells.F || null, comment: r.cells.G || null })),
+        notLinked: [{ row: 24, name: 'Тестов, Иван', gm: 'nm', reason: 'GM_NOT_EXACT' }] });
+    }
+    if (rest === '/records' && req.method === 'POST') { item.records = 3; return json(res, { records: 3, inserted: 3, skipped: 0 }); }
+    if (rest === '/records') return json(res, { total: 3, limit: 50, offset: 0, referenceInstalled: true, records: [
+      { id: '1', sheet: 'Sheet1', row: 24, village: 'Тестдорф', villageRow: 23, name: 'Тестов, Иван', gm: 'nm', gmNumber: null, p: null, father: null, comment: null, gmGivenName: null, gmSurname: null, gmBirth: null },
+      { id: '2', sheet: 'Sheet1', row: 25, village: 'Тестдорф', villageRow: 23, name: 'Тестова, Анна', gm: '660559', gmNumber: '660559', p: '551', father: '543', comment: '(1718-)', gmGivenName: 'Johann', gmSurname: 'Martens', gmBirth: 'ABT 1804' }] });
+  }
   if (p === '/api/admin/security') return json(res, { failures: [{ id: 'f1', email: 'unknown@example.test', ip: '203.0.113.5', reason: 'INVALID_CREDENTIALS', createdAt: minutesAgo(15) }] });
   if (p === '/api/admin/moderation/reports') return json(res, { reports });
   const reportPatch = p.match(/^\/api\/admin\/moderation\/reports\/([^/]+)$/);

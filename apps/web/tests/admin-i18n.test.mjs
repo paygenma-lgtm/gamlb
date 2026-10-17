@@ -25,15 +25,25 @@ test('все ключи из admin.jsx есть во всех трёх язык�
 test('ключи, собранные из шаблонов (статусы, экраны, видимость, журнал), тоже переведены', () => {
   const dynamic = [
     ...['new', 'reviewing', 'resolved', 'rejected'].map(s => `report.${s}`),
-    ...['ultrawide', 'desktop', 'tablet', 'mobile'].map(s => `screen.${s}`),
     ...['private', 'tree_members', 'public'].map(s => `visibility.${s}`),
     ...['create', 'update', 'delete'].map(s => `journal.${s}`),
     ...['person', 'relationship'].map(s => `journal.of.${s}`),
     ...['environment', 'database', 'uploads', 'adminEmail'].map(s => `settings.${s}`),
     ...['INVALID_CREDENTIALS', 'EMAIL_NOT_VERIFIED'].map(s => `security.reason.${s}`),
-    ...['FILE_TOO_LARGE', 'GEDCOM_REQUIRED', 'JOB_BUSY', 'REFERENCE_NOT_INSTALLED', 'MIGRATION_REQUIRED', 'IMPORT_NOT_FOUND', 'JOB_NOT_READY', 'JOB_NOT_CANCELLABLE', 'IMPORT_HIDDEN', 'ALREADY_HIDDEN', 'NOT_HIDDEN', 'LOAD_FAILED'].map(s => `db.err.${s}`)
+    ...['FILE_TOO_LARGE', 'GEDCOM_REQUIRED', 'JOB_BUSY', 'REFERENCE_NOT_INSTALLED', 'MIGRATION_REQUIRED', 'IMPORT_NOT_FOUND', 'JOB_NOT_READY', 'JOB_NOT_CANCELLABLE', 'IMPORT_HIDDEN', 'ALREADY_HIDDEN', 'NOT_HIDDEN', 'LOAD_FAILED',
+      'UNSUPPORTED_FILE_TYPE', 'FILE_CONTENT_MISMATCH', 'FILE_DUPLICATE', 'FILE_HIDDEN', 'FILE_NOT_FOUND', 'FILE_REQUIRED', 'ARCHIVE_NOT_INSTALLED', 'NOT_XLSX', 'INVALID_MAPPING', 'RECORDS_NOT_INSTALLED',
+      'XLSX_DAMAGED', 'XLSX_ZIP64', 'XLSX_ENCRYPTED', 'XLSX_METHOD', 'XLSX_TOO_LARGE', 'XLSX_NOT_WORKBOOK', 'XLSX_SHEET_NOT_FOUND', 'INVALID_INPUT'].map(s => `db.err.${s}`),
+    ...['GM_EMPTY', 'GM_NOT_EXACT', 'GM_NOT_FOUND', 'REFERENCE_NOT_INSTALLED'].map(s => `db.rec.reason.${s}`),
+    ...['village', 'name', 'gm', 'p', 'father', 'comment'].map(s => `db.rec.col.${s}`)
   ];
   for (const lang of ADMIN_LANGS) for (const key of dynamic) assert.ok(ADMIN_TEXTS[lang][key], `${lang}: ${key}`);
+});
+
+test('надписей «Ультраширокий экран» и «Панель управления · размер окна» нет (владелец 17.10.2026: удалить)', () => {
+  assert.doesNotMatch(source, /screen\.|hero\.eyebrow|adm-mode-pill|adm-hero-eyebrow/);
+  for (const lang of ADMIN_LANGS) {
+    assert.deepEqual(Object.keys(ADMIN_TEXTS[lang]).filter(key => key.startsWith('screen.') || key === 'hero.eyebrow'), [], lang);
+  }
 });
 
 test('словари одинаковы по составу', () => {
