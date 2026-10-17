@@ -2,12 +2,18 @@
 // (профиль, приватность, сообщения, доступ, активность) и удаление аккаунта.
 // Выделен из main.jsx.
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { LogOut, ShieldCheck, X, AlertCircle, Activity, MessageCircle, Plus, Download, Settings, TreePine, Users } from 'lucide-react';
+import {
+  ShieldCheck, X, AlertCircle, Activity, MessageCircle, Plus, Download, Settings, TreePine, Users,
+  LayoutDashboard, CalendarClock, Image as ImageIcon, BookOpen, Search, User, CreditCard
+} from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
 import { Button, PageTitle, EmptyState } from '../../shared/ui.jsx';
 import { initialsOf } from '../../shared/people.js';
 import { useLang, LangSwitcher } from '../../i18n.jsx';
-import AdminApp from '../../admin.jsx';
+import AdminApp, { AdminTextScope } from '../../admin.jsx';
+import UserShell from './UserShell.jsx';
+import UserDashboard from './UserDashboard.jsx';
+import { ACTIVITY_LABELS } from './activityLabels.js';
 
 
 // ---------------------------------------------------------------------------
@@ -17,84 +23,97 @@ import AdminApp from '../../admin.jsx';
 /**
  * Страница «Кабинет» (решение владельца 12.09.2026).
  *
- * Наверху — переключатель Пользователь/Админ; второй режим виден только тому,
- * кого сервер пустит в панель (user.isAdmin считается тем же правилом, что
- * requireAdmin на сервере). При входе всегда режим «Пользователь».
+ * Выбор Пользователь/Админ — в блоке с логотипом боковой панели; второй режим
+ * виден только тому, кого сервер пустит в панель (user.isAdmin считается тем же
+ * правилом, что requireAdmin на сервере). При входе всегда режим «Пользователь».
  *
- * Режим «Пользователь»: страница «Настройки» с вкладками (решение владельца
- * 02.10.2026, макет одобрен; план работ — этап 3, п. 3, шаг 1). Порядок:
+ * Режим «Пользователь»: оболочка как у панели администратора (D48, решение
+ * владельца 17.10.2026): боковое меню, верхняя полоса, светлая рабочая область.
+ * Первая страница — «Панель» (UserDashboard). Меню «Рабочее место» ведёт в
+ * готовые разделы сайта; меню «Профиль и настройки» — прежние вкладки
+ * кабинета в порядке, одобренном владельцем 02.10.2026 (CABINET_TABS):
  * учётная запись, конфиденциальность, мои деревья, деревья с доступом,
- * предпочтения и «Тариф и использование» — последней. На этом шаге во
- * вкладки разложено то, что уже было; новые функции — следующими шагами.
- * Сообщения сюда не входят: они открываются значком-конвертом в шапке.
+ * предпочтения и «Тариф и использование» — последней.
  * Режим «Админ»: на той же странице панель администрирования целиком
- * (компонент AdminApp с собственным меню); её тема тёмная (D46, заменило
- * прежнее «светлая»). Выбор режима в этом случае — в блоке с логотипом панели.
+ * (компонент AdminApp с собственным меню).
  */
 const CABINET_TABS = ['account', 'privacy', 'trees', 'shared', 'prefs', 'plan'];
+
+// Пункты «Рабочего места»: href — обычная ссылка, section — раздел сайта,
+// который открывается через onOpenTree; без обоих пункт — страница кабинета.
+const WORK_ITEMS = [
+  { id: 'dashboard', labelKey: 'cab-dashboard', icon: LayoutDashboard },
+  { id: 'tree', labelKey: 'nav-my-tree', icon: TreePine, href: '/tree/' }, // к адресу добавляется id выбранного дерева
+  { id: 'persons', labelKey: 'nav-persons', icon: Users, section: 'persons' },
+  { id: 'timeline', labelKey: 'nav-timeline', icon: CalendarClock, section: 'timeline' },
+  { id: 'photos', labelKey: 'nav-photos', icon: ImageIcon, section: 'photos' },
+  { id: 'sources', labelKey: 'nav-sources', icon: BookOpen, section: 'sources' },
+  { id: 'archive', labelKey: 'nav-archive', icon: Search, section: 'archive' },
+  { id: 'messages', labelKey: 'nav-messages', icon: MessageCircle, section: 'messages' }
+];
+const TAB_ICONS = { account: User, privacy: ShieldCheck, trees: TreePine, shared: Users, prefs: Settings, plan: CreditCard };
 
 function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onCreateTree, onLogout }) {
   const { t } = useLang();
   const [mode, setMode] = useState('user');
-  const [tab, setTab] = useState('account');
+  const [page, setPage] = useState('dashboard');
   const isAdmin = Boolean(user && (user.isAdmin || user.role === 'admin'));
   const ownsTree = Boolean(tree && tree.role === 'owner');
 
+  const groups = [
+    { label: t('cab-group-work'), items: WORK_ITEMS.map(item => ({ ...item, label: t(item.labelKey) })) },
+    { label: t('cab-group-account'), items: CABINET_TABS.map(id => ({ id, label: t('cab-tab-' + id), icon: TAB_ICONS[id] })) }
+  ];
+  const allItems = groups.flatMap(group => group.items);
+  const select = item => {
+    if (item.href) { window.location.href = item.href + (treeId || ''); return; }
+    if (item.section) { onOpenTree(treeId, item.section); return; }
+    setPage(item.id);
+  };
+  const openSection = section => onOpenTree(treeId, section);
+
+  if (mode === 'admin') {
+    return <div className="cabinet-view">
+      <div className="cabinet-admin-embed"><AdminApp onSwitchToUser={() => setMode('user')}/></div>
+    </div>;
+  }
+
   return <div className="cabinet-view">
-    {/* В режиме «Админ» выбор режима живёт в блоке с логотипом самой панели. */}
-    {mode === 'user' && <div className="cabinet-head">
-      {isAdmin
-        ? <div className="cabinet-switch" role="tablist" aria-label={t('nav-cabinet')}>
-            <button type="button" role="tab" aria-selected={mode === 'user'}
-              className={mode === 'user' ? 'mode-user active' : 'mode-user'} onClick={() => setMode('user')}>{t('cabinet-mode-user')}</button>
-            <button type="button" role="tab" aria-selected={mode === 'admin'}
-              className="mode-admin" onClick={() => setMode('admin')}>{t('cabinet-mode-admin')}</button>
-          </div>
-        : <span/>}
-      <button type="button" className="text-button" onClick={onLogout}><LogOut size={16}/> {t('logout')}</button>
-    </div>}
-
-    {mode === 'user' && <>
-      <div className="dna-tabs cabinet-tabs" role="tablist">
-        {CABINET_TABS.map(id => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id}
-            className={tab === id ? 'dna-tab active' : 'dna-tab'}
-            onClick={() => setTab(id)}>{t('cab-tab-' + id)}</button>
-        ))}
+    <AdminTextScope>
+      <div className="cabinet-admin-embed">
+        <UserShell groups={groups} active={allItems.some(item => item.id === page) ? page : 'dashboard'} onSelect={select}
+          user={user} isAdmin={isAdmin} onSwitchToAdmin={() => setMode('admin')}
+          trees={trees} treeId={treeId} onSwitchTree={id => onOpenTree(id, 'cabinet')} onLogout={onLogout}>
+          {page === 'dashboard' && <UserDashboard user={user} tree={tree} treeId={treeId} ownsTree={ownsTree} onNavigate={openSection}/>}
+          {page !== 'dashboard' && <div className="cu-legacy">
+            {page === 'account' && <ProfileView user={user} plan={plan} showPlan={false}/>}
+            {page === 'privacy' && <>
+              <PrivacyView tree={tree} user={user} onChanged={onTreeChanged}/>
+              {/* Участников и приглашения сервер отдаёт только владельцу дерева. */}
+              {ownsTree && <MembersView treeId={treeId}/>}
+            </>}
+            {/* Лента текущего дерева — на вкладке, к которой дерево относится:
+                своё — «Мои деревья», чужое — «Деревья с доступом». */}
+            {page === 'trees'   && <>
+              <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={onCreateTree} onTreeChanged={onTreeChanged}/>
+              {ownsTree && <ActivityView treeId={treeId}/>}
+            </>}
+            {page === 'shared'  && <>
+              <SharedTreesView trees={trees} onOpenTree={onOpenTree}/>
+              {tree && !ownsTree && <ActivityView treeId={treeId}/>}
+            </>}
+            {page === 'prefs'   && <PreferencesView/>}
+            {page === 'plan'    && <PlanView plan={plan}/>}
+          </div>}
+        </UserShell>
       </div>
-      {tab === 'account' && <ProfileView user={user} plan={plan} showPlan={false}/>}
-      {tab === 'privacy' && <>
-        <PrivacyView tree={tree} user={user} onChanged={onTreeChanged}/>
-        {/* Участников и приглашения сервер отдаёт только владельцу дерева. */}
-        {ownsTree && <MembersView treeId={treeId}/>}
-      </>}
-      {/* Лента текущего дерева — на вкладке, к которой дерево относится:
-          своё — «Мои деревья», чужое — «Деревья с доступом». */}
-      {tab === 'trees'   && <>
-        <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={onCreateTree} onTreeChanged={onTreeChanged}/>
-        {ownsTree && <ActivityView treeId={treeId}/>}
-      </>}
-      {tab === 'shared'  && <>
-        <SharedTreesView trees={trees} onOpenTree={onOpenTree}/>
-        {tree && !ownsTree && <ActivityView treeId={treeId}/>}
-      </>}
-      {tab === 'prefs'   && <PreferencesView/>}
-      {tab === 'plan'    && <PlanView plan={plan}/>}
-    </>}
-
-    {mode === 'admin' && <div className="cabinet-admin-embed"><AdminApp onSwitchToUser={() => setMode('user')}/></div>}
+    </AdminTextScope>
   </div>;
 }
 
 // ---------------------------------------------------------------------------
 // Активность и доступ
 // ---------------------------------------------------------------------------
-
-const ACTIVITY_LABELS = {
-  'create:person': 'act-person-add', 'update:person': 'act-person-edit', 'delete:person': 'act-person-del',
-  'create:relationship': 'act-rel-add', 'delete:relationship': 'act-rel-del',
-  'invite:member': 'act-invite'
-};
 
 export function ActivityView({ treeId }) {
   const { t } = useLang();

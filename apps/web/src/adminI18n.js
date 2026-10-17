@@ -10,6 +10,7 @@ const LOCALES = { de: 'de-DE', en: 'en-GB', ru: 'ru-RU' };
 export const ADMIN_TEXTS = {
   ru: {
     'mode.label': 'GAMLB, режим Админ. Выбрать режим',
+    'mode.labelUser': 'GAMLB, режим Пользователь. Выбрать режим',
     'mode.admin': 'Админ',
     'mode.user': 'Пользователь',
     'common.cancel': 'Отмена',
@@ -422,6 +423,7 @@ export const ADMIN_TEXTS = {
   },
   de: {
     'mode.label': 'GAMLB, Modus Admin. Modus wählen',
+    'mode.labelUser': 'GAMLB, Modus Benutzer. Modus wählen',
     'mode.admin': 'Admin',
     'mode.user': 'Benutzer',
     'common.cancel': 'Abbrechen',
@@ -834,6 +836,7 @@ export const ADMIN_TEXTS = {
   },
   en: {
     'mode.label': 'GAMLB, Admin mode. Choose mode',
+    'mode.labelUser': 'GAMLB, User mode. Choose mode',
     'mode.admin': 'Admin',
     'mode.user': 'User',
     'common.cancel': 'Cancel',

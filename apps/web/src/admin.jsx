@@ -20,7 +20,15 @@ async function api(path, options = {}) {
 
 // Тексты панели на языке сайта (DE / EN / RU): переводчик кладётся в контекст.
 const AdminText = createContext(adminTranslator('ru'));
-const useText = () => useContext(AdminText);
+export const useText = () => useContext(AdminText);
+
+// Переводчик панели для оболочки режима «Пользователь» кабинета: тот же словарь,
+// те же общие подписи (меню, полный экран, выбор режима).
+export function AdminTextScope({ children }) {
+  const { lang } = useLang();
+  const text = useMemo(() => adminTranslator(lang), [lang]);
+  return <AdminText.Provider value={text}>{children}</AdminText.Provider>;
+}
 
 const NAV_MAIN = [
   ['dashboard', 'nav.dashboard', LayoutDashboard],
@@ -40,7 +48,7 @@ const NAV_ALL = [...NAV_MAIN, ...NAV_SECURITY];
 
 
 // Узкий экран (до 720 px): панель выезжает; шире — сворачивается в рейку.
-function useIsMobile() {
+export function useIsMobile() {
   const query = '(max-width:720px)';
   const [mobile, setMobile] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
@@ -55,7 +63,9 @@ function useIsMobile() {
 // Выбор режима в блоке с логотипом: «Админ» — эта панель, «Пользователь» — личные
 // разделы. Во встроенном в кабинет виде переключает режим кабинета, отдельно
 // (адрес /admin) открывает сайт.
-function ModeSwitch({ onSwitchToUser }) {
+// current: 'admin' | 'user' — какой режим сейчас открыт; onSwitchToAdmin задаёт
+// переход из режима «Пользователь» (кабинет), без него выбор не раскрывается.
+export function ModeSwitch({ current = 'admin', onSwitchToUser, onSwitchToAdmin }) {
   const { t } = useText();
   const [open, setOpen] = useState(false);
   const root = useRef(null);
@@ -81,16 +91,29 @@ function ModeSwitch({ onSwitchToUser }) {
   }, [open]);
   const toUser = () => {
     setOpen(false);
+    if (current === 'user') { trigger.current?.focus(); return; }
     if (onSwitchToUser) onSwitchToUser(); else window.location.href = '/';
   };
+  const toAdmin = () => {
+    setOpen(false);
+    if (current === 'admin' || !onSwitchToAdmin) { trigger.current?.focus(); return; }
+    onSwitchToAdmin();
+  };
+  const isUser = current === 'user';
+  const mark = <span className="adm-mark" aria-hidden="true">G</span>;
+  // Обычному пользователю выбирать не из чего: показывается только логотип.
+  if (isUser && !onSwitchToAdmin) {
+    return <div className="adm-mode-switch"><div className="adm-mode-trigger static">{mark}
+      <span className="adm-brand"><strong className="adm-name">GAMLB</strong><span className="adm-badge user">{t('mode.user')}</span></span></div></div>;
+  }
   return <div className="adm-mode-switch" ref={root}>
-    <button ref={trigger} type="button" className="adm-mode-trigger" aria-haspopup="menu" aria-expanded={open} aria-label={t('mode.label')} onClick={() => setOpen(value => !value)}>
-      <span className="adm-mark" aria-hidden="true">G</span>
-      <span className="adm-brand"><strong className="adm-name">GAMLB</strong><span className="adm-badge">{t('mode.admin')} <ChevronDown size={12}/></span></span>
+    <button ref={trigger} type="button" className="adm-mode-trigger" aria-haspopup="menu" aria-expanded={open} aria-label={isUser ? t('mode.labelUser') : t('mode.label')} onClick={() => setOpen(value => !value)}>
+      {mark}
+      <span className="adm-brand"><strong className="adm-name">GAMLB</strong><span className={isUser ? 'adm-badge user' : 'adm-badge'}>{isUser ? t('mode.user') : t('mode.admin')} <ChevronDown size={12}/></span></span>
     </button>
     {open && <div className="adm-mode-menu" role="menu">
-      <button type="button" role="menuitem" className="adm-mode-item admin" aria-current="true" onClick={() => { setOpen(false); trigger.current?.focus(); }}>{t('mode.admin')}</button>
-      <button type="button" role="menuitem" className="adm-mode-item user" onClick={toUser}>{t('mode.user')}</button>
+      <button type="button" role="menuitem" className="adm-mode-item admin" aria-current={isUser ? undefined : 'true'} onClick={toAdmin}>{t('mode.admin')}</button>
+      <button type="button" role="menuitem" className="adm-mode-item user" aria-current={isUser ? 'true' : undefined} onClick={toUser}>{t('mode.user')}</button>
     </div>}
   </div>;
 }
@@ -425,7 +448,7 @@ function AccessDenied({ error }) {
   return <div className="admin-denied"><Shield size={44}/><h1>{t('denied.title')}</h1><p>{error === 'ADMIN_IP_NOT_ALLOWED' ? t('denied.ipText') : t('denied.text')}</p><code>{error}</code><a href="/">{t('nav.backToSite')}</a></div>;
 }
 
-function Metric({ icon: Icon, label, value, tone, pill, pillTone, note, progress }) {
+export function Metric({ icon: Icon, label, value, tone, pill, pillTone, note, progress }) {
   return <article className="metric">
     <div className="adm-metric-top"><small>{label}</small><span className={`metric-icon ${tone}`}><Icon size={18}/></span></div>
     <div className="adm-metric-value"><strong>{value}</strong>{pill && <span className={`adm-pill ${pillTone || tone}`}>{pill}</span>}</div>
@@ -1058,9 +1081,9 @@ function SearchSettingCard() {
     {flag && !flag.available && <p className="adm-hint">{t('settings.searchNeedsMigration')}</p>}
   </section>;
 }
-function PageIntro({ title, description, actions }) { return <div className="admin-page-intro"><div><h1>{title}</h1><p>{description}</p></div>{actions && <div className="admin-page-actions">{actions}</div>}</div>; }
-function CardHead({ title, description, action }) { return <div className="card-head"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>; }
+export function PageIntro({ title, description, actions }) { return <div className="admin-page-intro"><div><h1>{title}</h1><p>{description}</p></div>{actions && <div className="admin-page-actions">{actions}</div>}</div>; }
+export function CardHead({ title, description, action }) { return <div className="card-head"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>; }
 function Status({ status = 'active' }) { const { t } = useText(); return <span className={`status-pill ${status === 'blocked' ? 'blocked' : 'active'}`}>{status === 'blocked' ? t('users.statusBlocked') : t('users.statusActive')}</span>; }
-function EmptyState({ text }) { return <div className="admin-empty-state">{text}</div>; }
+export function EmptyState({ text }) { return <div className="admin-empty-state">{text}</div>; }
 function InlineError({ text, raw }) { const { t } = useText(); return <div className="admin-error">{raw ? text : `${t('common.error')}: ${text}`}</div>; }
 function Loading() { const { t } = useText(); return <div className="admin-loading small">{t('common.loading')}</div>; }
