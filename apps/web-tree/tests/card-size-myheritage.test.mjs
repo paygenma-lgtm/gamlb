@@ -13,30 +13,36 @@ import { readFileSync } from 'node:fs';
 
 const { CARD_METRICS, RECT_CARD_DESIGN, RECT_CARD_SCALE } = await import('../src/entities/person/model/displaySettings.ts');
 
-test('обычная карточка — 119 × 58: уже и ниже прежней 154 × 71 (замечания владельца 11.10)', () => {
-  assert.deepEqual(CARD_METRICS.standard, { width: 119, height: 58 });
+test('обычная карточка — 154 × 71 после масштаба боевого размера 228 × 105', () => {
+  assert.deepEqual(CARD_METRICS.standard, { width: 154, height: 71 });
 });
 
-test('шрифт и фото прежние: масштаб содержимого не менялся', () => {
+test('масштаб прямоугольных карточек остаётся 154 / 228', () => {
   assert.equal(RECT_CARD_SCALE, 154 / 228);
 });
 
-test('обычный и подробный шаблоны — 119 (внутри 176), компактный — 126 (внутри 186): фото 46 px требует места', () => {
-  // Под текст остаётся 108 px и у компактного: у него фото крупнее (46, не 36).
-  const design = { compact: 186, standard: 176, detailed: 176 };
-  const outer = { compact: 126, standard: 119, detailed: 119 };
+test('прямоугольные размеры совпадают с боевым JS до масштаба и дают ожидаемые экранные размеры', () => {
+  const design = {
+    compact: { width: 228, height: 86 },
+    standard: { width: 228, height: 105 },
+    detailed: { width: 228, height: 120 }
+  };
+  const outer = {
+    compact: { width: 154, height: 58 },
+    standard: { width: 154, height: 71 },
+    detailed: { width: 154, height: 81 }
+  };
   for (const template of ['compact', 'standard', 'detailed']) {
-    assert.equal(RECT_CARD_DESIGN[template].width, design[template], `${template}: расчётная ширина содержимого`);
-    assert.equal(CARD_METRICS[template].width, outer[template], template);
-    assert.equal(CARD_METRICS[template].height, Math.round(RECT_CARD_DESIGN[template].height * RECT_CARD_SCALE), template);
+    assert.deepEqual(RECT_CARD_DESIGN[template], design[template], `${template}: боевой размер до масштаба`);
+    assert.deepEqual(CARD_METRICS[template], outer[template], `${template}: экранный размер после масштаба`);
   }
 });
 
-test('в обычной карточке помещаются три строки имени и два ряда дат: 86 px внутри', () => {
+test('в обычной карточке помещаются три строки имени и два ряда дат: минимум 86 px внутри', () => {
   // 4 px сверху и снизу + имя до трёх строк по 16.25 + два ряда дат по 13.75.
   const need = 8 + 3 * 16.25 + 2 * 13.75;
   assert.ok(RECT_CARD_DESIGN.standard.height >= need, `нужно ${need}, есть ${RECT_CARD_DESIGN.standard.height}`);
-  assert.equal(RECT_CARD_DESIGN.standard.height, 86);
+  assert.equal(RECT_CARD_DESIGN.standard.height, 105);
 });
 
 test('карточка выводит содержимое уменьшенным вместе со шрифтом и фото', () => {
