@@ -39,8 +39,9 @@ import { ACTIVITY_LABELS } from './activityLabels.js';
  */
 const CABINET_TABS = ['account', 'privacy', 'trees', 'shared', 'prefs', 'plan'];
 
-// Пункты «Рабочего места»: href — обычная ссылка, section — раздел сайта,
-// который открывается через onOpenTree; без обоих пункт — страница кабинета.
+// Пункты «Рабочего места»: href — обычная ссылка (к ней добавляется id дерева);
+// section — раздел сайта, который открывается внутри оболочки через renderSection
+// из main.jsx; без обоих пункт — страница кабинета.
 const WORK_ITEMS = [
   { id: 'dashboard', labelKey: 'cab-dashboard', icon: LayoutDashboard },
   { id: 'tree', labelKey: 'nav-my-tree', icon: TreePine, href: '/tree/' }, // к адресу добавляется id выбранного дерева
@@ -53,7 +54,7 @@ const WORK_ITEMS = [
 ];
 const TAB_ICONS = { account: User, privacy: ShieldCheck, trees: TreePine, shared: Users, prefs: Settings, plan: CreditCard };
 
-function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onCreateTree, onLogout }) {
+function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onCreateTree, renderSection, onLogout }) {
   const { t } = useLang();
   const [mode, setMode] = useState('user');
   const [page, setPage] = useState('dashboard');
@@ -67,10 +68,11 @@ function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTre
   const allItems = groups.flatMap(group => group.items);
   const select = item => {
     if (item.href) { window.location.href = item.href + (treeId || ''); return; }
-    if (item.section) { onOpenTree(treeId, item.section); return; }
     setPage(item.id);
   };
-  const openSection = section => onOpenTree(treeId, section);
+  // Разделы сайта открываются внутри оболочки кабинета (renderSection из main.jsx).
+  const openSection = section => setPage(section);
+  const sectionBody = renderSection ? renderSection(page) : null;
 
   if (mode === 'admin') {
     return <div className="cabinet-view">
@@ -86,6 +88,7 @@ function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTre
           trees={trees} treeId={treeId} onSwitchTree={id => onOpenTree(id, 'cabinet')} onLogout={onLogout}>
           {page === 'dashboard' && <UserDashboard user={user} tree={tree} treeId={treeId} ownsTree={ownsTree} onNavigate={openSection}/>}
           {page !== 'dashboard' && <div className="cu-legacy">
+            {sectionBody}
             {page === 'account' && <ProfileView user={user} plan={plan} showPlan={false}/>}
             {page === 'privacy' && <>
               <PrivacyView tree={tree} user={user} onChanged={onTreeChanged}/>

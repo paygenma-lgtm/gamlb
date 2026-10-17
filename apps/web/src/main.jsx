@@ -349,6 +349,20 @@ function App({ user, plan, onLogout }) {
     [people, query]
   );
 
+  // Разделы, которые есть и на странице сайта, и внутри оболочки кабинета
+  // (CabinetView получает эту же функцию как renderSection). Для остальных — null.
+  function sectionContent(id) {
+    switch (id) {
+      case 'timeline': return <TimelineView treeId={currentTreeId} people={people}/>;
+      case 'persons': return <PersonsView people={filteredPeople} search={query} setSearch={setQuery} onAdd={() => setShowAdd(true)} treeId={currentTreeId} onChanged={() => loadTreeData(currentTreeId)}/>;
+      case 'photos': return <PhotosView treeId={currentTreeId} people={people}/>;
+      case 'sources': return <SourcesView treeId={currentTreeId} people={people}/>;
+      case 'archive': return <ArchiveCatalogView user={user} initialQuery={archiveQuery}/>;
+      case 'messages': return <MessagesView user={user}/>;
+      default: return null;
+    }
+  }
+
   if (trees === null) {
     return <div className="app-shell"><main className="main" style={{ width: '100%' }}><div className="content" style={{ textAlign: 'center', marginTop: 100, color: 'var(--text-muted)' }}>{t('loading')}</div></main></div>;
   }
@@ -382,18 +396,13 @@ function App({ user, plan, onLogout }) {
       <div className="content">
         {active === 'overview'  && <Overview people={people} relationships={relationships} user={user} onAdd={() => setShowAdd(true)} onNavigate={switchSection}/>}
         {/* «Моё древо» живёт на главной странице (виджет в index.html), в кабинете не дублируется. */}
-        {active === 'timeline'  && <TimelineView treeId={currentTreeId} people={people}/>}
+        {sectionContent(active)}
         {active === 'family-map' && <MapView treeId={currentTreeId}/>}
-        {active === 'persons'   && <PersonsView people={filteredPeople} search={query} setSearch={setQuery} onAdd={() => setShowAdd(true)} treeId={currentTreeId} onChanged={() => loadTreeData(currentTreeId)}/>}
-        {active === 'photos'    && <PhotosView treeId={currentTreeId} people={people}/>}
         {active === 'import'    && <ImportGedcomView treeId={currentTreeId} treeName={currentTree ? currentTree.name : ''} peopleCount={people.length} onImported={() => loadTreeData(currentTreeId)}/>}
         {active === 'backup'    && <BackupView treeId={currentTreeId} tree={currentTree} peopleCount={people.length} documentsHint={people.length === 0}/>}
         {active === 'manage'    && <ManageView tree={currentTree} onChanged={loadTrees} onDelete={() => deleteTree(currentTreeId)}/>}
-        {active === 'sources'   && <SourcesView treeId={currentTreeId} people={people}/>}
         {active === 'history'   && <MennoniteHistoryPage/>}
-        {active === 'archive'   && <ArchiveCatalogView user={user} initialQuery={archiveQuery}/>}
         {active === 'dna'       && <DnaView treeId={currentTreeId} people={people} initialTab={route.section === 'dna' ? route.tab : null} onNavigate={(section, personId) => { setActive(section); if (personId) setSelectedPersonId(personId); }}/>}
-        {active === 'messages'  && <MessagesView user={user}/>}
         {active === 'forum'     && <ForumView user={user}
           colonyTree={colonyTree} heading={colonyHeading} motherColony={colonyMother} settlement={colonySettlement}
           onColonyTreeChanged={loadColonyTree}/>}
@@ -418,7 +427,7 @@ function App({ user, plan, onLogout }) {
         {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
         {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
         {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
-        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} onLogout={onLogout}/>}
+        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} renderSection={sectionContent} onLogout={onLogout}/>}
       </div>
       <SiteFooter/>
     </main>

@@ -35,6 +35,18 @@ test('кабинет собирается из оболочки и панели;
   assert.match(shell, /admin-shell/);
 });
 
+test('разделы сайта открываются внутри оболочки кабинета через renderSection из main.jsx', async () => {
+  const main = await read('main.jsx');
+  const call = main.match(/<CabinetView\b[^>]*\/>/);
+  assert.ok(call && /\brenderSection=\{sectionContent\}/.test(call[0]));
+  for (const id of ['timeline', 'persons', 'photos', 'sources', 'archive', 'messages']) {
+    assert.match(main, new RegExp(`case '${id}': return <`), `sectionContent не отдаёт раздел ${id}`);
+  }
+  const cabinet = await read('features/cabinet/CabinetView.jsx');
+  assert.match(cabinet, /renderSection\(page\)/);
+  assert.doesNotMatch(cabinet, /onOpenTree\(treeId, item\.section\)/, 'разделы не уводят из оболочки кабинета');
+});
+
 test('подписи панели и оболочки есть на немецком, английском и русском', async () => {
   const text = await read('i18n.jsx');
   for (const key of SITE_KEYS) assert.equal(count(text, key), 3, `ключ ${key}: нужно 3 словаря, найдено ${count(text, key)}`);
