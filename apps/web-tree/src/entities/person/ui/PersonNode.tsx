@@ -7,6 +7,8 @@ import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
 import { DEFAULT_CARD_DISPLAY, metricsFor, RECT_CARD_DESIGN, RECT_CARD_SCALE, ROUND_AVATAR_SIZE } from '../model/displaySettings';
 import { useLang } from '@/shared/i18n/useLang';
+import { DNA_BADGE_SIZE, badgeCount, dnaSpots } from '@/features/dna/model/dnaBadges';
+import type { PersonDna } from '@/features/dna/model/dnaBadges';
 
 export type { CardDisplaySettings, CardMetrics, CardTemplate };
 export { DEFAULT_CARD_DISPLAY, metricsFor };
@@ -59,6 +61,10 @@ export interface PersonNodeData {
   readonly arrowUp?: boolean;
   readonly arrowDown?: boolean;
   readonly onAlbumArrow?: (personId: string, direction: 'up' | 'down') => void;
+  /** ДНК человека: сколько наборов и совпадений. Нет — значков ДНК нет. */
+  readonly dna?: PersonDna;
+  /** Клик по значку совпадений: открыть страницу со всеми совпадениями. */
+  readonly onOpenDna?: (personId: string) => void;
 }
 
 /**
@@ -327,6 +333,17 @@ function Avatar({
   );
 }
 
+/** Двойная спираль ДНК — значок теста и совпадений (золото берётся из цвета текста). */
+function DnaIcon() {
+  return (
+    <svg aria-hidden="true" width="12" height="16" viewBox="0 0 12 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+      <path d="M3 1C3 6 9 10 9 15" />
+      <path d="M9 1C9 6 3 10 3 15" />
+      <path d="M4.3 4h3.4M4.3 12h3.4" strokeWidth="1" />
+    </svg>
+  );
+}
+
 /** Силуэт человека в кружке — значок кнопки добавления, как в виджете. */
 function Silhouette() {
   return (
@@ -429,7 +446,9 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
     album = false,
     arrowUp = false,
     arrowDown = false,
-    onAlbumArrow
+    onAlbumArrow,
+    dna,
+    onOpenDna
   } = data;
   const { t } = useLang();
   const nameLabels = { noName: t('card.noName'), hidden: t('card.hidden') };
@@ -452,6 +471,8 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
   const metrics: CardMetrics = metricsFor(template);
   const round = template === 'round';
   const spots = iconSpots(round, metrics.width);
+  const dnaAt = dnaSpots(round, metrics.width);
+  const matchCountLabel = dna ? badgeCount(dna.matches) : '';
 
   // Точка входа линии от родителей в «Древе» поднята к «+», в «Альбоме» —
   // на краю карточки. React Flow замеряет точки только при смене размера
@@ -614,6 +635,41 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
           title={t('card.openCard')}
         >
           <span aria-hidden="true">{GEAR_GLYPH}</span>
+        </button>
+      ) : null}
+      {/* Значки ДНК (слова владельца 17.10): «есть тест» и «есть совпадения» со
+          счётчиком; второй открывает страницу со всеми совпадениями. Золотые,
+          как остальные значки; в «Альбоме» и у скрытого живого их нет. */}
+      {!album && dna && !person.privacyMasked && dna.tests > 0 ? (
+        <span
+          className="absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center text-accent"
+          style={{ left: dnaAt.test.x, top: dnaAt.test.y, width: DNA_BADGE_SIZE, height: DNA_BADGE_SIZE }}
+          role="img"
+          aria-label={`${t('card.dnaTest')}: ${name}`}
+          title={t('card.dnaTest')}
+        >
+          <DnaIcon />
+        </span>
+      ) : null}
+      {!album && dna && !person.privacyMasked && matchCountLabel && onOpenDna ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenDna(person.id);
+          }}
+          className="nopan nodrag absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center text-accent hover:text-white"
+          style={{ left: dnaAt.matches.x, top: dnaAt.matches.y, width: DNA_BADGE_SIZE, height: DNA_BADGE_SIZE }}
+          aria-label={`${t('card.dnaMatches')}: ${matchCountLabel} — ${name}`}
+          title={t('card.dnaMatches')}
+        >
+          <DnaIcon />
+          <span
+            aria-hidden="true"
+            className="absolute -right-1.5 -top-1.5 min-w-[13px] rounded-full bg-accent px-[3px] text-center text-[9px] font-bold leading-[13px] text-ink"
+          >
+            {matchCountLabel}
+          </span>
         </button>
       ) : null}
       {/* Стрелки «Альбома»: ⌃ над фото — раскрыть предков, ⌄ под подписью —

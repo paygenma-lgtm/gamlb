@@ -57,6 +57,24 @@ export const en: Dictionary = {
   'card.completeness': 'Profile completeness',
   'card.born': 'Born',
   'card.died': 'Died',
+  'card.dnaTest': 'Has a DNA test',
+  'card.dnaMatches': 'DNA matches',
+
+  // ── Страница ДНК-совпадений человека ─────────────────────────────────
+  'dna.back': '← Back to the tree',
+  'dna.title': 'DNA matches',
+  'dna.loading': 'Loading matches…',
+  'dna.failed': 'The matches could not be loaded.',
+  'dna.retry': 'Try again',
+  'dna.empty': 'There are no DNA matches for this person yet.',
+  'dna.count': 'matches',
+  'dna.sharedCm': 'Shared cM',
+  'dna.segments': 'Segments',
+  'dna.relationship': 'Relationship',
+  'dna.age': 'Age',
+  'dna.inMyTree': 'In your tree',
+  'dna.new': 'New',
+  'dna.noName': 'No name',
 
   // ── Месяцы коротко — даты на карточке, как у MyHeritage ──────────────
   'date.month.1': 'Jan',

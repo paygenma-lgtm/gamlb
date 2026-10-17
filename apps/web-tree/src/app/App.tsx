@@ -21,6 +21,7 @@ import { EditPersonModal } from '@/features/edit-person/ui/EditPersonModal';
 import { TreeToolbar } from '@/widgets/tree-toolbar/ui/TreeToolbar';
 import { PersonListPage } from '@/features/person-list/ui/PersonListPage';
 import { AncestorChartPage } from '@/features/ancestor-chart/ui/AncestorChartPage';
+import { DnaMatchesPage } from '@/features/dna/ui/DnaMatchesPage';
 import { anchorPersonId } from '@/widgets/tree-canvas/model/visibility';
 
 interface Props {
@@ -54,6 +55,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     view,
     setView,
     chartRootId,
+    dnaPersonId,
     openAncestors,
     selectPerson,
     openAddPerson,
@@ -96,7 +98,9 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
           genDown: state.genDown,
           showCousins: state.showCousins,
           selectedPersonId: state.selectedPersonId,
-          view: state.view,
+          // Страница ДНК после обновления не восстанавливается: данные чужих людей
+          // в памяти вкладки не держим, вид возвращается на холст.
+          view: state.view === 'dna' ? 'canvas' : state.view,
           chartRootId: state.chartRootId,
           collapsedIds: [...state.collapsedIds],
           viewport: state.viewport,
@@ -215,8 +219,14 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
               onReroot={openAncestors}
               onClose={() => setView('canvas')}
             />
+          ) : view === 'dna' && role === 'owner' ? (
+            <DnaMatchesPage
+              treeId={treeId}
+              person={people.find((person) => person.id === dnaPersonId) ?? null}
+              onClose={() => setView('canvas')}
+            />
           ) : (
-            <TreeCanvas treeId={treeId} rootPersonId={rootPersonId} />
+            <TreeCanvas treeId={treeId} rootPersonId={rootPersonId} isOwner={role === 'owner'} />
           )}
         </ErrorBoundary>
 

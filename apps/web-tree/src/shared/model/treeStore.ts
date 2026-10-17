@@ -15,8 +15,8 @@ import type { SavedView, SavedViewport } from './viewMemory';
 /** Что именно открыто в модальном окне добавления. */
 export type EditorMode = 'idle' | 'add-person' | 'edit-person';
 
-/** Страница экрана: холст с деревом, список персон или схема предков. */
-export type TreeView = 'canvas' | 'persons' | 'ancestors';
+/** Страница экрана: холст с деревом, список персон, схема предков или совпадения ДНК. */
+export type TreeView = 'canvas' | 'persons' | 'ancestors' | 'dna';
 
 /** Вид до нажатия стрелки «Альбома» — его возвращает повторное нажатие. */
 export interface AlbumArrowUndo {
@@ -92,6 +92,8 @@ interface TreeState {
    * иначе клик по карточке ради панели перестраивал бы всю схему.
    */
   chartRootId: string | null;
+  /** Чьи ДНК-совпадения показаны на странице совпадений (значок на карточке). */
+  dnaPersonId: string | null;
   /**
    * Открыто ли меню добавления родни у выбранного человека.
    *
@@ -152,6 +154,8 @@ interface TreeState {
   setView: (value: TreeView) => void;
   /** Открыть схему предков для человека. */
   openAncestors: (personId: string | null) => void;
+  /** Открыть страницу со всеми ДНК-совпадениями человека. */
+  openDna: (personId: string) => void;
   closeGhosts: () => void;
   /** Шестерёнка на карточке: показать панель человека и убрать меню родни. */
   openDrawer: (id: string) => void;
@@ -199,6 +203,7 @@ export const useTreeStore = create<TreeState>((set) => ({
   album: false,
   albumArrow: null,
   chartRootId: null,
+  dnaPersonId: null,
   zoomRequest: { kind: 'fit', seq: 0 },
   ghostsOpen: true,
   drawerOpen: false,
@@ -212,6 +217,7 @@ export const useTreeStore = create<TreeState>((set) => ({
       treeId: id,
       selectedPersonId: null,
       chartRootId: null,
+      dnaPersonId: null,
       lineFor: null,
       ...OPEN_STATE,
       collapsedIds: new Set<string>(),
@@ -302,6 +308,7 @@ export const useTreeStore = create<TreeState>((set) => ({
       };
     }),
   openAncestors: (personId) => set({ view: 'ancestors', chartRootId: personId }),
+  openDna: (personId) => set({ view: 'dna', dnaPersonId: personId, selectedPersonId: personId, ghostsOpen: false, drawerOpen: false }),
   requestZoom: (kind) => set((state) => ({ zoomRequest: { kind, seq: state.zoomRequest.seq + 1 } })),
   closeGhosts: () => set({ ghostsOpen: false }),
 
@@ -354,6 +361,7 @@ export const useTreeStore = create<TreeState>((set) => ({
         selectedPersonId: state.selectedPersonId === personId ? null : state.selectedPersonId,
         lineFor: state.lineFor === personId ? null : state.lineFor,
         chartRootId: state.chartRootId === personId ? null : state.chartRootId,
+        dnaPersonId: state.dnaPersonId === personId ? null : state.dnaPersonId,
         relativeAnchorId: state.relativeAnchorId === personId ? null : state.relativeAnchorId
       };
     })

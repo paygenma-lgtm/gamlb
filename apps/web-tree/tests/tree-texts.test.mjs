@@ -60,7 +60,10 @@ const KEYS = [
   'canvas.peopleCount', 'canvas.found', 'canvas.of',
   'boot.loading', 'boot.noTree', 'boot.failed',
   'toolbar.visibilityTitle', 'toolbar.showCousinsLong', 'toolbar.showCousinsHint',
-  'card.showFamily'
+  'card.showFamily',
+  'card.dnaTest', 'card.dnaMatches',
+  'dna.back', 'dna.title', 'dna.loading', 'dna.failed', 'dna.retry', 'dna.empty', 'dna.count',
+  'dna.sharedCm', 'dna.segments', 'dna.relationship', 'dna.age', 'dna.inMyTree', 'dna.new', 'dna.noName'
 ];
 
 test('новые и подключённые строки есть во всех трёх словарях; немецкий и английский без кириллицы', () => {
