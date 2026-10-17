@@ -41,11 +41,17 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Страна по IP (D50): файл DB-IP IP to Country Lite из папки ./geoip рядом с этим
+      # файлом, только для чтения; нет файла — страна не определяется, сайт работает.
+      GEOIP_CSV: /app/geoip/dbip-country-lite.csv.gz
+      # Аварийный выключатель списка разрешённых IP для админки (D50): ADMIN_IP_ALLOWLIST_OFF=true в .env.
+      ADMIN_IP_ALLOWLIST_OFF: ${ADMIN_IP_ALLOWLIST_OFF:-}
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
       - gamlb_uploads:/app/data/uploads
+      - ./geoip:/app/geoip:ro
 
   web:
     build:

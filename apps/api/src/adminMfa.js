@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { updateUser } from './store.js';
 import { isAdminUser } from './admin.js';
 import { writeAuditEntry } from './auditLog.js';
+import { recordLoginFailure } from './adminActivity.js';
 import {
   generateSecret, encryptSecret, decryptSecret, verifyTotp, otpauthUri,
   generateBackupCodes, hashBackupCode, consumeBackupCode, signMfaToken, isMfaTokenValid
@@ -107,7 +108,11 @@ export function createAdminMfa({ cookieName, isProduction }) {
         return res.json({ ok: true });
       }
       const left = consumeBackupCode(req.user.totpBackupHashes || [], code);
-      if (!left) return res.status(401).json({ error: 'INVALID_CODE' });
+      if (!left) {
+        // Неверный код второго шага — неудачный вход администратора (D50).
+        recordLoginFailure({ email: req.user.email, userId: req.user.id, ip: req.ip, reason: 'INVALID_2FA_CODE' });
+        return res.status(401).json({ error: 'INVALID_CODE' });
+      }
       await updateUser(req.user.id, { totpBackupHashes: JSON.stringify(left) });
       await writeAuditEntry({ actorId: req.user.id, action: 'ADMIN_2FA_BACKUP_USED', targetType: 'user', targetId: req.user.id, details: { backupCodesLeft: left.length } });
       setMfaCookie(res, req.user);

@@ -1,0 +1,93 @@
+/* Режим «Пользователь» кабинета в оболочке админки (D48). Сама оболочка и карточки
+   берутся из admin.css; здесь — выбор дерева в верхней полосе, подсказки панели и
+   перекраска прежних экранов кабинета (учётная запись, деревья, приватность и др.):
+   их стили в styles.css рассчитаны на тёмный фон, а рабочая область светлая. */
+.cabinet-user .cu-tree{display:flex;align-items:center;gap:8px;min-width:0;color:var(--a-muted);font-size:12px}
+.cabinet-user .cu-tree select{min-width:0;max-width:280px;min-height:38px;padding:0 10px;background:#fff;border:1px solid var(--a-field-line);border-radius:10px;color:var(--a-text);font-size:14px}
+.cabinet-user .cu-note p{margin:0;color:var(--a-muted)}
+.cabinet-user .cu-tips{margin-top:20px}
+.cabinet-user .admin-lower{margin-bottom:0}
+.cabinet-user .cu-tip{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:var(--a-head);border:1px solid var(--a-line-soft);border-radius:10px;color:var(--a-text);font-size:13px;text-align:left;cursor:pointer}
+.cabinet-user .cu-tip:hover{border-color:var(--a-gold)}
+
+/* Прежние экраны на светлом фоне */
+.cabinet-user .cu-legacy .panel,
+.cabinet-user .cu-legacy .stat-card,
+.cabinet-user .cu-legacy .settings-card,
+.cabinet-user .cu-legacy .source-card{background:var(--a-card);border-color:var(--a-line);color:var(--a-text)}
+.cabinet-user .cu-legacy .panel h2,
+.cabinet-user .cu-legacy .panel h3,
+.cabinet-user .cu-legacy .page-title h1,
+.cabinet-user .cu-legacy .stat-card strong{color:var(--a-title)}
+.cabinet-user .cu-legacy .page-title p,
+.cabinet-user .cu-legacy .panel p,
+.cabinet-user .cu-legacy .stat-card span:last-child,
+.cabinet-user .cu-legacy .eyebrow,
+.cabinet-user .cu-legacy label,
+.cabinet-user .cu-legacy small{color:var(--a-muted)}
+.cabinet-user .cu-legacy .member-row,
+.cabinet-user .cu-legacy .history-item{background:var(--a-head)}
+.cabinet-user .cu-legacy .member-row strong,
+.cabinet-user .cu-legacy .history-item strong,
+.cabinet-user .cu-legacy .person-main strong,
+.cabinet-user .cu-legacy .activity-item strong{color:var(--a-text)}
+.cabinet-user .cu-legacy .member-row small,
+.cabinet-user .cu-legacy .history-item small,
+.cabinet-user .cu-legacy .person-main small{color:var(--a-muted)}
+.cabinet-user .cu-legacy .persons-table th{color:var(--a-muted)}
+.cabinet-user .cu-legacy .persons-table td{color:var(--a-text);border-color:var(--a-line-soft)}
+.cabinet-user .cu-legacy .button.secondary,
+.cabinet-user .cu-legacy .icon-button,
+.cabinet-user .cu-legacy .tool,
+.cabinet-user .cu-legacy .filter-button{background:#fff;border-color:var(--a-field-line);color:var(--a-text)}
+.cabinet-user .cu-legacy .text-button,
+.cabinet-user .cu-legacy .text-button-inline{color:var(--a-gold-text)}
+.cabinet-user .cu-legacy .settings-card input,
+.cabinet-user .cu-legacy .settings-card textarea,
+.cabinet-user .cu-legacy .settings-card select,
+.cabinet-user .cu-legacy .panel input:not([type=checkbox]):not([type=radio]),
+.cabinet-user .cu-legacy .panel textarea,
+.cabinet-user .cu-legacy .panel select,
+.cabinet-user .cu-legacy .panel .form-grid input:not([type=checkbox]):not([type=radio]),
+.cabinet-user .cu-legacy .panel .form-grid select{background:#fff;border:1px solid var(--a-field-line);border-radius:8px;color:var(--a-text)}
+.cabinet-user .cu-legacy .person-row{border-bottom-color:var(--a-line-soft)}
+.cabinet-user .cu-legacy .table-head{color:var(--a-muted);border-bottom-color:var(--a-line)}
+.cabinet-user .cu-legacy .persons-table tr:hover td{background:var(--a-head)}
+.cabinet-user .cu-legacy .timeline-list{max-width:none}
+.cabinet-user .cu-legacy .timeline-list::before{background:var(--a-line)}
+.cabinet-user .cu-legacy .timeline-dot{background:var(--a-gold);border-color:#fff;box-shadow:0 0 0 3px rgba(217,164,65,.2)}
+.cabinet-user .cu-legacy .timeline-body{background:var(--a-card);border-color:var(--a-line)}
+.cabinet-user .cu-legacy .timeline-body:hover{background:var(--a-head)}
+.cabinet-user .cu-legacy .timeline-year{color:var(--a-gold-text)}
+.cabinet-user .cu-legacy .timeline-body strong{color:var(--a-text)}
+.cabinet-user .cu-legacy .timeline-person,
+.cabinet-user .cu-legacy .timeline-place,
+.cabinet-user .cu-legacy .timeline-body p{color:var(--a-muted)}
+.cabinet-user .cu-legacy .timeline-filter{max-width:none}
+.cabinet-user .cu-legacy .timeline-filter select,
+.cabinet-user .cu-legacy .chk-filter select{background:#fff;border:1px solid var(--a-field-line);border-radius:8px;color:var(--a-text)}
+.cabinet-user .cu-legacy .chk-filter{color:var(--a-muted)}
+.cabinet-user .cu-legacy .photo-tile-pdf{background:var(--a-head);border-color:var(--a-line);color:var(--a-muted)}
+.cabinet-user .cu-legacy .stat-icon.gold,
+.cabinet-user .cu-legacy .stat-icon.green,
+.cabinet-user .cu-legacy .stat-icon.violet,
+.cabinet-user .cu-legacy .source-icon,
+.cabinet-user .cu-legacy .history-icon{background:var(--a-head);color:var(--a-muted)}
+.cabinet-user .cu-legacy .import-area,
+.cabinet-user .cu-legacy .import-area:hover{background:var(--a-head);border-color:var(--a-field-line);color:var(--a-muted)}
+.cabinet-user .cu-legacy .import-area h3{color:var(--a-title)}
+.cabinet-user .cu-legacy .source-type{color:var(--a-muted)}
+.cabinet-user .cu-legacy .conv-item:hover,
+.cabinet-user .cu-legacy .conv-item.active{background:var(--a-head)}
+.cabinet-user .cu-legacy .button{background:var(--a-gold);border:1px solid var(--a-gold);color:#0f2133}
+.cabinet-user .cu-legacy .button:hover{background:#cf9a37;border-color:#cf9a37;color:#0f2133}
+.cabinet-user .cu-legacy .button.secondary:hover{background:var(--a-head);border-color:var(--a-gold);color:var(--a-text)}
+.cabinet-user .cu-legacy .button:disabled{background:#eef1f3;border-color:var(--a-field-line);color:var(--a-muted);opacity:1}
+.cabinet-user .cu-legacy .form-error{background:#fdecec;border-left-color:#a33a3a;color:#8f2f2f}
+.cabinet-user .cu-legacy .empty-state-large,
+.cabinet-user .cu-legacy .empty-state-large p,
+.cabinet-user .cu-legacy .empty-state-large h3{color:var(--a-muted)}
+.cabinet-user .cu-legacy .dna-tabs{border-bottom-color:var(--a-line)}
+.cabinet-user .cu-legacy .dna-tab{color:var(--a-muted)}
+.cabinet-user .cu-legacy .dna-tab:hover{color:var(--a-text)}
+.cabinet-user .cu-legacy .dna-tab.active{color:var(--a-gold-text);border-bottom-color:var(--a-gold)}

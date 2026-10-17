@@ -28,13 +28,15 @@ const ENTRY_COLUMNS = `
  * @param {string|null} [entry.targetId]   идентификатор объекта
  * @param {string|null} [entry.treeId]     дерево, если событие внутри дерева
  * @param {object} [entry.details]         подробности
+ * @param {{query: Function}} [executor]    клиент открытой транзакции, чтобы запись в журнал
+ *                                          и само действие сохранялись вместе; по умолчанию пул
  * @returns {Promise<object>} записанная строка в формате ответа API
  */
-export async function writeAuditEntry(entry) {
+export async function writeAuditEntry(entry, executor = getDb()) {
   if (!entry || typeof entry.action !== 'string' || !entry.action.trim()) {
     throw new Error('AUDIT_ACTION_REQUIRED');
   }
-  const { rows } = await getDb().query(
+  const { rows } = await executor.query(
     `insert into audit_log (actor_id, action, target_type, target_id, tree_id, details)
      values ($1, $2, $3, $4, $5, $6::jsonb)
      returning ${ENTRY_COLUMNS}`,

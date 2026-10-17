@@ -64,6 +64,9 @@ services:
       SMTP_USER: ""
       SMTP_PASS: ""
       SMTP_FROM: ""
+      # Страна по IP (D50): файл DB-IP из папки ./geoip (вне git), только для чтения.
+      GEOIP_CSV: /app/geoip/dbip-country-lite.csv.gz
+      ADMIN_IP_ALLOWLIST_OFF: ""
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,6 +76,7 @@ services:
       # scripts копируются в образ при сборке; здесь подключаются с диска,
       # чтобы правка тестового скрипта не требовала пересборки копии.
       - ./apps/api/scripts:/app/scripts:ro
+      - ./geoip:/app/geoip:ro
 
   web:
     build:

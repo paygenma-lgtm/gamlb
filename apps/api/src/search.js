@@ -82,6 +82,10 @@ function escapeLike(str) {
  * деревьями» (treeTools.js, аудит 01.10 п. 2). Удалённые в корзину не
  * показываются никому.
  *
+ * ВАЖНО: правило должно совпадать с privacy.js::isLiving. Смерть "только по
+ * месту" не делает человека умершим: событие death без даты не считается
+ * достаточным основанием для показа в публичном поиске.
+ *
  * Условие проверяется по живой таблице persons, а не по полям индекса:
  * индекс — материализованное представление и может отставать от данных.
  *
@@ -96,7 +100,9 @@ function personVisibleSql(alias, userParam) {
             or (p.privacy_status <> '${PRIVACY_PRIVATE}'
                 and (p.living_status = 'deceased'
                      or exists (select 1 from events d
-                                 where d.person_id = p.id and d.event_type = 'death')))))`;
+                                 where d.person_id = p.id
+                                   and d.event_type = 'death'
+                                   and d.date_original is not null)))))`;
 }
 
 // ── Route handler ─────────────────────────────────────────────────────────────

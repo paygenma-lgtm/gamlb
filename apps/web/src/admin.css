@@ -20,6 +20,9 @@
 .adm-brand{display:flex;flex-direction:column;min-width:0}
 .adm-name{font-size:15px;letter-spacing:1.5px;color:#fff}
 .adm-badge{display:inline-flex;align-items:center;gap:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--a-gold-light)}
+.adm-badge.user{color:#fff}
+.adm-mode-trigger.static{cursor:default}
+.adm-mode-trigger.static:hover{background:transparent}
 .adm-mode-menu{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:200px;padding:4px;background:#12263a;border:1px solid rgba(255,255,255,.12);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
 .adm-mode-item{display:block;width:100%;min-height:40px;padding:9px 12px;background:transparent;border:0;border-radius:7px;text-align:left;font-size:14px;cursor:pointer}
 .adm-mode-item:hover,.adm-mode-item[aria-current=true]{background:rgba(255,255,255,.07)}
@@ -40,7 +43,6 @@
 .adm-side-db{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--a-side-muted)}
 .adm-side-db i{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#8fa3b6}
 .adm-side-db.ok i{background:#22c55e}
-.adm-size{padding:1px 7px;border:1px solid rgba(255,255,255,.18);border-radius:6px;font:11px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--a-side-text)}
 .adm-portal{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.16);border-radius:9px;color:#e8eef4;font-size:13px;cursor:pointer}
 .adm-portal svg{color:var(--a-gold)}
 .adm-portal:hover{background:rgba(255,255,255,.08)}
@@ -62,8 +64,6 @@
 .adm-search-empty{padding:12px 8px;font-size:13px;color:var(--a-muted)}
 .adm-search-note{padding:8px;border-top:1px solid var(--a-line-soft);margin-top:6px;font-size:11px;color:var(--a-muted)}
 .admin-topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
-.adm-mode-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid #d7e6f1;border-radius:8px;background:#eef6fb;color:#245f8a;font-size:12px;white-space:nowrap}
-.adm-mode-pill i{width:7px;height:7px;border-radius:50%;background:#2e6f9e}
 .admin-icon-button{position:relative;width:38px;height:38px;display:grid;place-items:center;background:#fff;border:1px solid #e2e8ee;border-radius:10px;color:var(--a-muted);cursor:pointer}
 .admin-icon-button:hover{border-color:var(--a-gold);color:var(--a-text)}
 .admin-icon-button.has-new{color:var(--a-gold-text);border-color:var(--a-gold)}
@@ -86,7 +86,6 @@
 /* Баннер дашборда */
 .adm-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px;padding:22px 26px;border-radius:14px;background:#0f2133;color:#fff}
 .adm-hero>div:first-child{min-width:0}
-.adm-hero-eyebrow{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--a-gold-light)}
 .adm-hero h1{margin:6px 0 4px;font-size:20px;font-weight:600;line-height:1.3;color:#fff}
 .adm-hero p{margin:0;font-size:13px;color:#b9c8d3}
 .adm-hero-actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -224,6 +223,28 @@
 .adm-row-action svg{vertical-align:-2px}
 .adm-row-action:disabled{opacity:.45;cursor:default}
 @media(min-width:1024px){.adm-db-report{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* IP и страна: выбор периода, подпись источника */
+.adm-seg{display:inline-flex;border:1px solid var(--a-field-line);border-radius:9px;overflow:hidden;background:var(--a-field)}
+.adm-seg button{min-height:36px;padding:0 14px;background:transparent;border:0;border-right:1px solid var(--a-field-line);color:var(--a-text);font-size:13px;cursor:pointer}
+.adm-seg button:last-child{border-right:0}
+.adm-seg button.active{background:var(--a-gold);color:#0f2133}
+.adm-ip-note{margin:0 0 14px}
+.adm-ip-list{display:block;width:100%;max-width:520px;margin:10px 0 12px;padding:10px 12px;background:var(--a-field);border:1px solid var(--a-field-line);border-radius:9px;color:var(--a-text);font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}
+.adm-ip-list:focus{outline:0;border-color:var(--a-gold)}
+.adm-ip-note a{color:var(--a-gold-text)}
+/* Архив документов и разбор таблицы Excel */
+.adm-row-actions{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+a.adm-row-action{display:inline-flex;align-items:center;color:var(--a-gold-text);text-decoration:none}
+a.adm-row-action:hover{text-decoration:underline}
+.adm-parse-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:4px}
+.adm-parse-form label{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--a-muted)}
+.adm-parse-form select,.adm-parse-form input{width:100%;min-height:40px;padding:0 10px;background:var(--a-field);border:1px solid var(--a-field-line);border-radius:9px;color:var(--a-text);font-size:14px}
+.adm-parse-form select:focus,.adm-parse-form input:focus{outline:0;border-color:var(--a-gold)}
+.adm-parse .table-caption{padding:14px 0 10px;border-bottom:0}
+.adm-parse-preview{max-height:420px;overflow:auto;margin-bottom:14px;border:1px solid var(--a-line);border-radius:10px}
+.adm-parse-preview td{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-sub{margin:16px 0 8px;font-size:13px;font-weight:600;color:var(--a-title)}
+.adm-job .table-scroll{max-height:360px;overflow:auto;margin-bottom:12px;background:var(--a-card);border:1px solid var(--a-line);border-radius:10px}
 .admin-error{margin-bottom:16px;padding:11px 14px;background:#fdecec;border:1px solid #f3c9c9;border-radius:9px;color:#8f2f2f;font-size:13px}
 .admin-shell .admin-loading{min-height:150px;color:var(--a-muted)}
 
@@ -294,7 +315,7 @@
 .metrics-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 .admin-lower{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 }
-@media(max-width:1023.98px){.admin-user-text,.adm-mode-pill{display:none}}
+@media(max-width:1023.98px){.admin-user-text{display:none}}
 @media(min-width:721px){
 .admin-shell.collapsed .admin-sidebar{width:var(--a-rail)}
 .admin-shell.collapsed .lbl,.admin-shell.collapsed .admin-context-label,.admin-shell.collapsed .adm-brand{display:none}

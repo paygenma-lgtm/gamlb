@@ -339,13 +339,14 @@
 .cabinet-tree-actions a.button { text-decoration: none; }
 /* Панель администрирования встроена в кабинет: свою высоту «во весь экран» она
    здесь не занимает и живёт как обычный блок. */
-.cabinet-admin-embed .admin-shell { min-height: 0; border-radius: 12px; overflow: clip; }
+.cabinet-admin-embed .admin-shell { min-height: 0; border-radius: 0; overflow: clip; }
 .cabinet-admin-embed .admin-loading, .cabinet-admin-embed .admin-denied { min-height: 240px; }
-/* Админка во весь формат и в кабинете (D48): предел ширины страницы 1400 px снимается,
-   верхняя полоса и боковая панель прилипают под шапкой сайта. */
-.content:has(.cabinet-admin-embed) { max-width: none; }
-.cabinet-admin-embed .admin-topbar { top: var(--nav-h, 0px); }
-.cabinet-admin-embed .admin-sidebar { top: var(--nav-h, 0px); height: calc(100vh - var(--nav-h, 0px)); }
+/* Админка во весь формат и в кабинете (D48): предел ширины страницы 1400 px снимается.
+   Блок страницы в кабинете стоит в колонке с margin:auto и без этого сжимался бы по
+   содержимому, поэтому поля обнуляются и ширина задаётся явно; боковые отступы
+   страницы тоже снимаются — панель идёт от края до края. Шапка сайта не липкая,
+   поэтому верхняя полоса и боковая панель прилипают к краю окна (top:0 из admin.css). */
+.content:has(.cabinet-admin-embed) { max-width: none; margin: 0; width: 100%; padding-left: 0; padding-right: 0; }
 /* На телефоне выезжающее меню админки привязано к её блоку, а не к окну:
    иначе оно перекрыло бы шапку сайта. */
 @media (max-width: 720px) {

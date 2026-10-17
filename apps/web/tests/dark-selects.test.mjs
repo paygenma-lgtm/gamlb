@@ -33,8 +33,13 @@ test('рабочая область админки светлая (D48, по к�
   assert.match(styles, /\.app-shell \.admin-shell select option, \.app-shell \.admin-shell select optgroup \{ background: #fff; color: #16324a; \}/);
 });
 
-test('админка в кабинете — во весь формат: предел ширины страницы снят', () => {
-  assert.match(styles, /\.content:has\(\.cabinet-admin-embed\) \{ max-width: none; \}/);
+test('админка в кабинете — на всю страницу: предел ширины, поля и боковые отступы сняты (17.10.2026)', () => {
+  assert.match(styles, /\.content:has\(\.cabinet-admin-embed\) \{ max-width: none; margin: 0; width: 100%; padding-left: 0; padding-right: 0; \}/);
+  assert.match(styles, /\.cabinet-admin-embed \.admin-shell \{ min-height: 0; border-radius: 0; overflow: clip; \}/);
+});
+
+test('верхняя полоса админки в кабинете не наезжает на баннер: без отступа под нелипкую шапку сайта', () => {
+  assert.doesNotMatch(styles, /\.cabinet-admin-embed \.admin-(topbar|sidebar) \{[^}]*--nav-h/);
 });
 
 test('белой вспышки при загрузке кабинета нет: фон документа тёмный, как у сайта', () => {

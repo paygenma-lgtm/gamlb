@@ -359,8 +359,8 @@ router.get('/trees/:treeId/stats', async (req, res, next) => {
 // Чужие люди берутся только из публичных деревьев, без скрытых владельцем
 // (privacy_status = 'private') и только умершие: у живого человека имя и год
 // рождения — это и есть то, что чужим показывать нельзя (аудит 01.10.2026,
-// п. 2). Условие «умер» то же, что в privacy.js isLiving: есть событие
-// смерти либо living_status = 'deceased'.
+// п. 2). Условие «умер» должно совпадать с privacy.js::isLiving: смерть
+// учитывается только при дате, а не по событию death без даты.
 router.get('/trees/:treeId/tree-matches', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
@@ -379,7 +379,9 @@ router.get('/trees/:treeId/tree-matches', async (req, res, next) => {
          and p.privacy_status <> $3
          and (p.living_status = 'deceased'
               or exists (select 1 from events d
-                         where d.person_id = p.id and d.event_type = 'death'))`,
+                         where d.person_id = p.id
+                           and d.event_type = 'death'
+                           and d.date_original is not null))`,
       [treeId(req), req.user.id, PRIVACY_PRIVATE]
     );
 
