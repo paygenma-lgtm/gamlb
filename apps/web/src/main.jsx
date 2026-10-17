@@ -22,6 +22,7 @@ import PhotosView, { SourcesView } from "./features/sources-gallery/SourcesGalle
 import DnaView, { YDnaView } from "./features/dna/DnaView.jsx";
 import ForumView, { ColonyTopNav, ColonyTopNavCollapsed, SuggestSettlementModal } from "./features/forum/ForumView.jsx";
 import { apiFetch } from "./shared/api.js";
+import { countUnread } from "./shared/unread.js";
 import { displayName, yearOf, initialsOf } from "./shared/people.js";
 import { PageTitle, Button, EmptyState } from "./shared/ui.jsx";
 import { LangProvider, LangSwitcher, useLang } from './i18n.jsx';
@@ -122,6 +123,30 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
   useEffect(() => {
     if (handleRef.current) handleRef.current.update({ user });
   }, [user]);
+
+  // Непрочитанные письма для значка в шапке: при входе, смене раздела, возврате
+  // на вкладку и после прочтения или отправки письма (событие gamlb:messages-changed).
+  useEffect(() => {
+    if (!user) {
+      if (handleRef.current) handleRef.current.update({ unreadCount: 0 });
+      return undefined;
+    }
+    let cancelled = false;
+    const refresh = () => {
+      apiFetch('/messages')
+        .then(body => { if (!cancelled && handleRef.current) handleRef.current.update({ unreadCount: countUnread(body.messages) }); })
+        // Сбой сети не меняет прежнее число: значок обновится при следующей попытке.
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('gamlb:messages-changed', refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('gamlb:messages-changed', refresh);
+    };
+  }, [user, active]);
 
   useEffect(() => {
     if (handleRef.current) handleRef.current.update({ activeSection: active });

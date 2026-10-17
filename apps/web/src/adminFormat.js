@@ -1,6 +1,22 @@
 // Форматирование размера файлов в панели администратора.
 // Двоичный счёт, как в Проводнике Windows: 1 КБ = 1024 Б.
 
+// Открытая жалоба: новая или в работе; без статуса — новая. Нет данных — null.
+export function countOpenReports(reports) {
+  if (!Array.isArray(reports)) return null;
+  return reports.filter(report => {
+    if (!report || typeof report !== 'object') return false;
+    const status = report.status || 'new';
+    return status === 'new' || status === 'reviewing';
+  }).length;
+}
+
+// Число на пункте меню: пусто при нуле и без данных, 99+ при большом числе.
+export function badgeText(count) {
+  if (!count) return null;
+  return count > 99 ? '99+' : String(count);
+}
+
 const UNITS = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
 
 const roundValue = (n) => (n < 10 ? n.toFixed(1) : String(Math.round(n)));

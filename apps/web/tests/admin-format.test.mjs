@@ -4,7 +4,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatBytes } from '../src/adminFormat.js';
+import { formatBytes, countOpenReports, badgeText } from '../src/adminFormat.js';
+
+test('открытые жалобы: новые и в работе; без статуса — новая; нет данных — null', () => {
+  assert.equal(countOpenReports(null), null);
+  assert.equal(countOpenReports(undefined), null);
+  assert.equal(countOpenReports([]), 0);
+  const reports = [{ status: 'new' }, { status: 'reviewing' }, { status: 'resolved' }, { status: 'rejected' }, {}, null];
+  assert.equal(countOpenReports(reports), 3);
+});
+
+test('бейдж меню: пусто при нуле и без данных, 99+ при большом числе', () => {
+  assert.equal(badgeText(null), null);
+  assert.equal(badgeText(0), null);
+  assert.equal(badgeText(7), '7');
+  assert.equal(badgeText(99), '99');
+  assert.equal(badgeText(100), '99+');
+});
 
 test('до килобайта — целые байты', () => {
   assert.equal(formatBytes(0), '0 Б');

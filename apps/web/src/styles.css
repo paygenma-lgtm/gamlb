@@ -803,4 +803,4 @@ body, .app-shell { background: #0f2133; }
 .app-lang-btn, .app-lang-btn:hover, .app-lang-btn.active {
   background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #cfe0ec;
 }
-.app-lang-btn.active { color: #fff; }
+.app-lang-btn.active { color: #d9a441; }

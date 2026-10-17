@@ -213,6 +213,8 @@ export function MessagesView({ user }) {
   async function markRead(id) {
     await apiFetch('/messages/' + id + '/read', { method: 'PATCH' }).catch(() => {});
     load();
+    // Значок сообщений в шапке пересчитывает непрочитанные.
+    window.dispatchEvent(new Event('gamlb:messages-changed'));
   }
 
   const list = tab === 'inbox' ? inbox : sent;
