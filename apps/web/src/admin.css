@@ -40,7 +40,6 @@
 .adm-side-db{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--a-side-muted)}
 .adm-side-db i{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#8fa3b6}
 .adm-side-db.ok i{background:#22c55e}
-.adm-size{padding:1px 7px;border:1px solid rgba(255,255,255,.18);border-radius:6px;font:11px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--a-side-text)}
 .adm-portal{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.16);border-radius:9px;color:#e8eef4;font-size:13px;cursor:pointer}
 .adm-portal svg{color:var(--a-gold)}
 .adm-portal:hover{background:rgba(255,255,255,.08)}

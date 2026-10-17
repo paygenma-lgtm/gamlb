@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-import { archiveExtension, magicMatches, parseMapping, gmStatus, buildRecords, archiveErrorCode, acceptArchiveFile, listRecords, setArchiveFileHidden } from '../src/adminFiles.js';
+import { archiveExtension, archiveMime, downloadNeedsAudit, magicMatches, parseMapping, gmStatus, buildRecords, archiveErrorCode, acceptArchiveFile, listRecords, setArchiveFileHidden } from '../src/adminFiles.js';
 import { existsSync } from 'node:fs';
 import { openXlsx, crc32, columnNumber, columnLetters, parseSheet, parseSharedStrings, decodeXml } from '../src/xlsxRead.js';
 
@@ -81,8 +81,30 @@ test('архив принимает PDF, Excel и Word, только если с
   assert.equal(archiveExtension('application/pdf', 'a.exe'), null);
   assert.equal(archiveExtension('application/x-msdownload', 'a.pdf'), null);
   assert.equal(archiveExtension('application/msword', 'a.pdf'), null);
-  assert.equal(archiveExtension('application/octet-stream', 'a.xlsx'), null);
   assert.equal(archiveExtension(undefined, undefined), null);
+});
+
+test('тип «неизвестный» (octet-stream) принимается при верном расширении; чужой конкретный тип — нет (владелец 17.10.2026)', () => {
+  for (const ext of ['.pdf', '.xlsx', '.xls', '.docx', '.doc']) assert.equal(archiveExtension('application/octet-stream', `a${ext}`), ext);
+  assert.equal(archiveExtension('APPLICATION/OCTET-STREAM', 'A.PDF'), '.pdf');
+  assert.equal(archiveExtension('', 'a.pdf'), '.pdf');
+  for (const name of ['a.exe', 'noext', '.pdf', 'a.pdf.']) assert.equal(archiveExtension('application/octet-stream', name), null, name);
+  assert.equal(archiveExtension('text/plain', 'a.pdf'), null);
+  assert.equal(archiveExtension('application/pdf', 'a.xlsx'), null);
+  assert.equal(archiveExtension('application/msword', 'a.xls'), null);
+  assert.equal(archiveMime('.xlsx'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  assert.equal(archiveMime('.exe'), 'application/octet-stream');
+});
+
+test('скачивание пишется в журнал при каждом GET, включая докачку; HEAD файл не отдаёт — без записи', () => {
+  assert.equal(downloadNeedsAudit('GET'), true);
+  assert.equal(downloadNeedsAudit('HEAD'), false);
+});
+
+test('маршрут скачивания пишет журнал до отдачи файла', () => {
+  const source = readFileSync(new URL('../src/admin.js', import.meta.url), 'utf8');
+  const route = source.slice(source.indexOf("router.get('/db/files/:id/download'"), source.indexOf("async function hideOrRestoreFile"));
+  assert.ok(route.indexOf('auditDownload(') > 0 && route.indexOf('auditDownload(') < route.indexOf('res.sendFile('), route);
 });
 
 test('первые байты должны совпасть с форматом: подделанное расширение не проходит', () => {
@@ -236,9 +258,11 @@ test('буквы колонок и пределы Excel; строки без н�
 // ── Учёт и журнал вместе (замечание Контролёра 17.10.2026) ────────────────
 function fakeDb({ failAudit = false, fileRow = null } = {}) {
   const log = [];
+  const params = [];
   const client = {
-    query: async (sql) => {
+    query: async (sql, values) => {
       log.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
+      params.push(values);
       if (/^insert into audit_log/.test(sql.trim()) && failAudit) throw new Error('audit down');
       if (/^insert into admin_files/.test(sql.trim())) return { rows: [{ id: '33333333-3333-4333-8333-333333333333' }], rowCount: 1 };
       if (/^select deleted_at, file_name/.test(sql.trim())) return { rows: fileRow ? [fileRow] : [] };
@@ -248,6 +272,7 @@ function fakeDb({ failAudit = false, fileRow = null } = {}) {
   };
   return {
     log,
+    params,
     query: async (sql) => {
       if (/to_regclass/.test(sql)) return { rows: [{ ok: true }] };
       if (/^select deleted_at from admin_files where id/.test(sql.trim())) return { rows: fileRow ? [fileRow] : [] };
@@ -285,4 +310,20 @@ test('скрытие файла и запись в журнал — одной �
 
 test('записи скрытого файла не отдаются', async () => {
   await assert.rejects(() => listRecords(fakeDb({ fileRow: { deleted_at: '2026-10-17' } }), 'id', { limit: 50, offset: 0 }), /FILE_NOT_FOUND/);
+});
+
+test('файл с типом «неизвестный» хранится с типом по расширению, присланный тип — в журнале', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gamlb-archive-test-'));
+  try {
+    const file = path.join(dir, 'x.pdf');
+    writeFileSync(file, '%PDF-1.7 тестовый файл');
+    const db = fakeDb();
+    await acceptArchiveFile(db, { path: file, originalname: 'Тест.pdf', mimetype: 'application/octet-stream', size: 24 }, 'u1');
+    const insert = db.params.find((values) => Array.isArray(values) && values[1] === '.pdf');
+    assert.equal(insert[2], 'application/pdf');
+    const audit = db.params.find((values) => Array.isArray(values) && values[1] === 'ADMIN_FILE_UPLOADED');
+    assert.equal(JSON.parse(audit[5]).declaredMime, 'application/octet-stream');
+    writeFileSync(file, 'PK не pdf');
+    await assert.rejects(() => acceptArchiveFile(fakeDb(), { path: file, originalname: 'Тест.pdf', mimetype: 'application/octet-stream', size: 9 }, 'u1'), /FILE_CONTENT_MISMATCH/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

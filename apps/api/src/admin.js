@@ -12,7 +12,7 @@ import { notLivingSql } from './privacy.js';
 import { readActiveToday, readLoginFailures } from './adminActivity.js';
 import { SEARCH_TREE_PERSONS, listGedcomImports, readSetting, writeSetting } from './adminSettings.js';
 import { applyUpload, cancelUpload, currentJob, gmUpload, listImports, softDeleteSupported, startCheck, startDeleteOrRestore } from './adminDb.js';
-import { acceptArchiveFile, archiveErrorCode, archiveFileForDownload, archiveInstalled, archiveUpload, checkRecords, listArchive, listRecords, parseMapping, previewSheets, saveRecords, setArchiveFileHidden } from './adminFiles.js';
+import { acceptArchiveFile, archiveErrorCode, archiveFileForDownload, auditDownload, downloadNeedsAudit, archiveInstalled, archiveUpload, checkRecords, listArchive, listRecords, parseMapping, previewSheets, saveRecords, setArchiveFileHidden } from './adminFiles.js';
 
 const uploadsDir = () => path.resolve(process.env.UPLOAD_DIR || './data/uploads');
 const tableExists = async (db, name) => (await db.query('select to_regclass($1) is not null as ok', [`public.${name}`])).rows[0].ok;
@@ -416,6 +416,7 @@ router.get('/db/files/:id/download', async (req, res, next) => {
     const id = await archiveFileId(req, res);
     if (!id) return;
     const file = await archiveFileForDownload(getDb(), id);
+    if (downloadNeedsAudit(req.method)) await auditDownload(file, id, req.user.id);
     res.type(file.mimeType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`);

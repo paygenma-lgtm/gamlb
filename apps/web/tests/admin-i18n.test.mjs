@@ -41,8 +41,10 @@ test('ключи, собранные из шаблонов (статусы, эк
 
 test('надписей «Ультраширокий экран» и «Панель управления · размер окна» нет (владелец 17.10.2026: удалить)', () => {
   assert.doesNotMatch(source, /screen\.|hero\.eyebrow|adm-mode-pill|adm-hero-eyebrow/);
+  // Размер окна в подвале боковой панели — тоже убран (владелец 17.10.2026).
+  assert.doesNotMatch(source, /useViewport|adm-size|status\.screen/);
   for (const lang of ADMIN_LANGS) {
-    assert.deepEqual(Object.keys(ADMIN_TEXTS[lang]).filter(key => key.startsWith('screen.') || key === 'hero.eyebrow'), [], lang);
+    assert.deepEqual(Object.keys(ADMIN_TEXTS[lang]).filter(key => key.startsWith('screen.') || key === 'hero.eyebrow' || key === 'status.screen'), [], lang);
   }
 });
 

@@ -37,12 +37,20 @@ export const ARCHIVE_TYPES = Object.freeze({
 
 const fail = (code) => Object.assign(new Error(code), { code });
 
+// Тип, который браузер присылает, когда сам не знает тип файла (решение владельца
+// 17.10.2026: принимать при верном расширении; содержимое всё равно сверяется по первым байтам).
+const UNKNOWN_TYPES = new Set(['application/octet-stream', '']);
+
 /** Расширение файла, если пара «тип + расширение» допустима; иначе null. */
 export function archiveExtension(mimeType, originalName) {
   const ext = path.extname(String(originalName || '')).toLowerCase();
   const type = ARCHIVE_TYPES[ext];
-  return type && type.mimes.includes(String(mimeType || '').toLowerCase()) ? ext : null;
+  const mime = String(mimeType || '').toLowerCase();
+  return type && (type.mimes.includes(mime) || UNKNOWN_TYPES.has(mime)) ? ext : null;
 }
+
+/** Тип для хранения и отдачи — по расширению, а не тот, что прислал браузер. */
+export const archiveMime = (ext) => ARCHIVE_TYPES[ext]?.mimes[0] || 'application/octet-stream';
 
 /** Первые байты совпадают с форматом расширения. */
 export function magicMatches(ext, head) {
@@ -114,13 +122,13 @@ export async function acceptArchiveFile(db, file, actorId) {
         ({ rows } = await client.query(
           `insert into admin_files (file_name, extension, mime_type, size_bytes, sha256, storage_name, uploaded_by)
            values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-          [file.originalname, ext, file.mimetype.toLowerCase(), file.size, sha256, path.basename(file.path), actorId]));
+          [file.originalname, ext, archiveMime(ext), file.size, sha256, path.basename(file.path), actorId]));
       } catch (error) {
         // Одновременная загрузка того же файла: уникальный индекс по SHA-256.
         if (error.code === '23505') throw fail('FILE_DUPLICATE');
         throw error;
       }
-      await writeAuditEntry({ actorId, action: 'ADMIN_FILE_UPLOADED', targetType: 'admin_file', targetId: rows[0].id, details: { fileName: file.originalname, size: file.size, extension: ext } }, client);
+      await writeAuditEntry({ actorId, action: 'ADMIN_FILE_UPLOADED', targetType: 'admin_file', targetId: rows[0].id, details: { fileName: file.originalname, size: file.size, extension: ext, declaredMime: String(file.mimetype || '') } }, client);
       return { id: rows[0].id };
     });
   } catch (error) {
@@ -144,13 +152,25 @@ async function inTransaction(db, work) {
 
 /** Файл архива для скачивания (только не скрытый); путь проверяется на выход из папки. */
 export async function archiveFileForDownload(db, id) {
-  const row = (await db.query('select file_name, mime_type, storage_name, deleted_at from admin_files where id = $1', [id])).rows[0];
+  const row = (await db.query('select file_name, extension, storage_name, deleted_at from admin_files where id = $1', [id])).rows[0];
   if (!row || row.deleted_at) throw fail('FILE_NOT_FOUND');
   const dir = filesDir();
   const full = path.resolve(dir, row.storage_name);
   if (path.dirname(full) !== dir) throw fail('FILE_NOT_FOUND');
   await fs.access(full).catch(() => { throw fail('FILE_NOT_FOUND'); });
-  return { path: full, fileName: row.file_name, mimeType: row.mime_type };
+  return { path: full, fileName: row.file_name, extension: row.extension, mimeType: archiveMime(row.extension) };
+}
+
+/**
+ * Скачивание пишется в журнал (решение владельца 17.10.2026) — до отдачи файла: если
+ * журнал не записался, файл не отдаётся. Пишется каждый GET, в том числе докачка
+ * (иначе частями можно скачать файл без следа); проверочный запрос HEAD файл не отдаёт
+ * и записи не создаёт.
+ */
+export const downloadNeedsAudit = (method) => method === 'GET';
+
+export async function auditDownload(file, id, actorId) {
+  await writeAuditEntry({ actorId, action: 'ADMIN_FILE_DOWNLOADED', targetType: 'admin_file', targetId: id, details: { fileName: file.fileName, extension: file.extension } });
 }
 
 /** Мягкое скрытие или возврат файла с записью в журнал. */

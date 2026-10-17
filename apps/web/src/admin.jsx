@@ -37,17 +37,6 @@ const NAV_SECURITY = [
 ];
 const NAV_ALL = [...NAV_MAIN, ...NAV_SECURITY];
 
-// Размер окна: подпись в подвале панели.
-function useViewport() {
-  const read = () => ({ width: window.innerWidth, height: window.innerHeight });
-  const [size, setSize] = useState(read);
-  useEffect(() => {
-    const onResize = () => setSize(read());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return size;
-}
 
 // Узкий экран (до 720 px): панель выезжает; шире — сворачивается в рейку.
 function useIsMobile() {
@@ -167,7 +156,6 @@ export default function AdminApp({ onSwitchToUser }) {
 function AdminPanel({ onSwitchToUser }) {
   const { t } = useText();
   const isMobile = useIsMobile();
-  const viewport = useViewport();
   const [active, setActive] = useState('dashboard');
   const [usersQuery, setUsersQuery] = useState('');
   const [drawer, setDrawer] = useState(false);
@@ -230,7 +218,6 @@ function AdminPanel({ onSwitchToUser }) {
     const name = counted ? t('nav.withOpen', { label, count: openReports }) : label;
     return <button key={id} type="button" title={name} aria-label={name} aria-current={active === id ? 'page' : undefined} className={active === id ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => go(id)}><Icon size={18}/><span className="lbl">{label}</span>{counted && <span className="adm-nav-badge">{badge}</span>}</button>;
   };
-  const sizeText = `${viewport.width}×${viewport.height}`;
   return <div ref={shell} className={collapsed ? 'admin-shell collapsed' : 'admin-shell'}>
     <aside id="admin-sidebar" className={drawer ? 'admin-sidebar open' : 'admin-sidebar'} aria-label={t('nav.aria')}>
       <div className="admin-brand">
@@ -244,7 +231,6 @@ function AdminPanel({ onSwitchToUser }) {
       <div className="admin-side-footer">
         <div className="adm-side-status" role="group" aria-label={stats ? (dbOk ? t('status.dbOk') : t('status.dbDown')) : t('status.dbUnknown')}>
           <span className={dbOk ? 'adm-side-db ok' : 'adm-side-db'}><i/><span className="lbl">{stats ? (dbOk ? t('status.dbOk') : t('status.dbDown')) : t('status.dbUnknown')}</span></span>
-          <span className="adm-size lbl" title={t('status.screen')}>{sizeText}</span>
         </div>
         <button type="button" className="adm-portal" title={t('nav.portal')} aria-label={t('nav.portal')} onClick={() => { window.location.href = '/'; }}><Zap size={16}/><span className="lbl">{t('nav.portal')}</span></button>
       </div>
