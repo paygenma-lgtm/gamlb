@@ -9,6 +9,9 @@ import { readMediaStats } from './adminMedia.js';
 import { averageResponseHours, growthPercent, readDiskUsage, readGrowth, readLastImport } from './adminStats.js';
 import { escapeLike } from './adminPaging.js';
 import { notLivingSql } from './privacy.js';
+import { readActiveToday, readLoginFailures } from './adminActivity.js';
+import { SEARCH_TREE_PERSONS, listGedcomImports, readSetting, writeSetting } from './adminSettings.js';
+import { applyUpload, cancelUpload, currentJob, gmUpload, listImports, softDeleteSupported, startCheck, startDeleteOrRestore } from './adminDb.js';
 
 const uploadsDir = () => path.resolve(process.env.UPLOAD_DIR || './data/uploads');
 const tableExists = async (db, name) => (await db.query('select to_regclass($1) is not null as ok', [`public.${name}`])).rows[0].ok;
@@ -63,6 +66,7 @@ router.get('/overview', async (_req, res, next) => {
     try { db = getDb(); } catch (error) { console.error('Admin overview: database unavailable:', error.message); }
     const growth = db ? await readGrowth(db) : null;
     const lastImport = db ? await readLastImport(db) : null;
+    const activeToday = db ? await readActiveToday(db) : null;
     const disk = await readDiskUsage(uploadsDir());
     let reports = null;
     try { reports = await readReports(); } catch (error) { console.error('Admin overview: reports unavailable:', error.message); }
@@ -75,6 +79,7 @@ router.get('/overview', async (_req, res, next) => {
         relationships: growth?.relationships ?? null,
         usersGrowthPercent: growth ? growthPercent(growth.usersNow, growth.usersBefore) : null,
         newUsers30: growth ? growth.usersNow - growth.usersBefore : null,
+        activeToday,
         disk,
         lastImport,
         averageResponseHours: averageResponseHours(reports)
@@ -243,7 +248,23 @@ router.get('/search', async (req, res, next) => {
          where deleted_at is null and (gm = $2 or given_name ilike $1 or surname ilike $1)
          order by surname, given_name, gm limit 5`, [like, q])).rows;
     }
-    res.json({ users, trees, reference });
+    // Люди во всех деревьях — только для сверки совпадений: имя, годы, дерево и владелец,
+    // без открытия дерева. Разрешено решением владельца 17.10.2026, выключается в настройках.
+    let persons = null;
+    if ((await readSetting(db, SEARCH_TREE_PERSONS)).value) {
+      persons = (await db.query(
+        `select p.id, n.given_name as "givenName", n.surname,
+                (select e.date_original from events e where e.person_id = p.id and e.event_type = 'birth' order by e.id limit 1) as "birth",
+                (select e.date_original from events e where e.person_id = p.id and e.event_type = 'death' order by e.id limit 1) as "death",
+                t.name as "treeName", u.name as "ownerName"
+         from persons p
+         join person_names n on n.person_id = p.id and n.is_primary = true
+         join trees t on t.id = p.tree_id
+         left join users u on u.id = t.owner_id
+         where p.deleted_at is null and (n.given_name ilike $1 or n.surname ilike $1 or (n.given_name || ' ' || n.surname) ilike $1)
+         order by n.surname, n.given_name, p.id limit 10`, [like])).rows;
+    }
+    res.json({ users, trees, reference, persons });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
     next(error);
@@ -288,17 +309,72 @@ router.get('/privacy', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// БД: загрузки закрытого справочника GRanDMA (что, объём, когда).
+// БД: загрузки закрытого справочника GRanDMA (что, объём, кто, когда), загрузка файла
+// с проверкой перед записью, мягкое удаление и восстановление загрузки.
 router.get('/db', async (_req, res, next) => {
   try {
     const db = getDb();
-    if (!(await tableExists(db, 'gm_imports'))) return res.json({ available: false, imports: [] });
-    const { rows } = await db.query(`
-      select id::text, file_name as "fileName", file_sha256 as "sha256", people, families, sources,
-             loaded_at as "loadedAt"
-      from gm_imports order by loaded_at desc, id desc`);
-    res.json({ available: true, imports: rows });
+    const list = await listImports(db);
+    const treeImports = await listGedcomImports(db);
+    if (!list) return res.json({ available: false, softDelete: false, imports: [], treeImports, job: currentJob() });
+    res.json({ available: true, softDelete: list.extended, imports: list.imports, treeImports, job: currentJob() });
   } catch (error) { next(error); }
+});
+router.post('/db/upload', (req, res, next) => {
+  gmUpload.single('file')(req, res, async (error) => {
+    if (error) {
+      if (error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'FILE_TOO_LARGE' });
+      return next(error);
+    }
+    try {
+      if (!req.file) return res.status(400).json({ error: 'GEDCOM_REQUIRED' });
+      if (!(await tableExists(getDb(), 'gm_imports'))) {
+        await fs.rm(req.file.path, { force: true });
+        return res.status(409).json({ error: 'REFERENCE_NOT_INSTALLED' });
+      }
+      const started = startCheck(req.file, req.user.id);
+      if (started.error) {
+        await fs.rm(req.file.path, { force: true });
+        return res.status(409).json({ error: started.error });
+      }
+      res.status(202).json(started);
+    } catch (failure) { next(failure); }
+  });
+});
+const jobBody = z.object({ id: z.string().uuid() });
+router.post('/db/job/apply', (req, res) => {
+  const parsed = jobBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+  const result = applyUpload(parsed.data.id, req.user.id);
+  if (result.error) return res.status(409).json({ error: result.error });
+  res.status(202).json(result);
+});
+router.post('/db/job/cancel', async (req, res, next) => {
+  try {
+    const parsed = jobBody.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+    const result = await cancelUpload(parsed.data.id);
+    if (result.error) return res.status(409).json({ error: result.error });
+    res.json(result);
+  } catch (error) { next(error); }
+});
+const importParam = z.object({ id: z.coerce.number().int().positive() });
+async function deleteOrRestore(req, res, next, deleted) {
+  try {
+    const parsed = importParam.safeParse(req.params);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+    if (!(await softDeleteSupported(getDb()))) return res.status(409).json({ error: 'MIGRATION_REQUIRED' });
+    const result = startDeleteOrRestore(parsed.data.id, req.user.id, deleted);
+    if (result.error) return res.status(409).json({ error: result.error });
+    res.status(202).json(result);
+  } catch (error) { next(error); }
+}
+router.delete('/db/imports/:id', (req, res, next) => deleteOrRestore(req, res, next, true));
+router.post('/db/imports/:id/restore', (req, res, next) => deleteOrRestore(req, res, next, false));
+
+// Неудачные входы для «Мониторинга безопасности»; без миграции 024 — null.
+router.get('/security', async (_req, res, next) => {
+  try { res.json({ failures: await readLoginFailures(getDb(), 10) }); } catch (error) { next(error); }
 });
 
 router.get('/settings', (_req, res) => {
@@ -308,6 +384,24 @@ router.get('/settings', (_req, res) => {
     uploads: process.env.UPLOAD_DIR || './data/uploads',
     adminEmail: adminEmail() ? 'configured' : 'missing'
   }});
+});
+
+// Переключатели панели (миграция 026): поиск людей во всех деревьях для сверки совпадений.
+router.get('/settings/flags', async (_req, res, next) => {
+  try { res.json({ searchTreePersons: await readSetting(getDb(), SEARCH_TREE_PERSONS) }); } catch (error) { next(error); }
+});
+const flagsPatch = z.object({ searchTreePersons: z.boolean() });
+router.patch('/settings/flags', async (req, res, next) => {
+  try {
+    const { searchTreePersons } = flagsPatch.parse(req.body);
+    const result = await writeSetting(getDb(), SEARCH_TREE_PERSONS, searchTreePersons, req.user.id);
+    if (result.error) return res.status(409).json({ error: result.error });
+    await writeAuditEntry({ actorId: req.user.id, action: 'ADMIN_SETTING_UPDATED', targetType: 'admin_setting', targetId: SEARCH_TREE_PERSONS, details: { before: { value: result.before }, after: { value: result.after } } });
+    res.json({ searchTreePersons: { value: result.after, available: true } });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
 });
 
 // Системное сообщение во входящий ящик — конкретному пользователю по email,

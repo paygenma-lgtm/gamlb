@@ -9,6 +9,7 @@ import { geocodeAndUpsertPlace } from './geocode.js';
 import { sendMail } from './mailer.js';
 import { logActivity } from './home.js';
 import { recordChange, safeSnapshot } from './changeLog.js';
+import { recordGedcomImport } from './adminSettings.js';
 import {
   projectRelationship,
   unprojectRelationship,
@@ -1174,6 +1175,8 @@ router.post('/trees/:treeId/import/gedcom', gedcomUpload.single('file'), async (
       'update trees set root_person_id=(select id from persons where tree_id=$1 and deleted_at is null order by created_at limit 1) where id=$1 and root_person_id is null',
       [treeId(req)]
     );
+    // Учёт для раздела «БД» панели администратора: что, объём, кто, когда (миграция 026).
+    await recordGedcomImport({ treeId: treeId(req), userId: req.user.id, fileName: req.file.originalname, sizeBytes: req.file.size, ...result });
     res.status(201).json({ imported: result });
   } catch (e) {
     if (req.file) await fs.rm(req.file.path, { force: true }).catch(() => {});

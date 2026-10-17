@@ -29,7 +29,9 @@ test('ключи, собранные из шаблонов (статусы, эк
     ...['private', 'tree_members', 'public'].map(s => `visibility.${s}`),
     ...['create', 'update', 'delete'].map(s => `journal.${s}`),
     ...['person', 'relationship'].map(s => `journal.of.${s}`),
-    ...['environment', 'database', 'uploads', 'adminEmail'].map(s => `settings.${s}`)
+    ...['environment', 'database', 'uploads', 'adminEmail'].map(s => `settings.${s}`),
+    ...['INVALID_CREDENTIALS', 'EMAIL_NOT_VERIFIED'].map(s => `security.reason.${s}`),
+    ...['FILE_TOO_LARGE', 'GEDCOM_REQUIRED', 'JOB_BUSY', 'REFERENCE_NOT_INSTALLED', 'MIGRATION_REQUIRED', 'IMPORT_NOT_FOUND', 'JOB_NOT_READY', 'JOB_NOT_CANCELLABLE', 'IMPORT_HIDDEN', 'ALREADY_HIDDEN', 'NOT_HIDDEN', 'LOAD_FAILED'].map(s => `db.err.${s}`)
   ];
   for (const lang of ADMIN_LANGS) for (const key of dynamic) assert.ok(ADMIN_TEXTS[lang][key], `${lang}: ${key}`);
 });

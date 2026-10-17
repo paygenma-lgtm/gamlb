@@ -207,6 +207,23 @@
 .adm-kv span{color:var(--a-muted)}
 .adm-kv strong{color:var(--a-title)}
 .adm-hint{margin:12px 0 0;font-size:12px;color:var(--a-muted)}
+.adm-pad{padding:0 20px 16px}
+.adm-section-gap{margin-top:20px}
+.adm-switch{display:inline-flex;align-items:center;gap:10px;min-height:40px;font-size:14px;color:var(--a-text);cursor:pointer}
+.adm-switch input{width:20px;height:20px;accent-color:var(--a-gold);cursor:pointer}
+.adm-db-upload{margin-bottom:20px}
+.adm-file{position:relative;display:inline-flex;align-items:center;gap:8px;flex:1;max-width:450px;min-height:40px;padding:0 12px;background:var(--a-field);border:1px dashed var(--a-field-line);border-radius:9px;color:var(--a-muted);font-size:14px;cursor:pointer;overflow:hidden}
+.adm-file span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.adm-file:focus-within{border-color:var(--a-gold)}
+.adm-job{margin-top:4px;padding:14px 16px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-head);font-size:14px}
+.adm-job p{margin:0 0 10px}
+.adm-job.failed{background:#fdecec;border-color:#f3c9c9;color:#8f2f2f}
+.adm-job.done{background:#e8f6ee;border-color:#cfe9da;color:#1f5e3d}
+.adm-db-report{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;margin-bottom:12px}
+.adm-row-action svg{vertical-align:-2px}
+.adm-row-action:disabled{opacity:.45;cursor:default}
+@media(min-width:1024px){.adm-db-report{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .admin-error{margin-bottom:16px;padding:11px 14px;background:#fdecec;border:1px solid #f3c9c9;border-radius:9px;color:#8f2f2f;font-size:13px}
 .admin-shell .admin-loading{min-height:150px;color:var(--a-muted)}
 

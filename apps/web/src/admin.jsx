@@ -304,7 +304,7 @@ function GlobalSearch({ onOpenUser, onOpenTrees }) {
     document.addEventListener('keydown', onKey, true);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey, true); };
   }, [open]);
-  const empty = result && !result.users.length && !result.trees.length && !result.reference.length;
+  const empty = result && !result.users.length && !result.trees.length && !result.reference.length && !(result.persons || []).length;
   return <div className="adm-search" ref={root}>
     <Search size={16} aria-hidden="true"/>
     <input value={query} onChange={e => setQuery(e.target.value)} onFocus={() => result && setOpen(true)} placeholder={t('top.searchPlaceholder')} aria-label={t('top.searchPlaceholder')}/>
@@ -314,7 +314,8 @@ function GlobalSearch({ onOpenUser, onOpenTrees }) {
       {result?.users.length > 0 && <div className="adm-search-group"><span>{t('search.users')}</span>{result.users.map(user => <button type="button" key={user.id} onClick={() => { setOpen(false); onOpenUser(user.email); }}><strong>{user.name}</strong><small>{user.email}</small></button>)}</div>}
       {result?.trees.length > 0 && <div className="adm-search-group"><span>{t('search.trees')}</span>{result.trees.map(tree => <button type="button" key={tree.id} onClick={() => { setOpen(false); onOpenTrees(); }}><strong>{tree.name}</strong><small>{tree.ownerName || '—'}</small></button>)}</div>}
       {result?.reference.length > 0 && <div className="adm-search-group"><span>{t('search.reference')}</span>{result.reference.map(person => <div className="adm-search-item" key={person.gm}><strong>{[person.givenName, person.surname].filter(Boolean).join(' ') || '—'}</strong><small>#{person.gm}{person.birthDate ? ` · ${person.birthDate}` : ''}</small></div>)}</div>}
-      {result && <div className="adm-search-note">{t('search.note')} · {date(new Date())}</div>}
+      {result?.persons?.length > 0 && <div className="adm-search-group"><span>{t('search.persons')}</span>{result.persons.map(person => <div className="adm-search-item" key={person.id}><strong>{[person.givenName, person.surname].filter(Boolean).join(' ') || '—'}{person.birth || person.death ? ` (${person.birth || '?'} – ${person.death || ''})` : ''}</strong><small>{person.treeName}{person.ownerName ? ` · ${person.ownerName}` : ''}</small></div>)}</div>}
+      {result && <div className="adm-search-note">{result.persons === null ? t('search.note') : t('search.noteMatching')} · {date(new Date())}</div>}
     </div>}
   </div>;
 }
@@ -467,7 +468,13 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
   const connected = s.database === 'connected';
   const counted = value => (connected ? shown(value) : '—');
   const auditState = useLoaded(() => api('/audit?limit=6'), refresh);
+  const securityState = useLoaded(() => api('/security'), refresh);
   const [reportError, setReportError] = useState('');
+  // Лента безопасности: действия администраторов и неудачные входы вместе, новые сверху.
+  const feed = auditState.data ? [
+    ...auditState.data.entries.map(item => ({ ...feedKind(item.action), id: `a-${item.id}`, at: item.createdAt, title: `${item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system'))} — ${item.action}`, note: [item.targetType, item.targetId].filter(Boolean).join(': ') })),
+    ...(securityState.data?.failures || []).map(item => ({ tone: 'rose', Icon: Shield, id: `f-${item.id}`, at: item.createdAt, title: `${item.email || '—'} — ${t('security.failure')}: ${t(`security.reason.${item.reason}`) === `security.reason.${item.reason}` ? item.reason : t(`security.reason.${item.reason}`)}`, note: item.ip ? t('security.ip', { ip: item.ip }) : '' }))
+  ].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 6) : null;
   const latestReports = reports.data ? [...reports.data].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5) : null;
   async function changeStatus(report, status) {
     setReportError('');
@@ -491,7 +498,7 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
     </section>
     {error && <InlineError text={error}/>}
     <div className="metrics-grid">
-      <Metric icon={Users} label={t('kpi.users')} value={shown(s.fileUsers ?? s.users)} tone="green" pill={usersPill} note={s.newUsers30 != null ? t('kpi.newUsersNote', { count: number(s.newUsers30) }) : t('common.noData')}/>
+      <Metric icon={Users} label={t('kpi.users')} value={shown(s.fileUsers ?? s.users)} tone="green" pill={usersPill} note={s.activeToday != null ? t('kpi.activeToday', { count: number(s.activeToday) }) : s.newUsers30 != null ? t('kpi.newUsersNote', { count: number(s.newUsers30) }) : t('common.noData')}/>
       <Metric icon={Network} label={t('kpi.persons')} value={counted(s.persons)} tone="blue" pill={connected && s.relationships != null ? t('kpi.relations', { count: number(s.relationships) }) : null} note={connected ? t('kpi.trees', { count: number(s.trees) }) : t('common.noData')}/>
       <Metric icon={Hourglass} label={t('kpi.moderation')} value={openReports != null ? number(openReports) : '—'} tone="amber" pill={openReports ? t('kpi.attention') : null} note={reports.error ? t('common.noData') : t('kpi.avgResponse', { value: s.averageResponseHours != null ? t('kpi.hours', { value: number(s.averageResponseHours) }) : '—' })}/>
       <Metric icon={HardDrive} label={t('kpi.storage')} value={bytes(s.mediaBytes)} tone="purple" pill={disk ? t('kpi.ofDisk', { total: bytes(disk.total) }) : null} pillTone="muted" progress={disk ? disk.percent : null} note={disk ? t('kpi.diskUsed', { percent: number(disk.percent), files: number(s.mediaFiles ?? 0) }) : t('kpi.diskUnknown')}/>
@@ -506,7 +513,7 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
       <section className="admin-card">
         <CardHead title={t('security.title')} description={t('security.text')}/>
         {auditState.error && <InlineError text={auditState.error}/>}
-        {auditState.data === null ? (auditState.error ? null : <Loading/>) : auditState.data.entries.length ? <div className="adm-feed">{auditState.data.entries.map(item => { const { tone, Icon } = feedKind(item.action); const who = item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system')); const subject = [item.targetType, item.targetId].filter(Boolean).join(': '); return <div className="adm-feed-item" key={item.id}><span className={`adm-feed-icon ${tone}`}><Icon size={14}/></span><div><strong>{who} — {item.action}</strong><small>{dateTime(item.createdAt)}{subject ? ` • ${subject}` : ''}</small></div></div>; })}</div> : <EmptyState text={t('security.empty')}/>}
+        {feed === null ? (auditState.error ? null : <Loading/>) : feed.length ? <div className="adm-feed">{feed.map(({ id, tone, Icon, at, title, note }) => <div className="adm-feed-item" key={id}><span className={`adm-feed-icon ${tone}`}><Icon size={14}/></span><div><strong>{title}</strong><small>{dateTime(at)}{note ? ` • ${note}` : ''}</small></div></div>)}</div> : <EmptyState text={t('security.empty')}/>}
         <div className="adm-card-foot"><span>{t('security.db')}: <b className={connected ? 'ok' : ''}>{data ? (connected ? t('status.connected') : t('status.notChecked')) : '—'}</b></span><button type="button" onClick={() => onNavigate('audit')}>{t('security.all')} →</button></div>
       </section>
     </div>
@@ -598,13 +605,97 @@ function MediaPage() {
   return <><PageIntro title={t('nav.media')} description={t('media.text')}/>{error && <InlineError text={error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('media.count', { count: data ? data.total : '—' })}</strong><span>{t('media.note')}</span></div>{data === null && !error ? <Loading/> : <><div className="table-scroll"><table><thead><tr><th>{t('media.file')}</th><th>{t('media.type')}</th><th>{t('media.size')}</th><th>{t('trees.tree')}</th><th>{t('trees.owner')}</th><th>{t('media.uploaded')}</th></tr></thead><tbody>{files.map(file => <tr key={file.id}><td><strong>{file.name}</strong></td><td className="adm-mono">{file.mimeType}</td><td>{bytes(file.sizeBytes)}</td><td>{file.treeName}</td><td>{file.ownerName || '—'}</td><td>{dateTime(file.createdAt)}</td></tr>)}</tbody></table></div>{!files.length && data && data.total === 0 && <EmptyState text={t('media.empty')}/>}<Pager data={data} count={files.length} loading={loading} onPage={setOffset}/></>}</section></>;
 }
 
-// БД: загрузки закрытого справочника GRanDMA — что, объём, когда.
+// БД: загрузки закрытого справочника GRanDMA — что, объём, кто, когда; загрузка файла
+// с проверкой перед записью; мягкое скрытие загрузки и восстановление.
+const JOB_ACTIVE = ['checking', 'loading', 'deleting', 'restoring'];
+const dbError = (t, code) => { const text = t(`db.err.${code}`); return text === `db.err.${code}` ? code : text; };
+
 function DbPage() {
-  const { t, number, dateTime } = useText();
-  const [tick] = useState(0);
+  const { t, number, dateTime, bytes } = useText();
+  const [tick, setTick] = useState(0);
+  const [confirmDialog, confirm] = useConfirm();
+  const [actionError, setActionError] = useState('');
+  const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [dismissed, setDismissed] = useState(null);
   const state = useLoaded(() => api('/db'), tick);
+  const job = state.data?.job;
+  const busy = Boolean(job && JOB_ACTIVE.includes(job.status));
+  // Пока идёт операция, состояние обновляется раз в 2 секунды.
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = setTimeout(() => setTick(n => n + 1), 2000);
+    return () => clearTimeout(timer);
+  }, [busy, tick]);
+  const reload = () => setTick(n => n + 1);
+  const run = async (action) => {
+    setActionError('');
+    try { await action(); reload(); }
+    catch (e) { setActionError(dbError(t, e.message)); }
+  };
+  async function upload(event) {
+    event.preventDefault();
+    if (!file) return;
+    const form = event.currentTarget;
+    setUploading(true); setActionError('');
+    try {
+      const data = new FormData();
+      data.append('file', file);
+      const response = await fetch('/api/admin/db/upload', { method: 'POST', credentials: 'include', body: data });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error || `HTTP_${response.status}`);
+      setFile(null); form.reset(); setDismissed(null); reload();
+    } catch (e) { setActionError(dbError(t, e.message)); }
+    finally { setUploading(false); }
+  }
+  async function hide(item) {
+    if (!(await confirm({ title: t('db.hideTitle'), text: t('db.hideText', { name: item.fileName }), confirmLabel: t('db.hide') }))) return;
+    setDismissed(null);
+    run(() => api(`/db/imports/${item.id}`, { method: 'DELETE' }));
+  }
+  async function restore(item) {
+    if (!(await confirm({ title: t('db.restoreTitle'), text: t('db.restoreText', { name: item.fileName }), confirmLabel: t('db.restore') }))) return;
+    setDismissed(null);
+    run(() => api(`/db/imports/${item.id}/restore`, { method: 'POST' }));
+  }
   const imports = state.data?.imports || [];
-  return <><PageIntro title={t('nav.db')} description={t('db.text')}/>{state.error && <InlineError text={state.error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>{state.data === null && !state.error ? <Loading/> : state.data && !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>SHA-256</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong></td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td className="adm-mono" title={item.sha256}>{String(item.sha256 || '').slice(0, 12)}…</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}</>}</section></>;
+  const showJob = job && dismissed !== job.id;
+  const r = job?.report;
+  return <>{confirmDialog}<PageIntro title={t('nav.db')} description={t('db.text')}/>
+    {(state.error || actionError) && <InlineError text={actionError || state.error}/>}
+    {state.data && state.data.available && <section className="admin-card adm-db-upload">
+      <CardHead title={t('db.uploadTitle')} description={t('db.uploadText')}/>
+      <form className="toolbar" onSubmit={upload}>
+        <label className="adm-file"><Upload size={16}/><span>{file ? `${file.name} · ${bytes(file.size)}` : t('db.chooseFile')}</span><input type="file" accept=".ged" onChange={e => setFile(e.target.files?.[0] || null)} disabled={busy || uploading}/></label>
+        <button className="primary-button" disabled={!file || busy || uploading}>{uploading ? t('db.sending') : t('db.check')}</button>
+      </form>
+      {showJob && <div className={`adm-job ${job.status}`} role="status">
+        {job.status === 'checking' && <p>{t('db.checking', { name: job.fileName, size: bytes(job.size) })}</p>}
+        {job.status === 'loading' && <p>{t('db.loadingNow', { name: job.fileName })}</p>}
+        {job.status === 'deleting' && <p>{t('db.deletingNow')}</p>}
+        {job.status === 'restoring' && <p>{t('db.restoringNow')}</p>}
+        {job.status === 'ready' && r && <>
+          <p><strong>{t('db.ready', { name: job.fileName })}</strong></p>
+          <div className="adm-db-report">
+            <div className="adm-kv"><span>{t('db.reportPeople')}</span><strong>{number(r.people)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportFamilies')}</span><strong>{number(r.families)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportSources')}</span><strong>{number(r.sources)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportLiving')}</span><strong>{number(r.living)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportExisting')}</span><strong>{number(r.skippedPeople)} / {number(r.skippedFamilies)}</strong></div>
+          </div>
+          <div className="admin-page-actions"><button type="button" className="primary-button" onClick={() => run(() => api('/db/job/apply', { method: 'POST', body: JSON.stringify({ id: job.id }) }))}>{t('db.apply')}</button><button type="button" className="table-action" onClick={() => run(() => api('/db/job/cancel', { method: 'POST', body: JSON.stringify({ id: job.id }) }))}>{t('common.cancel')}</button></div>
+        </>}
+        {job.status === 'done' && r && <p>{job.kind === 'upload' ? t('db.doneUpload', { people: number(r.people), families: number(r.families) }) : t(job.kind === 'delete' ? 'db.doneDelete' : 'db.doneRestore', { people: number(r.people), families: number(r.families) })}</p>}
+        {job.status === 'failed' && <p>{t('db.failed')}: {dbError(t, job.error)}</p>}
+        {(job.status === 'done' || job.status === 'failed') && <button type="button" className="table-action" onClick={() => (job.kind === 'upload' && job.status === 'failed' ? run(() => api('/db/job/cancel', { method: 'POST', body: JSON.stringify({ id: job.id }) })) : setDismissed(job.id))}>{t('db.close')}</button>}
+      </div>}
+    </section>}
+    <section className="admin-card table-card"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>
+      {state.data === null && !state.error ? <Loading/> : state.data && !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td><td>{item.fileSize == null ? '—' : bytes(item.fileSize)}</td><td>{item.uploadedBy || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td><span className={`status-pill ${item.deletedAt ? 'rejected' : 'resolved'}`}>{item.deletedAt ? t('db.hidden') : t('db.active')}</span></td><td className="adm-right">{state.data.softDelete ? (item.deletedAt ? <button type="button" className="adm-row-action green" disabled={busy} onClick={() => restore(item)}><RotateCcw size={13}/> {t('db.restore')}</button> : <button type="button" className="adm-row-action rose" disabled={busy} onClick={() => hide(item)}><Trash2 size={13}/> {t('db.hide')}</button>) : '—'}</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}{!state.data.softDelete && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noSoftDelete')}</p>}</>}
+    </section>
+    <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.treeTitle')}</strong><span>{t('db.treeText')}</span></div>
+      {state.data === null && !state.error ? <Loading/> : state.data && state.data.treeImports === null ? <EmptyState text={t('db.treeNotInstalled')}/> : state.data && <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.tree')}</th><th>{t('db.user')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.relations')}</th><th>{t('db.loaded')}</th></tr></thead><tbody>{state.data.treeImports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong></td><td>{bytes(item.sizeBytes)}</td><td>{item.treeName || '—'}</td><td>{item.userName || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.relationships)}</td><td>{dateTime(item.createdAt)}</td></tr>)}</tbody></table></div>{!state.data.treeImports.length && <EmptyState text={t('db.treeEmpty')}/>}</>}
+    </section></>;
 }
 
 // GDPR и приватность: видимость деревьев, живые и скрытые люди, согласия ДНК.
@@ -724,7 +815,26 @@ function SettingsPage() {
   const [data, setData] = useState(null); const [error, setError] = useState('');
   useEffect(() => { api('/settings').then(setData).catch(e => setError(e.message)); }, []);
   const value = (key, raw) => (raw === 'configured' ? t('settings.configured') : raw === 'missing' ? t('settings.missing') : raw);
-  return <><PageIntro title={t('nav.settings')} description={t('settings.text')}/>{error && <InlineError text={error}/>}{data && <section className="admin-card settings-list">{SETTING_KEYS.filter(key => key in data.settings).map(key => <div key={key}><span>{t(`settings.${key}`)}</span><strong>{value(key, data.settings[key])}</strong></div>)}</section>}<TwoFactorCard/></>;
+  return <><PageIntro title={t('nav.settings')} description={t('settings.text')}/>{error && <InlineError text={error}/>}{data && <section className="admin-card settings-list">{SETTING_KEYS.filter(key => key in data.settings).map(key => <div key={key}><span>{t(`settings.${key}`)}</span><strong>{value(key, data.settings[key])}</strong></div>)}</section>}<SearchSettingCard/><TwoFactorCard/></>;
+}
+
+// Переключатель поиска людей во всех деревьях (только сверка совпадений).
+function SearchSettingCard() {
+  const { t } = useText();
+  const [flag, setFlag] = useState(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => { api('/settings/flags').then(body => setFlag(body.searchTreePersons)).catch(e => setError(e.message)); }, []);
+  async function toggle(event) {
+    const next = event.target.checked;
+    setBusy(true); setError('');
+    try { const body = await api('/settings/flags', { method: 'PATCH', body: JSON.stringify({ searchTreePersons: next }) }); setFlag(body.searchTreePersons); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <section className="admin-card mfa-card"><CardHead title={t('settings.searchTitle')} description={t('settings.searchText')}/>
+    {error && <InlineError text={error}/>}
+    {flag && <label className="adm-switch"><input type="checkbox" checked={Boolean(flag.value)} disabled={busy || !flag.available} onChange={toggle}/><span>{flag.value ? t('settings.searchOn') : t('settings.searchOff')}</span></label>}
+    {flag && !flag.available && <p className="adm-hint">{t('settings.searchNeedsMigration')}</p>}
+  </section>;
 }
 function PageIntro({ title, description, actions }) { return <div className="admin-page-intro"><div><h1>{title}</h1><p>{description}</p></div>{actions && <div className="admin-page-actions">{actions}</div>}</div>; }
 function CardHead({ title, description, action }) { return <div className="card-head"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>; }

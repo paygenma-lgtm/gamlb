@@ -52,6 +52,7 @@ const entries = Array.from({ length: 12 }, (_, i) => ({
   targetType: 'user', targetId: `u${i}`, details: { before: { role: 'user' }, after: { role: 'moderator' } }
 }));
 
+const flags = { searchTreePersons: { value: true, available: true } };
 const json = (res, body, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 const readBody = (req) => new Promise((resolve) => { let data = ''; req.on('data', (c) => { data += c; }); req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } }); });
 const page = (url, list) => {
@@ -68,7 +69,11 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/admin/overview') return json(res, { stats: { users: users.length, fileUsers: users.length, trees: trees.length, persons: 10, events: 9, database: 'connected', mediaFiles: 12, mediaBytes: 50331648, relationships: 14, usersGrowthPercent: 12, newUsers30: 13, disk: { total: 5 * 1024 ** 4, used: 1.2 * 1024 ** 4, available: 3.8 * 1024 ** 4, percent: 24 }, lastImport: { fileName: 'gm2610.ged', people: 1688018, loadedAt: minutesAgo(120) }, averageResponseHours: 2.4 }, recentUsers: users.slice(0, 7), environment: 'preview' });
   if (p === '/api/admin/search') {
     const q = (url.searchParams.get('q') || '').toLowerCase();
-    return json(res, { users: users.filter((u) => `${u.name} ${u.email}`.toLowerCase().includes(q)).slice(0, 5), trees: trees.filter((t) => t.name.toLowerCase().includes(q)).map((t) => ({ id: t.id, name: t.name, ownerName: t.owner.name })).slice(0, 5), reference: q ? [{ gm: '660559', givenName: 'Johann', surname: 'Martens', birthDate: 'ABT 1804' }] : [] });
+    return json(res, { users: users.filter((u) => `${u.name} ${u.email}`.toLowerCase().includes(q)).slice(0, 5), trees: trees.filter((t) => t.name.toLowerCase().includes(q)).map((t) => ({ id: t.id, name: t.name, ownerName: t.owner.name })).slice(0, 5), reference: q ? [{ gm: '660559', givenName: 'Johann', surname: 'Martens', birthDate: 'ABT 1804' }] : [], persons: flags.searchTreePersons.value ? [{ id: 'p1', givenName: 'Johann', surname: 'Martens', birth: '1804', death: '1870', treeName: trees[0].name, ownerName: trees[0].owner.name }] : null });
+  }
+  if (p === '/api/admin/settings/flags') {
+    if (req.method === 'PATCH') flags.searchTreePersons.value = Boolean((await readBody(req)).searchTreePersons);
+    return json(res, flags);
   }
   if (p === '/api/admin/media') {
     const files = Array.from({ length: 12 }, (_, i) => ({ id: `d${i}`, name: `foto_${1890 + i}.jpg`, mimeType: 'image/jpeg', sizeBytes: 1024 * 1024 * (i + 1), createdAt: minutesAgo(i * 300), treeName: trees[i % trees.length].name, ownerName: trees[i % trees.length].owner.name }));
@@ -76,7 +81,8 @@ const server = http.createServer(async (req, res) => {
     return json(res, { files: r.slice, total: r.total, limit: r.limit, offset: r.offset });
   }
   if (p === '/api/admin/privacy') return json(res, { visibility: [{ visibility: 'private', count: 4 }, { visibility: 'public', count: 1 }, { visibility: 'tree_members', count: 2 }], persons: { total: 10, living: 6, private: 1 }, dna: { total: 3, sharing: 2 } });
-  if (p === '/api/admin/db') return json(res, { available: true, imports: [{ id: '1', fileName: 'gm2610.ged', sha256: 'a3f19c0d5e7b2c4f8e1a9d6b3c5e7f9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e', people: 1688018, families: 540381, sources: 12121, loadedAt: minutesAgo(120) }] });
+  if (p === '/api/admin/db') return json(res, { available: true, softDelete: true, job: null, imports: [{ id: '1', fileName: 'gm2610.ged', sha256: 'a3f19c0d5e7b2c4f8e1a9d6b3c5e7f9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e', people: 1688018, families: 540381, sources: 12121, loadedAt: minutesAgo(120), fileSize: 562036736, uploadedBy: 'Тест Иван 1', deletedAt: null }], treeImports: [{ id: '1', fileName: 'familie.ged', sizeBytes: 482304, people: 412, families: 130, relationships: 540, createdAt: minutesAgo(600), treeName: trees[0].name, userName: trees[0].owner.name }] });
+  if (p === '/api/admin/security') return json(res, { failures: [{ id: 'f1', email: 'unknown@example.test', ip: '203.0.113.5', reason: 'INVALID_CREDENTIALS', createdAt: minutesAgo(15) }] });
   if (p === '/api/admin/moderation/reports') return json(res, { reports });
   const reportPatch = p.match(/^\/api\/admin\/moderation\/reports\/([^/]+)$/);
   if (reportPatch && req.method === 'PATCH') {

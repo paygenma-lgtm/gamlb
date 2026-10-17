@@ -47,6 +47,7 @@ import userAvatarRouter from './user-avatar.js';
 import dnaRouter from './dna.js';
 import plansRouter from './plans.js';
 import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
+import { recordLoginFailure, touchLastLogin } from './adminActivity.js';
 import { createAdminMfa } from './adminMfa.js';
 import searchRouter from './search.js';
 import grandmaRefRouter from './grandmaRef.js';
@@ -160,6 +161,8 @@ function setSession(res, user) {
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/'
   });
+  // Время входа для панели администратора («Активных сегодня»); вход не ждёт записи.
+  touchLastLogin(user.id);
 }
 
 function clearSession(res) {
@@ -321,9 +324,11 @@ app.post('/api/auth/login', async (req, res, next) => {
     const data = loginSchema.parse(req.body);
     const user = await findUserByEmail(data.email.toLowerCase());
     if (!user?.passwordHash || !(await verifyPassword(data.password, user.passwordHash))) {
+      recordLoginFailure({ email: data.email, userId: user?.id, ip: req.ip, reason: 'INVALID_CREDENTIALS' });
       return res.status(401).json({ error: 'INVALID_CREDENTIALS' });
     }
     if (!user.emailVerified) {
+      recordLoginFailure({ email: data.email, userId: user.id, ip: req.ip, reason: 'EMAIL_NOT_VERIFIED' });
       return res.status(403).json({ error: 'EMAIL_NOT_VERIFIED', email: user.email });
     }
 
@@ -580,7 +585,11 @@ const start = async () => {
   } catch (error) {
     console.warn('Не удалось прочитать состояние миграций:', error.message);
   }
-  app.listen(port, () => console.log(`GAMLB API listening on http://localhost:${port}`));
+  const httpServer = app.listen(port, () => console.log(`GAMLB API listening on http://localhost:${port}`));
+  // Файл справочника (около 536 МБ) приходит потоком в темпе отправителя: 5 минут по
+  // умолчанию хватает только при 14 Мбит/с. Заголовки по-прежнему ограничены 60 с,
+  // тело остальных запросов — 30 МБ на nginx.
+  httpServer.requestTimeout = 30 * 60 * 1000;
   refreshSearchIndexOnStart();
 
   // Тесты, загруженные до появления автоматического сравнения, ставим в очередь
