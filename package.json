@@ -9,6 +9,7 @@
   "scripts": {
     "dev:web": "npm --workspace apps/web run dev",
     "build:web": "npm --workspace apps/web run build",
+    "test:search": "node --test apps/api/tests/search-sql.test.mjs apps/web/tests/search-history.test.mjs",
     "build:tree": "npm --workspace apps/web-tree run build",
     "typecheck:tree": "npm --workspace apps/web-tree run typecheck",
     "dev:api": "npm --workspace apps/api run dev",

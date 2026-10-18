@@ -10,6 +10,9 @@
  *   birthPlace  – birth place text
  *   deathYear   – exact death year
  *   deathPlace  – death place text
+ *   fatherName  – exact or partial visible father's name
+ *   motherName  – exact or partial visible mother's name
+ *   spouseName  – exact or partial visible spouse's name
  *   immYear     – immigration year
  *   immPlace    – immigration place
  *   gender      – male | female | any
@@ -33,7 +36,7 @@ import { requireAdmin } from './admin.js';
 const router = Router();
 
 // ── Validation schema ─────────────────────────────────────────────────────────
-const searchSchema = z.object({
+export const searchSchema = z.object({
   q:          z.string().max(200).optional(),
   type:       z.enum(['all','vitals','census','trees','news','immigration','military']).optional().default('all'),
   firstName:  z.string().max(100).optional(),
@@ -42,6 +45,9 @@ const searchSchema = z.object({
   birthPlace: z.string().max(200).optional(),
   deathYear:  z.coerce.number().int().min(1400).max(2100).optional(),
   deathPlace: z.string().max(200).optional(),
+  fatherName: z.string().trim().max(100).optional(),
+  motherName: z.string().trim().max(100).optional(),
+  spouseName: z.string().trim().max(100).optional(),
   immYear:    z.coerce.number().int().min(1400).max(2100).optional(),
   immPlace:   z.string().max(200).optional(),
   gender:     z.enum(['male','female','any']).optional().default('any'),
@@ -76,15 +82,9 @@ function escapeLike(str) {
 }
 
 /**
- * Кого из найденных можно показать (решение владельца 02.10: чужим живые не
- * показываются нигде). Владелец дерева видит в нём всех; остальным — только
- * умершие и не скрытые, по тому же правилу, что «Совпадения с чужими
- * деревьями» (treeTools.js, аудит 01.10 п. 2). Удалённые в корзину не
- * показываются никому.
- *
- * ВАЖНО: правило должно совпадать с privacy.js::isLiving. Смерть "только по
- * месту" не делает человека умершим: событие death без даты не считается
- * достаточным основанием для показа в публичном поиске.
+ * Search results and counts require an explicitly dated death event. Owners
+ * may see their private records, but not living, unknown, or undated-death
+ * people. Hidden relatives must pass the same test before a name can filter.
  *
  * Условие проверяется по живой таблице persons, а не по полям индекса:
  * индекс — материализованное представление и может отставать от данных.
@@ -92,17 +92,71 @@ function escapeLike(str) {
  * @param {string} alias — псевдоним search_index в запросе
  * @param {number} userParam — номер параметра с id вошедшего
  */
-function personVisibleSql(alias, userParam) {
+export function personVisibleSql(alias, userParam) {
   return `exists (
     select 1 from persons p
      where p.id = ${alias}.person_id and p.deleted_at is null
+       and exists (select 1 from events d
+                    where d.person_id = p.id
+                      and d.event_type = 'death'
+                      and nullif(btrim(d.date_original), '') is not null)
        and (${alias}.owner_id = $${userParam}
-            or (p.privacy_status <> '${PRIVACY_PRIVATE}'
-                and (p.living_status = 'deceased'
-                     or exists (select 1 from events d
-                                 where d.person_id = p.id
-                                   and d.event_type = 'death'
-                                   and d.date_original is not null)))))`;
+            or p.privacy_status <> '${PRIVACY_PRIVATE}'))`;
+}
+
+const RELATION_FILTERS = {
+  fatherName: {
+    relative: `((lower(r.relation_type) = 'parent'
+                 and r.to_person_id = si.person_id and r.from_person_id = rel.id)
+             or (lower(r.relation_type) = 'child'
+                 and r.from_person_id = si.person_id and r.to_person_id = rel.id))`,
+    sex: 'male',
+  },
+  motherName: {
+    relative: `((lower(r.relation_type) = 'parent'
+                 and r.to_person_id = si.person_id and r.from_person_id = rel.id)
+             or (lower(r.relation_type) = 'child'
+                 and r.from_person_id = si.person_id and r.to_person_id = rel.id))`,
+    sex: 'female',
+  },
+  spouseName: {
+    relative: `((lower(r.relation_type) = 'spouse'
+                 and r.from_person_id = si.person_id and r.to_person_id = rel.id)
+             or (lower(r.relation_type) = 'spouse'
+                 and r.to_person_id = si.person_id and r.from_person_id = rel.id))`,
+  },
+};
+
+export function relativeNamePredicate(field, nameParam, userParam, exact) {
+  const filter = RELATION_FILTERS[field];
+  if (!filter) throw new TypeError(`Unsupported relative search field: ${field}`);
+
+  const nameCondition = exact
+    ? `lower(concat_ws(' ', rn.given_name, rn.patronymic, rn.surname, rn.maiden_name)) = lower($${nameParam})`
+    : `concat_ws(' ', rn.given_name, rn.patronymic, rn.surname, rn.maiden_name) ilike $${nameParam} escape '\\'`;
+
+  return `exists (
+    select 1
+      from relationships r
+      join persons rel on rel.id = case
+        when r.from_person_id = si.person_id then r.to_person_id
+        else r.from_person_id
+      end
+      join person_names rn on rn.person_id = rel.id and rn.is_primary = true
+     where r.tree_id = si.tree_id
+       and r.deleted_at is null
+       and rel.tree_id = si.tree_id
+       and rel.deleted_at is null
+       and (${filter.relative})
+       ${filter.sex ? `and rel.sex = '${filter.sex}'` : ''}
+       and exists (select 1 from events rd
+                    where rd.person_id = rel.id
+                      and rd.event_type = 'death'
+                      and nullif(btrim(rd.date_original), '') is not null)
+       and (si.owner_id = $${userParam}
+            or rel.privacy_status <> '${PRIVACY_PRIVATE}')
+       and ${nameCondition}
+  )`;
 }
 
 // ── Route handler ─────────────────────────────────────────────────────────────
@@ -162,6 +216,18 @@ router.get('/search', async (req, res, next) => {
     args.push(req.user.id);
     where.push(`(si.visibility = 'public' OR si.owner_id = $${args.length})`);
     where.push(personVisibleSql('si', args.length));
+
+    // Relationship filters use only active links in the same tree. The related
+    // person must independently pass the deceased/visibility rules to prevent
+    // these filters from becoming an existence oracle for hidden relatives.
+    for (const field of ['fatherName', 'motherName', 'spouseName']) {
+      if (!params[field]) continue;
+      args.push(params.exact === 'true'
+        ? params[field]
+        : `%${escapeLike(params[field])}%`
+      );
+      where.push(relativeNamePredicate(field, args.length, 1, params.exact === 'true'));
+    }
 
     // ── Full-text search ──────────────────────────────────────────────────────
     let rankExpr = '1';

@@ -4,14 +4,12 @@
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── Layout ─────────────────────────────────────────────────── */
-/* Height is driven entirely by content — no forced min-height/1fr
-   rows, so there is never a stretched empty navy area below a
-   short page (e.g. the idle/no-query state). */
+/* The outer application shell controls page height; this block grows
+   only as needed and does not add a second viewport-height minimum. */
 .sp {
   display: block;
-  min-height: 100vh;
-  background: linear-gradient(180deg, #0b1d2d 0%, #0d2438 100%);
-  color: #edf5ff;
+  background: #fff;
+  color: #1b2522;
 }
 
 .sp__sr-only {
@@ -31,92 +29,101 @@
 .sp input:focus-visible,
 .sp select:focus-visible,
 .sp a:focus-visible {
-  outline: 2px solid #c8a96e;
+  outline: 2px solid #d14900;
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-/* ── Hero (compact — just the search bar, no marketing copy) ─── */
-/* Fixed 24px horizontal padding at every width — matches the single
-   24px gutter used by .sp__content below, so the hero and the content
-   column read as one consistent system rather than two different
-   spacing rules. */
+/* ── Hero ─────────────────────────────────────────────────────── */
 .sp__hero {
-  background: transparent;
-  padding: 18px 24px 12px;
-  display: flex;
-  justify-content: center;
+  position: relative;
+  min-height: 328px;
+  background: #e8f3f0;
+  padding: 42px 24px 0;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.sp__hero-title {
+  margin: 0;
+  color: #171b19;
+  font-family: inherit;
+  font-size: clamp(1.75rem, 2vw, 2.125rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.sp__hero-subtitle {
+  max-width: 780px;
+  margin: 8px auto 0;
+  color: #59645f;
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
 
 /* ── Global search bar ───────────────────────────────────────── */
-/* .sp__hero already insets 24px on each side via its own padding, so
-   the search bar only needs to cap at 640px within that already-
-   padded box — not subtract 48px a second time (that double-counted
-   the gutter and broke alignment with .sp__content on narrow phones,
-   where .sp__hero has no such padding to rely on). At every width
-   this resolves to the exact same box as .sp__content's
-   `min(640px, 100% - 48px)` below. */
 .sp__searchbar {
   display: flex;
-  width: min(980px, 100%);
-  min-height: 58px;
-  background: rgba(238, 224, 192, 0.95);
-  border: 1px solid rgba(200, 169, 110, 0.6);
-  border-radius: 32px;
-  overflow: hidden;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+  width: 100%;
+  min-height: 50px;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
 }
 
 .sp__searchbar__input {
   flex: 1;
-  border: none;
+  min-height: 50px;
+  border: 1px solid #d2d6d3;
+  border-radius: 7px;
   outline: none;
-  padding: 0 26px;
-  font-size: 1rem;
-  font-family: 'Arial', sans-serif;
-  color: #11253d;
+  padding: 0 16px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: #202522;
   min-width: 0;
   box-sizing: border-box;
-  background: transparent;
+  background: #fff;
 }
 
 .sp__searchbar__input::placeholder {
-  color: rgba(18, 37, 52, 0.7);
+  color: #68716d;
 }
 
 .sp__searchbar__btn {
-  background: linear-gradient(135deg, #d3b777 0%, #c8a96e 100%);
+  min-height: 50px;
+  background: #d14900;
   border: none;
-  color: #11253d;
-  padding: 0 30px;
-  font-size: 0.75rem;
-  font-family: 'Arial', sans-serif;
-  letter-spacing: 1.6px;
-  text-transform: uppercase;
-  font-weight: 700;
+  border-radius: 999px;
+  color: #fff;
+  padding: 0 26px;
+  font-size: 0.88rem;
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
   cursor: pointer;
-  transition: filter 0.2s ease, transform 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
   white-space: nowrap;
   box-sizing: border-box;
 }
 
 .sp__searchbar__btn:hover {
-  filter: brightness(1.02);
-  transform: translateY(-1px);
+  background: #b83f00;
 }
 
 /* ── Category tabs ───────────────────────────────────────────── */
-/* No longer a full-bleed strip — lives inside .sp__content, so it
-   shares the exact same max-width/centering as everything below it. */
 .sp__tabs {
-  background: rgba(238, 224, 192, 0.95);
-  border: 1px solid rgba(221, 211, 192, 0.9);
-  border-radius: 16px;
-  padding: 0 8px;
+  background: transparent;
+  border-bottom: 1px solid #e7e9e8;
+  padding: 0;
   overflow-x: auto;
   scrollbar-width: none;
   box-sizing: border-box;
-  width: min(980px, 100%);
+  width: 100%;
   align-self: center;
 }
 
@@ -136,56 +143,247 @@
 
 .sp__tabs__btn {
   display: block;
-  padding: 11px 16px;
-  font-family: 'Arial', sans-serif;
+  padding: 12px 15px;
+  font-family: inherit;
   font-size: 0.82rem;
-  color: #1a354d;
+  color: #626b67;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
   cursor: pointer;
   transition: all 0.18s;
-  letter-spacing: 0.2px;
+  letter-spacing: 0;
   font-weight: 500;
 }
 
 .sp__tabs__btn:hover {
-  color: #1a3a5c;
+  color: #a73a00;
 }
 
 .sp__tabs__btn--active {
-  color: #1a3a5c;
-  border-bottom-color: #c8a96e;
-  font-weight: 700;
+  color: #d14900;
+  border-bottom-color: #d14900;
+  font-weight: 650;
 }
 
 .sp__tabs__count {
   font-size: 0.65rem;
-  color: #b3aca0;
+  color: #8b928e;
   margin-left: 4px;
 }
 
-/* ── Content column ──────────────────────────────────────────── */
-/* Single shared container for every working element below the hero:
-   categories, filters toolbar, collections/filters panels and the
-   results area all inherit this exact box. Width matches
-   .sp__searchbar above (same `min(640px, 100% - 48px)` formula) so
-   the search bar is the visual anchor and everything under it lines
-   up with it on the same left/right edges, not just with itself. */
+/* Search controls sit on the reference-style card; results stay on white. */
 .sp__content {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  width: min(980px, calc(100% - 48px));
+  width: min(1140px, calc(100% - 32px));
   margin-inline: auto;
-  padding-block: 0 60px;
+  margin-top: -177px;
+  padding: 0 0 40px;
   box-sizing: border-box;
 }
 
+.sp__search-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  width: 100%;
+  padding: 51px 24px 22px;
+  background: #fff;
+  border: 1px solid #ecefed;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(19, 32, 27, 0.08);
+  box-sizing: border-box;
+}
+
+.sp__reference-panel {
+  gap: 20px;
+}
+
+.sp__reference-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.sp__reference-fields--death {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sp__reference-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: #56615c;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.sp__reference-field .sp__input {
+  min-height: 44px;
+  font-size: 0.86rem;
+}
+
+.sp__reference-chips,
+.sp__external-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sp__chip {
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid #d9e1dd;
+  border-radius: 999px;
+  background: #fff;
+  color: #45514b;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.sp__chip:hover,
+.sp__chip--active {
+  border-color: #d14900;
+  color: #a73a00;
+}
+
+.sp__chip--active {
+  background: #fff4ed;
+}
+
+.sp__relative-field {
+  max-width: 560px;
+}
+
+.sp__more-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e7e9e8;
+  border-radius: 10px;
+  background: #fbfcfb;
+}
+
+.sp__exact-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #56615c;
+  font-size: 0.82rem;
+}
+
+.sp__exact-option input {
+  accent-color: #d14900;
+}
+
+.sp__reference-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: flex-start;
+}
+
+.sp__recent,
+.sp__external {
+  width: 100%;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid #ecefed;
+}
+
+.sp__recent-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sp__recent-heading h2,
+.sp__external h2 {
+  margin: 0;
+  color: #303a35;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.sp__recent-clear {
+  border: 0;
+  padding: 5px 0;
+  background: transparent;
+  color: #a73a00;
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.sp__recent-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sp__recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #e3e9e5;
+  border-radius: 9px;
+  background: #fff;
+  color: #45514b;
+  text-align: left;
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.sp__recent-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp__recent-item:hover {
+  border-color: #d14900;
+}
+
+.sp__history-notice,
+.sp__external p {
+  margin: 8px 0 0;
+  color: #6c7771;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.sp__external-links {
+  margin-top: 10px;
+}
+
+.sp__external-links a {
+  color: #a73a00;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ── Filters toolbar ─────────────────────────────────────────── */
-/* Centered as its own compact block — like the search bar above it —
-   rather than stretching to the full content-column width and
-   sitting flush left. */
 .sp__toolbar-bar {
   display: flex;
   align-items: center;
@@ -193,8 +391,10 @@
   flex-wrap: wrap;
   gap: 10px;
   min-height: 44px;
-  width: min(980px, 100%);
+  width: 100%;
   margin-inline: auto;
+  padding: 0 2px;
+  box-sizing: border-box;
 }
 
 .sp__filters-toggle {
@@ -204,11 +404,11 @@
   height: 44px;
   padding: 0 16px;
   margin: 0;
-  background: #efe0c0;
-  border: 1px solid #ddd3c0;
+  background: #fff;
+  border: 1px solid #dce4e9;
   border-radius: 10px;
-  color: #1a3a5c;
-  font-family: 'Arial', sans-serif;
+  color: #414a46;
+  font-family: inherit;
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1;
@@ -218,12 +418,12 @@
 }
 
 .sp__filters-toggle:hover {
-  border-color: #c8a96e;
+  border-color: #d14900;
 }
 
 .sp__filters-toggle[aria-expanded='true'] {
-  background: #1a3a5c;
-  border-color: #1a3a5c;
+  background: #d14900;
+  border-color: #d14900;
   color: #fff;
 }
 
@@ -235,7 +435,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 20px;
-  background: #c8a96e;
+  background: #d14900;
   color: #fff;
   font-size: 0.68rem;
   font-weight: 700;
@@ -253,15 +453,15 @@
 .sp__quick-select {
   height: 44px;
   margin: 0;
-  border: 1px solid #ddd3c0;
+  border: 1px solid #dce4e9;
   border-radius: 10px;
   padding: 0 28px 0 12px;
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.78rem;
   line-height: 44px;
-  color: #1a3a5c;
-  background-color: #efe0c0;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%231a3a5c' stroke-width='1.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color: #414a46;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%23414a46' stroke-width='1.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 10px;
@@ -274,7 +474,7 @@
 }
 
 .sp__quick-select:hover {
-  border-color: #c8a96e;
+  border-color: #d14900;
 }
 
 .sp__quick-check {
@@ -284,13 +484,13 @@
   height: 44px;
   padding: 0 12px;
   margin: 0;
-  border: 1px solid #ddd3c0;
+  border: 1px solid #dce4e9;
   border-radius: 10px;
-  background: #efe0c0;
-  font-family: 'Arial', sans-serif;
+  background: #fff;
+  font-family: inherit;
   font-size: 0.76rem;
   line-height: 1;
-  color: #555;
+  color: #626b67;
   cursor: pointer;
   user-select: none;
   box-sizing: border-box;
@@ -298,11 +498,11 @@
 }
 
 .sp__quick-check:hover {
-  border-color: #c8a96e;
+  border-color: #d14900;
 }
 
 .sp__quick-check input[type='checkbox'] {
-  accent-color: #c8a96e;
+  accent-color: #d14900;
   width: 14px;
   height: 14px;
   cursor: pointer;
@@ -314,7 +514,7 @@
   padding: 0 14px;
   background: none;
   border: none;
-  color: #a5722f;
+  color: #c24400;
   font-family: 'Arial', sans-serif;
   font-size: 0.78rem;
   font-weight: 600;
@@ -325,8 +525,8 @@
 
 /* ── Full filters accordion ──────────────────────────────────── */
 .sp__accordion {
-  background: #efe0c0;
-  border: 1px solid #ddd3c0;
+  background: #fbfcfb;
+  border: 1px solid #e7e9e8;
   border-radius: 12px;
   padding: 18px;
   display: grid;
@@ -349,11 +549,11 @@
 
 .sp__fg__label {
   display: block;
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.65rem;
   letter-spacing: 1.5px;
   text-transform: uppercase;
-  color: #c8a96e;
+  color: #b94308;
   font-weight: 700;
   margin-bottom: 10px;
 }
@@ -367,23 +567,23 @@
 
 .sp__input {
   width: 100%;
-  border: 1px solid #ddd3c0;
+  border: 1px solid #dce4e9;
   border-radius: 7px;
   padding: 8px 10px;
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.78rem;
-  color: #1a1a1a;
-  background: #e6d4ac;
+  color: #202522;
+  background: #fff;
   outline: none;
   box-sizing: border-box;
   transition: border-color 0.2s, background 0.2s;
 }
 
 .sp__input:focus {
-  border-color: #c8a96e;
+  border-color: #d14900;
 }
 
-.sp__input::placeholder { color: #bbb; }
+.sp__input::placeholder { color: #83919d; }
 
 /* Tag pills (Пол / Период inside the accordion) */
 .sp__tags {
@@ -393,23 +593,23 @@
 }
 
 .sp__tag {
-  background: #e6d4ac;
-  border: 1px solid #ddd3c0;
+  background: #fff;
+  border: 1px solid #dce4e9;
   border-radius: 20px;
   padding: 4px 11px;
   font-size: 0.72rem;
-  font-family: 'Arial', sans-serif;
-  color: #555;
+  font-family: inherit;
+  color: #626b67;
   cursor: pointer;
   transition: all 0.16s;
   user-select: none;
 }
 
-.sp__tag:hover { border-color: #c8a96e; color: #1a3a5c; }
+.sp__tag:hover { border-color: #d14900; color: #a73a00; }
 
 .sp__tag--active {
-  background: #c8a96e;
-  border-color: #c8a96e;
+  background: #d14900;
+  border-color: #d14900;
   color: #fff;
 }
 
@@ -418,9 +618,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.78rem;
-  color: #555;
+  color: #626b67;
   cursor: pointer;
   margin-bottom: 8px;
   user-select: none;
@@ -429,7 +629,7 @@
 .sp__check:last-child { margin-bottom: 0; }
 
 .sp__check input[type='checkbox'] {
-  accent-color: #c8a96e;
+  accent-color: #d14900;
   width: 14px;
   height: 14px;
   cursor: pointer;
@@ -439,12 +639,12 @@
 /* Accordion "Искать" button */
 .sp__filters__submit {
   width: 100%;
-  background: #c8a96e;
+  background: #d14900;
   color: #fff;
   border: none;
   border-radius: 8px;
   padding: 11px;
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.82rem;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -452,7 +652,7 @@
   transition: background 0.2s;
 }
 
-.sp__filters__submit:hover { background: #b8955a; }
+.sp__filters__submit:hover { background: #b83f00; }
 
 /* ── Results toolbar (count + sort) ──────────────────────────── */
 .sp__toolbar {
@@ -465,14 +665,14 @@
 }
 
 .sp__toolbar__count {
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.82rem;
-  color: #666;
+  color: #626b67;
   margin: 0;
 }
 
 .sp__toolbar__count strong {
-  color: #1a3a5c;
+  color: #d14900;
   font-size: 1rem;
 }
 
@@ -480,28 +680,28 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.78rem;
-  color: #666;
+  color: #626b67;
 }
 
 .sp__toolbar__sort select {
-  border: 1px solid #ddd3c0;
+  border: 1px solid #dce4e9;
   border-radius: 6px;
   padding: 5px 10px;
   font-size: 0.78rem;
-  font-family: 'Arial', sans-serif;
-  color: #1a1a1a;
-  background: #efe0c0;
+  font-family: inherit;
+  color: #202522;
+  background: #fff;
   outline: none;
   cursor: pointer;
 }
 
 /* ── Result card ─────────────────────────────────────────────── */
 .sp__card {
-  background: #efe0c0;
-  border: 1px solid #ddd3c0;
-  border-radius: 11px;
+  background: #fff;
+  border: 1px solid #e3e9ed;
+  border-radius: 12px;
   padding: 18px 20px;
   margin-bottom: 12px;
   display: grid;
@@ -519,14 +719,14 @@
   position: absolute;
   left: 0; top: 0; bottom: 0;
   width: 3px;
-  background: #c8a96e;
+  background: #d14900;
   opacity: 0;
   transition: opacity 0.18s;
 }
 
 .sp__card:hover {
-  border-color: #c8a96e;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.07);
+  border-color: #e2a27f;
+  box-shadow: 0 8px 22px rgba(22, 44, 62, 0.1);
   transform: translateX(2px);
 }
 
@@ -535,7 +735,7 @@
 .sp__card__icon {
   width: 44px;
   height: 44px;
-  background: linear-gradient(135deg, #1a3a5c, #2e7d5b);
+  background: linear-gradient(135deg, #d14900, #ed7c31);
   border-radius: 9px;
   display: flex;
   align-items: center;
@@ -546,16 +746,22 @@
 }
 
 .sp__card__name {
-  font-family: Georgia, serif;
+  font-family: inherit;
   font-size: 1rem;
-  color: #1a3a5c;
+  color: #202522;
   margin: 0 0 6px;
   font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.sp__card > :nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sp__card__name mark {
-  background: rgba(200, 169, 110, 0.25);
-  color: #1a3a5c;
+  background: rgba(209, 73, 0, 0.12);
+  color: #202522;
   border-radius: 2px;
   padding: 0 2px;
 }
@@ -564,9 +770,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.76rem;
-  color: #666;
+  color: #626b67;
   margin-bottom: 8px;
 }
 
@@ -583,13 +789,13 @@
 }
 
 .sp__card__tag {
-  background: rgba(26, 58, 92, 0.07);
-  border: 1px solid rgba(26, 58, 92, 0.18);
+  background: #f2f5f7;
+  border: 1px solid #dce4e9;
   border-radius: 20px;
   padding: 2px 9px;
   font-size: 0.68rem;
-  font-family: 'Arial', sans-serif;
-  color: #1a3a5c;
+  font-family: inherit;
+  color: #414a46;
 }
 
 .sp__card__actions {
@@ -611,36 +817,36 @@
 }
 
 .sp__card__btn--primary {
-  background: #1a3a5c;
+  background: #d14900;
   color: #fff;
 }
 
-.sp__card__btn--primary:hover { background: #c8a96e; }
+.sp__card__btn--primary:hover { background: #b83f00; }
 
 .sp__card__btn--secondary {
-  background: #e6d4ac;
-  color: #666;
-  border: 1px solid #ddd3c0;
+  background: #f5f7f8;
+  color: #526577;
+  border: 1px solid #dce4e9;
 }
 
-.sp__card__btn--secondary:hover { border-color: #c8a96e; color: #c8a96e; }
+.sp__card__btn--secondary:hover { border-color: #d14900; color: #a73a00; }
 
 /* ── Popular collections panel (toggled via its own "Коллекции"
    button in the toolbar — same treatment as .sp__accordion) ────── */
 .sp__collections-panel {
-  background: #efe0c0;
-  border: 1px solid #ddd3c0;
+  background: #fbfcfb;
+  border: 1px solid #e7e9e8;
   border-radius: 12px;
   padding: 18px;
   box-sizing: border-box;
 }
 
 .sp__collections__title {
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.65rem;
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: #c8a96e;
+  color: #b94308;
   font-weight: 700;
   margin: 0 0 10px;
 }
@@ -664,8 +870,8 @@
   justify-items: center;
   align-content: center;
   min-height: 92px;
-  background: #efe0c0;
-  border: 1px solid #ddd3c0;
+  background: #fff;
+  border: 1px solid #e3e9ed;
   border-radius: 11px;
   padding: 11px 10px;
   text-align: center;
@@ -676,8 +882,8 @@
 }
 
 .sp__coll-card:hover {
-  border-color: #c8a96e;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+  border-color: #e2a27f;
+  box-shadow: 0 6px 18px rgba(22, 44, 62, 0.1);
   transform: translateY(-2px);
 }
 
@@ -687,10 +893,10 @@
 }
 
 .sp__coll-card__name {
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.72rem;
   line-height: 1.25;
-  color: #1a3a5c;
+  color: #414a46;
   font-weight: 600;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -700,17 +906,14 @@
 }
 
 .sp__coll-card__count {
-  font-family: 'Arial', sans-serif;
+  font-family: inherit;
   font-size: 0.66rem;
-  color: #aaa;
+  color: #81909c;
 }
 
 /* ── Working area / states ───────────────────────────────────── */
-/* No fixed/min-height anywhere in this section beyond the one explicit
-   140px floor on .sp__state below (the deliberately compact idle/
-   no-results/error placeholder) — .sp__results-area itself and its
-   loading/results branches are all auto-height, so there is never a
-   stretched, unused navy area under short content. */
+/* The results area stays content-sized; only the state placeholder has
+   a minimum height so the idle, no-results and error views stay balanced. */
 .sp__results-area:empty { display: none; }
 
 .sp__state {
@@ -721,8 +924,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #cfe2ed;
-  font-family: 'Arial', sans-serif;
+  color: #626b67;
+  font-family: inherit;
   box-sizing: border-box;
 }
 
@@ -734,15 +937,15 @@
   height: 54px;
   margin-bottom: 14px;
   border-radius: 50%;
-  background: rgba(96, 161, 184, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(149, 201, 227, 0.5);
+  background: #fff4ed;
+  box-shadow: inset 0 0 0 1px #f0d5c4;
   font-size: 1.8rem;
-  color: #9ad1eb;
+  color: #d14900;
 }
 
 .sp__state h3 {
-  font-family: 'Arial', sans-serif;
-  color: #f5f7fa;
+  font-family: inherit;
+  color: #202522;
   font-size: 1.15rem;
   margin: 0 0 10px;
   font-weight: 700;
@@ -753,7 +956,7 @@
   line-height: 1.65;
   max-width: 420px;
   margin: 0 auto;
-  color: rgba(224, 236, 246, 0.8);
+  color: #626b67;
 }
 
 /* Loading skeleton */
@@ -765,7 +968,7 @@
 
 .sp__skeleton__row {
   height: 88px;
-  background: linear-gradient(90deg, #e6d4ac 25%, #efe0c0 50%, #e6d4ac 75%);
+  background: linear-gradient(90deg, #edf1f3 25%, #f7f9fa 50%, #edf1f3 75%);
   background-size: 200% 100%;
   border-radius: 11px;
   animation: sp-shimmer 1.4s infinite;
@@ -791,24 +994,24 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #ddd3c0;
+  border: 1px solid #dce4e9;
   border-radius: 7px;
-  background: #efe0c0;
-  color: #555;
-  font-family: 'Arial', sans-serif;
+  background: #fff;
+  color: #526577;
+  font-family: inherit;
   font-size: 0.82rem;
   cursor: pointer;
   transition: all 0.16s;
 }
 
 .sp__page-btn:hover:not(.sp__page-btn--dots) {
-  border-color: #c8a96e;
-  color: #c8a96e;
+  border-color: #d14900;
+  color: #a73a00;
 }
 
 .sp__page-btn--active {
-  background: #c8a96e;
-  border-color: #c8a96e;
+  background: #d14900;
+  border-color: #d14900;
   color: #fff;
 }
 
@@ -824,19 +1027,63 @@
   .sp__accordion {
     grid-template-columns: repeat(3, 1fr);
   }
+
+  .sp__more-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 960px) {
   .sp__accordion {
     grid-template-columns: repeat(2, 1fr);
   }
+
+  .sp__reference-fields,
+  .sp__more-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sp__recent-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Mobile */
 @media (max-width: 600px) {
+  .sp__hero {
+    min-height: 252px;
+    padding: 28px 16px 0;
+  }
+
   .sp__content {
-    padding-block: 16px 48px;
+    margin-top: -78px;
+    padding: 0 0 32px;
     gap: 16px;
+  }
+
+  .sp__hero-title {
+    font-size: clamp(1.5rem, 6vw, 1.75rem);
+  }
+
+  .sp__search-panel {
+    padding: 18px 12px 18px;
+    gap: 12px;
+  }
+
+  .sp__reference-fields,
+  .sp__reference-fields--death,
+  .sp__more-filters,
+  .sp__recent-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sp__chip {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+
+  .sp__recent-item {
+    min-height: 44px;
   }
 
   .sp__accordion {
@@ -849,4 +1096,32 @@
 
   .sp__card { grid-template-columns: 40px 1fr; }
   .sp__card__actions { flex-direction: row; grid-column: 1 / -1; }
+
+  .sp__searchbar {
+    min-height: 50px;
+  }
+
+  .sp__searchbar__input {
+    padding: 0 14px;
+    font-size: 0.92rem;
+  }
+
+  .sp__searchbar__btn {
+    padding: 0 16px;
+  }
+
+  .sp__tabs__btn {
+    padding: 12px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp *,
+  .sp *::before,
+  .sp *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
