@@ -96,22 +96,37 @@ async function main() {
   check('7 разделов и 5 конфессий', r.body.sections.length === 7 && r.body.confessions.length === 5, r.body);
   check('счётчики нулевые', r.body.sections.every(s => s.topicCount === 0));
 
-  r = await json('POST', '/forum/topics', { title: 'Хортица', category: 'prussia', confession: 'mennonites' });
+  r = await json('POST', '/forum/topics', { title: 'Хортица', category: 'prussia', confession: 'mennonites', rubricIds: ['west_prussia', 'conf_mennonites'] });
   check('тема с разделом и конфессией создана', r.status === 201, r.body);
   const prussiaTopic = r.body.topic.id;
 
-  r = await json('POST', '/forum/topics', { title: 'Без конфессии', category: 'volga' });
+  r = await json('POST', '/forum/topics', { title: 'Без конфессии', category: 'volga', rubricIds: ['volga'] });
   check('тема без конфессии создана', r.status === 201 && r.body.topic.confession === null, r.body);
   const volgaTopic = r.body.topic.id;
 
-  r = await json('POST', '/forum/topics', { title: 'Плохой раздел', category: 'south_russia' });
+  r = await json('POST', '/forum/topics', { title: 'Без рубрик', category: 'volga' });
+  check('тема без рубрик отклонена', r.status === 400, r.body);
+  r = await json('POST', '/forum/topics', { title: 'Плохая рубрика', category: 'volga', rubricIds: ['nowhere'] });
+  check('рубрика вне списка отклонена', r.status === 400, r.body);
+
+  r = await json('POST', '/forum/topics', { title: 'Плохой раздел', category: 'south_russia', rubricIds: ['volga'] });
   check('раздел вне списка отклонён', r.status === 400, r.body);
 
-  r = await json('POST', '/forum/topics', { title: 'Без раздела' });
+  r = await json('POST', '/forum/topics', { title: 'Без раздела', rubricIds: ['volga'] });
   check('тема без раздела отклонена', r.status === 400, r.body);
 
-  r = await json('POST', '/forum/topics', { title: 'Чужая вера', category: 'volga', confession: 'jedi' });
+  r = await json('POST', '/forum/topics', { title: 'Чужая вера', category: 'volga', confession: 'jedi', rubricIds: ['volga'] });
   check('конфессия вне списка отклонена', r.status === 400, r.body);
+
+  console.log('Рубрики');
+  r = await json('GET', '/forum/topics?rubric=west_prussia,conf_mennonites');
+  check('фильтр «И»: обе рубрики', r.body.topics.length === 1 && r.body.topics[0].id === prussiaTopic, r.body);
+  r = await json('GET', '/forum/topics?rubric=west_prussia&rubric=volga');
+  check('фильтр «И»: рубрики разных тем — пусто', r.body.topics.length === 0, r.body);
+  r = await json('GET', '/forum/topics?rubric=nowhere');
+  check('неизвестная рубрика в фильтре — 400', r.status === 400, r.body);
+  r = await json('GET', '/forum/topics?no_rubric=1');
+  check('«Без рубрики» — пусто, все темы размечены', r.body.topics.length === 0, r.body);
 
   console.log('Фильтры');
   r = await json('GET', '/forum/topics?category=prussia');
@@ -144,7 +159,7 @@ async function main() {
   check('время последнего сообщения заполнено', Boolean(r.body.topics[0].last_activity));
 
   for (let i = 0; i < 26; i++) {
-    await json('POST', '/forum/topics', { title: `Тема ${i}`, category: 'saratov' });
+    await json('POST', '/forum/topics', { title: `Тема ${i}`, category: 'saratov', rubricIds: ['volga'] });
   }
   r = await json('GET', '/forum/topics?category=saratov');
   check('по умолчанию 15 тем на страницу', r.body.topics.length === 15 && r.body.page_size === 15, r.body.topics.length);

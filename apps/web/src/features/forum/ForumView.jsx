@@ -2,20 +2,20 @@
 // страница темы с вложениями, навигация по колониям в шапке и модерация
 // предложенных поселений. Выделен из main.jsx.
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { MessageCircle, Plus, AlertCircle, Flame, ChevronLeft, ChevronRight, ChevronDown, FileText, Paperclip, Download, X } from 'lucide-react';
+import { MessageCircle, Plus, AlertCircle, Flame, ChevronLeft, ChevronRight, ChevronDown, FileText, Paperclip, Download, X, Search, Pencil, Flag } from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
 import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
 import {
-  FORUM_SECTION_IDS, FORUM_CONFESSION_IDS,
-  forumSectionKey, forumSectionDescKey, forumConfessionKey
+  FORUM_SECTION_IDS, FORUM_CONFESSION_IDS, FORUM_RUBRIC_GROUPS, MAX_RUBRICS_PER_TOPIC,
+  forumSectionKey, forumSectionDescKey, forumConfessionKey, forumRubricKey
 } from '../../forumSections.js';
 import { colonyHeadingKey } from '../../colonyHeadings.js';
+import ForumNavigation from './ForumNavigation.jsx';
 
 // ==================== ФОРУМ ====================
-// Слева — семь региональных разделов, они же ось навигации. Конфессия висит
-// на теме отдельным необязательным тегом и работает как фильтр поверх раздела:
-// одну и ту же тему видно и «по региону», и «по вере».
+// Слева — рубрикатор тем (несколько рубрик, фильтр «И»). Раздел и конфессия
+// остаются отдельными фильтрами над списком.
 
 const FORUM_ACCEPT = '.jpg,.jpeg,.png,.pdf,.doc,.docx';
 const FORUM_MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -125,14 +125,105 @@ function ForumAttachments({ attachments, canDelete, onDeleted }) {
   </div>;
 }
 
+// Плашка в рубриках группы «Судьбы XX века»: данные живых людей без согласия запрещены.
+const FATES_LEAVES = (FORUM_RUBRIC_GROUPS.find(group => group.id === 'fates') || { leaves: [] }).leaves;
+const hasFatesRubric = ids => (ids || []).some(id => FATES_LEAVES.includes(id));
+
+function ForumFatesNotice() {
+  const { t } = useLang();
+  return <div className="forum-fates-warning" role="note">
+    <AlertCircle size={16} aria-hidden="true"/><span>{t('forum-fates-warning')}</span>
+  </div>;
+}
+
+function ForumRubricPicker({ value, onChange }) {
+  const { t } = useLang();
+  return <fieldset className="forum-rubric-picker">
+    <legend>{t('forum-rub-pick')}</legend>
+    {FORUM_RUBRIC_GROUPS.map(group => <div key={group.id} className="forum-rubric-group">
+      <strong>{t(forumRubricKey(group.id))}</strong>
+      {group.leaves.map(id => <label key={id} className="forum-rubric-option">
+        <input type="checkbox" checked={value.includes(id)}
+          disabled={!value.includes(id) && value.length >= MAX_RUBRICS_PER_TOPIC}
+          onChange={() => onChange(value.includes(id) ? value.filter(r => r !== id) : [...value, id])}/>
+        {t(forumRubricKey(id))}
+      </label>)}
+    </div>)}
+  </fieldset>;
+}
+
+const FORUM_REPORT_REASONS = ['spam', 'abuse', 'living_person_data', 'off_topic', 'other'];
+
+function ForumReportModal({ target, onClose }) {
+  const { t } = useLang();
+  const [reason, setReason] = useState('spam');
+  const [details, setDetails] = useState('');
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setBusy(true); setError('');
+    try {
+      await apiFetch('/forum/reports', {
+        method: 'POST',
+        body: JSON.stringify({ ...target, reason, details: details.trim() || undefined })
+      });
+      setSent(true);
+    } catch (e) {
+      const code = (e.body && e.body.error) || e.message;
+      const key = 'forum-report-' + code;
+      setError(t(key) !== key ? t(key) : t('x-error') + code);
+    } finally { setBusy(false); }
+  }
+
+  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <div className="modal-card" role="dialog" aria-modal="true">
+      <button className="modal-close" onClick={onClose}><X/></button>
+      <h2>{t('forum-report-title')}</h2>
+      {sent ? <p>{t('forum-report-sent')}</p> : <>
+        {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
+        <label>{t('forum-report-reason')}
+          <select className="forum-select" value={reason} onChange={e => setReason(e.target.value)}>
+            {FORUM_REPORT_REASONS.map(id => <option key={id} value={id}>{t('forum-report-reason-' + id)}</option>)}
+          </select>
+        </label>
+        <label>{t('forum-report-details')}
+          <textarea rows="3" maxLength={500} value={details} onChange={e => setDetails(e.target.value)}/>
+        </label>
+      </>}
+      <div className="modal-actions">
+        <Button secondary onClick={onClose}>{t('b-cancel')}</Button>
+        {!sent && <Button onClick={submit} disabled={busy}>{t('forum-report-send')}</Button>}
+      </div>
+    </div>
+  </div>;
+}
+
 function ForumView({ user, colonyTree, heading, motherColony, settlement, onColonyTreeChanged }) {
   const { t, lang } = useLang();
+  const [searchText, setSearchText] = useState('');
+  const [searchResult, setSearchResult] = useState(null);
+  const [searchError, setSearchError] = useState('');
+
+  async function runSearch(pageNumber) {
+    const q = searchText.trim();
+    setSearchError('');
+    if (q.length < 3) { setSearchError(t('forum-search-short')); return; }
+    try {
+      setSearchResult(await apiFetch('/forum/search?q=' + encodeURIComponent(q) + '&page=' + pageNumber));
+    } catch (e) { setSearchError(t('x-upload') + ((e.body && e.body.error) || e.message)); }
+  }
+  function clearSearch() { setSearchText(''); setSearchResult(null); setSearchError(''); }
   const [sections, setSections] = useState(null);
   const [topics, setTopics] = useState(null);
   const [paging, setPaging] = useState({ total: 0, page: 1, pageCount: 1 });
   const [page, setPage] = useState(1);
   const [section, setSection] = useState('');
   const [confession, setConfession] = useState('');
+  const [rubrics, setRubrics] = useState([]);
+  const [noRubric, setNoRubric] = useState(false);
+  const [openGroup, setOpenGroup] = useState('');
   const [showModeration, setShowModeration] = useState(false);
   const [error, setError] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -147,6 +238,8 @@ function ForumView({ user, colonyTree, heading, motherColony, settlement, onColo
     const query = ['page=' + page];
     if (section) query.push('category=' + encodeURIComponent(section));
     if (confession) query.push('confession=' + encodeURIComponent(confession));
+    if (rubrics.length > 0) query.push('rubric=' + rubrics.map(encodeURIComponent).join(','));
+    if (noRubric) query.push('no_rubric=1');
     if (settlement) query.push('settlement=' + encodeURIComponent(settlement));
     else if (motherColony) query.push('mother=' + encodeURIComponent(motherColony));
     else if (heading) query.push('heading=' + encodeURIComponent(heading));
@@ -155,7 +248,7 @@ function ForumView({ user, colonyTree, heading, motherColony, settlement, onColo
       setTopics(body.topics);
       setPaging({ total: body.total_count, page: body.page, pageCount: body.total_pages });
     } catch (e) { setError(t('x-upload') + ((e.body && e.body.error) || e.message)); }
-  }, [section, confession, heading, motherColony, settlement, page]);
+  }, [section, confession, rubrics, noRubric, heading, motherColony, settlement, page]);
 
   useEffect(() => { loadSections(); }, [loadSections]);
   useEffect(() => { loadTopics(); }, [loadTopics]);
@@ -164,7 +257,15 @@ function ForumView({ user, colonyTree, heading, motherColony, settlement, onColo
   // выбирается в шапке (App), но страница списка тем всё равно должна
   // сброситься при её смене — heading/motherColony/settlement пришли
   // пропсами и остаются в зависимостях.
-  useEffect(() => { setPage(1); }, [section, confession, heading, motherColony, settlement]);
+  useEffect(() => { setPage(1); }, [section, confession, rubrics, noRubric, heading, motherColony, settlement]);
+
+  function toggleRubric(id) {
+    setNoRubric(false);
+    setRubrics(current => current.includes(id) ? current.filter(r => r !== id)
+      : current.length >= MAX_RUBRICS_PER_TOPIC ? current : [...current, id]);
+  }
+  function toggleNoRubric() { setRubrics([]); setNoRubric(current => !current); }
+  function resetRubrics() { setRubrics([]); setNoRubric(false); }
 
   function reload() { loadSections(); loadTopics(); }
 
@@ -183,16 +284,53 @@ function ForumView({ user, colonyTree, heading, motherColony, settlement, onColo
         <Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-new-topic2')}</Button>
       </div>}/>
     {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <div className="forum-layout">
-      <section className="panel forum-topics">
+    <form className="forum-search" role="search" onSubmit={e => { e.preventDefault(); runSearch(1); }}>
+      <input type="search" aria-label={t('forum-search-ph')} placeholder={t('forum-search-ph')} maxLength={100}
+        value={searchText} onChange={e => setSearchText(e.target.value)}/>
+      <button type="submit" className="button"><Search size={15}/> {t('forum-search-btn')}</button>
+      {searchResult && <button type="button" className="button secondary" onClick={clearSearch}>{t('forum-search-clear')}</button>}
+    </form>
+    {searchError && <div className="form-error"><AlertCircle size={15}/> {searchError}</div>}
+    {searchResult && <section className="panel forum-search-results">
+      <p>{searchResult.total_count + ' ' + t('forum-search-count')}</p>
+      {searchResult.results.length === 0 ? <p>{t('forum-search-none')}</p> : <ul>
+        {searchResult.results.map(r => <li key={(r.postId || r.topicId) + r.kind}>
+          <button className="text-button" onClick={() => setOpenTopicId(r.topicId)}>
+            <span className="forum-badge muted">{t(r.kind === 'topic' ? 'forum-search-topic' : 'forum-search-post')}</span> {r.title}
+          </button>
+          {r.snippet && <small>{r.snippet}</small>}
+        </li>)}
+      </ul>}
+      {searchResult.total_pages > 1 && <nav className="forum-pager">
+        <button disabled={searchResult.page <= 1} onClick={() => runSearch(searchResult.page - 1)}><ChevronLeft size={15}/></button>
+        <span>{searchResult.page + ' / ' + searchResult.total_pages}</span>
+        <button disabled={searchResult.page >= searchResult.total_pages} onClick={() => runSearch(searchResult.page + 1)}><ChevronRight size={15}/></button>
+      </nav>}
+    </section>}
+    {hasFatesRubric(rubrics) && <ForumFatesNotice/>}
+    <div className="forum-wrapper">
+      <div className="forum-body">
+        <ForumNavigation rubrics={rubrics} noRubric={noRubric} openGroup={openGroup}
+          counts={sections && sections.rubrics ? Object.fromEntries(sections.rubrics.map(r => [r.id, r.topicCount])) : null}
+          unclassifiedCount={sections ? sections.unclassifiedCount : null}
+          onToggleRubric={toggleRubric} onToggleNoRubric={toggleNoRubric} onReset={resetRubrics}
+          onToggleGroup={id => setOpenGroup(current => current === id ? '' : id)}/>
+        <section className="panel forum-topics forum-main-content">
         <header className="forum-section-head">
           <span className="forum-total">{paging.total + ' ' + t('forum-topics-total')}</span>
-
+          <select className="forum-select" aria-label={t('forum-section')} value={section} onChange={e => setSection(e.target.value)}>
+            <option value="">{t('forum-section-pick')}</option>
+            {FORUM_SECTION_IDS.map(id => <option key={id} value={id}>{t(forumSectionKey(id))}</option>)}
+          </select>
+          <select className="forum-select" aria-label={t('forum-confession')} value={confession} onChange={e => setConfession(e.target.value)}>
+            <option value="">{t('forum-confession-none')}</option>
+            {FORUM_CONFESSION_IDS.map(id => <option key={id} value={id}>{t(forumConfessionKey(id))}</option>)}
+          </select>
         </header>
         {topics === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
          topics.length === 0 ? <EmptyState icon={MessageCircle} title={t('e-topics')} text={t('et-topics')}
            action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-new-topic2')}</Button>}/> :
-         <><table className="persons-table forum-table">
+         <><div className="forum-table-scroll"><table className="persons-table forum-table">
            <thead><tr>
              <th>{t('forum-col-topic')}</th>
              <th className="forum-num">{t('forum-col-answers')}</th>
@@ -212,6 +350,7 @@ function ForumView({ user, colonyTree, heading, motherColony, settlement, onColo
                    {topic.confession && <span className="forum-badge muted">
                      {t(forumConfessionKey(topic.confession))}
                    </span>}
+                   {(topic.rubric_ids || []).map(id => <span key={id} className="forum-badge muted">{t(forumRubricKey(id))}</span>)}
                  </div>
                </td>
                <td className="forum-num">{topic.post_count}</td>
@@ -223,7 +362,7 @@ function ForumView({ user, colonyTree, heading, motherColony, settlement, onColo
                </td>
              </tr>
            ))}</tbody>
-         </table>
+         </table></div>
          {paging.pageCount > 1 && <nav className="forum-pager">
            <button className="forum-page" disabled={paging.page <= 1} onClick={() => setPage(paging.page - 1)}>
              <ChevronLeft size={15}/>
@@ -237,9 +376,10 @@ function ForumView({ user, colonyTree, heading, motherColony, settlement, onColo
            </button>
          </nav>}</>
         }
-      </section>
+        </section>
+      </div>
     </div>
-    {showAdd && <AddForumTopicModal defaultSection={section} defaultConfession={confession}
+    {showAdd && <AddForumTopicModal defaultSection={section} defaultConfession={confession} defaultRubrics={rubrics}
       defaultSettlementId={settlement || null}
       onClose={() => setShowAdd(false)}
       onCreated={id => { setShowAdd(false); reload(); setOpenTopicId(id); }}/>}
@@ -497,11 +637,12 @@ export function ColonyTopNavCollapsed({ tree, heading, motherColony, settlement,
   </div>;
 }
 
-function AddForumTopicModal({ defaultSection, defaultConfession, defaultSettlementId, onClose, onCreated }) {
+function AddForumTopicModal({ defaultSection, defaultConfession, defaultRubrics, defaultSettlementId, onClose, onCreated }) {
   const { t } = useLang();
   const [title, setTitle] = useState('');
   const [section, setSection] = useState(defaultSection || '');
   const [confession, setConfession] = useState(defaultConfession || '');
+  const [rubricIds, setRubricIds] = useState(defaultRubrics || []);
   const [body, setBody] = useState('');
   const [files, setFiles] = useState([]);
   const [fileError, setFileError] = useState('');
@@ -521,12 +662,13 @@ function AddForumTopicModal({ defaultSection, defaultConfession, defaultSettleme
     setError('');
     if (!title.trim()) { setError(t('v-topic')); return; }
     if (!section) { setError(t('v-section')); return; }
+    if (rubricIds.length === 0) { setError(t('forum-rub-required')); return; }
     setBusy(true);
     try {
       const created = await apiFetch('/forum/topics', {
         method: 'POST',
         body: JSON.stringify({
-          title: title.trim(), category: section, confession: confession || null,
+          title: title.trim(), category: section, confession: confession || null, rubricIds,
           settlementId: defaultSettlementId || null
         })
       });
@@ -569,6 +711,8 @@ function AddForumTopicModal({ defaultSection, defaultConfession, defaultSettleme
           ))}
         </select>
       </label>
+      <ForumRubricPicker value={rubricIds} onChange={setRubricIds}/>
+      {hasFatesRubric(rubricIds) && <ForumFatesNotice/>}
       <label>{t('f-firstmsg')}<textarea rows="4" value={body} onChange={e => setBody(e.target.value)}/></label>
       {body.trim() !== '' && <ForumFilePicker files={files} onChange={changeFiles} error={fileError}/>}
       <div className="modal-actions">
@@ -580,8 +724,14 @@ function AddForumTopicModal({ defaultSection, defaultConfession, defaultSettleme
 }
 
 function ForumTopicView({ topicId, user, onBack }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [data, setData] = useState(null);
+  const [editingPost, setEditingPost] = useState(null);
+  const [editText, setEditText] = useState('');
+  const [editingTopic, setEditingTopic] = useState(false);
+  const [topicTitle, setTopicTitle] = useState('');
+  const [topicRubrics, setTopicRubrics] = useState([]);
+  const [reportTarget, setReportTarget] = useState(null);
   const [reply, setReply] = useState('');
   const [files, setFiles] = useState([]);
   const [fileError, setFileError] = useState('');
@@ -627,18 +777,61 @@ function ForumTopicView({ topicId, user, onBack }) {
     load();
   }
 
+  async function savePost(id) {
+    if (!editText.trim()) return;
+    try {
+      await apiFetch('/forum/posts/' + id, { method: 'PATCH', body: JSON.stringify({ body: editText.trim() }) });
+      setEditingPost(null);
+      load();
+    } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
+  }
+
+  async function saveTopic() {
+    if (!topicTitle.trim()) { setError(t('v-topic')); return; }
+    if (topicRubrics.length === 0) { setError(t('forum-rub-required')); return; }
+    try {
+      await apiFetch('/forum/topics/' + topicId, {
+        method: 'PATCH',
+        body: JSON.stringify({ title: topicTitle.trim(), confession: data.topic.confession || null, rubricIds: topicRubrics })
+      });
+      setEditingTopic(false);
+      setError('');
+      load();
+    } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
+  }
+
   const canManage = post => post.author_id === (user && user.id) || (user && user.role === 'admin');
+  const isMine = authorId => Boolean(user) && authorId === user.id;
 
   return <>
     <button className="text-button" onClick={onBack} style={{ marginBottom: 16 }}>{t('forum-back')}</button>
     {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
+    {reportTarget && <ForumReportModal target={reportTarget} onClose={() => setReportTarget(null)}/>}
     {!data ? <p style={{ color: 'var(--text-muted)' }}>{t('b-loading')}</p> : <>
-      <PageTitle eyebrow={t('p-topic')} title={data.topic.title} description={t('o-author-p') + (data.topic.created_by_name || '—')}/>
+      <PageTitle eyebrow={t('p-topic')} title={data.topic.title} description={t('o-author-p') + (data.topic.created_by_name || '—')}
+        action={<div className="forum-post-actions">
+          {isMine(data.topic.created_by) && !editingTopic && <button className="member-action" onClick={() => {
+            setTopicTitle(data.topic.title); setTopicRubrics(data.topic.rubric_ids || []); setEditingTopic(true);
+          }}><Pencil size={13} aria-hidden="true"/> {t('forum-edit')}</button>}
+          {user && !isMine(data.topic.created_by) && <button className="member-action"
+            onClick={() => setReportTarget({ topicId: data.topic.id })}><Flag size={13} aria-hidden="true"/> {t('forum-report')}</button>}
+        </div>}/>
+      {data.topic.edited_at && <small className="forum-edited">{t('forum-edited') + ' · ' + forumDate(data.topic.edited_at, lang)}</small>}
+      {editingTopic && <section className="panel forum-edit-box">
+        <label>{t('f-heading')}<input value={topicTitle} onChange={e => setTopicTitle(e.target.value)}/></label>
+        <ForumRubricPicker value={topicRubrics} onChange={setTopicRubrics}/>
+        <div className="modal-actions">
+          <Button secondary onClick={() => setEditingTopic(false)}>{t('b-cancel')}</Button>
+          <Button onClick={saveTopic}>{t('forum-save')}</Button>
+        </div>
+      </section>}
+      {hasFatesRubric(data.topic.rubric_ids) && <ForumFatesNotice/>}
       <div className="forum-breadcrumb">
         <span className="forum-badge">{t(forumSectionKey(data.topic.category))}</span>
         {data.topic.confession && <span className="forum-badge muted">
           {t(forumConfessionKey(data.topic.confession))}
         </span>}
+        {(data.topic.rubric_ids || []).map(id => <span key={id} className="forum-badge muted">{t(forumRubricKey(id))}</span>)}
       </div>
       <section className="panel">
         {data.posts.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>{t('et-replies')}</p> :
@@ -646,10 +839,23 @@ function ForumTopicView({ topicId, user, onBack }) {
            <div className="member-row forum-post-row" key={p.id}>
              <div>
                <strong>{p.author_name || '—'}</strong>
-               <small style={{ whiteSpace: 'pre-wrap' }}>{p.body}</small>
+               {editingPost === p.id ? <>
+                 <textarea rows="4" value={editText} onChange={e => setEditText(e.target.value)} style={{ width: '100%', margin: '8px 0' }}/>
+                 <div className="forum-post-actions">
+                   <button className="member-action" onClick={() => savePost(p.id)}>{t('forum-save')}</button>
+                   <button className="member-action" onClick={() => setEditingPost(null)}>{t('b-cancel')}</button>
+                 </div>
+               </> : <small style={{ whiteSpace: 'pre-wrap' }}>{p.body}</small>}
+               {p.edited_at && <small className="forum-edited">{t('forum-edited') + ' · ' + forumDate(p.edited_at, lang)}</small>}
                <ForumAttachments attachments={p.attachments} canDelete={canManage(p)} onDeleted={load}/>
              </div>
-             {canManage(p) && <button className="member-action" onClick={() => deletePost(p.id)}>{t('b-delete')}</button>}
+             <div className="forum-post-actions">
+               {isMine(p.author_id) && editingPost !== p.id && <button className="member-action"
+                 onClick={() => { setEditingPost(p.id); setEditText(p.body); }}>{t('forum-edit')}</button>}
+               {user && !isMine(p.author_id) && <button className="member-action"
+                 onClick={() => setReportTarget({ postId: p.id })}>{t('forum-report')}</button>}
+               {canManage(p) && <button className="member-action" onClick={() => deletePost(p.id)}>{t('b-delete')}</button>}
+             </div>
            </div>
          ))}</div>
         }

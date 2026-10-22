@@ -3,10 +3,12 @@ import fs from 'node:fs/promises';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { getDb } from './db.js';
+import rateLimit from 'express-rate-limit';
+import { getDb, withTransaction } from './db.js';
 import { makeThumbnail } from './utils/thumbnail.js';
 import {
-  FORUM_SECTION_IDS, FORUM_CONFESSION_IDS, isForumSection, isForumConfession
+  FORUM_SECTION_IDS, FORUM_CONFESSION_IDS, isForumSection, isForumConfession,
+  FORUM_RUBRIC_IDS, MAX_RUBRICS_PER_TOPIC, isForumRubric
 } from './forumSections.js';
 import { COLONY_HEADING_IDS, isColonyHeading } from './colonyHeadings.js';
 
@@ -84,8 +86,19 @@ const topicSchema = z.object({
   // выводится из него на сервере, а не принимается отдельно от клиента,
   // чтобы связка село/заголовок не разъехалась при подделанном запросе.
   settlementId: z.string().trim().min(1).nullable().optional(),
-  colonyHeadingId: z.enum(COLONY_HEADING_IDS).nullable().optional()
+  colonyHeadingId: z.enum(COLONY_HEADING_IDS).nullable().optional(),
+  // Хотя бы одна рубрика обязательна; повторы убираются.
+  rubricIds: z.array(z.enum(FORUM_RUBRIC_IDS)).min(1).max(MAX_RUBRICS_PER_TOPIC)
+    .transform(ids => [...new Set(ids)])
 });
+
+/** Рубрики из query: ?rubric=a&rubric=b или ?rubric=a,b. null — есть неизвестный идентификатор. */
+function parseRubricFilter(query) {
+  const raw = [].concat(query.rubric || []).filter(v => typeof v === 'string');
+  const ids = [...new Set(raw.flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean))];
+  if (ids.length > MAX_RUBRICS_PER_TOPIC || !ids.every(isForumRubric)) return null;
+  return ids;
+}
 const postSchema = z.object({ body: z.string().trim().min(1).max(4000) });
 
 // Разделы со счётчиками тем. Разделы отдаются все, включая пустые: список
@@ -104,9 +117,19 @@ router.get('/forum/sections', async (req, res, next) => {
 
     // Отдаются только идентификаторы: названия и описания живут в словарях
     // переводов на клиенте, как и весь остальной текст интерфейса.
+    const rubricCounts = (await getDb().query(
+      'select rubric_id, count(*)::int as topic_count from forum_topic_rubrics group by rubric_id'
+    )).rows;
+    const byRubric = new Map(rubricCounts.map(row => [row.rubric_id, row.topic_count]));
+    const unclassified = (await getDb().query(
+      'select count(*)::int as n from forum_topics t where not exists (select 1 from forum_topic_rubrics r where r.topic_id = t.id)'
+    )).rows[0].n;
+
     res.json({
       sections: FORUM_SECTION_IDS.map(id => ({ id, topicCount: byCategory.get(id) || 0 })),
-      confessions: FORUM_CONFESSION_IDS.map(id => ({ id, topicCount: byConfession.get(id) || 0 }))
+      confessions: FORUM_CONFESSION_IDS.map(id => ({ id, topicCount: byConfession.get(id) || 0 })),
+      rubrics: FORUM_RUBRIC_IDS.map(id => ({ id, topicCount: byRubric.get(id) || 0 })),
+      unclassifiedCount: unclassified
     });
   } catch (e) { next(e); }
 });
@@ -129,6 +152,10 @@ router.get('/forum/topics', async (req, res, next) => {
     if (category && !isForumSection(category)) return res.status(400).json({ error: 'UNKNOWN_SECTION' });
     if (confession && !isForumConfession(confession)) return res.status(400).json({ error: 'UNKNOWN_CONFESSION' });
     if (heading && !isColonyHeading(heading)) return res.status(400).json({ error: 'UNKNOWN_HEADING' });
+    const rubrics = parseRubricFilter(req.query);
+    if (!rubrics) return res.status(400).json({ error: 'UNKNOWN_RUBRIC' });
+    const noRubric = req.query.no_rubric === '1';
+    if (noRubric && rubrics.length > 0) return res.status(400).json({ error: 'RUBRIC_FILTER_CONFLICT' });
     if (mother) {
       const motherRow = (await getDb().query('select id from forum_mother_colonies where id=$1', [mother])).rows[0];
       if (!motherRow) return res.status(400).json({ error: 'UNKNOWN_MOTHER_COLONY' });
@@ -147,6 +174,12 @@ router.get('/forum/topics', async (req, res, next) => {
     const values = [];
     if (category) { values.push(category); conditions.push(`t.category = $${values.length}`); }
     if (confession) { values.push(confession); conditions.push(`t.confession = $${values.length}`); }
+    // Несколько рубрик — «И»: тема должна иметь каждую; exists не размножает строки.
+    for (const rubric of rubrics) {
+      values.push(rubric);
+      conditions.push(`exists (select 1 from forum_topic_rubrics fr where fr.topic_id = t.id and fr.rubric_id = $${values.length})`);
+    }
+    if (noRubric) conditions.push('not exists (select 1 from forum_topic_rubrics fr where fr.topic_id = t.id)');
     // Три уровня одного фильтра — село у'же материнской колонии, та у'же
     // заголовка, поэтому если задано несколько, побеждает самый узкий: иначе
     // тема с точным селом не найдётся под более широким условием заголовка.
@@ -170,6 +203,8 @@ router.get('/forum/topics', async (req, res, next) => {
     const paged = values.concat([pageSize, (page - 1) * pageSize]);
     const { rows } = await getDb().query(
       `select t.*, u.name as created_by_name, count(p.id)::int as post_count,
+              coalesce((select array_agg(tr.rubric_id order by tr.rubric_id)
+                          from forum_topic_rubrics tr where tr.topic_id = t.id), '{}') as rubric_ids,
               last_post.created_at as last_activity, last_post.author_name as last_author_name
        from forum_topics t
        left join users u on u.id = t.created_by
@@ -215,11 +250,20 @@ router.post('/forum/topics', async (req, res, next) => {
       settlementId = settlement.id;
       colonyHeadingId = settlement.heading_id;
     }
-    const { rows } = await getDb().query(
-      `insert into forum_topics (title, category, confession, created_by, settlement_id, colony_heading_id)
-       values ($1,$2,$3,$4,$5,$6) returning *`,
-      [d.title, d.category, d.confession || null, req.user.id, settlementId, colonyHeadingId]
-    );
+    // Тема и её рубрики пишутся в одной транзакции.
+    const rows = await withTransaction(async client => {
+      const inserted = (await client.query(
+        `insert into forum_topics (title, category, confession, created_by, settlement_id, colony_heading_id)
+         values ($1,$2,$3,$4,$5,$6) returning *`,
+        [d.title, d.category, d.confession || null, req.user.id, settlementId, colonyHeadingId]
+      )).rows;
+      await client.query(
+        'insert into forum_topic_rubrics (topic_id, rubric_id) select $1, unnest($2::text[])',
+        [inserted[0].id, d.rubricIds]
+      );
+      return inserted;
+    });
+    rows[0].rubric_ids = d.rubricIds;
     // Счётчик тем на заголовок в кэше дерева устарел — новая тема могла его
     // изменить; следующий GET /forum/colonies пересчитает заново.
     if (colonyHeadingId) colonyTreeCache = null;
@@ -238,6 +282,9 @@ router.get('/forum/topics/:topicId', async (req, res, next) => {
       [req.params.topicId]
     )).rows[0];
     if (!topic) return res.status(404).json({ error: 'TOPIC_NOT_FOUND' });
+    topic.rubric_ids = (await getDb().query(
+      'select rubric_id from forum_topic_rubrics where topic_id = $1 order by rubric_id', [topic.id]
+    )).rows.map(row => row.rubric_id);
     // Вложения собираются одним запросом вместе с сообщениями: отдельный
     // запрос на каждое сообщение дал бы N+1 обращений к базе.
     const posts = (await getDb().query(
@@ -272,7 +319,169 @@ router.post('/forum/topics/:topicId/posts', async (req, res, next) => {
       'insert into forum_posts (topic_id, author_id, body) values ($1,$2,$3) returning *',
       [req.params.topicId, req.user.id, d.body]
     );
+    // Сбой уведомления не должен отменять уже сохранённое сообщение.
+    await notifyTopicReply(req.params.topicId, req.user.id).catch(error => console.error('Forum reply notification failed:', error.message));
     res.status(201).json({ post: rows[0] });
+  } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(e); }
+});
+
+// Уведомление об ответе уходит автору темы и всем, кто уже писал в ней, кроме
+// отвечающего. Текст не содержит самого сообщения: только имя автора ответа
+// и название темы. Получателей не больше MAX_REPLY_RECIPIENTS.
+const MAX_REPLY_RECIPIENTS = 50;
+export async function notifyTopicReply(topicId, replierId) {
+  const db = getDb();
+  const topic = (await db.query('select title, created_by from forum_topics where id = $1', [topicId])).rows[0];
+  if (!topic) return 0;
+  const replier = (await db.query('select name from users where id = $1', [replierId])).rows[0];
+  const recipients = (await db.query(
+    `select user_id from (
+       select $2::uuid as user_id
+       union
+       select author_id from forum_posts where topic_id = $1
+     ) r where user_id <> $3 order by (user_id = $2::uuid) desc, user_id limit $4`,
+    [topicId, topic.created_by, replierId, MAX_REPLY_RECIPIENTS]
+  )).rows.map(row => row.user_id);
+  if (recipients.length === 0) return 0;
+  const name = replier?.name || '—';
+  const title = `Новый ответ · Neue Antwort · New reply: «${topic.title}»`;
+  const body = `${name}: Новый ответ в теме / Neue Antwort im Thema / New reply in the topic «${topic.title}». Форум / Forum.`;
+  await db.query(
+    `insert into messages (recipient_id, sender_id, title, body)
+     select unnest($1::uuid[]), null, $2, $3`,
+    [recipients, title, body]
+  );
+  return recipients.length;
+}
+
+// Правка только автором: администратор может удалять чужое, но не переписывать.
+// Отметка edited_at показывается читателям, чтобы правка не была скрытой.
+router.patch('/forum/posts/:postId', async (req, res, next) => {
+  try {
+    const d = postSchema.parse(req.body);
+    const post = (await getDb().query('select id, author_id from forum_posts where id=$1', [req.params.postId])).rows[0];
+    if (!post) return res.status(404).json({ error: 'POST_NOT_FOUND' });
+    if (post.author_id !== req.user.id) return res.status(403).json({ error: 'FORBIDDEN' });
+    const { rows } = await getDb().query(
+      'update forum_posts set body=$2, edited_at=now() where id=$1 returning *',
+      [req.params.postId, d.body]
+    );
+    res.json({ post: rows[0] });
+  } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(e); }
+});
+
+// У темы нет своего текста: правятся заголовок, рубрики и конфессия.
+// Раздел и привязка к селу не меняются, чтобы не ломать кэш и счётчики колоний.
+const topicEditSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  confession: z.enum(FORUM_CONFESSION_IDS).nullable().optional(),
+  rubricIds: z.array(z.enum(FORUM_RUBRIC_IDS)).min(1).max(MAX_RUBRICS_PER_TOPIC)
+    .transform(ids => [...new Set(ids)])
+});
+router.patch('/forum/topics/:topicId', async (req, res, next) => {
+  try {
+    const d = topicEditSchema.parse(req.body);
+    const topic = (await getDb().query('select id, created_by, confession from forum_topics where id=$1', [req.params.topicId])).rows[0];
+    if (!topic) return res.status(404).json({ error: 'TOPIC_NOT_FOUND' });
+    if (topic.created_by !== req.user.id) return res.status(403).json({ error: 'FORBIDDEN' });
+    const confession = d.confession === undefined ? topic.confession : d.confession;
+    const updated = await withTransaction(async client => {
+      const row = (await client.query(
+        'update forum_topics set title=$2, confession=$3, edited_at=now() where id=$1 returning *',
+        [req.params.topicId, d.title, confession]
+      )).rows[0];
+      await client.query('delete from forum_topic_rubrics where topic_id=$1', [req.params.topicId]);
+      await client.query(
+        'insert into forum_topic_rubrics (topic_id, rubric_id) select $1, unnest($2::text[])',
+        [req.params.topicId, d.rubricIds]
+      );
+      return row;
+    });
+    updated.rubric_ids = d.rubricIds;
+    res.json({ topic: updated });
+  } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(e); }
+});
+
+// ==================== ПОИСК ПО ФОРУМУ ====================
+const SEARCH_MIN_LENGTH = 3;
+const SEARCH_MAX_LENGTH = 100;
+const SEARCH_PAGE_SIZE = 15;
+const SNIPPET_RADIUS = 80;
+const searchLimiter = rateLimit({
+  windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: req => req.user.id, message: { error: 'TOO_MANY_REQUESTS' }
+});
+
+function snippetAround(body, query) {
+  const at = body.toLowerCase().indexOf(query.toLowerCase());
+  const start = Math.max(0, (at < 0 ? 0 : at) - SNIPPET_RADIUS);
+  const end = Math.min(body.length, start + SNIPPET_RADIUS * 2 + query.length);
+  return (start > 0 ? '…' : '') + body.slice(start, end).replace(/\s+/g, ' ') + (end < body.length ? '…' : '');
+}
+
+router.get('/forum/search', searchLimiter, async (req, res, next) => {
+  try {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (q.length < SEARCH_MIN_LENGTH) return res.status(400).json({ error: 'QUERY_TOO_SHORT' });
+    if (q.length > SEARCH_MAX_LENGTH) return res.status(400).json({ error: 'QUERY_TOO_LONG' });
+    const requestedPage = Number.parseInt(req.query.page, 10);
+    const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+    // Служебные символы LIKE экранируются: запрос — это текст, а не шаблон.
+    const pattern = '%' + q.toLowerCase().replace(/[\\%_]/g, match => '\\' + match) + '%';
+    const hits = `
+      select 'topic' as kind, t.id as topic_id, null::uuid as post_id, t.title, null::text as body, t.created_at
+        from forum_topics t where lower(t.title) like $1
+      union all
+      select 'post', p.topic_id, p.id, t.title, p.body, p.created_at
+        from forum_posts p join forum_topics t on t.id = p.topic_id where lower(p.body) like $1`;
+    const total = (await getDb().query(`select count(*)::int as n from (${hits}) h`, [pattern])).rows[0].n;
+    const { rows } = await getDb().query(
+      `select * from (${hits}) h order by created_at desc, topic_id, post_id nulls first limit $2 offset $3`,
+      [pattern, SEARCH_PAGE_SIZE, (page - 1) * SEARCH_PAGE_SIZE]
+    );
+    res.json({
+      results: rows.map(row => ({
+        kind: row.kind, topicId: row.topic_id, postId: row.post_id, title: row.title,
+        snippet: row.body ? snippetAround(row.body, q) : null, createdAt: row.created_at
+      })),
+      total_count: total, page, page_size: SEARCH_PAGE_SIZE,
+      total_pages: Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE))
+    });
+  } catch (e) { next(e); }
+});
+
+// ==================== ЖАЛОБЫ ====================
+const FORUM_REPORT_REASONS = ['spam', 'abuse', 'living_person_data', 'off_topic', 'other'];
+const reportSchema = z.object({
+  topicId: z.string().uuid().optional(),
+  postId: z.string().uuid().optional(),
+  reason: z.enum(FORUM_REPORT_REASONS),
+  details: z.string().trim().max(500).optional()
+}).refine(v => Boolean(v.topicId) !== Boolean(v.postId), 'Exactly one target');
+const reportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: req => req.user.id, message: { error: 'TOO_MANY_REQUESTS' }
+});
+
+router.post('/forum/reports', reportLimiter, async (req, res, next) => {
+  try {
+    const d = reportSchema.parse(req.body);
+    const target = d.postId
+      ? (await getDb().query('select author_id as owner_id, left(body, 200) as excerpt from forum_posts where id=$1', [d.postId])).rows[0]
+      : (await getDb().query('select created_by as owner_id, left(title, 200) as excerpt from forum_topics where id=$1', [d.topicId])).rows[0];
+    if (!target) return res.status(404).json({ error: d.postId ? 'POST_NOT_FOUND' : 'TOPIC_NOT_FOUND' });
+    if (target.owner_id === req.user.id) return res.status(400).json({ error: 'CANNOT_REPORT_OWN' });
+    try {
+      const { rows } = await getDb().query(
+        `insert into forum_reports (reporter_id, topic_id, post_id, target_type, target_excerpt, reason, details)
+         values ($1,$2,$3,$4,$5,$6,$7) returning id, status, created_at`,
+        [req.user.id, d.topicId || null, d.postId || null, d.postId ? 'forum_post' : 'forum_topic', target.excerpt, d.reason, d.details || null]
+      );
+      res.status(201).json({ report: rows[0] });
+    } catch (error) {
+      if (error.code === '23505') return res.status(409).json({ error: 'ALREADY_REPORTED' });
+      throw error;
+    }
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(e); }
 });
 

@@ -61,3 +61,31 @@ export function forumSectionDescKey(id) {
 export function forumConfessionKey(id) {
   return 'forum-conf-' + id;
 }
+
+// Рубрикатор тем: семь групп и 27 листьев. Тема получает один или несколько
+// листьев (таблица forum_topic_rubrics). Группа только раскрывает свои листья и
+// сама тегом не бывает. Подписи — ключи forum-rub-<id> в apps/web/src/i18n.jsx.
+// Идентификаторы хранятся в базе: менять их нельзя без миграции.
+export const FORUM_RUBRIC_GROUPS = [
+  { id: 'theory', leaves: ['start', 'software', 'dna'] },
+  { id: 'prussian', leaves: ['west_prussia', 'east_prussia', 'pomerania', 'prussian_sources'] },
+  { id: 'russia', leaves: ['routes', 'volga', 'black_sea', 'volhynia', 'turkestan', 'siberia'] },
+  { id: 'exodus', leaves: ['usa', 'canada', 'south_america'] },
+  { id: 'confessions', leaves: ['conf_mennonites', 'conf_lutherans', 'conf_catholics', 'conf_baptists', 'conf_orthodox'] },
+  { id: 'fates', leaves: ['deportation', 'trudarmy', 'repressions'] },
+  { id: 'tools', leaves: ['surnames', 'toponymy', 'old_texts'] }
+];
+
+export const FORUM_RUBRIC_IDS = FORUM_RUBRIC_GROUPS.flatMap(group => group.leaves);
+
+// Верхняя граница числа рубрик на одной теме.
+export const MAX_RUBRICS_PER_TOPIC = 8;
+
+export function isForumRubric(id) {
+  return FORUM_RUBRIC_IDS.includes(id);
+}
+
+/** Ключ перевода названия группы или листа рубрикатора. */
+export function forumRubricKey(id) {
+  return 'forum-rub-' + id;
+}
