@@ -70,3 +70,22 @@ test('форум: плашка раздела 6 и действия подклю
   assert.match(view, /\/forum\/search\?q=/);
   assert.match(view, /method: 'PATCH'/);
 });
+
+test('форум: лимит ответов 10 в минуту и отказ от уведомлений по теме', () => {
+  const sql = read('../data/migrations/032_forum_topic_mutes.sql');
+  assert.match(sql, /create table (if not exists )?forum_topic_mutes/i);
+  assert.match(sql, /primary key \(user_id, topic_id\)/i);
+  assert.doesNotMatch(sql, /\b(drop|truncate|delete\s+from)\b/i);
+  const src = read('../src/community.js');
+  assert.match(src, /const postLimiter = rateLimit\(\{[^}]*limit: 10/);
+  assert.match(src, /router\.post\('\/forum\/topics\/:topicId\/posts', postLimiter/);
+  assert.match(src, /router\.put\('\/forum\/topics\/:topicId\/mute'/);
+  assert.match(src, /router\.delete\('\/forum\/topics\/:topicId\/mute'/);
+  assert.match(src, /not exists \(select 1 from forum_topic_mutes m where m\.topic_id = \$1 and m\.user_id = r\.user_id\)/);
+  const view = read('../../web/src/features/forum/ForumView.jsx');
+  assert.match(view, /\/mute'/);
+  const i18n = read('../../web/src/i18n.jsx');
+  for (const key of ['forum-mute', 'forum-unmute']) {
+    assert.equal((i18n.match(new RegExp(`'${key}':`, 'g')) || []).length, 3, key);
+  }
+});

@@ -2,7 +2,7 @@
 // страница темы с вложениями, навигация по колониям в шапке и модерация
 // предложенных поселений. Выделен из main.jsx.
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { MessageCircle, Plus, AlertCircle, Flame, ChevronLeft, ChevronRight, ChevronDown, FileText, Paperclip, Download, X, Search, Pencil, Flag } from 'lucide-react';
+import { MessageCircle, Plus, AlertCircle, Flame, ChevronLeft, ChevronRight, ChevronDown, FileText, Paperclip, Download, X, Search, Pencil, Flag, Bell, BellOff } from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
 import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
@@ -803,6 +803,14 @@ function ForumTopicView({ topicId, user, onBack }) {
   const canManage = post => post.author_id === (user && user.id) || (user && user.role === 'admin');
   const isMine = authorId => Boolean(user) && authorId === user.id;
 
+  async function toggleMute() {
+    const muted = Boolean(data.topic.muted);
+    try {
+      await apiFetch('/forum/topics/' + topicId + '/mute', { method: muted ? 'DELETE' : 'PUT' });
+      setData(current => ({ ...current, topic: { ...current.topic, muted: !muted } }));
+    } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
+  }
+
   return <>
     <button className="text-button" onClick={onBack} style={{ marginBottom: 16 }}>{t('forum-back')}</button>
     {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
@@ -813,6 +821,9 @@ function ForumTopicView({ topicId, user, onBack }) {
           {isMine(data.topic.created_by) && !editingTopic && <button className="member-action" onClick={() => {
             setTopicTitle(data.topic.title); setTopicRubrics(data.topic.rubric_ids || []); setEditingTopic(true);
           }}><Pencil size={13} aria-hidden="true"/> {t('forum-edit')}</button>}
+          {user && <button className="member-action" onClick={toggleMute}>
+            {data.topic.muted ? <BellOff size={13} aria-hidden="true"/> : <Bell size={13} aria-hidden="true"/>}
+            {' ' + t(data.topic.muted ? 'forum-unmute' : 'forum-mute')}</button>}
           {user && !isMine(data.topic.created_by) && <button className="member-action"
             onClick={() => setReportTarget({ topicId: data.topic.id })}><Flag size={13} aria-hidden="true"/> {t('forum-report')}</button>}
         </div>}/>

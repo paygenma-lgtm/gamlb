@@ -101,6 +101,13 @@ function parseRubricFilter(query) {
 }
 const postSchema = z.object({ body: z.string().trim().min(1).max(4000) });
 
+// Не больше 10 ответов в минуту на пользователя (решение владельца 22.10.2026):
+// каждый ответ рассылает уведомления, без предела это канал для спама.
+const postLimiter = rateLimit({
+  windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: req => req.user.id, message: { error: 'TOO_MANY_REQUESTS' }
+});
+
 // Разделы со счётчиками тем. Разделы отдаются все, включая пустые: список
 // разделов — это навигация, он не должен меняться от наличия тем.
 router.get('/forum/sections', async (req, res, next) => {
@@ -285,6 +292,9 @@ router.get('/forum/topics/:topicId', async (req, res, next) => {
     topic.rubric_ids = (await getDb().query(
       'select rubric_id from forum_topic_rubrics where topic_id = $1 order by rubric_id', [topic.id]
     )).rows.map(row => row.rubric_id);
+    topic.muted = Boolean((await getDb().query(
+      'select 1 from forum_topic_mutes where topic_id = $1 and user_id = $2', [topic.id, req.user.id]
+    )).rows[0]);
     // Вложения собираются одним запросом вместе с сообщениями: отдельный
     // запрос на каждое сообщение дал бы N+1 обращений к базе.
     const posts = (await getDb().query(
@@ -310,7 +320,7 @@ router.get('/forum/topics/:topicId', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-router.post('/forum/topics/:topicId/posts', async (req, res, next) => {
+router.post('/forum/topics/:topicId/posts', postLimiter, async (req, res, next) => {
   try {
     const topic = (await getDb().query('select id from forum_topics where id=$1', [req.params.topicId])).rows[0];
     if (!topic) return res.status(404).json({ error: 'TOPIC_NOT_FOUND' });
@@ -323,6 +333,27 @@ router.post('/forum/topics/:topicId/posts', async (req, res, next) => {
     await notifyTopicReply(req.params.topicId, req.user.id).catch(error => console.error('Forum reply notification failed:', error.message));
     res.status(201).json({ post: rows[0] });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(e); }
+});
+
+// Отказ от уведомлений об ответах в теме: настройка самого пользователя.
+router.put('/forum/topics/:topicId/mute', async (req, res, next) => {
+  try {
+    const topic = (await getDb().query('select id from forum_topics where id=$1', [req.params.topicId])).rows[0];
+    if (!topic) return res.status(404).json({ error: 'TOPIC_NOT_FOUND' });
+    await getDb().query(
+      'insert into forum_topic_mutes (user_id, topic_id) values ($1,$2) on conflict do nothing',
+      [req.user.id, topic.id]
+    );
+    res.json({ muted: true });
+  } catch (e) { next(e); }
+});
+router.delete('/forum/topics/:topicId/mute', async (req, res, next) => {
+  try {
+    const topic = (await getDb().query('select id from forum_topics where id=$1', [req.params.topicId])).rows[0];
+    if (!topic) return res.status(404).json({ error: 'TOPIC_NOT_FOUND' });
+    await getDb().query('delete from forum_topic_mutes where user_id=$1 and topic_id=$2', [req.user.id, topic.id]);
+    res.json({ muted: false });
+  } catch (e) { next(e); }
 });
 
 // Уведомление об ответе уходит автору темы и всем, кто уже писал в ней, кроме
@@ -339,7 +370,9 @@ export async function notifyTopicReply(topicId, replierId) {
        select $2::uuid as user_id
        union
        select author_id from forum_posts where topic_id = $1
-     ) r where user_id <> $3 order by (user_id = $2::uuid) desc, user_id limit $4`,
+     ) r where user_id <> $3
+       and not exists (select 1 from forum_topic_mutes m where m.topic_id = $1 and m.user_id = r.user_id)
+     order by (user_id = $2::uuid) desc, user_id limit $4`,
     [topicId, topic.created_by, replierId, MAX_REPLY_RECIPIENTS]
   )).rows.map(row => row.user_id);
   if (recipients.length === 0) return 0;
