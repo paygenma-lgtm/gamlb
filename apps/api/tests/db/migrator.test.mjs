@@ -1,7 +1,7 @@
 // Тесты migration runner. Требуют доступной базы: DATABASE_URL должен быть задан.
 // Тесты работают в отдельной схеме и не трогают данные приложения.
 //
-// Запуск внутри контейнера: docker compose exec api node --test tests/migrator.test.mjs
+// Запуск внутри контейнера: docker compose exec api node --test tests/db/migrator.test.mjs
 
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,9 +22,9 @@ describe('migration runner', { skip: hasDatabase ? false : 'DATABASE_URL не з
   let baselineFile;
 
   before(async () => {
-    ({ getDb } = await import('../src/db.js'));
-    ({ migrate, status, checksumOf, readMigrationFiles } = await import('../src/migrator.js'));
-    domain = await import('../src/migrator.js');
+    ({ getDb } = await import('../../src/db.js'));
+    ({ migrate, status, checksumOf, readMigrationFiles } = await import('../../src/migrator.js'));
+    domain = await import('../../src/migrator.js');
 
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gamlb-migrations-'));
     baselineFile = path.join(tempDir, 'baseline.sql');
@@ -201,14 +201,14 @@ describe('migration runner', { skip: hasDatabase ? false : 'DATABASE_URL не з
   test('--force-baseline выполняет начальную схему, а не отмечает её', async () => {
     // Проверяется решение в коде: пропуск выполнения допустим только при
     // полностью развёрнутой схеме, а форсированная частичная — выполняется.
-    const source = await fs.readFile(new URL('../src/migrator.js', import.meta.url), 'utf8');
+    const source = await fs.readFile(new URL('../../src/migrator.js', import.meta.url), 'utf8');
     assert.match(source, /const baselinePresent = baselineState\.state === 'complete';/,
       'пропуск выполнения не должен зависеть от --force-baseline');
     assert.match(source, /schema\.sql будет выполнен/, 'нет предупреждения о выполнении');
   });
 
   test('все ключевые таблицы есть в schema.sql', async () => {
-    const schemaSql = await fs.readFile(new URL('../data/schema.sql', import.meta.url), 'utf8');
+    const schemaSql = await fs.readFile(new URL('../../data/schema.sql', import.meta.url), 'utf8');
     for (const table of domain.REQUIRED_BASELINE_TABLES) {
       assert.ok(new RegExp('create table if not exists ' + table + '\\b', 'i').test(schemaSql),
         'таблицы ' + table + ' нет в schema.sql');
