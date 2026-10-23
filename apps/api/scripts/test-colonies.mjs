@@ -89,16 +89,16 @@ async function main() {
 
   console.log('Привязка темы к селу и фильтрация');
   const settlementId = 'st_215'; // Chortitza, основана в 1789
-  r = await json('POST', '/forum/topics', { title: 'Тема про Хортицу', category: 'volga', settlementId, rubricIds: ['black_sea'] });
+  r = await json('POST', '/forum/topics', { title: 'Тема про Хортицу', category: 'volga', settlementId });
   check('тема с привязкой к селу создана', r.status === 201, r.body);
   const topicWithSettlement = r.body.topic;
   check('заголовок выведен из села на сервере', topicWithSettlement.colony_heading_id === 'khortitsa', topicWithSettlement.colony_heading_id);
   check('settlement_id сохранён', topicWithSettlement.settlement_id === settlementId);
 
-  r = await json('POST', '/forum/topics', { title: 'Подделанный заголовок', category: 'volga', settlementId, colonyHeadingId: 'prussia', rubricIds: ['black_sea'] });
+  r = await json('POST', '/forum/topics', { title: 'Подделанный заголовок', category: 'volga', settlementId, colonyHeadingId: 'prussia' });
   check('заголовок из тела запроса игнорируется, берётся из села', r.body.topic.colony_heading_id === 'khortitsa', r.body.topic.colony_heading_id);
 
-  r = await json('POST', '/forum/topics', { title: 'Плохое село', category: 'volga', settlementId: 'st_nonexistent', rubricIds: ['black_sea'] });
+  r = await json('POST', '/forum/topics', { title: 'Плохое село', category: 'volga', settlementId: 'st_nonexistent' });
   check('несуществующее село отклонено', r.status === 400 && r.body.error === 'UNKNOWN_SETTLEMENT', r.body);
 
   r = await json('GET', '/forum/topics?settlement=' + settlementId);

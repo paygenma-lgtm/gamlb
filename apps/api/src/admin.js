@@ -22,6 +22,7 @@ import { searchAuditEntries, writeAuditEntry } from './auditLog.js';
 import { journalPageQuery, readChanges } from './changeLog.js';
 
 const router = express.Router();
+const reportsFile = path.resolve(process.env.ADMIN_REPORTS_FILE || './data/moderation-reports.json');
 
 function adminEmail() {
   return String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
@@ -144,31 +145,14 @@ router.post('/users/:id/logout', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// Жалобы форума лежат в таблице forum_reports (миграция 031). Форма записи
-// прежняя, чтобы экран «Модерация» читал её без изменений; причина приходит
-// кодом, подпись выбирает интерфейс. excerpt — начало сообщения или название темы.
-const EXCERPT_LENGTH = 200;
 async function readReports() {
-  try {
-    const { rows } = await getDb().query(
-      `select r.id, r.reporter_id as "reporterId", u.name as "reporterName",
-              r.target_type as "targetType",
-              coalesce(r.post_id, r.topic_id) as "targetId",
-              coalesce(p.topic_id, r.topic_id) as "topicId",
-              r.reason, r.details, r.status,
-              r.created_at as "createdAt", r.updated_at as "updatedAt",
-              left(r.target_excerpt, ${EXCERPT_LENGTH}) as excerpt
-         from forum_reports r
-         left join users u on u.id = r.reporter_id
-         left join forum_posts p on p.id = r.post_id
-        order by r.created_at desc limit 200`
-    );
-    return rows;
-  } catch (error) {
-    // Миграция 031 ещё не применена: очереди жалоб нет, остальная админка работает.
-    if (error.code === '42P01') return [];
-    throw error;
-  }
+  try { return JSON.parse(await fs.readFile(reportsFile, 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+
+async function writeReports(reports) {
+  await fs.mkdir(path.dirname(reportsFile), { recursive: true });
+  await fs.writeFile(reportsFile, JSON.stringify(reports, null, 2));
 }
 
 // Страница деревьев. Людей считаем только у деревьев этой страницы, владельцев берём
@@ -211,17 +195,13 @@ router.get('/moderation/reports', async (_req, res, next) => {
 });
 router.patch('/moderation/reports/:id', async (req, res, next) => {
   try {
-    const patch = reportPatch.parse(req.body);
-    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: 'REPORT_NOT_FOUND' });
-    const closed = patch.status === 'resolved' || patch.status === 'rejected';
-    const { rowCount } = await getDb().query(
-      'update forum_reports set status=$2, updated_at=now(), resolved_by=$3 where id=$1',
-      [req.params.id, patch.status, closed ? req.user.id : null]
-    );
-    if (!rowCount) return res.status(404).json({ error: 'REPORT_NOT_FOUND' });
-    const report = (await readReports()).find(item => item.id === req.params.id);
+    const patch = reportPatch.parse(req.body); const reports = await readReports();
+    const index = reports.findIndex(report => report.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error: 'REPORT_NOT_FOUND' });
+    reports[index] = { ...reports[index], status: patch.status, updatedAt: new Date().toISOString() };
+    await writeReports(reports);
     await writeAuditEntry({ actorId: req.user.id, action: 'MODERATION_REPORT_UPDATED', targetType: 'report', targetId: req.params.id, details: patch });
-    res.json({ report });
+    res.json({ report: reports[index] });
   } catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' }); next(error); }
 });
 

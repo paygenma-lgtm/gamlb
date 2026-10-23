@@ -18,11 +18,6 @@ async function api(path, options = {}) {
   return body;
 }
 
-// Причина жалобы приходит кодом из forum_reports; прежние записи могли быть свободным текстом.
-const REPORT_REASONS = ['spam', 'abuse', 'living_person_data', 'off_topic', 'other'];
-const reportReasonText = (t, report) => (REPORT_REASONS.includes(report.reason) ? t(`report.reason.${report.reason}`) : (report.reason || t('report.noReason')));
-const reportTargetText = (t, report) => (report.targetType === 'forum_post' || report.targetType === 'forum_topic' ? t(`report.target.${report.targetType}`) : (report.targetType || '—'));
-
 // Тексты панели на языке сайта (DE / EN / RU): переводчик кладётся в контекст.
 const AdminText = createContext(adminTranslator('ru'));
 export const useText = () => useContext(AdminText);
@@ -347,7 +342,7 @@ function NotificationBell({ reports, recentUsers, onOpen }) {
     const list = [];
     for (const report of reports || []) {
       const at = Date.parse(report.createdAt);
-      if (Number.isFinite(at) && at > seen) list.push({ id: `r-${report.id}`, at, kind: 'report', text: reportReasonText(t, report) });
+      if (Number.isFinite(at) && at > seen) list.push({ id: `r-${report.id}`, at, kind: 'report', text: report.reason || t('report.noReason') });
     }
     for (const user of recentUsers || []) {
       const at = Date.parse(user.createdAt);
@@ -521,7 +516,7 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
       <section className="admin-card">
         <CardHead title={t('queue.title')} description={t('queue.text')} action={<button type="button" onClick={() => onNavigate('moderation')}>{t('queue.all')} →</button>}/>
         {(reports.error || reportError) && <InlineError text={reports.error || reportError}/>}
-        {latestReports === null ? (reports.error ? null : <Loading/>) : latestReports.length ? <div className="table-scroll"><table><thead><tr><th>ID</th><th>{t('queue.user')}</th><th>{t('queue.type')}</th><th>{t('queue.target')}</th><th>{t('queue.date')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{latestReports.map(report => { const status = REPORT_STATUS.includes(report.status) ? report.status : 'new'; return <tr key={report.id}><td className="adm-mono">#{report.id}</td><td>{report.reporterName || report.reporterId || '—'}</td><td><span className="adm-type">{reportTargetText(t, report)}</span></td><td><span className="adm-mono">{report.targetId || '—'}</span><small className="adm-cell-note">{reportReasonText(t, report)}</small></td><td>{dateTime(report.createdAt)}</td><td><span className={`status-pill ${status}`}>{t(`report.${status}`)}</span></td><td className="adm-right">{(REPORT_NEXT[status] || []).map(([next, key, tone]) => <button type="button" key={next} className={`adm-row-action ${tone}`} onClick={() => changeStatus(report, next)}>{t(key)}</button>)}</td></tr>; })}</tbody></table></div> : <EmptyState text={t('queue.empty')}/>}
+        {latestReports === null ? (reports.error ? null : <Loading/>) : latestReports.length ? <div className="table-scroll"><table><thead><tr><th>ID</th><th>{t('queue.user')}</th><th>{t('queue.type')}</th><th>{t('queue.target')}</th><th>{t('queue.date')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{latestReports.map(report => { const status = REPORT_STATUS.includes(report.status) ? report.status : 'new'; return <tr key={report.id}><td className="adm-mono">#{report.id}</td><td>{report.reporterName || report.reporterId || '—'}</td><td><span className="adm-type">{report.targetType || '—'}</span></td><td><span className="adm-mono">{report.targetId || '—'}</span><small className="adm-cell-note">{report.reason || t('report.noReason')}</small></td><td>{dateTime(report.createdAt)}</td><td><span className={`status-pill ${status}`}>{t(`report.${status}`)}</span></td><td className="adm-right">{(REPORT_NEXT[status] || []).map(([next, key, tone]) => <button type="button" key={next} className={`adm-row-action ${tone}`} onClick={() => changeStatus(report, next)}>{t(key)}</button>)}</td></tr>; })}</tbody></table></div> : <EmptyState text={t('queue.empty')}/>}
       </section>
       <section className="admin-card">
         <CardHead title={t('security.title')} description={t('security.text')}/>
@@ -607,7 +602,7 @@ function ModerationPage({ reports, onChange }) {
     try { await onChange(report, status); }
     catch (e) { setError(e.message); }
   }
-  return <><PageIntro title={t('nav.moderation')} description={t('moderation.text')}/>{(error || reports.error) && <InlineError text={error || reports.error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('moderation.count', { count: list?.length ?? '—' })}</strong><span>{t('common.logged')}</span></div>{list === null ? (reports.error ? null : <Loading/>) : <><div className="table-scroll"><table><thead><tr><th>{t('moderation.reason')}</th><th>{t('queue.target')}</th><th>{t('moderation.author')}</th><th>{t('queue.date')}</th><th>{t('queue.status')}</th></tr></thead><tbody>{list.map(report => <tr key={report.id}><td>{reportReasonText(t, report)}{report.details ? <small className="adm-cell-note">{report.details}</small> : null}</td><td>{reportTargetText(t, report)}: {report.targetId || '—'}{report.excerpt ? <small className="adm-cell-note">{report.excerpt}</small> : null}</td><td>{report.reporterName || report.reporterId || '—'}</td><td>{date(report.createdAt)}</td><td><select className="inline-select" aria-label={t('queue.status')} value={REPORT_STATUS.includes(report.status) ? report.status : 'new'} onChange={e => changeStatus(report, e.target.value)}>{REPORT_STATUS.map(status => <option key={status} value={status}>{t(`report.${status}`)}</option>)}</select></td></tr>)}</tbody></table></div>{!list.length && <EmptyState text={t('queue.empty')}/>}</>}</section></>;
+  return <><PageIntro title={t('nav.moderation')} description={t('moderation.text')}/>{(error || reports.error) && <InlineError text={error || reports.error}/>}<section className="admin-card table-card"><div className="table-caption"><strong>{t('moderation.count', { count: list?.length ?? '—' })}</strong><span>{t('common.logged')}</span></div>{list === null ? (reports.error ? null : <Loading/>) : <><div className="table-scroll"><table><thead><tr><th>{t('moderation.reason')}</th><th>{t('queue.target')}</th><th>{t('moderation.author')}</th><th>{t('queue.date')}</th><th>{t('queue.status')}</th></tr></thead><tbody>{list.map(report => <tr key={report.id}><td>{report.reason || t('report.noReason')}</td><td>{report.targetType || '—'}: {report.targetId || '—'}</td><td>{report.reporterName || report.reporterId || '—'}</td><td>{date(report.createdAt)}</td><td><select className="inline-select" aria-label={t('queue.status')} value={REPORT_STATUS.includes(report.status) ? report.status : 'new'} onChange={e => changeStatus(report, e.target.value)}>{REPORT_STATUS.map(status => <option key={status} value={status}>{t(`report.${status}`)}</option>)}</select></td></tr>)}</tbody></table></div>{!list.length && <EmptyState text={t('queue.empty')}/>}</>}</section></>;
 }
 
 // Медиафайлы: описание файлов без открытия; сырые файлы ДНК не показываются.
