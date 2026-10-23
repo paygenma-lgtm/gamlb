@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { AUDIT_ACTIONS, auditField, auditSubject, auditTitle, auditValue } from '../src/adminJournal.js';
+import { AUDIT_ACTIONS, auditFeedLine, auditField, auditSubject, auditTitle, auditValue } from '../src/adminJournal.js';
 import { ADMIN_LANGS, ADMIN_TEXTS, adminTranslator } from '../src/adminI18n.js';
 
 const ru = adminTranslator('ru');
@@ -55,6 +55,13 @@ test('значения: роли, видимость, статусы, вкл/в�
   assert.equal(auditValue(ru, 'ADMIN_FILE_UPLOADED', 'extension', '.xlsx'), '.xlsx');
   assert.equal(auditValue(ru, 'USER_UPDATED', 'role', 'superhero'), 'superhero');
   assert.equal(auditValue(ru, 'USER_UPDATED', 'role', null), '—');
+});
+
+test('строка ленты «Мониторинг безопасности» на дашборде: перевод действия и цели вместо кода и uuid', () => {
+  const item = { actorName: 'Тест Иван 1', action: 'ADMIN_FILE_UPLOADED', targetType: 'admin_file', targetId: 'df76a137-37e2-4009-90d3-9ef765fdc7ff', targetName: 'Перепись_тест.xlsx' };
+  assert.deepEqual(auditFeedLine(ru, item), { title: 'Тест Иван 1 — Файл загружен', note: 'Файл: Перепись_тест.xlsx' });
+  assert.deepEqual(auditFeedLine(ru, { actorId: null, action: 'LOGIN_RECORDS_PURGED', targetType: 'login_records' }), { title: 'система — Старые записи входов удалены', note: 'Записи входов' });
+  assert.deepEqual(auditFeedLine(ru, { actorEmail: 'a@example.test', action: 'OLD_CODE' }), { title: 'a@example.test — OLD_CODE', note: '' });
 });
 
 test('словари: ключи журнала есть во всех языках', () => {

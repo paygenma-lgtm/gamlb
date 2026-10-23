@@ -30,6 +30,12 @@ export function auditSubject({ t }, item) {
   return [type, name].filter(Boolean).join(': ');
 }
 
+// Строка ленты «Мониторинг безопасности» на дашборде: «кто — действие» и цель.
+export function auditFeedLine(text, item) {
+  const who = item.actorName || item.actorEmail || item.actorId || text.t('common.system');
+  return { title: `${who} — ${auditTitle(text, item.action)}`, note: auditSubject(text, item) };
+}
+
 const empty = (value) => value === null || value === undefined || value === '';
 
 export function auditValue({ t, bytes }, action, key, value) {

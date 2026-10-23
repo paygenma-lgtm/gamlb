@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Menu, Maximize, Minimize, Network, RefreshCw, RotateCcw, Search, Settings, Shield,
   ShieldCheck, Trash2, TreePine, Upload, Users, X, Zap, Globe
 } from 'lucide-react';
-import { AUDIT_ACTIONS, auditField, auditSubject, auditTitle, auditValue } from './adminJournal.js';
+import { AUDIT_ACTIONS, auditFeedLine, auditField, auditSubject, auditTitle, auditValue } from './adminJournal.js';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
 import { badgeText, countOpenReports, formatBytes } from './adminFormat.js';
 import { adminTranslator } from './adminI18n.js';
@@ -474,7 +474,8 @@ function feedKind(action = '') {
 }
 
 function Dashboard({ overview, reports, openReports, onReportChange, refresh, onRefresh, onNavigate }) {
-  const { t, number, bytes, date, dateTime, relative } = useText();
+  const text = useText();
+  const { t, number, bytes, date, dateTime, relative } = text;
   const { data, error } = overview;
   const s = data?.stats || {};
   const shown = value => (data && value != null ? number(value) : '—');
@@ -486,7 +487,7 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
   const [reportError, setReportError] = useState('');
   // Лента безопасности: действия администраторов и неудачные входы вместе, новые сверху.
   const feed = auditState.data ? [
-    ...auditState.data.entries.map(item => ({ ...feedKind(item.action), id: `a-${item.id}`, at: item.createdAt, title: `${item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system'))} — ${item.action}`, note: [item.targetType, item.targetId].filter(Boolean).join(': ') })),
+    ...auditState.data.entries.map(item => ({ ...feedKind(item.action), id: `a-${item.id}`, at: item.createdAt, ...auditFeedLine(text, item) })),
     ...(securityState.data?.failures || []).map(item => ({ tone: 'rose', Icon: Shield, id: `f-${item.id}`, at: item.createdAt, title: `${item.email || '—'} — ${t('security.failure')}: ${t(`security.reason.${item.reason}`) === `security.reason.${item.reason}` ? item.reason : t(`security.reason.${item.reason}`)}`, note: item.ip ? t('security.ip', { ip: item.ip }) : '' }))
   ].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 6) : null;
   const latestReports = reports.data ? [...reports.data].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5) : null;
