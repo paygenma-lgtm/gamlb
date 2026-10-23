@@ -6,6 +6,7 @@ import { getDb } from './db.js';
 import { listUsers, listUsersPage, listUsersByIds, publicUser, updateUser, bumpSessionVersion } from './store.js';
 import { adminPageQuery, adminUsersQuery } from './adminPaging.js';
 import { readMediaStats } from './adminMedia.js';
+import { searchTreePersons } from './adminSearch.js';
 import { averageResponseHours, growthPercent, readDiskUsage, readGrowth, readLastImport } from './adminStats.js';
 import { escapeLike } from './adminPaging.js';
 import { notLivingSql } from './privacy.js';
@@ -230,9 +231,9 @@ router.get('/changes', async (req, res, next) => {
   catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() }); next(error); }
 });
 
-// Поиск по панели: пользователи (имя, почта), деревья (название) и справочник GRanDMA
-// (имя, фамилия, номер). Люди из деревьев пользователей не ищутся: просмотр чужих
-// деревьев администратором не решён (WORK_PLAN, раздел 9, вопрос 8).
+// Поиск по панели: пользователи (имя, почта), деревья (название), справочник GRanDMA
+// (имя, фамилия, номер) и люди во всех деревьях (только имя, годы, дерево, владелец —
+// D48; просмотр чужих деревьев не делается).
 const searchQuery = z.object({ q: z.string().trim().min(2).max(100) });
 router.get('/search', async (req, res, next) => {
   try {
@@ -255,17 +256,7 @@ router.get('/search', async (req, res, next) => {
     // без открытия дерева. Разрешено решением владельца 17.10.2026, выключается в настройках.
     let persons = null;
     if ((await readSetting(db, SEARCH_TREE_PERSONS)).value) {
-      persons = (await db.query(
-        `select p.id, n.given_name as "givenName", n.surname,
-                (select e.date_original from events e where e.person_id = p.id and e.event_type = 'birth' order by e.id limit 1) as "birth",
-                (select e.date_original from events e where e.person_id = p.id and e.event_type = 'death' order by e.id limit 1) as "death",
-                t.name as "treeName", u.name as "ownerName"
-         from persons p
-         join person_names n on n.person_id = p.id and n.is_primary = true
-         join trees t on t.id = p.tree_id
-         left join users u on u.id = t.owner_id
-         where p.deleted_at is null and (n.given_name ilike $1 or n.surname ilike $1 or (n.given_name || ' ' || n.surname) ilike $1)
-         order by n.surname, n.given_name, p.id limit 10`, [like])).rows;
+      persons = await searchTreePersons(db, like);
     }
     res.json({ users, trees, reference, persons });
   } catch (error) {
