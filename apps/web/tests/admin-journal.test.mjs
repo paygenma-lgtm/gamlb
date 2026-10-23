@@ -5,13 +5,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { AUDIT_ACTIONS, auditFeedLine, auditField, auditSubject, auditTitle, auditValue } from '../src/adminJournal.js';
+import * as journal from '../src/adminJournal.js';
+
+const { AUDIT_ACTIONS, auditFeedLine, auditField, auditSubject, auditTitle, auditValue } = journal;
 import { ADMIN_LANGS, ADMIN_TEXTS, adminTranslator } from '../src/adminI18n.js';
 
 const ru = adminTranslator('ru');
 
 test('каждый код, который пишет сервер, переведён во всех языках; незнакомый — как есть', () => {
-  assert.equal(AUDIT_ACTIONS.length, 19);
+  assert.equal(AUDIT_ACTIONS.length, 20);
   for (const lang of ADMIN_LANGS) {
     const text = adminTranslator(lang);
     for (const code of AUDIT_ACTIONS) assert.notEqual(auditTitle(text, code), code, `${lang}: ${code}`);
@@ -62,6 +64,24 @@ test('строка ленты «Мониторинг безопасности» 
   assert.deepEqual(auditFeedLine(ru, item), { title: 'Тест Иван 1 — Файл загружен', note: 'Файл: Перепись_тест.xlsx' });
   assert.deepEqual(auditFeedLine(ru, { actorId: null, action: 'LOGIN_RECORDS_PURGED', targetType: 'login_records' }), { title: 'система — Старые записи входов удалены', note: 'Записи входов' });
   assert.deepEqual(auditFeedLine(ru, { actorEmail: 'a@example.test', action: 'OLD_CODE' }), { title: 'a@example.test — OLD_CODE', note: '' });
+});
+
+test('запись об очистке журнала (D59): название, вкладка и граница на языке сайта', () => {
+  assert.equal(auditTitle(ru, 'JOURNAL_PURGED'), 'Журнал очищен');
+  assert.equal(auditSubject(ru, { targetType: 'journal', targetId: 'changes' }), 'Журнал: Изменения в деревьях');
+  assert.equal(auditSubject(ru, { targetType: 'journal', targetId: 'audit' }), 'Журнал: Действия администраторов');
+  assert.equal(auditValue(ru, 'JOURNAL_PURGED', 'journal', 'audit'), 'Действия администраторов');
+  assert.equal(auditValue(ru, 'JOURNAL_PURGED', 'olderThan', '2026-10-16T12:00:00.000Z'), ru.dateTime('2026-10-16T12:00:00.000Z'));
+  assert.equal(auditField(ru, 'removed'), 'Удалено записей');
+});
+
+test('группы по дням: местная дата, порядок сохраняется, день не дробится', () => {
+  assert.equal(typeof journal.groupByDay, 'function', 'нет groupByDay');
+  const at = (y, m, d, h) => new Date(y, m - 1, d, h, 30).toISOString();
+  const entries = [{ id: 1, createdAt: at(2026, 10, 23, 23) }, { id: 2, createdAt: at(2026, 10, 23, 0) }, { id: 3, createdAt: at(2026, 10, 22, 12) }, { id: 4, createdAt: at(2026, 9, 1, 9) }];
+  const groups = journal.groupByDay(entries);
+  assert.deepEqual(groups.map(g => [g.key, g.items.map(i => i.id)]), [['2026-10-23', [1, 2]], ['2026-10-22', [3]], ['2026-09-01', [4]]]);
+  assert.deepEqual(journal.groupByDay([]), []);
 });
 
 test('словари: ключи журнала есть во всех языках', () => {

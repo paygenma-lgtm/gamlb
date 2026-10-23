@@ -36,6 +36,7 @@ test('ключи, собранные из шаблонов (статусы, эк
       'sheet', 'headerRow', 'endRow', 'columns', 'records', 'inserted', 'skipped', 'people', 'families', 'sources', 'events', 'notes', 'citations', 'living',
       'skippedPeople', 'skippedFamilies', 'email', 'title', 'recipients', 'olderThanDays', 'loginEvents', 'loginFailures'].map(s => `journal.field.${s}`),
     'journal.allUsers', 'journal.on', 'journal.off', 'top.clearSearch',
+    'journal.target.journal', 'journal.field.journal', 'journal.field.olderThan', 'journal.field.removed',
     ...['environment', 'database', 'uploads', 'adminEmail'].map(s => `settings.${s}`),
     ...['INVALID_CREDENTIALS', 'EMAIL_NOT_VERIFIED', 'INVALID_GOOGLE_TOKEN', 'INVALID_GOOGLE_CODE', 'INVALID_2FA_CODE'].flatMap(s => [`security.reason.${s}`, `ip.reason.${s}`]),
     ...['password', 'google', 'email_verified', 'unknown'].map(s => `ip.method.${s}`),

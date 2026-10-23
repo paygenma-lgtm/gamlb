@@ -61,8 +61,9 @@ const auditSamples = [
   ['GM_IMPORT_LOADED', 'gm_import', '1', null, { fileName: 'gm2610.ged', size: 536358950, people: 1688018, families: 540381 }],
   ['LOGIN_RECORDS_PURGED', 'login_records', null, null, { olderThanDays: 30, loginEvents: 0, loginFailures: 2 }]
 ];
+// Записи за несколько дней: группы по дням и очистка старше 7 дней (D59).
 const entries = auditSamples.map(([action, targetType, targetId, targetName, details], i) => ({
-  id: `a${i}`, createdAt: minutesAgo(10 + i * 37), actorName: action === 'LOGIN_RECORDS_PURGED' ? null : 'Тест Иван 1', actorId: action === 'LOGIN_RECORDS_PURGED' ? null : 'u0',
+  id: `a${i}`, createdAt: minutesAgo(10 + i * 60 * 20), actorName: action === 'LOGIN_RECORDS_PURGED' ? null : 'Тест Иван 1', actorId: action === 'LOGIN_RECORDS_PURGED' ? null : 'u0',
   action, targetType, targetId, targetName, details
 }));
 
@@ -166,6 +167,15 @@ const server = http.createServer(async (req, res) => {
     if (!report) return json(res, { error: 'REPORT_NOT_FOUND' }, 404);
     report.status = (await readBody(req)).status || report.status;
     return json(res, { report });
+  }
+  if (p === '/api/admin/audit/purge' || p === '/api/admin/changes/purge') {
+    const before = new Date(Date.now() - 168 * 3600000).toISOString();
+    const list = p.includes('/audit/') ? entries : [];
+    const old = list.filter((e) => e.createdAt < before);
+    if (req.method !== 'POST') return json(res, { kind: p.includes('/audit/') ? 'audit' : 'changes', count: old.length, before });
+    for (const e of old) list.splice(list.indexOf(e), 1);
+    if (p.includes('/audit/')) entries.unshift({ id: `a${Date.now()}`, createdAt: new Date().toISOString(), actorName: 'Тест Иван 1', actorId: 'u0', action: 'JOURNAL_PURGED', targetType: 'journal', targetId: 'audit', targetName: null, details: { journal: 'audit', olderThan: before, removed: old.length } });
+    return json(res, { kind: p.includes('/audit/') ? 'audit' : 'changes', removed: old.length, before });
   }
   if (p === '/api/admin/audit') {
     const action = url.searchParams.get('action');

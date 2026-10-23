@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Menu, Maximize, Minimize, Network, RefreshCw, RotateCcw, Search, Settings, Shield,
   ShieldCheck, Trash2, TreePine, Upload, Users, X, Zap, Globe
 } from 'lucide-react';
-import { AUDIT_ACTIONS, auditFeedLine, auditField, auditSubject, auditTitle, auditValue } from './adminJournal.js';
+import { AUDIT_ACTIONS, auditFeedLine, auditField, auditSubject, auditTitle, auditValue, groupByDay } from './adminJournal.js';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
 import { badgeText, countOpenReports, formatBytes } from './adminFormat.js';
 import { adminTranslator } from './adminI18n.js';
@@ -941,21 +941,48 @@ function AuditPage() {
 }
 
 function JournalList({ kind }) {
-  const { t } = useText();
+  const { t, date, dateTime } = useText();
   const config = JOURNAL_KINDS[kind];
   const [draft, setDraft] = useState(NO_FILTERS);
   const [applied, setApplied] = useState(NO_FILTERS);
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [openDays, setOpenDays] = useState(() => new Set());
+  const [confirmDialog, confirm] = useConfirm();
   useEffect(() => {
     let cancelled = false;
     setData(null); setError('');
     const params = new URLSearchParams({ limit: String(JOURNAL_PAGE), offset: String(offset) });
     for (const [key, value] of Object.entries(applied)) if (value) params.set(key, value);
-    api(`${config.path}?${params}`).then(body => { if (!cancelled) setData(body); }).catch(e => { if (!cancelled) setError(e.message); });
+    api(`${config.path}?${params}`).then(body => {
+      if (cancelled) return;
+      setData(body);
+      // Открыт самый свежий день — первый на первой странице (D59), остальные свёрнуты.
+      const first = offset === 0 ? groupByDay(body.entries || [])[0] : null;
+      setOpenDays(new Set(first ? [first.key] : []));
+    }).catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
-  }, [config.path, applied, offset]);
+  }, [config.path, applied, offset, reload]);
+  const toggleDay = key => setOpenDays(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  // Очистка (D59): записи старше 7 дней, граница — из предпросмотра сервера.
+  async function purge() {
+    setNotice(''); setError(''); setBusy(true);
+    try {
+      const preview = await api(`${config.path}/purge`);
+      if (!preview.count) { setNotice(t('journal.purgeNothing')); return; }
+      // Пока открыто окно, кнопка доступна: окно возвращает на неё фокус после закрытия.
+      setBusy(false);
+      if (!(await confirm({ title: t('journal.purgeTitle'), text: t('journal.purgeText', { tab: t(config.label), date: dateTime(preview.before), count: preview.count }), confirmLabel: t('journal.purgeConfirm') }))) return;
+      setBusy(true);
+      const result = await api(`${config.path}/purge`, { method: 'POST', body: JSON.stringify({ before: preview.before }) });
+      setNotice(t('journal.purgeDone', { count: result.removed }));
+      setOffset(0); setReload(value => value + 1);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
   const apply = () => { setOffset(0); setApplied(draft); };
   const reset = () => { setOffset(0); setDraft(NO_FILTERS); setApplied(NO_FILTERS); };
   const set = (key, value) => setDraft(current => ({ ...current, [key]: value }));
@@ -971,11 +998,24 @@ function JournalList({ kind }) {
       <label className="journal-date">{t('journal.to')} <input type="date" value={draft.to} onChange={e => set('to', e.target.value)}/></label>
       <button className="primary-button" onClick={apply}>{t('journal.apply')}</button>
       <button className="table-action" onClick={reset}>{t('journal.reset')}</button>
+      <button type="button" className="table-action journal-purge" onClick={purge} disabled={busy}><Trash2 size={14} aria-hidden="true"/> {t('journal.purge')}</button>
     </div>
     {error && <InlineError text={error}/>}
+    {notice && <p className="adm-hint journal-notice" role="status">{notice}</p>}
+    {confirmDialog}
     <section className="admin-card table-card">
       <div className="table-caption"><strong>{data ? t('journal.count', { count: data.total }) : '—'}</strong><span>{data ? t('journal.shown', { from, to }) : ''}</span></div>
-      {data === null && !error ? <Loading/> : entries.length ? <div className="audit-list">{entries.map(item => <JournalRow key={item.id} kind={kind} item={item}/>)}</div> : data && <EmptyState text={t('journal.empty')}/>}
+      {data === null && !error ? <Loading/> : entries.length ? <div className="journal-days">{groupByDay(entries).map(group => {
+        const open = openDays.has(group.key);
+        const id = `journal-${kind}-${group.key}`;
+        return <section className="journal-day" key={group.key}>
+          <button type="button" className="journal-day-head" aria-expanded={open} aria-controls={id} onClick={() => toggleDay(group.key)}>
+            <ChevronDown size={16} aria-hidden="true" className={open ? 'journal-day-chevron open' : 'journal-day-chevron'}/>
+            <strong>{date(group.items[0].createdAt)}</strong><span>{t('journal.count', { count: group.items.length })}</span>
+          </button>
+          <div id={id} className="audit-list" hidden={!open}>{group.items.map(item => <JournalRow key={item.id} kind={kind} item={item}/>)}</div>
+        </section>;
+      })}</div> : data && <EmptyState text={t('journal.empty')}/>}
       {data && data.total > JOURNAL_PAGE && <div className="journal-pager"><button className="table-action" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - JOURNAL_PAGE))}>← {t('pager.prev')}</button><span>{t('pager.range', { from, to, total: data.total })}</span><button className="table-action" disabled={offset + JOURNAL_PAGE >= data.total} onClick={() => setOffset(offset + JOURNAL_PAGE)}>{t('pager.next')} →</button></div>}
     </section>
   </>;

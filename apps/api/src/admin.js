@@ -7,6 +7,7 @@ import { listUsers, listUsersPage, listUsersByIds, publicUser, updateUser, bumpS
 import { adminPageQuery, adminUsersQuery } from './adminPaging.js';
 import { readMediaStats } from './adminMedia.js';
 import { searchTreePersons } from './adminSearch.js';
+import { previewPurge, purgeJournal } from './journalPurge.js';
 import { averageResponseHours, growthPercent, readDiskUsage, readGrowth, readLastImport } from './adminStats.js';
 import { escapeLike } from './adminPaging.js';
 import { notLivingSql } from './privacy.js';
@@ -230,6 +231,24 @@ router.get('/changes', async (req, res, next) => {
   try { res.json(await readChanges(changesQuery.parse(req.query))); }
   catch (error) { if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() }); next(error); }
 });
+
+// Очистка журналов (D59): записи старше 7 дней удаляются физически. GET — сколько и до
+// какой границы, POST { before } — удаление по границе из предпросмотра.
+const purgeBody = z.object({ before: z.string().max(40).refine(value => Number.isFinite(Date.parse(value)), 'INVALID_DATE') });
+for (const kind of ['audit', 'changes']) {
+  router.get(`/${kind}/purge`, async (_req, res, next) => {
+    try { res.json(await previewPurge(getDb(), kind)); } catch (error) { next(error); }
+  });
+  router.post(`/${kind}/purge`, async (req, res, next) => {
+    try {
+      const { before } = purgeBody.parse(req.body || {});
+      res.json(await purgeJournal(getDb(), kind, before, req.user.id));
+    } catch (error) {
+      if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
+      next(error);
+    }
+  });
+}
 
 // Поиск по панели: пользователи (имя, почта), деревья (название), справочник GRanDMA
 // (имя, фамилия, номер) и люди во всех деревьях (только имя, годы, дерево, владелец —
