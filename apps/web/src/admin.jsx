@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client';
 import {
   Bell, ChevronDown, ChevronsLeft, ChevronsRight, Database, FileClock, Flag, HardDrive, Hourglass, Image,
   LayoutDashboard, Menu, Maximize, Minimize, Network, RefreshCw, RotateCcw, Search, Settings, Shield,
-  ShieldCheck, Trash2, TreePine, Upload, Users, Zap, Globe
+  ShieldCheck, Trash2, TreePine, Upload, Users, X, Zap, Globe
 } from 'lucide-react';
+import { AUDIT_ACTIONS, auditField, auditSubject, auditTitle, auditValue } from './adminJournal.js';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
 import { badgeText, countOpenReports, formatBytes } from './adminFormat.js';
 import { adminTranslator } from './adminI18n.js';
@@ -294,6 +295,9 @@ function GlobalSearch({ onOpenUser, onOpenTrees }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const root = useRef(null);
+  const input = useRef(null);
+  // Сначала фокус: onFocus ещё видит прежний результат и открыл бы список, сброс ниже его закрывает.
+  const clear = () => { input.current?.focus(); setQuery(''); setResult(null); setError(''); setOpen(false); };
   useEffect(() => {
     const value = query.trim();
     if (value.length < 2) { setResult(null); setError(''); return undefined; }
@@ -316,7 +320,8 @@ function GlobalSearch({ onOpenUser, onOpenTrees }) {
   const empty = result && !result.users.length && !result.trees.length && !result.reference.length && !(result.persons || []).length;
   return <div className="adm-search" ref={root}>
     <Search size={16} aria-hidden="true"/>
-    <input value={query} onChange={e => setQuery(e.target.value)} onFocus={() => result && setOpen(true)} placeholder={t('top.searchPlaceholder')} aria-label={t('top.searchPlaceholder')}/>
+    <input ref={input} value={query} onChange={e => setQuery(e.target.value)} onFocus={() => result && setOpen(true)} placeholder={t('top.searchPlaceholder')} aria-label={t('top.searchPlaceholder')}/>
+    {query && <button type="button" className="adm-search-clear" onClick={clear} aria-label={t('top.clearSearch')} title={t('top.clearSearch')}><X size={16} aria-hidden="true"/></button>}
     {open && (result || error) && <div className="adm-search-results" role="listbox">
       {error && <InlineError text={error}/>}
       {empty && <div className="adm-search-empty">{t('search.nothing')}</div>}
@@ -923,7 +928,7 @@ function PrivacyPage() {
 
 const JOURNAL_PAGE = 50;
 const JOURNAL_KINDS = {
-  audit: { label: 'journal.audit', path: '/audit', filters: [['q', 'journal.searchAudit'], ['action', 'journal.actionCode']] },
+  audit: { label: 'journal.audit', path: '/audit', filters: [['q', 'journal.searchAudit'], ['action', 'journal.action', [['', 'journal.anyAction'], ...AUDIT_ACTIONS.map(code => [code, `journal.act.${code}`])]]] },
   changes: { label: 'journal.changes', path: '/changes', filters: [['entityType', 'journal.entity', [['', 'journal.anyEntity'], ['person', 'journal.person'], ['relationship', 'journal.relationship']]], ['action', 'journal.action', [['', 'journal.anyAction'], ['create', 'journal.create'], ['update', 'journal.update'], ['delete', 'journal.delete']]]] }
 };
 const NO_FILTERS = { q: '', action: '', entityType: '', from: '', to: '' };
@@ -976,18 +981,20 @@ function JournalList({ kind }) {
 }
 
 function JournalRow({ kind, item }) {
-  const { t, dateTime } = useText();
+  const text = useText();
+  const { t, dateTime } = text;
+  const audit = kind === 'audit';
   const who = item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system'));
-  const title = kind === 'audit' ? item.action : t('journal.changeTitle', { action: t(`journal.${item.action}`), entity: t(`journal.of.${item.entityType}`) });
-  const subject = kind === 'audit'
-    ? [item.targetType, item.targetId].filter(Boolean).join(': ')
-    : [item.treeName, item.entityId].filter(Boolean).join(' · ');
+  const title = audit ? auditTitle(text, item.action) : t('journal.changeTitle', { action: t(`journal.${item.action}`), entity: t(`journal.of.${item.entityType}`) });
+  const subject = audit ? auditSubject(text, item) : [item.treeName, item.entityId].filter(Boolean).join(' · ');
+  // Действия администраторов: значения и названия полей на языке сайта; изменения в деревьях — как были.
+  const show = audit ? (key, value) => auditValue(text, item.action, key, value) : undefined;
   const hasBeforeAfter = kind === 'changes' || (item.details && ('before' in item.details || 'after' in item.details));
   const lines = hasBeforeAfter
-    ? diffLines(kind === 'changes' ? item.before : item.details.before, kind === 'changes' ? item.after : item.details.after)
+    ? diffLines(kind === 'changes' ? item.before : item.details.before, kind === 'changes' ? item.after : item.details.after, show)
     // Записи, сделанные до появления «было → стало», хранят только новые значения.
-    : diffLines(null, item.details);
-  return <div className="audit-row journal-row"><span className="audit-icon"><FileClock size={16}/></span><div><strong>{title}</strong><small>{who}{subject ? ` · ${subject}` : ''}</small>{lines.length > 0 && <div className="diff-lines">{lines.map(line => <div className="diff-line" key={line.key}><span>{line.key}</span>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</div>)}</div>}</div><time>{dateTime(item.createdAt)}</time></div>;
+    : diffLines(null, item.details, show);
+  return <div className="audit-row journal-row"><span className="audit-icon"><FileClock size={16}/></span><div><strong>{title}</strong><small>{who}{subject ? ` · ${subject}` : ''}</small>{lines.length > 0 && <div className="diff-lines">{lines.map(line => <div className="diff-line" key={line.key}><span>{audit ? auditField(text, line.key) : line.key}</span>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</div>)}</div>}</div><time>{dateTime(item.createdAt)}</time></div>;
 }
 
 function showValue(value) {
@@ -997,7 +1004,7 @@ function showValue(value) {
 
 // Строки «поле: было → стало». Создание (было нет) показывает заполненные поля,
 // удаление (стало нет) — прежние; правка — только изменившиеся.
-function diffLines(before, after) {
+function diffLines(before, after, show = (_key, value) => showValue(value)) {
   const was = before && typeof before === 'object' ? before : null;
   const now = after && typeof after === 'object' ? after : null;
   const keys = [...new Set([...Object.keys(was || {}), ...Object.keys(now || {})])];
@@ -1007,13 +1014,13 @@ function diffLines(before, after) {
     const b = now ? now[key] : undefined;
     if (was && now) {
       if (JSON.stringify(a) === JSON.stringify(b)) continue;
-      lines.push({ key, hasBefore: true, hasAfter: true, before: showValue(a), after: showValue(b) });
+      lines.push({ key, hasBefore: true, hasAfter: true, before: show(key, a), after: show(key, b) });
     } else if (now) {
       if (b === null || b === undefined || b === '') continue;
-      lines.push({ key, hasBefore: false, hasAfter: true, after: showValue(b) });
+      lines.push({ key, hasBefore: false, hasAfter: true, after: show(key, b) });
     } else if (was) {
       if (a === null || a === undefined || a === '') continue;
-      lines.push({ key, hasBefore: true, hasAfter: false, before: showValue(a) });
+      lines.push({ key, hasBefore: true, hasAfter: false, before: show(key, a) });
     }
   }
   return lines;

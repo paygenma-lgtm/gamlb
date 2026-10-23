@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { ADMIN_TEXTS, ADMIN_LANGS, adminTranslator } from '../src/adminI18n.js';
+import { AUDIT_ACTIONS } from '../src/adminJournal.js';
 
 const source = readFileSync(new URL('../src/admin.jsx', import.meta.url), 'utf8');
 
@@ -28,6 +29,13 @@ test('ключи, собранные из шаблонов (статусы, эк
     ...['private', 'tree_members', 'public'].map(s => `visibility.${s}`),
     ...['create', 'update', 'delete'].map(s => `journal.${s}`),
     ...['person', 'relationship'].map(s => `journal.of.${s}`),
+    ...AUDIT_ACTIONS.map(s => `journal.act.${s}`),
+    ...['user', 'tree', 'admin_file', 'gm_import', 'gm_person', 'report', 'admin_setting', 'login_records'].map(s => `journal.target.${s}`),
+    ...['user', 'moderator', 'support', 'content', 'admin'].map(s => `journal.role.${s}`),
+    ...['status', 'role', 'sessionVersion', 'visibility', 'list', 'value', 'backupCodes', 'backupCodesLeft', 'fileName', 'size', 'extension', 'declaredMime',
+      'sheet', 'headerRow', 'endRow', 'columns', 'records', 'inserted', 'skipped', 'people', 'families', 'sources', 'events', 'notes', 'citations', 'living',
+      'skippedPeople', 'skippedFamilies', 'email', 'title', 'recipients', 'olderThanDays', 'loginEvents', 'loginFailures'].map(s => `journal.field.${s}`),
+    'journal.allUsers', 'journal.on', 'journal.off', 'top.clearSearch',
     ...['environment', 'database', 'uploads', 'adminEmail'].map(s => `settings.${s}`),
     ...['INVALID_CREDENTIALS', 'EMAIL_NOT_VERIFIED', 'INVALID_GOOGLE_TOKEN', 'INVALID_GOOGLE_CODE', 'INVALID_2FA_CODE'].flatMap(s => [`security.reason.${s}`, `ip.reason.${s}`]),
     ...['password', 'google', 'email_verified', 'unknown'].map(s => `ip.method.${s}`),
