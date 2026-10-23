@@ -33,7 +33,7 @@ schema_migrations(
 `000_schema.sql` вместе со своей контрольной суммой. Runner сверяет её при
 каждом `status` и `up`, поэтому любая правка файла остановит все миграции.
 
-**Изменения схемы вносятся только новыми файлами. Последняя — `016`; следующая — `017`.**
+**Изменения схемы вносятся только новыми файлами. Занятые номера и порядок выдачи следующего — `docs/migrations-registry.md` (номер выдаёт главный агент, AGENTS §5а).**
 `apps/api/data/schema.sql` не редактируется.
 
 Зафиксированная сумма:
@@ -112,7 +112,7 @@ ssh root@82.165.240.128 "cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && d
 ## Тесты
 
 ```
-node --test apps/api/tests/migrator.test.mjs
+node --test apps/api/tests/db/migrator.test.mjs
 node --test apps/api/tests/schema-frozen.test.mjs
 ```
 

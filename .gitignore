@@ -4,3 +4,4 @@ node_modules/
 dist/
 *.zip
 *.backup-*
+/.claude/worktrees/

@@ -1,7 +1,7 @@
 // Тесты журнала событий (таблица audit_log, миграция 012).
 //
 // Запуск внутри контейнера, где задан DATABASE_URL:
-//   docker compose exec api node --test tests/audit-log.test.mjs
+//   docker compose exec api node --test tests/db/audit-log.test.mjs
 //
 // Тест пишет одну запись с действием TEST_AUDIT_ENTRY и удаляет только её.
 // На базе без «test» в имени не запускается — та же защита, что у
@@ -10,8 +10,8 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getDb } from '../src/db.js';
-import { readAuditEntries, writeAuditEntry } from '../src/auditLog.js';
+import { getDb } from '../../src/db.js';
+import { readAuditEntries, writeAuditEntry } from '../../src/auditLog.js';
 
 const url = process.env.DATABASE_URL || '';
 const hasTestDatabase = url.length > 0 && /test/i.test(url.split('/').pop() || '');
