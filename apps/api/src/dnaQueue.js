@@ -12,6 +12,7 @@ import fsp from 'node:fs/promises';
 import { getDb } from './db.js';
 import { buildGenotypeStore } from './dnaGenotypes.js';
 import { compareGenotypeStores, estimateRelationshipKey } from './dnaMatcher.js';
+import { hasActiveConsent, sharingSql } from './dnaConsent.js';
 
 const pending = [];
 let running = false;
@@ -92,16 +93,17 @@ async function upsertMatch(profileId, otherProfileId, name, result) {
 async function processProfile(profileId) {
   const profile = await loadProfile(profileId);
   if (!profile) return;
+  // Сравнение — только по явному согласию (флаг и активная запись в dna_consents):
+  // без него файл даже не разбирается в набор генотипов.
+  if (profile.share_for_matching !== true || !(await hasActiveConsent(profile.id))) {
+    await getDb().query('update dna_profiles set match_status=$1 where id=$2', ['NOT_SHARED', profileId]);
+    return;
+  }
   await getDb().query('update dna_profiles set match_status=$1 where id=$2', ['RUNNING', profileId]);
 
   const myStore = await ensureGenotypeStore(profile);
   if (!myStore) {
     await getDb().query('update dna_profiles set match_status=$1 where id=$2', ['NO_DATA', profileId]);
-    return;
-  }
-  // Сравнение включено по умолчанию; пропускаем только явный отказ.
-  if (profile.share_for_matching === false) {
-    await getDb().query('update dna_profiles set match_status=$1 where id=$2', ['NOT_SHARED', profileId]);
     return;
   }
 
@@ -110,7 +112,7 @@ async function processProfile(profileId) {
      from dna_profiles d
      left join persons p on p.id = d.person_id and p.deleted_at is null
      left join person_names n on n.person_id = p.id and n.is_primary = true
-     where d.id <> $1 and d.share_for_matching is distinct from false and d.raw_file_document_id is not null`,
+     where d.id <> $1 and ${sharingSql('d')} and d.raw_file_document_id is not null`,
     [profileId]
   );
 
@@ -130,10 +132,10 @@ async function processProfile(profileId) {
   await getDb().query('update dna_profiles set match_status=$1 where id=$2', ['DONE:' + found, profileId]);
 }
 
-// Пересчёт всех согласившихся наборов — например, после включения галочки.
+// Пересчёт всех наборов с согласием — например, после его получения.
 export async function enqueueAllShared() {
   const { rows } = await getDb().query(
-    'select id from dna_profiles where share_for_matching is distinct from false and raw_file_document_id is not null'
+    `select d.id from dna_profiles d where ${sharingSql('d')} and d.raw_file_document_id is not null`
   );
   rows.forEach(r => enqueueProfileMatching(r.id));
   return rows.length;

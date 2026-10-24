@@ -7,11 +7,35 @@ import { apiFetch, apiUpload } from '../../shared/api.js';
 import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
 import { displayName } from '../../shared/people.js';
 import { useLang } from '../../i18n.jsx';
+import { DNA_CONSENT_VERSION } from './consentVersion.js';
 
 // ---------------------------------------------------------------------------
 // Аутосомная ДНК и Y-ДНК
 // ---------------------------------------------------------------------------
 const DNA_TABS = ['overview', 'matches', 'kits'];
+
+// Согласия при загрузке файла: право на данные и хранение — две отдельные галочки,
+// ни одна не отмечена заранее; без обеих файл не отправляется (сервер тоже отклонит, 409).
+// Формулировки требуют проверки юристом.
+const NO_GRANTS = { rights: false, storage: false };
+function uploadFields(grants) {
+  return { rights: grants.rights ? 'true' : null, storage: grants.storage ? 'true' : null, consentVersion: DNA_CONSENT_VERSION };
+}
+function DnaUploadConsent({ grants, onChange, disabled }) {
+  const { t } = useLang();
+  return <fieldset className="dna-upload-consent" disabled={disabled} style={{ border: 0, padding: 0, margin: '12px 0' }}>
+    <legend style={{ fontWeight: 600, marginBottom: 6 }}>{t('dna-upload-consent-title')}</legend>
+    <label className="dna-share" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }}>
+      <input type="checkbox" checked={grants.rights} onChange={e => onChange({ ...grants, rights: e.target.checked })}/>
+      <span>{t('dna-grant-rights')}</span>
+    </label>
+    <label className="dna-share" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }}>
+      <input type="checkbox" checked={grants.storage} onChange={e => onChange({ ...grants, storage: e.target.checked })}/>
+      <span>{t('dna-grant-storage')}</span>
+    </label>
+    <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: 0 }}>{t('dna-upload-consent-needed')}</p>
+  </fieldset>;
+}
 const DNA_RAW_LABELS = {
   Y_READY: 'dna-raw-ready', NO_Y_DATA: 'dna-raw-no-y', Y_TOO_SPARSE: 'dna-raw-sparse',
   UNRECOGNIZED: 'dna-raw-unknown', PARSE_FAILED: 'dna-raw-failed', RAR_UNSUPPORTED: 'dna-raw-rar'
@@ -67,6 +91,9 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
   const [matchSort, setMatchSort] = useState('cm');
   const [matchRel, setMatchRel] = useState('all');
   const [matchDetail, setMatchDetail] = useState(null);
+  const [consentFor, setConsentFor] = useState(null);
+  const [disclosureFor, setDisclosureFor] = useState(null);
+  const [uploadGrants, setUploadGrants] = useState(NO_GRANTS);
 
   // Профили + совпадения по каждому из них (наборов у пользователя единицы, не сотни).
   const load = useCallback(async () => {
@@ -98,12 +125,22 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
   }, [treeId]);
   useEffect(() => { load(); }, [load]);
 
-  // Включение согласия сразу ставит набор в очередь сравнения на сервере.
+  // Включить сравнение можно только через окно согласия (сервер без согласия отвечает 409);
+  // снятие галочки отзывает согласие. Согласие сразу ставит набор в очередь сравнения.
   async function toggleSharing(profile, enabled) {
+    if (enabled) { setConsentFor(profile); return; }
     try {
-      await apiFetch('/trees/' + treeId + '/dna/profiles/' + profile.id, {
-        method: 'PATCH', body: JSON.stringify({ shareForMatching: enabled })
-      });
+      await apiFetch('/trees/' + treeId + '/dna/profiles/' + profile.id + '/consent', { method: 'DELETE' });
+      await load();
+    } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
+  }
+
+  // Раскрытие профиля совпавшим — отдельное согласие: включение через окно с предпросмотром
+  // того, что увидит другая сторона, снятие галочки отзывает его.
+  async function toggleDisclosure(profile, enabled) {
+    if (enabled) { setDisclosureFor(profile); return; }
+    try {
+      await apiFetch('/trees/' + treeId + '/dna/profiles/' + profile.id + '/grants/disclosure', { method: 'DELETE' });
       await load();
     } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
   }
@@ -145,7 +182,7 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
   // «Сохранить» на вкладке «Обзор»: создаёт новый набор, привязывает его к выбранному
   // человеку, загружает сырой файл (zip/rar/gz/txt/csv) и очищает форму под следующий тест.
   async function saveRaw() {
-    if (!rawFile) return;
+    if (!rawFile || !uploadGrants.rights || !uploadGrants.storage) return;
     setRawError('');
     setRawUploading(true);
     try {
@@ -154,7 +191,7 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
         body: JSON.stringify({ testingCompany: t('dna-raw-vendor-unknown'), personId: rawPersonId || undefined })
       });
       const target = created.profile;
-      const body = await apiUpload('/trees/' + treeId + '/dna/profiles/' + target.id + '/file', rawFile);
+      const body = await apiUpload('/trees/' + treeId + '/dna/profiles/' + target.id + '/file', rawFile, uploadFields(uploadGrants));
       if (body && body.report && body.report.vendor) {
         await apiFetch('/trees/' + treeId + '/dna/profiles/' + target.id, {
           method: 'PATCH', body: JSON.stringify({ testingCompany: body.report.vendor })
@@ -162,6 +199,7 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
       }
       setRawFile(null);
       setRawPersonId('');
+      setUploadGrants(NO_GRANTS);
       await load();
     } catch (e) {
       setRawError(t('x-error') + ((e.body && e.body.error) || e.message));
@@ -201,23 +239,23 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
     <section className="panel dna-raw-panel">
       <h3 style={{ marginBottom: 6 }}>{t('dna-raw-title')}</h3>
       <p className="dna-raw-privacy">{t('dna-raw-privacy')}</p>
-      <div className="dna-raw-actions">
+      {/* Две строки в одной сетке: кнопка и список — одного размера и в одной колонке, подпись справа. */}
+      <div className="dna-raw-grid">
         <label className={rawUploading ? 'button secondary disabled' : 'button secondary'} style={{ cursor: rawUploading ? 'default' : 'pointer' }}>
           <Upload size={16}/> {t('dna-raw-choose')}
           <input type="file" accept=".zip,.rar,.gz,.txt,.csv" style={{ display: 'none' }} disabled={rawUploading}
             onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) { setRawFile(f); setRawError(''); } }}/>
         </label>
         <span className="dna-raw-hint">{rawFile ? rawFile.name : t('dna-raw-nofile')}</span>
-      </div>
-      <label className="dna-raw-kit">
-        <span>{t('dna-raw-person')}</span>
-        <select value={rawPersonId} onChange={e => setRawPersonId(e.target.value)}>
+        <select className="dna-raw-select" aria-label={t('dna-raw-person')} value={rawPersonId} onChange={e => setRawPersonId(e.target.value)}>
           <option value="">{t('dna-raw-person-none')}</option>
           {people.map(p => <option key={p.id} value={p.id}>{displayName(p) || t('o-noname')}</option>)}
         </select>
-      </label>
+        <span className="dna-raw-hint">{t('dna-raw-person')}</span>
+      </div>
+      <DnaUploadConsent grants={uploadGrants} onChange={setUploadGrants} disabled={rawUploading}/>
       <div className="dna-raw-actions">
-        <Button onClick={saveRaw} disabled={!rawFile || rawUploading}>
+        <Button onClick={saveRaw} disabled={!rawFile || !uploadGrants.rights || !uploadGrants.storage || rawUploading}>
           {rawUploading ? t('dna-raw-uploading') : t('s-save')}
         </Button>
       </div>
@@ -327,12 +365,17 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
           <div className="member-row" key={p.id} style={{ cursor: 'pointer' }} onClick={() => setOpenProfile(p)}>
             <div>
               <strong>{p.testing_company}{p.kit_reference ? ' · ' + p.kit_reference : ''}</strong>
-              <small>{p.given_name ? [p.given_name, p.surname].filter(Boolean).join(' ') + ' · ' : ''}{p.match_count} {t('dna-matches-short')}{p.tested_at ? ' · ' + p.tested_at : ''}</small>
+              <small>{p.given_name ? [p.given_name, p.surname].filter(Boolean).join(' ') + ' · ' : ''}{p.match_count} {t('dna-matches-short')}{p.tested_at ? ' · ' + p.tested_at : ''}{p.consent_active && p.share_for_matching ? '' : ' · ' + t('dna-consent-needed')}</small>
             </div>
             <label className="dna-share" onClick={e => e.stopPropagation()} title={t('dna-share-hint')}>
-              <input type="checkbox" checked={!!p.share_for_matching}
+              <input type="checkbox" checked={!!(p.consent_active && p.share_for_matching)}
                 onChange={e => toggleSharing(p, e.target.checked)}/>
               <span>{t('dna-share')}</span>
+            </label>
+            <label className="dna-share" onClick={e => e.stopPropagation()}>
+              <input type="checkbox" checked={!!p.disclosure_active}
+                onChange={e => toggleDisclosure(p, e.target.checked)}/>
+              <span>{t('dna-disclosure-label')}</span>
             </label>
             {p.raw_file_document_id && (
               <a className="member-action" style={{ color: '#31546c' }} onClick={e => e.stopPropagation()}
@@ -347,6 +390,8 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
     {showAdd && <AddDnaProfileModal treeId={treeId} people={people} onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); load(); }}/>}
     {editHaplo && <EditHaplogroupModal treeId={treeId} profile={editHaplo} onClose={() => setEditHaplo(null)} onSaved={() => { setEditHaplo(null); load(); }}/>}
     {matchDetail && <DnaMatchDetail match={matchDetail} onClose={() => setMatchDetail(null)}/>}
+    {consentFor && <DnaConsentModal treeId={treeId} profile={consentFor} onClose={() => setConsentFor(null)} onGiven={() => { setConsentFor(null); load(); }}/>}
+    {disclosureFor && <DnaDisclosureModal treeId={treeId} profile={disclosureFor} onClose={() => setDisclosureFor(null)} onGiven={() => { setDisclosureFor(null); load(); }}/>}
     {addMatchFor && <AddDnaMatchModal treeId={treeId} profileId={addMatchFor} profiles={list} onProfileChange={setAddMatchFor}
       onClose={() => setAddMatchFor(null)} onCreated={() => { setAddMatchFor(null); load(); }}/>}
   </>;
@@ -439,8 +484,8 @@ export function YDnaView({ treeId }) {
           : <div className="members-list">{data.matches.map((m, k) => (
               <div className="member-row" key={k}>
                 <div>
-                  <strong>{m.person || m.ownerName}</strong>
-                  <small>{m.haplogroup} · {t('tm-in-tree')} «{m.treeName}» ({m.ownerName})</small>
+                  <strong>{m.person || m.ownerName || m.haplogroup}</strong>
+                  <small>{m.haplogroup}{m.treeName ? ' · ' + t('tm-in-tree') + ' «' + m.treeName + '»' + (m.ownerName ? ' (' + m.ownerName + ')' : '') : ''}</small>
                 </div>
                 <span className="ann-when">{m.closeness}%</span>
               </div>
@@ -488,6 +533,91 @@ function EditHaplogroupModal({ treeId, profile, onClose, onSaved }) {
       <div className="modal-actions">
         <Button secondary onClick={onClose}>{t('b-cancel')}</Button>
         <Button onClick={submit} disabled={busy}>{busy ? t('s-saving') : t('s-save')}</Button>
+      </div>
+    </div>
+  </div>;
+}
+
+// Отдельное явное согласие на сравнение ДНК: текст, последствия, отзыв и отдельная галочка;
+// кнопка активна только после неё. Формулировки требуют проверки юристом.
+export function DnaConsentModal({ treeId, profile, onClose, onGiven }) {
+  const { t } = useLang();
+  const [agreed, setAgreed] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setError('');
+    setBusy(true);
+    try {
+      await apiFetch('/trees/' + treeId + '/dna/profiles/' + profile.id + '/consent', {
+        method: 'POST', body: JSON.stringify({ version: DNA_CONSENT_VERSION })
+      });
+      onGiven();
+    } catch (e) {
+      setError(t('x-error') + ((e.body && e.body.error) || e.message));
+    } finally { setBusy(false); }
+  }
+
+  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="dna-consent-title">
+      <button className="modal-close" onClick={onClose}><X/></button>
+      <span className="eyebrow">{profile.testing_company}{profile.kit_reference ? ' · ' + profile.kit_reference : ''}</span>
+      <h2 id="dna-consent-title">{t('dna-consent-title')}</h2>
+      {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
+      <p>{t('dna-consent-text')}</p>
+      <p>{t('dna-consent-warn')}</p>
+      <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{t('dna-consent-withdraw')}</p>
+      <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{t('dna-consent-who')}</p>
+      <label className="dna-share">
+        <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)}/>
+        <span>{t('dna-consent-check')}</span>
+      </label>
+      <div className="modal-actions">
+        <Button secondary onClick={onClose}>{t('b-cancel')}</Button>
+        <Button onClick={submit} disabled={!agreed || busy}>{t('dna-consent-accept')}</Button>
+      </div>
+    </div>
+  </div>;
+}
+
+// Раскрытие профиля тем, с кем найдено совпадение: отдельное согласие со своей галочкой и
+// предпросмотром «что видит другая сторона». Формулировки требуют проверки юристом.
+export function DnaDisclosureModal({ treeId, profile, onClose, onGiven }) {
+  const { t } = useLang();
+  const [agreed, setAgreed] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setError('');
+    setBusy(true);
+    try {
+      await apiFetch('/trees/' + treeId + '/dna/profiles/' + profile.id + '/grants/disclosure', {
+        method: 'POST', body: JSON.stringify({ version: DNA_CONSENT_VERSION })
+      });
+      onGiven();
+    } catch (e) {
+      setError(t('x-error') + ((e.body && e.body.error) || e.message));
+    } finally { setBusy(false); }
+  }
+
+  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="dna-disclosure-title">
+      <button className="modal-close" aria-label={t('b-cancel')} onClick={onClose}><X/></button>
+      <span className="eyebrow">{profile.testing_company}{profile.kit_reference ? ' · ' + profile.kit_reference : ''}</span>
+      <h2 id="dna-disclosure-title">{t('dna-disclosure-title')}</h2>
+      {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
+      <p>{t('dna-disclosure-text')}</p>
+      <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{t('dna-disclosure-without')}</p>
+      <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{t('dna-disclosure-with')}</p>
+      <label className="dna-share">
+        <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)}/>
+        <span>{t('dna-disclosure-check')}</span>
+      </label>
+      <div className="modal-actions">
+        <Button secondary onClick={onClose}>{t('b-cancel')}</Button>
+        <Button onClick={submit} disabled={!agreed || busy}>{t('dna-disclosure-accept')}</Button>
       </div>
     </div>
   </div>;
@@ -551,24 +681,38 @@ function DnaProfileView({ treeId, profile, onBack }) {
   const [rawFileDocId, setRawFileDocId] = useState(profile.raw_file_document_id || null);
   const [raw, setRaw] = useState(profile);
   const [uploading, setUploading] = useState(false);
+  const [pendingFile, setPendingFile] = useState(null);
+  const [grants, setGrants] = useState(NO_GRANTS);
+  // Если оба согласия на этот набор уже даны (прежняя загрузка), повторно их не спрашиваем.
+  const [grantsDone, setGrantsDone] = useState(!!(profile.rights_active && profile.storage_active));
   const fileInputRef = useRef(null);
 
-  async function handleFileChange(e) {
+  function handleFileChange(e) {
     const file = e.target.files && e.target.files[0];
+    e.target.value = '';
     if (!file) return;
+    setError('');
+    if (grantsDone) uploadFile(file, NO_GRANTS); else { setGrants(NO_GRANTS); setPendingFile(file); }
+  }
+
+  async function uploadFile(file, given) {
     setUploading(true);
     setError('');
     try {
-      const body = await apiUpload('/trees/' + treeId + '/dna/profiles/' + profile.id + '/file', file);
+      const body = await apiUpload('/trees/' + treeId + '/dna/profiles/' + profile.id + '/file', file, grantsDone ? {} : uploadFields(given));
+      setPendingFile(null);
+      setGrantsDone(true);
       setRawFileDocId(body.documentId);
       if (body.report) setRaw(r => ({ ...r, raw_file_document_id: body.documentId, raw_status: body.report.status,
         raw_vendor: body.report.vendor, raw_snp_count: body.report.totalSnps, raw_y_snp_count: body.report.ySnps,
         raw_y_called_count: body.report.yCalled }));
     } catch (err) {
-      setError(t('x-upload') + ((err.body && err.body.error) || err.message));
+      const code = err.body && err.body.error;
+      // Согласие могло быть отозвано или текст обновлён: снова спрашиваем обе галочки.
+      if (code === 'CONSENT_REQUIRED' || code === 'CONSENT_VERSION_MISMATCH') { setGrantsDone(false); setGrants(NO_GRANTS); setPendingFile(file); }
+      setError(t('x-upload') + (code || err.message));
     } finally {
       setUploading(false);
-      e.target.value = '';
     }
   }
 
@@ -602,6 +746,16 @@ function DnaProfileView({ treeId, profile, onBack }) {
           {uploading ? t('s-adding') : (rawFileDocId ? 'Заменить файл' : 'Загрузить файл теста')}
         </Button>
       </div>
+      {pendingFile && <>
+        <p style={{ marginTop: 12 }}>{pendingFile.name}</p>
+        <DnaUploadConsent grants={grants} onChange={setGrants} disabled={uploading}/>
+        <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
+          <Button onClick={() => uploadFile(pendingFile, grants)} disabled={!grants.rights || !grants.storage || uploading}>
+            {uploading ? t('s-adding') : t('s-upload')}
+          </Button>
+          <Button secondary onClick={() => setPendingFile(null)} disabled={uploading}>{t('b-cancel')}</Button>
+        </div>
+      </>}
       <p style={{ marginTop: 12 }}><DnaRawSummary profile={{ ...raw, raw_file_document_id: rawFileDocId }} t={t}/></p>
       <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 10 }}>{t('dna-raw-hint')}</p>
     </section>

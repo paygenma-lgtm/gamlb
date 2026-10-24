@@ -6,6 +6,8 @@
 import { Router } from 'express';
 import { getDb } from './db.js';
 import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
+import { sharingSql } from './dnaConsent.js';
+import { decideDisclosure, grantSql } from './dnaConsentGrants.js';
 
 const router = Router();
 const treeId = req => req.params.treeId;
@@ -74,7 +76,8 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
     await assertTree(req.user.id, treeId(req));
 
     const { rows: mine } = await getDb().query(
-      `select d.id, d.y_haplogroup, d.testing_company, d.kit_reference, d.share_for_matching,
+      `select d.id, d.y_haplogroup, d.testing_company, d.kit_reference, ${sharingSql('d')} as sharing,
+              ${grantSql('d', 'disclosure')} as disclosure,
               n.given_name, n.surname
        from dna_profiles d
        left join persons p on p.id = d.person_id and p.deleted_at is null
@@ -97,18 +100,21 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
         person: [p.given_name, p.surname].filter(Boolean).join(' ') || null,
         testingCompany: p.testing_company,
         kitReference: p.kit_reference,
-        sharing: p.share_for_matching
+        // Флаг сравнения и активное согласие (dna_consents): без согласия набор не участвует.
+        sharing: p.sharing,
+        disclosure: p.disclosure
       };
     });
 
     // Совпадения по отцовской линии ищем только среди тех, кто дал согласие,
-    // и только для своих наборов, которые тоже открыты для сравнения.
-    const shared = profiles.filter(p => p.sharing !== false);
+    // и только для своих наборов, которые тоже дали согласие на сравнение.
+    const shared = profiles.filter(p => p.sharing);
     let matches = [];
     if (shared.length) {
       const { rows: others } = await getDb().query(
         `select d.id, d.y_haplogroup, t.name as tree_name, u.name as owner_name,
                 n.given_name, n.surname, p.id as person_id, p.living_status, p.privacy_status,
+                ${grantSql('d', 'disclosure')} as disclosure,
                 (select dd.date_original from events dd
                   where dd.person_id = p.id and dd.event_type = 'death' limit 1) as death_date
          from dna_profiles d
@@ -116,7 +122,7 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
          join users u on u.id = t.owner_id
          left join persons p on p.id = d.person_id and p.deleted_at is null
          left join person_names n on n.person_id = p.id and n.is_primary = true
-         where d.tree_id <> $1 and d.share_for_matching is distinct from false
+         where d.tree_id <> $1 and ${sharingSql('d')}
            and d.y_haplogroup is not null and d.y_haplogroup <> ''`,
         [treeId(req)]
       );
@@ -124,6 +130,8 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
         for (const other of others) {
           const closeness = chainMatch(my.haplogroup, other.y_haplogroup);
           if (!closeness) continue;
+          // Владелец и название дерева чужого набора — только если раскрытие дано у обеих сторон.
+          const disclose = decideDisclosure({ inMyTree: false, own: my.disclosure, other: other.disclosure });
           matches.push({
             profileId: my.id,
             myHaplogroup: my.haplogroup,
@@ -133,8 +141,8 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
             person: other.person_id && hiddenFromStrangers(other)
               ? privateDisplayName(other.surname)
               : [other.given_name, other.surname].filter(Boolean).join(' ') || null,
-            treeName: other.tree_name,
-            ownerName: other.owner_name,
+            treeName: disclose ? other.tree_name : null,
+            ownerName: disclose ? other.owner_name : null,
             closeness: Math.round(closeness * 100)
           });
         }

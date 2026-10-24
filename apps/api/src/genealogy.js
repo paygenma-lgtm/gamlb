@@ -139,7 +139,14 @@ router.get('/trees', async (req, res, next) => {
         order by l.created_at desc`,
       [req.user.id]
     );
-    res.json({ trees: rows });
+    // Настройки приёма запросов (миграция 034) видит только владелец дерева, участнику они не нужны.
+    res.json({
+      trees: rows.map((row) => {
+        if (row.role === 'owner') return row;
+        const { allow_join_requests, notify_join_requests, ...rest } = row;
+        return rest;
+      })
+    });
   } catch (e) {
     next(e);
   }

@@ -3958,6 +3958,7 @@ async function openDeleteAccountModal() {
         'Персоны: <strong>' + preview.persons + '</strong><br>' +
         'Документы и сканы: <strong>' + preview.documents + '</strong><br>' +
         'ДНК-профили: <strong>' + preview.dnaProfiles + '</strong>' +
+        (preview.joinRequests > 0 ? '<br>Запросы на присоединение: <strong>' + Number(preview.joinRequests) + '</strong>' : '') +
         treeNames +
       '</div>' +
       sharedWarning +

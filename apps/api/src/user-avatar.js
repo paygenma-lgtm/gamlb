@@ -20,6 +20,7 @@ import fs from 'node:fs/promises';
 import { z } from 'zod';
 import { getDb } from './db.js';
 import { findUserById, updateUser, publicUser } from './store.js';
+import { memberPhotoAllowed } from './avatarAccess.js';
 
 const router = Router();
 
@@ -102,13 +103,19 @@ router.get('/auth/avatar/:userId', async (req, res, next) => {
       ? req.user
       : await findUserById(req.params.userId);
     if (!canViewAvatar(owner, req.user.id)) return res.status(404).json({ error: 'AVATAR_NOT_FOUND' });
+    // Чужое фото не-семье — только при открытом имени (миграция 033).
+    if (owner.id !== req.user.id && !(await memberPhotoAllowed(req.user.id, owner.id))) {
+      return res.status(404).json({ error: 'AVATAR_NOT_FOUND' });
+    }
 
     const filePath = path.resolve(uploadDir, owner.avatarFile);
     // Защита от выхода за пределы каталога, если в поле окажется чужое значение.
     if (!filePath.startsWith(uploadDir + path.sep)) return res.status(404).json({ error: 'AVATAR_NOT_FOUND' });
 
     await fs.access(filePath).catch(() => { throw Object.assign(new Error('AVATAR_FILE_MISSING'), { status: 404 }); });
-    res.setHeader('Cache-Control', 'private, max-age=300');
+    // 60 секунд: после закрытия профиля или смены фото чужой зритель перестаёт видеть картинку не позже чем
+    // через минуту (адрес чужого фото не содержит метки версии).
+    res.setHeader('Cache-Control', 'private, max-age=60');
     res.sendFile(filePath);
   } catch (error) {
     if (error.status === 404) return res.status(404).json({ error: 'AVATAR_NOT_FOUND' });

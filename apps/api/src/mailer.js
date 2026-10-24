@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { maskEmail } from './emailChange.js';
 
 let transporter;
 let warnedMissingConfig = false;
@@ -47,6 +48,49 @@ export async function sendVerificationEmail(email, code) {
     to: email,
     subject: 'GAMLB — Bestätigen Sie Ihre E-Mail-Adresse',
     text: `Ihr Bestätigungscode: ${code}\n\nDer Code ist 30 Minuten gültig.\n\nЕсли вы не регистрировались на GAMLB — просто проигнорируйте это письмо.`
+  });
+}
+
+// Смена адреса: код уходит на НОВЫЙ адрес.
+export async function sendEmailChangeCodeEmail(newEmail, code) {
+  return sendMail({
+    to: newEmail,
+    subject: 'GAMLB — Neue E-Mail-Adresse bestätigen',
+    text: `Ihr Code zur Bestätigung der neuen E-Mail-Adresse: ${code}\n\nDer Code ist 30 Minuten gültig.\n\nЕсли вы не запрашивали смену адреса — просто проигнорируйте это письмо, адрес аккаунта не изменится.`
+  });
+}
+
+// Смена адреса: уведомление на СТАРЫЙ адрес. kind: 'requested' — запрошена смена, 'changed' — адрес изменён.
+// Новый адрес в письме скрыт (a***@example.de): если смену затеял не владелец почты, он узнает о попытке.
+export async function sendEmailChangeNoticeEmail(oldEmail, { kind, newEmail }) {
+  const masked = maskEmail(newEmail);
+  const requested = kind === 'requested';
+  return sendMail({
+    to: oldEmail,
+    subject: requested ? 'GAMLB — Änderung Ihrer E-Mail-Adresse angefordert' : 'GAMLB — Ihre E-Mail-Adresse wurde geändert',
+    text: requested
+      ? `Für Ihr Konto wurde die Änderung der E-Mail-Adresse auf ${masked} angefordert.\n\nЕсли это были не вы — смените пароль на GAMLB: пока код с нового адреса не введён, адрес вашего аккаунта остаётся прежним.`
+      : `Die E-Mail-Adresse Ihres Kontos wurde auf ${masked} geändert.\n\nЕсли это были не вы — срочно свяжитесь с поддержкой GAMLB и смените пароль. Все другие сессии на устройствах завершены.`
+  });
+}
+
+// Новый комментарий к профилю. В письме нет ни текста комментария, ни имени автора: при пустом SMTP тело письма
+// попадает в лог сервера, а имя автора может быть скрыто его настройкой.
+export async function sendProfileCommentEmail(email) {
+  return sendMail({
+    to: email,
+    subject: 'GAMLB — Neuer Kommentar zu Ihrem Profil',
+    text: 'Zu Ihrem Profil auf GAMLB gibt es einen neuen Kommentar.\n\nОткройте GAMLB → «Конфиденциальность» → «Личные предпочтения» → «Мой профиль», чтобы прочитать его. Уведомления можно отключить в тех же настройках.'
+  });
+}
+
+// Новый запрос на присоединение к дереву. Без имени запросившего и без текста его сообщения: при пустом SMTP
+// тело письма попадает в лог сервера.
+export async function sendJoinRequestEmail(email) {
+  return sendMail({
+    to: email,
+    subject: 'GAMLB — Neue Beitrittsanfrage zu Ihrem Stammbaum',
+    text: 'Zu Ihrem Stammbaum auf GAMLB gibt es eine neue Beitrittsanfrage.\n\nОткройте GAMLB → «Конфиденциальность» → «Доступ к дереву», чтобы принять или отклонить запрос. Уведомления можно отключить в тех же настройках.'
   });
 }
 
