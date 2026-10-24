@@ -6,14 +6,14 @@
 // новых пользователей тесты не заводят.
 //
 // Запуск внутри контейнера, где задан DATABASE_URL:
-//   docker compose exec api node --test tests/db.test.mjs
+//   docker compose exec api node --test tests/db/db.test.mjs
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getDb } from '../src/db.js';
-import { readAncestry, readDescendancy } from '../src/pedigree.js';
-import { readPeopleList, readRelatives } from '../src/peopleList.js';
+import { getDb } from '../../src/db.js';
+import { readAncestry, readDescendancy } from '../../src/pedigree.js';
+import { readPeopleList, readRelatives } from '../../src/peopleList.js';
 
 const db = getDb();
 
@@ -384,7 +384,7 @@ test('удаление аккаунта стирает пользователя,
   await db.query('insert into person_names(person_id, given_name, is_primary) values($1,$2,true)',
     [person.rows[0].id, 'Автотест']);
 
-  const { getDeletionPreview, deleteAccount } = await import('../src/account.js');
+  const { getDeletionPreview, deleteAccount } = await import('../../src/account.js');
 
   const preview = await getDeletionPreview(db, tempUser);
   assert.equal(preview.trees, 1, 'в сводке одно древо');
@@ -406,7 +406,7 @@ test('удаление аккаунта стирает пользователя,
 });
 
 test('удаление несуществующего аккаунта возвращает null, а не ошибку', async () => {
-  const { deleteAccount } = await import('../src/account.js');
+  const { deleteAccount } = await import('../../src/account.js');
   const result = await deleteAccount(db, '00000000-0000-0000-0000-000000000000');
   assert.equal(result, null);
 });
@@ -417,7 +417,7 @@ test('удаление несуществующего аккаунта возв�
 // новых маршрутов обходились простым обращением сюда.
 test('старый список людей скрывает даты живых от чужого', async () => {
   const query = async isOwner => {
-    const { visibilityCondition, isLiving } = await import('../src/privacy.js');
+    const { visibilityCondition, isLiving } = await import('../../src/privacy.js');
     const { rows } = await db.query(
       `select p.id, p.living_status, n.given_name,
               b.date_original as birth_date,
@@ -443,7 +443,7 @@ test('старый список людей скрывает даты живых 
 });
 
 test('связь с приватной персоной не выдаётся чужому', async () => {
-  const { visibilityCondition } = await import('../src/privacy.js');
+  const { visibilityCondition } = await import('../../src/privacy.js');
   await db.query("update persons set privacy_status='private' where id=$1", [ids.elena]);
   try {
     const forGuest = await db.query(

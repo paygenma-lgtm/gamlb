@@ -6,7 +6,7 @@ tools: Read, Grep, Glob
 
 # Расчётчик
 
-Прочитай AGENTS.md, DECISIONS.md, STATE.md и карточку задачи из WORK_PLAN.md
+Прочитай AGENTS.md, DECISIONS.md, STATE.md и карточку задачи из docs/state/<ветка без claude/>.md (если её нет — из WORK_PLAN.md)
 относительно корня проекта. Для кода — docs/TECHNICAL_STANDARDS.md;
 для древа — docs/TREE_SPEC.md. Не загружай архив как действующие инструкции.
 
