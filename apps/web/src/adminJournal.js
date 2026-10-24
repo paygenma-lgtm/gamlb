@@ -6,7 +6,7 @@
 export const AUDIT_ACTIONS = [
   'USER_UPDATED', 'SESSIONS_REVOKED', 'ADMIN_2FA_ENABLED', 'ADMIN_2FA_BACKUP_USED', 'TREE_VISIBILITY_UPDATED',
   'MODERATION_REPORT_UPDATED', 'ADMIN_SETTING_UPDATED', 'SYSTEM_MESSAGE_SENT', 'LOGIN_RECORDS_PURGED',
-  'GM_IMPORT_LOADED', 'GM_IMPORT_SOFT_DELETED', 'GM_IMPORT_RESTORED', 'grandma_ref.person.soft_delete',
+  'GM_IMPORT_LOADED', 'GM_IMPORT_SOFT_DELETED', 'GM_IMPORT_RESTORED', 'GM_IMPORT_DELETED', 'grandma_ref.person.soft_delete',
   'grandma_ref.person.restore', 'ADMIN_FILE_UPLOADED', 'ADMIN_FILE_DOWNLOADED', 'ADMIN_FILE_HIDDEN',
   'ADMIN_FILE_RESTORED', 'SOURCE_RECORDS_SAVED', 'JOURNAL_PURGED'
 ];
@@ -67,6 +67,7 @@ const empty = (value) => value === null || value === undefined || value === '';
 
 // Счётчики — с разделителями разрядов (1 688 018). Номера, годы и строки таблицы — как есть.
 const COUNTERS = new Set(['people', 'families', 'sources', 'events', 'notes', 'citations', 'living', 'skippedPeople', 'skippedFamilies',
+  'addedPeople', 'updatedPeople', 'unchangedPeople', 'addedFamilies', 'updatedFamilies', 'unchangedFamilies',
   'records', 'inserted', 'skipped', 'recipients', 'removed', 'loginEvents', 'loginFailures', 'backupCodes', 'backupCodesLeft']);
 
 export function auditValue({ t, bytes, dateTime, number }, action, key, value) {
@@ -120,6 +121,7 @@ const PRIMARY = {
   GM_IMPORT_LOADED: ['people', 'families', 'fileName'],
   GM_IMPORT_SOFT_DELETED: ['people', 'families'],
   GM_IMPORT_RESTORED: ['people', 'families'],
+  GM_IMPORT_DELETED: ['people', 'families', 'fileName'],
   ADMIN_FILE_UPLOADED: ['fileName', 'size'],
   SOURCE_RECORDS_SAVED: ['records', 'inserted', 'skipped'],
   SYSTEM_MESSAGE_SENT: ['title', 'recipients', 'email'],

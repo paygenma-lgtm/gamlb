@@ -1,9 +1,13 @@
-// Загрузка файла GRanDMA в закрытый справочник (таблицы gm_*, миграция 021).
+// Загрузка файла GRanDMA в закрытый справочник (таблицы gm_*, миграции 021 и 036).
 //
 // Файл читается потоком, запись справочника — отдельной транзакцией на пачку.
-// Повторный запуск безопасен: человек, семья, источник, которые уже есть,
-// пропускаются целиком вместе с их событиями, заметками и ссылками. Ничего,
-// кроме таблиц gm_*, не затрагивается. Значения переносятся как в файле
+// Новый файл — обновление существующей базы (решение владельца 24.10.2026, D60):
+// новая запись добавляется; изменённая (другой хеш содержимого) переписывается
+// целиком вместе с событиями, заметками и ссылками; неизменённая получает только
+// метку последнего файла (last_import_id). Записи, которых нет в файле, остаются.
+// Скрытие записи (deleted_at) и номер первой загрузки (import_id) не меняются.
+// Повторный запуск того же файла пропускает уже записанное этой загрузкой.
+// Ничего, кроме таблиц gm_*, не затрагивается. Значения переносятся как в файле
 // (правила, раздел 51).
 //
 // Без apply функция только считает отчёт и ничего не пишет.
@@ -33,56 +37,143 @@ function newReport() {
     familyChildren: 0,
     living: { living: 0, deceased: 0, unknown: 0 },
     basis: { death_record: 0, age: 0, no_birth_year: 0 },
-    skippedExisting: { people: 0, families: 0 }
+    added: { people: 0, families: 0 },
+    updated: { people: 0, families: 0 },
+    unchanged: { people: 0, families: 0 }
   };
 }
 
 const col = (rows, key) => rows.map((r) => r[key] ?? null);
 
-async function writePersons(client, importId, batch, report) {
-  const { rows: inserted } = await client.query(
-    `insert into gm_persons(gm, import_id, given_name, surname, name_suffix, sex, changed, birth_date, birth_place, birth_year,
-                            death_date, death_place, living_status, living_basis)
-     select * from unnest($1::text[], $2::bigint[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[],
-                          $9::text[], $10::int[], $11::text[], $12::text[], $13::text[], $14::text[])
-     on conflict (gm) do nothing returning gm`,
-    [
-      col(batch.map((b) => b.person), 'gm'),
-      batch.map(() => importId),
-      col(batch.map((b) => b.person), 'given_name'),
-      col(batch.map((b) => b.person), 'surname'),
-      col(batch.map((b) => b.person), 'name_suffix'),
-      col(batch.map((b) => b.person), 'sex'),
-      col(batch.map((b) => b.person), 'changed'),
-      col(batch.map((b) => b.person), 'birth_date'),
-      col(batch.map((b) => b.person), 'birth_place'),
-      col(batch.map((b) => b.person), 'birth_year'),
-      col(batch.map((b) => b.person), 'death_date'),
-      col(batch.map((b) => b.person), 'death_place'),
-      col(batch.map((b) => b.person), 'living_status'),
-      col(batch.map((b) => b.person), 'living_basis')
-    ]
-  );
-  const fresh = new Set(inserted.map((r) => r.gm));
-  report.skippedExisting.people += batch.length - fresh.size;
-  // Каждое событие, заметка и ссылка пишутся один раз, даже если номер повторился в пачке.
+const sha = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// Хеш содержимого записи: строка вместе с событиями, заметками и ссылками (и детьми семьи).
+// Поля собирает одна и та же функция в одном порядке, поэтому JSON однозначен.
+export const personHash = (rows) => sha([rows.person, rows.events, rows.notes, rows.citations]);
+export const familyHash = (rows) => sha([rows.fam, rows.children, rows.events, rows.notes, rows.citations]);
+
+/**
+ * Раскладка пачки по записям, которые уже есть: новые, изменённые (хеш другой или его ещё
+ * нет — загружено до миграции 036), без изменений (нужна только метка файла) и пропущенные —
+ * повтор номера в пачке (остаётся первое вхождение) или запись, уже записанная этой же
+ * загрузкой (повторный запуск того же файла).
+ */
+export function classifyBatch(batch, keyOf, hashOf, existing, importId) {
+  const known = new Map(existing.map((row) => [row.key, row]));
   const seen = new Set();
-  const kept = batch.filter((b) => fresh.has(b.person.gm) && !seen.has(b.person.gm) && seen.add(b.person.gm));
-  await writeDetails(client, kept.map((b) => ({ ...b, owner: { gm: b.person.gm, fam: null } })));
+  const plan = { added: [], changed: [], unchanged: [], skipped: 0 };
+  for (const item of batch) {
+    const key = keyOf(item);
+    if (seen.has(key)) { plan.skipped++; continue; }
+    seen.add(key);
+    const entry = { item, key, hash: hashOf(item) };
+    const row = known.get(key);
+    if (!row) plan.added.push(entry);
+    else if (importId !== null && row.last_import_id !== null && String(row.last_import_id) === String(importId)) plan.skipped++;
+    else if (row.content_hash === entry.hash) plan.unchanged.push(entry);
+    else plan.changed.push(entry);
+  }
+  return plan;
 }
 
-async function writeFamilies(client, importId, batch, report) {
-  const { rows: inserted } = await client.query(
-    `insert into gm_families(fam, import_id, husband, wife)
-     select * from unnest($1::text[], $2::bigint[], $3::text[], $4::text[])
-     on conflict (fam) do nothing returning fam`,
-    [col(batch.map((b) => b.fam), 'fam'), batch.map(() => importId), col(batch.map((b) => b.fam), 'husband'), col(batch.map((b) => b.fam), 'wife')]
+const EXISTING_SQL = {
+  gm_persons: 'select gm as key, content_hash, last_import_id from gm_persons where gm = any($1::text[])',
+  gm_families: 'select fam as key, content_hash, last_import_id from gm_families where fam = any($1::text[])'
+};
+// До миграции 036 (только проверка без записи): хеша нет, каждая имеющаяся запись — изменённая.
+const EXISTING_SQL_LEGACY = {
+  gm_persons: 'select gm as key, null as content_hash, null as last_import_id from gm_persons where gm = any($1::text[])',
+  gm_families: 'select fam as key, null as content_hash, null as last_import_id from gm_families where fam = any($1::text[])'
+};
+
+async function existingRows(reader, table, keys, hashed = true) {
+  const sql = (hashed ? EXISTING_SQL : EXISTING_SQL_LEGACY)[table];
+  if (!sql) throw new Error(`Unknown reference table: ${table}`);
+  if (!keys.length) return [];
+  return (await reader.query(sql, [[...new Set(keys)]])).rows;
+}
+
+/** Колонки миграции 036 на месте: без них загрузчик не пишет. */
+export async function updateColumnsReady(db) {
+  const { rows } = await db.query(
+    `select count(*)::int as n from information_schema.columns
+     where table_schema = current_schema()
+       and ((table_name in ('gm_persons', 'gm_families') and column_name in ('content_hash', 'last_import_id'))
+         or (table_name = 'gm_imports' and column_name = 'purged_at'))`
   );
-  const fresh = new Set(inserted.map((r) => r.fam));
-  report.skippedExisting.families += batch.length - fresh.size;
-  const seen = new Set();
-  const kept = batch.filter((b) => fresh.has(b.fam.fam) && !seen.has(b.fam.fam) && seen.add(b.fam.fam));
-  const children = kept.flatMap((b) => b.children.map((c) => ({ fam: b.fam.fam, ...c })));
+  return rows[0].n === 5;
+}
+
+const count = (report, plan, kind) => {
+  report.added[kind] += plan.added.length;
+  report.updated[kind] += plan.changed.length;
+  report.unchanged[kind] += plan.unchanged.length + plan.skipped;
+};
+
+// Колонки строки человека и семьи из файла (без номера загрузки, хеша и скрытия).
+const PERSON_COLS = [['gm', 'text'], ['given_name', 'text'], ['surname', 'text'], ['name_suffix', 'text'], ['sex', 'text'], ['changed', 'text'],
+  ['birth_date', 'text'], ['birth_place', 'text'], ['birth_year', 'int'], ['death_date', 'text'], ['death_place', 'text'],
+  ['living_status', 'text'], ['living_basis', 'text']];
+const FAMILY_COLS = [['fam', 'text'], ['husband', 'text'], ['wife', 'text']];
+
+const names = (cols) => cols.map(([name]) => name).join(', ');
+const arrays = (cols, from) => cols.map(([, type], i) => `$${from + i}::${type}[]`).join(', ');
+
+// Новые записи: номер первой загрузки и метка последнего файла — текущая загрузка.
+async function insertRows(client, table, cols, importId, entries, rowOf) {
+  if (!entries.length) return;
+  await client.query(
+    `insert into ${table}(import_id, last_import_id, content_hash, ${names(cols)})
+     select $1::bigint, $1::bigint, u.* from unnest($2::text[], ${arrays(cols, 3)}) as u`,
+    [importId, entries.map((e) => e.hash), ...cols.map(([name]) => entries.map((e) => rowOf(e.item)[name] ?? null))]
+  );
+}
+
+// Изменённые записи: значения из нового файла, хеш и метка; скрытие и import_id остаются.
+async function updateRows(client, table, alias, cols, importId, entries, rowOf) {
+  if (!entries.length) return;
+  const [key, ...rest] = cols;
+  await client.query(
+    `update ${table} ${alias} set ${rest.map(([name]) => `${name} = u.${name}`).join(', ')}, content_hash = u.content_hash, last_import_id = $1
+     from unnest($2::text[], ${arrays(cols, 3)}) as u(content_hash, ${names(cols)})
+     where ${alias}.${key[0]} = u.${key[0]}`,
+    [importId, entries.map((e) => e.hash), ...cols.map(([name]) => entries.map((e) => rowOf(e.item)[name] ?? null))]
+  );
+}
+
+async function touchRows(client, table, key, importId, entries) {
+  if (!entries.length) return;
+  await client.query(`update ${table} set last_import_id = $1 where ${key} = any($2::text[])`, [importId, entries.map((e) => e.key)]);
+}
+
+// Прежние события, заметки и ссылки изменённой записи: ссылки и заметки — раньше событий,
+// на которые они указывают.
+async function dropDetails(client, owner, keys) {
+  if (!keys.length) return;
+  for (const table of ['gm_citations', 'gm_notes', 'gm_events']) await client.query(`delete from ${table} where ${owner} = any($1::text[])`, [keys]);
+}
+
+export async function writePersons(client, importId, batch, report) {
+  const plan = classifyBatch(batch, (b) => b.person.gm, personHash, await existingRows(client, 'gm_persons', batch.map((b) => b.person.gm)), importId);
+  count(report, plan, 'people');
+  const changedKeys = plan.changed.map((e) => e.key);
+  await touchRows(client, 'gm_persons', 'gm', importId, plan.unchanged);
+  await dropDetails(client, 'gm', changedKeys);
+  await updateRows(client, 'gm_persons', 'p', PERSON_COLS, importId, plan.changed, (b) => b.person);
+  await insertRows(client, 'gm_persons', PERSON_COLS, importId, plan.added, (b) => b.person);
+  await writeDetails(client, [...plan.added, ...plan.changed].map((e) => ({ ...e.item, owner: { gm: e.key, fam: null } })));
+}
+
+export async function writeFamilies(client, importId, batch, report) {
+  const plan = classifyBatch(batch, (b) => b.fam.fam, familyHash, await existingRows(client, 'gm_families', batch.map((b) => b.fam.fam)), importId);
+  count(report, plan, 'families');
+  const changedKeys = plan.changed.map((e) => e.key);
+  await touchRows(client, 'gm_families', 'fam', importId, plan.unchanged);
+  await dropDetails(client, 'fam', changedKeys);
+  if (changedKeys.length) await client.query('delete from gm_family_children where fam = any($1::text[])', [changedKeys]);
+  await updateRows(client, 'gm_families', 'f', FAMILY_COLS, importId, plan.changed, (b) => b.fam);
+  await insertRows(client, 'gm_families', FAMILY_COLS, importId, plan.added, (b) => b.fam);
+  const written = [...plan.added, ...plan.changed];
+  const children = written.flatMap((e) => e.item.children.map((c) => ({ fam: e.key, ...c })));
   if (children.length) {
     await client.query(
       `insert into gm_family_children(fam, child, adopted)
@@ -90,7 +181,35 @@ async function writeFamilies(client, importId, batch, report) {
       [col(children, 'fam'), col(children, 'child'), col(children, 'adopted')]
     );
   }
-  await writeDetails(client, kept.map((b) => ({ ...b, owner: { gm: null, fam: b.fam.fam } })));
+  await writeDetails(client, written.map((e) => ({ ...e.item, owner: { gm: null, fam: e.key } })));
+}
+
+const SOURCE_COLS = ['source_id', 'abbreviation', 'title', 'author', 'publication', 'text_excerpt', 'note', 'repo_id'];
+// Первое вхождение номера в файле (так было при «on conflict do nothing»); повтор номера
+// в одном запросе «do update» база не принимает.
+const firstBy = (rows, key) => { const seen = new Set(); return rows.filter((r) => !seen.has(r[key]) && seen.add(r[key])); };
+
+/** Источники и хранилища: изменённые переписываются, новые добавляются, ничего не удаляется. */
+export async function writeSources(client, sources, repos) {
+  const uniqueRepos = firstBy(repos, 'repo_id');
+  if (uniqueRepos.length) {
+    await client.query(
+      `insert into gm_repos(repo_id, name) select * from unnest($1::text[], $2::text[])
+       on conflict (repo_id) do update set name = excluded.name where gm_repos.name is distinct from excluded.name`,
+      [col(uniqueRepos, 'repo_id'), col(uniqueRepos, 'name')]
+    );
+  }
+  const uniqueSources = firstBy(sources, 'source_id');
+  if (uniqueSources.length) {
+    const rest = SOURCE_COLS.slice(1);
+    await client.query(
+      `insert into gm_sources(${SOURCE_COLS.join(', ')})
+       select * from unnest(${SOURCE_COLS.map((_, i) => `$${i + 1}::text[]`).join(', ')})
+       on conflict (source_id) do update set (${rest.join(', ')}) = (${rest.map((name) => `excluded.${name}`).join(', ')})
+       where (${rest.map((name) => `gm_sources.${name}`).join(', ')}) is distinct from (${rest.map((name) => `excluded.${name}`).join(', ')})`,
+      SOURCE_COLS.map((k) => col(uniqueSources, k))
+    );
+  }
 }
 
 // События, заметки и ссылки на источники: заметки и ссылки привязываются к
@@ -130,22 +249,13 @@ async function writeDetails(client, items) {
   }
 }
 
-const EXISTING_SQL = {
-  gm_persons: 'select count(*)::int as n from gm_persons where gm = any($1::text[])',
-  gm_families: 'select count(*)::int as n from gm_families where fam = any($1::text[])'
-};
-
 /**
- * Сколько записей пачки будет пропущено при записи (проверка без записи): ключи, которые
- * уже есть в справочнике, и повторы ключа внутри пачки — как считает запись.
+ * Проверка без записи: сколько записей пачки будет добавлено, переписано и оставлено без
+ * изменений — той же раскладкой, что и запись (чтением, без номера загрузки).
  */
-export async function countExisting(reader, table, keys) {
-  const sql = EXISTING_SQL[table];
-  if (!sql) throw new Error(`Unknown reference table: ${table}`);
-  if (!keys.length) return 0;
-  const unique = [...new Set(keys)];
-  const { rows } = await reader.query(sql, [unique]);
-  return rows[0].n + (keys.length - unique.length);
+export async function countPlan(reader, table, batch, hashed, report) {
+  const [keyOf, hashOf, kind] = table === 'gm_persons' ? [(b) => b.person.gm, personHash, 'people'] : [(b) => b.fam.fam, familyHash, 'families'];
+  count(report, classifyBatch(batch, keyOf, hashOf, await existingRows(reader, table, batch.map(keyOf), hashed), null), kind);
 }
 
 async function inTransaction(client, fn) {
@@ -162,7 +272,7 @@ async function inTransaction(client, fn) {
 // fileName — имя для записи о загрузке: при загрузке через сайт файл лежит во
 // временной папке под служебным именем, а в списке нужно исходное.
 // countExisting — при проверке без записи посчитать чтением, сколько людей и семей
-// уже есть в справочнике (они будут пропущены при записи).
+// будет добавлено, переписано и оставлено без изменений.
 export async function loadGrandmaReference({ file, fileName = null, apply = false, countExisting: countKnown = false, asOfYear = new Date().getFullYear(), log = () => {} }) {
   const report = newReport();
   const sha = await sha256OfFile(file);
@@ -170,6 +280,7 @@ export async function loadGrandmaReference({ file, fileName = null, apply = fals
   let importId = null;
   const client = apply ? await getDb().connect() : null;
   const reader = !apply && countKnown ? getDb() : null;
+  const hashed = reader ? await updateColumnsReady(reader) : true;
   const people = [];
   const families = [];
 
@@ -177,18 +288,20 @@ export async function loadGrandmaReference({ file, fileName = null, apply = fals
     if (!people.length) return;
     const batch = people.splice(0);
     if (client) await inTransaction(client, () => writePersons(client, importId, batch, report));
-    else if (reader) report.skippedExisting.people += await countExisting(reader, 'gm_persons', batch.map((b) => b.person.gm));
+    else if (reader) await countPlan(reader, 'gm_persons', batch, hashed, report);
   };
   const flushFamilies = async () => {
     if (!families.length) return;
     const batch = families.splice(0);
     if (client) await inTransaction(client, () => writeFamilies(client, importId, batch, report));
-    else if (reader) report.skippedExisting.families += await countExisting(reader, 'gm_families', batch.map((b) => b.fam.fam));
+    else if (reader) await countPlan(reader, 'gm_families', batch, hashed, report);
   };
 
   try {
     if (client) {
-      const found = (await client.query('select id from gm_imports where file_sha256 = $1 order by id limit 1', [sha])).rows[0];
+      if (!(await updateColumnsReady(client))) throw Object.assign(new Error('UPDATE_MIGRATION_REQUIRED'), { code: 'UPDATE_MIGRATION_REQUIRED' });
+      // Повторный запуск того же файла продолжает его загрузку; удалённая загрузка — история, файл ляжет новой.
+      const found = (await client.query('select id from gm_imports where file_sha256 = $1 and purged_at is null order by id limit 1', [sha])).rows[0];
       importId = found ? found.id : null;
     }
     const sources = [];
@@ -237,20 +350,7 @@ export async function loadGrandmaReference({ file, fileName = null, apply = fals
     await flushFamilies();
     if (client) {
       await inTransaction(client, async () => {
-        if (repos.length) {
-          await client.query(
-            'insert into gm_repos(repo_id, name) select * from unnest($1::text[], $2::text[]) on conflict do nothing',
-            [col(repos, 'repo_id'), col(repos, 'name')]
-          );
-        }
-        if (sources.length) {
-          await client.query(
-            `insert into gm_sources(source_id, abbreviation, title, author, publication, text_excerpt, note, repo_id)
-             select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[])
-             on conflict do nothing`,
-            ['source_id', 'abbreviation', 'title', 'author', 'publication', 'text_excerpt', 'note', 'repo_id'].map((k) => col(sources, k))
-          );
-        }
+        await writeSources(client, sources, repos);
         if (importId !== null) {
           await client.query('update gm_imports set people = $2, families = $3, sources = $4 where id = $1', [importId, report.people, report.families, report.sources]);
         }

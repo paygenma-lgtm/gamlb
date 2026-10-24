@@ -69,13 +69,14 @@ export async function readLastImport(db) {
   try {
     const exists = (await db.query("select to_regclass('public.gm_imports') is not null as ok")).rows[0].ok;
     if (!exists) return null;
-    // Скрытые загрузки (миграция 025) в карточке не показываются.
-    const hidden = (await db.query(
-      "select exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'gm_imports' and column_name = 'deleted_at') as ok"
+    // Скрытые (миграция 025) и удалённые (миграция 036, D60) загрузки в карточке не показываются.
+    const column = async (name) => (await db.query(
+      "select exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'gm_imports' and column_name = $1) as ok", [name]
     )).rows[0].ok;
+    const filters = [(await column('deleted_at')) && 'deleted_at is null', (await column('purged_at')) && 'purged_at is null'].filter(Boolean);
     const { rows } = await db.query(`
       select file_name as "fileName", people, loaded_at as "loadedAt"
-      from gm_imports ${hidden ? 'where deleted_at is null' : ''} order by loaded_at desc, id desc limit 1`);
+      from gm_imports ${filters.length ? `where ${filters.join(' and ')}` : ''} order by loaded_at desc, id desc limit 1`);
     return rows[0] || null;
   } catch (error) {
     console.error('Admin last import query failed:', error.message);

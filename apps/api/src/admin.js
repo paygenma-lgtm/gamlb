@@ -15,7 +15,7 @@ import { LOGIN_RETENTION_DAYS, readActiveToday, readCountryStats, readLoginFailu
 import { geoipState, normalizeIp } from './geoip.js';
 import { ADMIN_IP_ALLOWLIST, SEARCH_TREE_PERSONS, listGedcomImports, readSetting, writeSetting } from './adminSettings.js';
 import { MAX_ALLOWLIST, allowlistSwitchedOff, forgetAllowlist, ipAllowed, parseAllowlist } from './adminIpAllowlist.js';
-import { applyUpload, cancelUpload, currentJob, gmUpload, listImports, softDeleteSupported, startCheck, startDeleteOrRestore } from './adminDb.js';
+import { applyUpload, cancelUpload, currentJob, gmUpload, importDeletePreview, listImports, purgeSupported, softDeleteSupported, startCheck, startDeleteOrRestore } from './adminDb.js';
 import { acceptArchiveFile, archiveErrorCode, archiveFileForDownload, auditDownload, downloadNeedsAudit, archiveInstalled, archiveUpload, checkRecords, listArchive, listRecords, parseMapping, previewSheets, saveRecords, setArchiveFileHidden } from './adminFiles.js';
 
 const uploadsDir = () => path.resolve(process.env.UPLOAD_DIR || './data/uploads');
@@ -329,8 +329,8 @@ router.get('/db', async (_req, res, next) => {
     const db = getDb();
     const list = await listImports(db);
     const treeImports = await listGedcomImports(db);
-    if (!list) return res.json({ available: false, softDelete: false, imports: [], treeImports, job: currentJob() });
-    res.json({ available: true, softDelete: list.extended, imports: list.imports, treeImports, job: currentJob() });
+    if (!list) return res.json({ available: false, softDelete: false, purge: false, imports: [], treeImports, job: currentJob() });
+    res.json({ available: true, softDelete: list.extended, purge: list.purge, imports: list.imports, treeImports, job: currentJob() });
   } catch (error) { next(error); }
 });
 router.post('/db/upload', (req, res, next) => {
@@ -372,16 +372,30 @@ router.post('/db/job/cancel', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 const importParam = z.object({ id: z.coerce.number().int().positive() });
+// «Удалить» (D60) физически удаляет записи загрузки: нужна миграция 036; «Восстановить» — 025.
 async function deleteOrRestore(req, res, next, deleted) {
   try {
     const parsed = importParam.safeParse(req.params);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
     if (!(await softDeleteSupported(getDb()))) return res.status(409).json({ error: 'MIGRATION_REQUIRED' });
+    if (deleted && !(await purgeSupported(getDb()))) return res.status(409).json({ error: 'UPDATE_MIGRATION_REQUIRED' });
     const result = startDeleteOrRestore(parsed.data.id, req.user.id, deleted);
     if (result.error) return res.status(409).json({ error: result.error });
     res.status(202).json(result);
   } catch (error) { next(error); }
 }
+router.get('/db/imports/:id/delete-preview', async (req, res, next) => {
+  try {
+    const parsed = importParam.safeParse(req.params);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+    if (!(await purgeSupported(getDb()))) return res.status(409).json({ error: 'UPDATE_MIGRATION_REQUIRED' });
+    const preview = await importDeletePreview(getDb(), parsed.data.id);
+    if (!preview) return res.status(404).json({ error: 'IMPORT_NOT_FOUND' });
+    if (preview.purged) return res.status(409).json({ error: 'IMPORT_PURGED' });
+    if (preview.hidden) return res.status(409).json({ error: 'ALREADY_HIDDEN' });
+    res.json({ fileName: preview.fileName, people: preview.people, families: preview.families });
+  } catch (error) { next(error); }
+});
 router.delete('/db/imports/:id', (req, res, next) => deleteOrRestore(req, res, next, true));
 router.post('/db/imports/:id/restore', (req, res, next) => deleteOrRestore(req, res, next, false));
 

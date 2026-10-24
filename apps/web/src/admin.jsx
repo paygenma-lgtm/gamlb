@@ -645,7 +645,8 @@ function MediaPage() {
 }
 
 // БД: загрузки закрытого справочника GRanDMA — что, объём, кто, когда; загрузка файла
-// с проверкой перед записью; мягкое скрытие загрузки и восстановление.
+// с проверкой перед записью (новый файл обновляет справочник); «Удалить» загрузку (D60)
+// и восстановление загрузок, скрытых до D60.
 const JOB_ACTIVE = ['checking', 'loading', 'deleting', 'restoring'];
 const dbError = (t, code) => { const text = t(`db.err.${code}`); return text === `db.err.${code}` ? code : text; };
 
@@ -688,8 +689,13 @@ function DbPage() {
     } catch (e) { setActionError(dbError(t, e.message)); }
     finally { setUploading(false); }
   }
-  async function hide(item) {
-    if (!(await confirm({ title: t('db.hideTitle'), text: t('db.hideText', { name: item.fileName }), confirmLabel: t('db.hide') }))) return;
+  // «Удалить» (D60): окно с настоящими числами тех, кого удалит сервер, затем физическое удаление.
+  async function remove(item) {
+    setActionError('');
+    let preview;
+    try { preview = await api(`/db/imports/${item.id}/delete-preview`); }
+    catch (e) { setActionError(dbError(t, e.message)); return; }
+    if (!(await confirm({ title: t('db.deleteTitle'), text: t('db.deleteText', { name: preview.fileName, people: number(preview.people), families: number(preview.families) }), confirmLabel: t('db.delete') }))) return;
     setDismissed(null);
     run(() => api(`/db/imports/${item.id}`, { method: 'DELETE' }));
   }
@@ -722,7 +728,9 @@ function DbPage() {
             <div className="adm-kv"><span>{t('db.reportFamilies')}</span><strong>{number(r.families)}</strong></div>
             <div className="adm-kv"><span>{t('db.reportSources')}</span><strong>{number(r.sources)}</strong></div>
             <div className="adm-kv"><span>{t('db.reportLiving')}</span><strong>{number(r.living)}</strong></div>
-            <div className="adm-kv"><span>{t('db.reportExisting')}</span><strong>{number(r.skippedPeople)} / {number(r.skippedFamilies)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportAdded')}</span><strong>{number(r.addedPeople)} / {number(r.addedFamilies)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportUpdated')}</span><strong>{number(r.updatedPeople)} / {number(r.updatedFamilies)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportUnchanged')}</span><strong>{number(r.unchangedPeople)} / {number(r.unchangedFamilies)}</strong></div>
           </div>
           <div className="admin-page-actions"><button type="button" className="primary-button" onClick={() => run(() => api('/db/job/apply', { method: 'POST', body: JSON.stringify({ id: job.id }) }))}>{t('db.apply')}</button><button type="button" className="table-action" onClick={() => run(() => api('/db/job/cancel', { method: 'POST', body: JSON.stringify({ id: job.id }) }))}>{t('common.cancel')}</button></div>
         </>}
@@ -734,7 +742,7 @@ function DbPage() {
     <ArchiveUpload archive={archive}/>
     </div>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>
-      {state.data === null && !state.error ? <Loading/> : !state.data ? null : !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td><td>{item.fileSize == null ? '—' : bytes(item.fileSize)}</td><td>{item.uploadedBy || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td><span className={`status-pill ${item.deletedAt ? 'rejected' : 'resolved'}`}>{item.deletedAt ? t('db.hidden') : t('db.active')}</span></td><td className="adm-right">{state.data.softDelete ? (item.deletedAt ? <button type="button" className="adm-row-action green" disabled={busy} onClick={() => restore(item)}><RotateCcw size={13}/> {t('db.restore')}</button> : <button type="button" className="adm-row-action rose" disabled={busy} onClick={() => hide(item)}><Trash2 size={13}/> {t('db.hide')}</button>) : '—'}</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}{!state.data.softDelete && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noSoftDelete')}</p>}</>}
+      {state.data === null && !state.error ? <Loading/> : !state.data ? null : !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td><td>{item.fileSize == null ? '—' : bytes(item.fileSize)}</td><td>{item.uploadedBy || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td><span className={`status-pill ${item.purgedAt || item.deletedAt ? 'rejected' : 'resolved'}`}>{item.purgedAt ? t('db.deleted') : item.deletedAt ? t('db.hidden') : t('db.active')}</span>{item.purgedAt && <small className="adm-cell-note">{t('db.deletedBy', { who: item.purgedBy || '—', date: dateTime(item.purgedAt), people: number(item.purgedPeople), families: number(item.purgedFamilies) })}</small>}</td><td className="adm-right">{item.purgedAt ? '—' : item.deletedAt ? (state.data.softDelete ? <button type="button" className="adm-row-action green" disabled={busy} onClick={() => restore(item)}><RotateCcw size={13}/> {t('db.restore')}</button> : '—') : state.data.purge ? <button type="button" className="adm-row-action rose" disabled={busy} onClick={() => remove(item)}><Trash2 size={13}/> {t('db.delete')}</button> : '—'}</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}{!state.data.softDelete && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noSoftDelete')}</p>}{state.data.softDelete && !state.data.purge && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noPurge')}</p>}</>}
     </section>
     <ArchiveSection archive={archive}/>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.treeTitle')}</strong><span>{t('db.treeText')}</span></div>

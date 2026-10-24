@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { readFileSync } from 'node:fs';
 import * as journal from '../src/adminJournal.js';
 
 const { AUDIT_ACTIONS, auditFeedLine, auditField, auditSubject, auditTitle, auditValue } = journal;
@@ -13,7 +14,7 @@ import { ADMIN_LANGS, ADMIN_TEXTS, adminTranslator } from '../src/adminI18n.js';
 const ru = adminTranslator('ru');
 
 test('каждый код, который пишет сервер, переведён во всех языках; незнакомый — как есть', () => {
-  assert.equal(AUDIT_ACTIONS.length, 20);
+  assert.equal(AUDIT_ACTIONS.length, 21);
   for (const lang of ADMIN_LANGS) {
     const text = adminTranslator(lang);
     for (const code of AUDIT_ACTIONS) assert.notEqual(auditTitle(text, code), code, `${lang}: ${code}`);
@@ -124,6 +125,29 @@ test('вкладка «Изменения в деревьях»: объект �
   assert.deepEqual(row.shown.map(line => [line.label, line.before, line.after]), [['birthDate', '1804', 'ABT 1804']]);
   const gone = journal.journalRow(ru, 'changes', { action: 'delete', entityType: 'person', entityId: 'p-1', treeName: 'T', before: null, after: null });
   assert.equal(gone.object, 'T · p-1');
+});
+
+test('удаление загрузки справочника (D60): своё действие журнала, числа видны первыми', () => {
+  assert.ok(AUDIT_ACTIONS.includes('GM_IMPORT_DELETED'));
+  assert.equal(auditTitle(ru, 'GM_IMPORT_DELETED'), 'Загрузка справочника удалена');
+  const row = journal.journalRow(ru, 'audit', { action: 'GM_IMPORT_DELETED', targetType: 'gm_import', targetId: '1', targetName: '', createdAt: '2026-10-24T06:00:00Z',
+    details: { fileName: 'gm2610.ged', people: 1688018, families: 540381 } });
+  assert.deepEqual(row.shown.map(line => line.key), ['people', 'families', 'fileName']);
+  assert.equal(row.shown[0].after, ru.number(1688018));
+  // Отчёт загрузки: новые, изменённые и без изменений — счётчики с разделителями.
+  assert.equal(auditValue(ru, 'GM_IMPORT_LOADED', 'updatedPeople', 1688018), ru.number(1688018));
+  assert.notEqual(ru.number(1688018), '1688018');
+});
+
+test('страница «БД»: у загрузки справочника «Удалить» с окном по настоящим числам, у скрытой — «Восстановить»', () => {
+  const page = readFileSync(new URL('../src/admin.jsx', import.meta.url), 'utf8');
+  assert.match(page, /\/db\/imports\/\$\{item\.id\}\/delete-preview/);
+  assert.match(page, /t\('db\.deleteText', \{ name: preview\.fileName, people: number\(preview\.people\), families: number\(preview\.families\) \}\)/);
+  assert.doesNotMatch(page, /db\.hideTitle|db\.hideText/);
+  for (const lang of ADMIN_LANGS) {
+    for (const key of ['db.delete', 'db.deleteTitle', 'db.deleteText', 'db.deleted', 'db.deletedBy', 'db.noPurge', 'db.reportAdded', 'db.reportUpdated', 'db.reportUnchanged',
+      'db.err.IMPORT_PURGED', 'db.err.UPDATE_MIGRATION_REQUIRED', 'journal.act.GM_IMPORT_DELETED']) assert.ok(ADMIN_TEXTS[lang][key], `${lang}: ${key}`);
+  }
 });
 
 test('словари: ключи журнала есть во всех языках', () => {
