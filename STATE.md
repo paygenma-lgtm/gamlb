@@ -9,11 +9,12 @@
 
 - **GitHub `main`:** 65e6bfb — PR [#121](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/121) слит владельцем
   24.10.2026 08:25 UTC (голова 2d8b423). Основание: `gh pr view 121`, `git ls-remote origin refs/heads/main`, 24.10.2026.
-  Статус «слито», не «выложено»: на боевой 035 и 036 не применялись, api и web не пересобирались.
+  Статус «слито», не «выложено»: выкладки на боевой не было (по записям сессии; сервер не проверялся).
 - **Главный агент:** с 24.10.2026 — эта сессия (D63; ветки `claude/admin-search-years-b167ba`, затем `claude/rules-d64`).
   Прежде — сессия ветки `claude/parallel-agents` (история). VS Code и Codex проверяют свою работу проверяющими агентами сами (D64).
-- **Ветка `claude/rules-d64`** от 65e6bfb: правка AGENTS §5а и `docs/state/README.md` по D64 (коммит b4a0106 ушёл в ветку
-  PR #121 через 2 минуты после слияния и в `main` не попал; перенесён cherry-pick, 742fceb) и эта запись STATE. Push и PR — владелец.
+- **Ветка `claude/rules-d64`** от 65e6bfb: правка AGENTS §5а и `docs/state/README.md` по D64 (коммит b4a0106, 08:27:31 UTC,
+  ушёл в ветку PR #121 после слияния 08:25:02 UTC и в `main` не попал; перенесён cherry-pick, 742fceb) и эта запись STATE.
+  Карточка — [docs/state/rules-d64.md](docs/state/rules-d64.md). Push и PR — владелец.
 - **Один следующий шаг:** владелец делает push и PR ветки `claude/rules-d64`; выкладка PR #121 на боевой — отдельным решением
   (бэкап → 035 и 036 → пересборка, D12).
 
@@ -22,8 +23,8 @@
 | Ветка | Роль | Карточка | Статус |
 |---|---|---|---|
 | `claude/parallel-agents` | главный агент до 24.10.2026 | [docs/state/parallel-agents.md](docs/state/parallel-agents.md) | слито (PR #120), история |
-| `claude/admin-search-years-b167ba` | главный агент (D63) | [docs/state/admin-search-years-b167ba.md](docs/state/admin-search-years-b167ba.md) | слито (PR #121, 65e6bfb); на 8081 стоит, 035 и 036 применены на `gamlb_test`; на боевой не выложено |
-| `claude/rules-d64` | главный агент (D63) | эта запись STATE | правка AGENTS §5а по D64; коммит локальный, push и PR — владелец |
+| `claude/admin-search-years-b167ba` | главный агент (D63) | [docs/state/admin-search-years-b167ba.md](docs/state/admin-search-years-b167ba.md) | слито (PR #121, 65e6bfb); на 8081 — сборка из 53cc7d9 (до слияния `main`), 035 и 036 применены на `gamlb_test`; на боевой не выложено |
+| `claude/rules-d64` | главный агент (D63) | [docs/state/rules-d64.md](docs/state/rules-d64.md) | правка AGENTS §5а по D64; коммиты локальные, push и PR — владелец |
 | `vscode/<задача>` | исполнитель 1 — VS Code (D60) | будет создана | главная страница: перенос из `apps/web/index.html`; ждёт слияния правил, решения владельца о месте рабочей папки (D60) и пересказа |
 | `claude/<задача>` | главный агент сам (D60) | будет создана | древо: кольца в цепочках браков («План древа» 1.1–1.3); ждёт слияния правил и пересказа |
 | `codex/<задача>` | исполнитель 2 — Codex (D60) | будет создана | поиск: содержание задачи и место рабочей папки (D60) назовёт владелец |
