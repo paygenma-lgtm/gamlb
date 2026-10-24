@@ -7,6 +7,10 @@
 
 ## Сейчас
 
+- **Codex, ДНК (24.10.2026, D69):** допуск записан; папка `C:\Users\saber\Documents\GAMLB-Codex`, ветка
+  `codex/dna-six-sections`. Первая проверка Контролёра — НЕ ПОДТВЕРЖДАЮ (номер миграции, правки файлов
+  правил и общих зон, политика стирания, перенос на `main`); приём — после исправлений и слова «готово».
+
 - **Прежние слияния в `main`:** PR [#123](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/123) (880f497) слит владельцем
   24.10.2026 12:14 UTC (`gh pr view 123`); PR #121 (65e6bfb, 08:25 UTC) и PR #122 (0372f92, 08:37 UTC).
 - **GitHub `main`:** 7c52569 — PR [#124](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/124) (запись «слито» в `STATE.md`) слит
