@@ -150,6 +150,10 @@
 .adm-row-action.rose{color:#b23b3b}
 .adm-row-action.gold{color:var(--a-gold-text)}
 .adm-feed{display:grid;gap:10px}
+.adm-feed[hidden]{display:none}
+.adm-feed-days{display:grid;gap:8px}
+.adm-feed-day .journal-day-head{border-radius:9px}
+.adm-feed-day .adm-feed{margin-top:8px}
 .adm-feed-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--a-head);border:1px solid var(--a-line-soft);border-radius:10px}
 .adm-feed-icon{width:30px;height:30px;flex-shrink:0;display:grid;place-items:center;border-radius:8px}
 .adm-feed-icon.blue{background:#e7f1f8;color:#245f8a}
@@ -205,7 +209,9 @@
 .adm-section-gap{margin-top:20px}
 .adm-switch{display:inline-flex;align-items:center;gap:10px;min-height:40px;font-size:14px;color:var(--a-text);cursor:pointer}
 .adm-switch input{width:20px;height:20px;accent-color:var(--a-gold);cursor:pointer}
-.adm-db-upload{margin-bottom:20px}
+/* «БД»: загрузка справочника и архив документов — рядом; узкая область — друг под другом */
+.adm-db-uploads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start}
+.adm-db-uploads .adm-file{flex:1 1 200px;min-width:0}
 .adm-file{position:relative;display:inline-flex;align-items:center;gap:8px;flex:1;max-width:450px;min-height:40px;padding:0 12px;background:var(--a-field);border:1px dashed var(--a-field-line);border-radius:9px;color:var(--a-muted);font-size:14px;cursor:pointer;overflow:hidden}
 .adm-file span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm-file input{position:absolute;inset:0;opacity:0;cursor:pointer}

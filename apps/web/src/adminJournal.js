@@ -40,14 +40,21 @@ const dayKey = (value) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export function groupByDay(entries) {
+export function groupByDay(entries, field = 'createdAt') {
   const groups = [];
   for (const item of entries) {
-    const key = dayKey(item.createdAt);
+    const key = dayKey(item[field]);
     if (groups.at(-1)?.key === key) groups.at(-1).items.push(item);
     else groups.push({ key, items: [item] });
   }
   return groups;
+}
+
+// Подпись дня в «Последних входах»: успешные входы и, если были, неудачи (по текущей странице).
+export function loginDayLabel({ t, number }, items) {
+  const failed = items.filter(item => item.kind !== 'ok').length;
+  const ok = number(items.length - failed);
+  return failed ? t('ip.dayCountFailed', { ok, failed: number(failed) }) : t('ip.dayCount', { ok });
 }
 
 // Строка ленты «Мониторинг безопасности» на дашборде: «кто — действие» и цель.

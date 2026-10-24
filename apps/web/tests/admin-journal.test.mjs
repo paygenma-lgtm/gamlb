@@ -85,6 +85,18 @@ test('группы по дням: местная дата, порядок сох
   const groups = journal.groupByDay(entries);
   assert.deepEqual(groups.map(g => [g.key, g.items.map(i => i.id)]), [['2026-10-23', [1, 2]], ['2026-10-22', [3]], ['2026-09-01', [4]]]);
   assert.deepEqual(journal.groupByDay([]), []);
+  // Лента дашборда хранит время в поле at (владелец 24.10.2026: лента складывается по дате).
+  const feed = [{ id: 'a', at: at(2026, 10, 23, 15) }, { id: 'f', at: at(2026, 10, 23, 9) }, { id: 'b', at: at(2026, 10, 17, 11) }];
+  assert.deepEqual(journal.groupByDay(feed, 'at').map(g => [g.key, g.items.map(i => i.id)]), [['2026-10-23', ['a', 'f']], ['2026-10-17', ['b']]]);
+});
+
+test('день в «Последних входах»: входы и неудачи; неудачи — только если есть', () => {
+  assert.equal(typeof journal.loginDayLabel, 'function', 'нет loginDayLabel');
+  const day = [...Array(11).fill({ kind: 'ok' }), { kind: 'failed' }, { kind: 'failed' }];
+  assert.equal(journal.loginDayLabel(ru, day), 'Входов: 11, неудач: 2');
+  assert.equal(journal.loginDayLabel(ru, [{ kind: 'ok' }]), 'Входов: 1');
+  assert.equal(journal.loginDayLabel(ru, [{ kind: 'failed' }]), 'Входов: 0, неудач: 1');
+  assert.equal(journal.loginDayLabel(adminTranslator('de'), [{ kind: 'ok' }, { kind: 'failed' }]), 'Anmeldungen: 1, Fehlversuche: 1');
 });
 
 test('строка таблицы журнала: до трёх главных полей в строке, остальное — «ещё N»', () => {

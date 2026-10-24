@@ -38,6 +38,7 @@ test('ключи, собранные из шаблонов (статусы, эк
     'journal.allUsers', 'journal.on', 'journal.off', 'top.clearSearch',
     'journal.target.journal', 'journal.field.journal', 'journal.field.olderThan', 'journal.field.removed',
     ...['time', 'who', 'action', 'object', 'details'].map(s => `journal.col.${s}`),
+    'ip.dayCount', 'ip.dayCountFailed',
     ...['environment', 'database', 'uploads', 'adminEmail'].map(s => `settings.${s}`),
     ...['INVALID_CREDENTIALS', 'EMAIL_NOT_VERIFIED', 'INVALID_GOOGLE_TOKEN', 'INVALID_GOOGLE_CODE', 'INVALID_2FA_CODE'].flatMap(s => [`security.reason.${s}`, `ip.reason.${s}`]),
     ...['password', 'google', 'email_verified', 'unknown'].map(s => `ip.method.${s}`),

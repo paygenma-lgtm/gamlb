@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Menu, Maximize, Minimize, Network, RefreshCw, RotateCcw, Search, Settings, Shield,
   ShieldCheck, Trash2, TreePine, Upload, Users, X, Zap, Globe
 } from 'lucide-react';
-import { AUDIT_ACTIONS, auditFeedLine, groupByDay, journalRow } from './adminJournal.js';
+import { AUDIT_ACTIONS, auditFeedLine, groupByDay, journalRow, loginDayLabel } from './adminJournal.js';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
 import { badgeText, countOpenReports, formatBytes } from './adminFormat.js';
 import { adminTranslator } from './adminI18n.js';
@@ -117,6 +117,19 @@ export function ModeSwitch({ current = 'admin', onSwitchToUser, onSwitchToAdmin 
       <button type="button" role="menuitem" className="adm-mode-item user" aria-current={isUser ? 'true' : undefined} onClick={toUser}>{t('mode.user')}</button>
     </div>}
   </div>;
+}
+
+// Свёрнутые и раскрытые дни списка: по умолчанию открыт самый свежий (byDefault у первого дня),
+// запоминается только то, что пользователь переключил сам; новые данные (resetKey) — заново.
+function useDayToggles(resetKey) {
+  const [state, setState] = useState({ resetKey, toggled: {} });
+  const toggled = state.resetKey === resetKey ? state.toggled : {};
+  const isOpen = (key, byDefault) => (key in toggled ? toggled[key] : byDefault);
+  const toggle = (key, byDefault) => setState(current => {
+    const known = current.resetKey === resetKey ? current.toggled : {};
+    return { resetKey, toggled: { ...known, [key]: !(key in known ? known[key] : byDefault) } };
+  });
+  return { isOpen, toggle };
 }
 
 // Окно подтверждения вместо window.confirm: ask({ title, text, confirmLabel }) → Promise<boolean>.
@@ -475,8 +488,10 @@ function feedKind(action = '') {
 
 function Dashboard({ overview, reports, openReports, onReportChange, refresh, onRefresh, onNavigate }) {
   const text = useText();
-  const { t, number, bytes, date, dateTime, relative } = text;
+  const { t, number, bytes, date, dateTime, time, relative } = text;
   const { data, error } = overview;
+  // Лента складывается по дням; при «Обновить» снова открыт самый свежий день.
+  const feedDays = useDayToggles(refresh);
   const s = data?.stats || {};
   const shown = value => (data && value != null ? number(value) : '—');
   // При сбое подсчёта сервер отдаёт нули и database: 'unavailable': ноль не показываем.
@@ -527,7 +542,17 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
       <section className="admin-card">
         <CardHead title={t('security.title')} description={t('security.text')}/>
         {auditState.error && <InlineError text={auditState.error}/>}
-        {feed === null ? (auditState.error ? null : <Loading/>) : feed.length ? <div className="adm-feed">{feed.map(({ id, tone, Icon, at, title, note }) => <div className="adm-feed-item" key={id}><span className={`adm-feed-icon ${tone}`}><Icon size={14}/></span><div><strong>{title}</strong><small>{dateTime(at)}{note ? ` • ${note}` : ''}</small></div></div>)}</div> : <EmptyState text={t('security.empty')}/>}
+        {feed === null ? (auditState.error ? null : <Loading/>) : feed.length ? <div className="adm-feed-days">{groupByDay(feed, 'at').map((group, index) => {
+          const open = feedDays.isOpen(group.key, index === 0);
+          const dayId = `feed-day-${group.key}`;
+          return <div className="adm-feed-day" key={group.key}>
+            <button type="button" className="journal-day-head" aria-expanded={open} aria-controls={dayId} onClick={() => feedDays.toggle(group.key, index === 0)}>
+              <ChevronDown size={16} aria-hidden="true" className={open ? 'journal-day-chevron open' : 'journal-day-chevron'}/>
+              <strong>{date(group.items[0].at)}</strong><span>{t('journal.count', { count: number(group.items.length) })}</span>
+            </button>
+            <div id={dayId} className="adm-feed" hidden={!open}>{group.items.map(({ id, tone, Icon, at, title, note }) => <div className="adm-feed-item" key={id}><span className={`adm-feed-icon ${tone}`}><Icon size={14}/></span><div><strong>{title}</strong><small><time dateTime={at} title={dateTime(at)}>{time(at)}</time>{note ? ` • ${note}` : ''}</small></div></div>)}</div>
+          </div>;
+        })}</div> : <EmptyState text={t('security.empty')}/>}
         <div className="adm-card-foot"><span>{t('security.db')}: <b className={connected ? 'ok' : ''}>{data ? (connected ? t('status.connected') : t('status.notChecked')) : '—'}</b></span><button type="button" onClick={() => onNavigate('audit')}>{t('security.all')} →</button></div>
       </section>
     </div>
@@ -626,6 +651,7 @@ const dbError = (t, code) => { const text = t(`db.err.${code}`); return text ===
 
 function DbPage() {
   const { t, number, dateTime, bytes } = useText();
+  const archive = useArchive();
   const [tick, setTick] = useState(0);
   const [confirmDialog, confirm] = useConfirm();
   const [actionError, setActionError] = useState('');
@@ -677,7 +703,8 @@ function DbPage() {
   const r = job?.report;
   return <>{confirmDialog}<PageIntro title={t('nav.db')} description={t('db.text')}/>
     {(state.error || actionError) && <InlineError text={actionError || state.error}/>}
-    {state.data && state.data.available && <section className="admin-card adm-db-upload">
+    <div className="adm-db-uploads">
+    {state.data && state.data.available && <section className="admin-card">
       <CardHead title={t('db.uploadTitle')} description={t('db.uploadText')}/>
       <form className="toolbar" onSubmit={upload}>
         <label className="adm-file"><Upload size={16}/><span>{file ? `${file.name} · ${bytes(file.size)}` : t('db.chooseFile')}</span><input type="file" accept=".ged" onChange={e => setFile(e.target.files?.[0] || null)} disabled={busy || uploading}/></label>
@@ -704,10 +731,12 @@ function DbPage() {
         {(job.status === 'done' || job.status === 'failed') && <button type="button" className="table-action" onClick={() => (job.kind === 'upload' && job.status === 'failed' ? run(() => api('/db/job/cancel', { method: 'POST', body: JSON.stringify({ id: job.id }) })) : setDismissed(job.id))}>{t('db.close')}</button>}
       </div>}
     </section>}
-    <section className="admin-card table-card"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>
+    <ArchiveUpload archive={archive}/>
+    </div>
+    <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>
       {state.data === null && !state.error ? <Loading/> : !state.data ? null : !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td><td>{item.fileSize == null ? '—' : bytes(item.fileSize)}</td><td>{item.uploadedBy || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td><span className={`status-pill ${item.deletedAt ? 'rejected' : 'resolved'}`}>{item.deletedAt ? t('db.hidden') : t('db.active')}</span></td><td className="adm-right">{state.data.softDelete ? (item.deletedAt ? <button type="button" className="adm-row-action green" disabled={busy} onClick={() => restore(item)}><RotateCcw size={13}/> {t('db.restore')}</button> : <button type="button" className="adm-row-action rose" disabled={busy} onClick={() => hide(item)}><Trash2 size={13}/> {t('db.hide')}</button>) : '—'}</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}{!state.data.softDelete && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noSoftDelete')}</p>}</>}
     </section>
-    <ArchiveSection/>
+    <ArchiveSection archive={archive}/>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.treeTitle')}</strong><span>{t('db.treeText')}</span></div>
       {state.data === null && !state.error ? <Loading/> : state.data && state.data.treeImports === null ? <EmptyState text={t('db.treeNotInstalled')}/> : state.data && <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.tree')}</th><th>{t('db.user')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.relations')}</th><th>{t('db.loaded')}</th></tr></thead><tbody>{state.data.treeImports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong></td><td>{bytes(item.sizeBytes)}</td><td>{item.treeName || '—'}</td><td>{item.userName || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.relationships)}</td><td>{dateTime(item.createdAt)}</td></tr>)}</tbody></table></div>{!state.data.treeImports.length && <EmptyState text={t('db.treeEmpty')}/>}</>}
     </section></>;
@@ -718,14 +747,17 @@ function DbPage() {
 const ARCHIVE_ACCEPT = '.pdf,.xlsx,.xls,.docx,.doc';
 const RECORD_FIELDS = ['village', 'name', 'gm', 'p', 'father', 'comment'];
 
-function ArchiveSection() {
-  const { t, dateTime, bytes, number } = useText();
+// Состояние архива — общее для карточки загрузки (стоит рядом с загрузкой справочника)
+// и таблицы документов: после загрузки или скрытия файла таблица обновляется.
+function useArchive() {
+  const { t } = useText();
   const [tick, setTick] = useState(0);
   const [confirmDialog, confirm] = useConfirm();
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState('');
   const [actionError, setActionError] = useState('');
+  const [listError, setListError] = useState('');
   const [parsing, setParsing] = useState(null);
   const [viewing, setViewing] = useState(null);
   const state = useLoaded(() => api('/db/files'), tick);
@@ -751,26 +783,38 @@ function ArchiveSection() {
     if (!(await confirm(hide
       ? { title: t('db.files.hideTitle'), text: t('db.files.hideText', { name: item.fileName }), confirmLabel: t('db.hide') }
       : { title: t('db.files.restoreTitle'), text: t('db.files.restoreText', { name: item.fileName }), confirmLabel: t('db.restore') }))) return;
-    setActionError(''); setMessage('');
+    setListError(''); setMessage('');
     try {
       await api(hide ? `/db/files/${item.id}` : `/db/files/${item.id}/restore`, { method: hide ? 'DELETE' : 'POST' });
       if (hide && parsing?.id === item.id) setParsing(null);
       if (hide && viewing?.id === item.id) setViewing(null);
       reload();
-    } catch (e) { setActionError(dbError(t, e.message)); }
+    } catch (e) { setListError(dbError(t, e.message)); }
   }
+  return { state, files, reload, file, setFile, uploading, upload, toggle, message, actionError, listError, parsing, setParsing, viewing, setViewing, confirmDialog };
+}
+
+function ArchiveUpload({ archive }) {
+  const { t, bytes } = useText();
+  const { state, file, setFile, uploading, upload, message, actionError } = archive;
+  return <section className="admin-card">
+    <CardHead title={t('db.files.title')} description={t('db.files.text')}/>
+    {state.data && !state.data.available ? <EmptyState text={t('db.files.notInstalled')}/> : <form className="toolbar" onSubmit={upload}>
+      <label className="adm-file"><Upload size={16}/><span>{file ? `${file.name} · ${bytes(file.size)}` : t('db.files.choose')}</span><input type="file" accept={ARCHIVE_ACCEPT} onChange={e => setFile(e.target.files?.[0] || null)} disabled={uploading}/></label>
+      <button className="primary-button" disabled={!file || uploading}>{uploading ? t('db.sending') : t('db.files.upload')}</button>
+    </form>}
+    {message && <p className="adm-hint" role="status">{message}</p>}
+    {actionError && <InlineError text={actionError}/>}
+  </section>;
+}
+
+function ArchiveSection({ archive }) {
+  const { t, dateTime, bytes, number } = useText();
+  const { state, files, reload, toggle, listError, parsing, setParsing, viewing, setViewing, confirmDialog } = archive;
   return <>{confirmDialog}
-    <section className="admin-card adm-db-upload adm-section-gap">
-      <CardHead title={t('db.files.title')} description={t('db.files.text')}/>
-      {state.data && !state.data.available ? <EmptyState text={t('db.files.notInstalled')}/> : <form className="toolbar" onSubmit={upload}>
-        <label className="adm-file"><Upload size={16}/><span>{file ? `${file.name} · ${bytes(file.size)}` : t('db.files.choose')}</span><input type="file" accept={ARCHIVE_ACCEPT} onChange={e => setFile(e.target.files?.[0] || null)} disabled={uploading}/></label>
-        <button className="primary-button" disabled={!file || uploading}>{uploading ? t('db.sending') : t('db.files.upload')}</button>
-      </form>}
-      {message && <p className="adm-hint" role="status">{message}</p>}
-      {actionError && <InlineError text={actionError}/>}
-    </section>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.files.count', { count: state.data ? files.length : '—' })}</strong><span>{t('db.note')}</span></div>
       {state.error && <InlineError text={dbError(t, state.error)}/>}
+      {listError && <InlineError text={listError}/>}
       {state.data === null && !state.error ? <Loading/> : state.data && state.data.available && <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.files.type')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.loaded')}</th><th>{t('db.files.records')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{files.map(item => <tr key={item.id}>
         <td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td>
         <td className="adm-mono">{String(item.extension || '').replace('.', '').toUpperCase()}</td>
@@ -892,10 +936,13 @@ const countryName = (code, lang) => {
 const ipReason = (t, code) => { const text = t(`ip.reason.${code}`); return text === `ip.reason.${code}` ? code : text; };
 
 function IpPage() {
-  const { t, lang, number, dateTime } = useText();
+  const text = useText();
+  const { t, lang, number, date, dateTime, time } = text;
   const [days, setDays] = useState(30);
   const stats = useLoaded(() => api(`/ip/stats?days=${days}`), days);
   const { data, error, loading, setOffset } = usePagedList('/ip/logins', NO_PAGE_FILTERS, 0);
+  // Входы по дням: на первой странице открыт самый свежий день, остальные свёрнуты.
+  const loginDays = useDayToggles(data);
   const countries = stats.data?.countries;
   const geoip = stats.data?.geoip;
   const entries = data?.entries || [];
@@ -908,7 +955,20 @@ function IpPage() {
     </section>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('ip.recentTitle', { count: data ? data.total : '—' })}</strong><span>{t('ip.recentNote')}</span></div>
       {error && <InlineError text={error}/>}
-      {data === null && !error ? <Loading/> : data && data.entries === null ? <EmptyState text={t('ip.notInstalled')}/> : data && <><div className="table-scroll"><table><thead><tr><th>{t('ip.when')}</th><th>{t('ip.result')}</th><th>{t('ip.who')}</th><th>{t('ip.address')}</th><th>{t('ip.country')}</th><th>{t('ip.how')}</th></tr></thead><tbody>{entries.map(row => <tr key={`${row.kind}-${row.id}`}><td>{dateTime(row.createdAt)}</td><td><span className={`status-pill ${row.kind === 'ok' ? 'resolved' : 'rejected'}`}>{row.kind === 'ok' ? t('ip.ok') : t('ip.failed')}</span></td><td>{row.userName || row.email || '—'}{row.userName && row.email ? <small className="adm-cell-note">{row.email}</small> : null}</td><td className="adm-mono">{row.ip || '—'}</td><td>{country(row.country)}</td><td>{row.kind === 'ok' ? t(`ip.method.${row.detail}`) === `ip.method.${row.detail}` ? row.detail : t(`ip.method.${row.detail}`) : ipReason(t, row.detail)}</td></tr>)}</tbody></table></div>{!entries.length && <EmptyState text={t('ip.empty')}/>}<Pager data={data} count={entries.length} loading={loading} onPage={setOffset}/></>}
+      {data === null && !error ? <Loading/> : data && data.entries === null ? <EmptyState text={t('ip.notInstalled')}/> : data && <><div className="table-scroll"><table><thead><tr><th>{t('ip.when')}</th><th>{t('ip.result')}</th><th>{t('ip.who')}</th><th>{t('ip.address')}</th><th>{t('ip.country')}</th><th>{t('ip.how')}</th></tr></thead>{groupByDay(entries).map((group, index) => {
+        const byDefault = index === 0 && !data.offset;
+        const open = loginDays.isOpen(group.key, byDefault);
+        const ids = group.items.map(row => `login-${row.kind}-${row.id}`);
+        return <tbody key={group.key}>
+          <tr className="journal-day-row"><th scope="rowgroup" colSpan={6}>
+            <button type="button" className="journal-day-head" aria-expanded={open} aria-controls={ids.join(' ')} onClick={() => loginDays.toggle(group.key, byDefault)}>
+              <ChevronDown size={16} aria-hidden="true" className={open ? 'journal-day-chevron open' : 'journal-day-chevron'}/>
+              <strong>{date(group.items[0].createdAt)}</strong><span>{loginDayLabel(text, group.items)}</span>
+            </button>
+          </th></tr>
+          {group.items.map((row, rowIndex) => <tr key={`${row.kind}-${row.id}`} id={ids[rowIndex]} hidden={!open}><td><time dateTime={row.createdAt} title={dateTime(row.createdAt)}>{time(row.createdAt)}</time></td><td><span className={`status-pill ${row.kind === 'ok' ? 'resolved' : 'rejected'}`}>{row.kind === 'ok' ? t('ip.ok') : t('ip.failed')}</span></td><td>{row.userName || row.email || '—'}{row.userName && row.email ? <small className="adm-cell-note">{row.email}</small> : null}</td><td className="adm-mono">{row.ip || '—'}</td><td>{country(row.country)}</td><td>{row.kind === 'ok' ? t(`ip.method.${row.detail}`) === `ip.method.${row.detail}` ? row.detail : t(`ip.method.${row.detail}`) : ipReason(t, row.detail)}</td></tr>)}
+        </tbody>;
+      })}</table></div>{!entries.length && <EmptyState text={t('ip.empty')}/>}<Pager data={data} count={entries.length} loading={loading} onPage={setOffset}/></>}
     </section>
     <p className="adm-hint adm-ip-note"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>
   </>;
