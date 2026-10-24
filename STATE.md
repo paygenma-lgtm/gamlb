@@ -64,7 +64,7 @@
 ## Реестры
 
 - Номера миграций — `docs/migrations-registry.md` (следующий свободный: 037).
-- Решения — `DECISIONS.md` (следующий свободный: D68; D65 занят веткой `claude/privacy-settings`, D66 и D67 — ветка `claude/rules-d66`; D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
+- Решения — `DECISIONS.md` (следующий свободный: D69; D65 занят веткой `claude/privacy-settings`, D66–D68 — ветка `claude/rules-d66`; D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
 
 ## История
 
