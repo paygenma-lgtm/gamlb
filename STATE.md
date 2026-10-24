@@ -7,17 +7,17 @@
 
 ## Сейчас
 
-- **GitHub `main`:** 65e6bfb — PR [#121](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/121) слит владельцем
-  24.10.2026 08:25 UTC (голова 2d8b423). Основание: `gh pr view 121`, `git ls-remote origin refs/heads/main`, 24.10.2026.
-  Статус «слито», не «выложено»: выкладки на боевой не было (по записям сессии; сервер не проверялся).
+- **GitHub `main`:** 880f497 — PR [#123](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/123) слит владельцем
+  24.10.2026 12:14 UTC (`gh pr view 123`, `git rev-parse origin/main`). Прежние слияния: PR #121 (65e6bfb, 08:25 UTC) и PR #122
+  (0372f92, 08:37 UTC). Статус «слито», не «выложено»: выкладки на боевой не было (по записям сессии; сервер не проверялся).
 - **Главный агент:** с 24.10.2026 — эта сессия (D63; ветки `claude/admin-search-years-b167ba`, затем `claude/rules-d64`).
-  Прежде — сессия ветки `claude/parallel-agents` (история). VS Code и Codex проверяют свою работу проверяющими агентами сами (D64).
-- **Ветка `claude/rules-d64`** от 65e6bfb: правка AGENTS §5а и `docs/state/README.md` по D64 (коммит b4a0106, 08:27:31 UTC,
-  ушёл в ветку PR #121 после слияния 08:25:02 UTC и в `main` не попал; перенесён cherry-pick, 742fceb) и эта запись STATE.
-  Карточка — [docs/state/rules-d64.md](docs/state/rules-d64.md). Push и PR — владелец.
-  История: PR #122 слит 24.10.2026 08:37 UTC (аккаунт paygenma-lgtm), `main` = 0372f92 (`gh pr view 122`, `git fetch origin`, 24.10.2026).
-- **Ветка `claude/privacy-settings`** от 0372f92: перенос `claude/dna-consent` одним коммитом (D65). Карточка —
-  [docs/state/privacy-settings.md](docs/state/privacy-settings.md).
+  Прежде — сессия ветки `claude/parallel-agents` (история). Проверяющих агентов по работе VS Code и Codex запускает
+  главный агент (D66 заменяет D64, 24.10.2026).
+- **Правила в `main`:** PR #123 (D66–D68: порядок совместной работы, области Codex, статус «готово») —
+  [docs/state/rules-d66.md](docs/state/rules-d66.md); PR #122 (D64, заменена D66) — [docs/state/rules-d64.md](docs/state/rules-d64.md).
+- **Ветка `claude/privacy-settings`**: перенос `claude/dna-consent` (D65, коммит 13a2e43 от 0372f92) и слияние `main` 880f497
+  отдельным merge-коммитом (24.10.2026, без rebase); карточка — [docs/state/privacy-settings.md](docs/state/privacy-settings.md).
+  Коммиты локальные; push и PR — владелец.
 - **Один следующий шаг:** владелец делает push и PR ветки `claude/privacy-settings`; выкладка PR #121 на боевой — отдельным
   решением (бэкап → 035 и 036 → пересборка, D12).
 
@@ -27,7 +27,8 @@
 |---|---|---|---|
 | `claude/parallel-agents` | главный агент до 24.10.2026 | [docs/state/parallel-agents.md](docs/state/parallel-agents.md) | слито (PR #120), история |
 | `claude/admin-search-years-b167ba` | главный агент (D63) | [docs/state/admin-search-years-b167ba.md](docs/state/admin-search-years-b167ba.md) | слито (PR #121, 65e6bfb); на 8081 — сборка из 53cc7d9 (до слияния `main`), 035 и 036 применены на `gamlb_test`; на боевой не выложено |
-| `claude/rules-d64` | главный агент (D63) | [docs/state/rules-d64.md](docs/state/rules-d64.md) | слито (PR #122, 0372f92) |
+| `claude/rules-d64` | главный агент (D63) | [docs/state/rules-d64.md](docs/state/rules-d64.md) | слито (PR #122, 0372f92); D64 заменена D66 |
+| `claude/rules-d66` | главный агент (D63) | [docs/state/rules-d66.md](docs/state/rules-d66.md) | слито (PR #123, 880f497) |
 | `claude/privacy-settings` | главный агент (D63) | [docs/state/privacy-settings.md](docs/state/privacy-settings.md) | перенос `claude/dna-consent` (D65): конфиденциальность, ДНК-согласия, миграции 030–034; коммит локальный, push и PR — владелец |
 | `vscode/<задача>` | исполнитель 1 — VS Code (D60) | будет создана | главная страница: перенос из `apps/web/index.html`; ждёт слияния правил, решения владельца о месте рабочей папки (D60) и пересказа |
 | `claude/<задача>` | главный агент сам (D60) | будет создана | древо: кольца в цепочках браков («План древа» 1.1–1.3); ждёт слияния правил и пересказа |
@@ -64,7 +65,7 @@
 ## Реестры
 
 - Номера миграций — `docs/migrations-registry.md` (следующий свободный: 037).
-- Решения — `DECISIONS.md` (следующий свободный: D66; D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
+- Решения — `DECISIONS.md` (следующий свободный: D69; D65 — перенос `dna-consent` (ветка `claude/privacy-settings`), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
 
 ## История
 
