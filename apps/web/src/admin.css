@@ -192,13 +192,6 @@
 .table-user strong,.table-user small{display:block;overflow-wrap:anywhere}
 .table-user small{font-size:12px;color:var(--a-muted)}
 .admin-empty-state{padding:32px;text-align:center;color:var(--a-muted);font-size:14px}
-.audit-list{padding:0 20px}
-.audit-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--a-line-soft)}
-.audit-icon{width:32px;height:32px;flex-shrink:0;display:grid;place-items:center;border-radius:9px;background:#e7f1f8;color:#245f8a}
-.audit-row>div{flex:1;min-width:0}
-.audit-row strong,.audit-row small{display:block;overflow-wrap:anywhere}
-.audit-row strong{font-size:13px;color:var(--a-text)}
-.audit-row small,.audit-row time{margin-top:3px;font-size:12px;color:var(--a-muted)}
 .settings-list{padding:0}
 .settings-list>div{display:flex;justify-content:space-between;gap:12px;padding:15px 20px;border-bottom:1px solid var(--a-line-soft)}
 .settings-list span{font-size:13px;color:var(--a-muted)}
@@ -259,8 +252,6 @@ a.adm-row-action:hover{text-decoration:underline}
 .journal-filters select{min-width:0;max-width:280px}
 .journal-date{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--a-muted)}
 .journal-date input{min-height:40px;padding:0 8px;background:var(--a-field);border:1px solid var(--a-field-line);border-radius:9px;color:var(--a-text);font-size:14px}
-.journal-row{align-items:flex-start}
-.journal-row time{white-space:nowrap}
 .diff-lines{display:grid;gap:3px;margin-top:7px}
 .diff-line{font-size:12px;color:var(--a-muted);overflow-wrap:anywhere}
 .diff-line span{display:inline-block;min-width:96px;font-size:11px;color:var(--a-muted)}
@@ -269,12 +260,48 @@ a.adm-row-action:hover{text-decoration:underline}
 .journal-purge{display:inline-flex;align-items:center;gap:6px;color:#b23b3b}
 .journal-purge:disabled{opacity:.45;cursor:default}
 .journal-notice{margin:0 0 12px}
-.journal-day{border-bottom:1px solid var(--a-line-soft)}
 .journal-day-head{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 20px;background:#f7f9fb;border:0;color:var(--a-text);font-size:13px;text-align:left;cursor:pointer}
 .journal-day-head:hover{background:#eef2f6}
 .journal-day-head span{margin-left:auto;font-size:12px;color:var(--a-muted)}
 .journal-day-chevron{flex-shrink:0;color:var(--a-muted);transform:rotate(-90deg);transition:transform .15s}
 .journal-day-chevron.open{transform:none}
+/* Журнал — таблица: одна запись — одна строка (решение владельца 23.10.2026) */
+.journal-caption-side{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.journal-size{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--a-muted)}
+.journal-size select{min-height:30px;padding:0 6px;background:var(--a-field);border:1px solid var(--a-field-line);border-radius:7px;color:var(--a-text);font-size:13px}
+.journal-table-wrap{container-type:inline-size}
+.admin-shell .journal-table{min-width:0;table-layout:fixed}
+.admin-shell .journal-table td{padding:10px 14px;line-height:19px;white-space:nowrap}
+.admin-shell .journal-table .jt-time{width:76px}
+.admin-shell .journal-table .jt-who{width:17%}
+.admin-shell .journal-table .jt-action{width:22%}
+.admin-shell .journal-table .jt-object{width:20%}
+.journal-table time{color:var(--a-muted)}
+.jt-cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jt-line{display:flex;align-items:center;gap:8px;min-width:0}
+.jt-line .jt-cut{flex:1;min-width:0}
+.jt-label{color:var(--a-muted)}
+.jt-field del,.journal-more-row del{color:#b23b3b}
+.jt-field ins,.journal-more-row ins{color:#23744a;text-decoration:none}
+.admin-shell .jt-more{flex-shrink:0;padding:1px 8px;line-height:15px;background:#fff;border:1px solid var(--a-field-line);border-radius:7px;color:var(--a-text);font-size:12px;white-space:nowrap;cursor:pointer}
+.admin-shell .jt-more:hover{border-color:var(--a-gold)}
+.admin-shell .journal-day-row th{padding:0;background:#f7f9fb;color:var(--a-text);font-size:13px;font-weight:400;letter-spacing:0;text-transform:none}
+.admin-shell .journal-more-row td{padding:2px 14px 12px 104px;white-space:normal;background:#fafbfc}
+@container (max-width:760px){
+  .admin-shell .journal-table thead{display:none}
+  .admin-shell .journal-table,.admin-shell .journal-table tbody,.admin-shell .journal-day-row,.admin-shell .journal-day-row th{display:block}
+  .admin-shell .journal-table .journal-entry{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));grid-template-areas:"time action action who" "object object details details";gap:2px 10px;padding:8px 14px;border-bottom:1px solid var(--a-line-soft)}
+  .admin-shell .journal-table .journal-entry td{display:block;width:auto;padding:0;border:0}
+  .admin-shell .journal-table .jt-time{grid-area:time}
+  .admin-shell .journal-table .jt-action{grid-area:action;font-weight:500}
+  .admin-shell .journal-table .jt-who{grid-area:who;color:var(--a-muted);text-align:right}
+  .admin-shell .journal-table .jt-object{grid-area:object;color:var(--a-muted)}
+  .admin-shell .journal-table .jt-details{grid-area:details}
+  .admin-shell .journal-more-row,.admin-shell .journal-more-row td{display:block}
+  .admin-shell .journal-more-row td{padding:2px 14px 10px}
+}
+/* hidden у строк таблицы сильнее display из правил выше */
+.admin-shell .journal-table tr[hidden]{display:none}
 .journal-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px;font-size:12px;color:var(--a-muted)}
 .journal-pager .table-action:disabled{opacity:.45;cursor:default}
 
@@ -349,7 +376,7 @@ a.adm-row-action:hover{text-decoration:underline}
 .admin-page-intro h1{font-size:27px}
 .adm-hero{padding:18px}
 .card-head button,.adm-card-foot button,.adm-row-action{min-height:44px}
-.toolbar select,.inline-select,.journal-tab,.journal-date input,.journal-day-head,.admin-shell .primary-button,.admin-shell .table-action{min-height:44px}
+.toolbar select,.inline-select,.journal-tab,.journal-date input,.journal-day-head,.journal-size select,.admin-shell .jt-more,.admin-shell .primary-button,.admin-shell .table-action{min-height:44px}
 .admin-search{max-width:none;flex-basis:100%}
 .journal-filters .admin-search{min-width:0}
 .toolbar select,.admin-shell .toolbar .primary-button{flex:1}

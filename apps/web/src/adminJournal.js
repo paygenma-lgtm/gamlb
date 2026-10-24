@@ -58,8 +58,13 @@ export function auditFeedLine(text, item) {
 
 const empty = (value) => value === null || value === undefined || value === '';
 
-export function auditValue({ t, bytes, dateTime }, action, key, value) {
+// Счётчики — с разделителями разрядов (1 688 018). Номера, годы и строки таблицы — как есть.
+const COUNTERS = new Set(['people', 'families', 'sources', 'events', 'notes', 'citations', 'living', 'skippedPeople', 'skippedFamilies',
+  'records', 'inserted', 'skipped', 'recipients', 'removed', 'loginEvents', 'loginFailures', 'backupCodes', 'backupCodesLeft']);
+
+export function auditValue({ t, bytes, dateTime, number }, action, key, value) {
   if (empty(value)) return '—';
+  if (COUNTERS.has(key) && typeof value === 'number') return number(value);
   if (key === 'journal' && JOURNAL_TABS[value]) return t(JOURNAL_TABS[value]);
   if (key === 'olderThan' && typeof value === 'string') return dateTime(value);
   if (typeof value === 'boolean') return t(value ? 'journal.on' : 'journal.off');
@@ -71,4 +76,78 @@ export function auditValue({ t, bytes, dateTime }, action, key, value) {
   if (key === 'status' && action === 'MODERATION_REPORT_UPDATED') return known(t, `report.${value}`, String(value));
   if (key === 'status' && USER_STATUS[value]) return t(USER_STATUS[value]);
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+export function showValue(value) {
+  if (empty(value)) return '—';
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+// Строки «поле: было → стало». Создание (было нет) показывает заполненные поля,
+// удаление (стало нет) — прежние; правка — только изменившиеся.
+export function diffLines(before, after, show = (_key, value) => showValue(value)) {
+  const was = before && typeof before === 'object' ? before : null;
+  const now = after && typeof after === 'object' ? after : null;
+  const keys = [...new Set([...Object.keys(was || {}), ...Object.keys(now || {})])];
+  const lines = [];
+  for (const key of keys) {
+    const a = was ? was[key] : undefined;
+    const b = now ? now[key] : undefined;
+    if (was && now) {
+      if (JSON.stringify(a) === JSON.stringify(b)) continue;
+      lines.push({ key, hasBefore: true, hasAfter: true, before: show(key, a), after: show(key, b) });
+    } else if (now) {
+      if (empty(b)) continue;
+      lines.push({ key, hasBefore: false, hasAfter: true, after: show(key, b) });
+    } else if (was) {
+      if (empty(a)) continue;
+      lines.push({ key, hasBefore: true, hasAfter: false, before: show(key, a) });
+    }
+  }
+  return lines;
+}
+
+// Главные поля строки таблицы по действию: порядок ключей в jsonb не сохраняется,
+// поэтому он задан явно. Прочие поля идут следом и прячутся под «ещё N».
+const PRIMARY = {
+  GM_IMPORT_LOADED: ['people', 'families', 'fileName'],
+  GM_IMPORT_SOFT_DELETED: ['people', 'families'],
+  GM_IMPORT_RESTORED: ['people', 'families'],
+  ADMIN_FILE_UPLOADED: ['fileName', 'size'],
+  SOURCE_RECORDS_SAVED: ['records', 'inserted', 'skipped'],
+  SYSTEM_MESSAGE_SENT: ['title', 'recipients', 'email'],
+  LOGIN_RECORDS_PURGED: ['loginEvents', 'loginFailures', 'olderThanDays'],
+  JOURNAL_PURGED: ['removed', 'journal', 'olderThan']
+};
+export const JOURNAL_SHOWN = 3;
+
+const personName = (snapshot) => (snapshot ? [snapshot.givenName, snapshot.surname].filter(Boolean).join(' ') : '');
+
+/** Строка таблицы журнала: кто, действие, объект и поля «было → стало» (первые три видны). */
+export function journalRow(text, kind, item) {
+  const { t } = text;
+  const audit = kind === 'audit';
+  const who = item.actorName || item.actorEmail || item.actorId || t('common.system');
+  let action;
+  let object;
+  let lines;
+  if (audit) {
+    action = auditTitle(text, item.action);
+    object = auditSubject(text, item);
+    const details = item.details && typeof item.details === 'object' ? item.details : {};
+    const show = (key, value) => auditValue(text, item.action, key, value);
+    // Записи, сделанные до появления «было → стало», хранят только новые значения.
+    lines = 'before' in details || 'after' in details ? diffLines(details.before, details.after, show) : diffLines(null, details, show);
+  } else {
+    action = t('journal.changeTitle', { action: t(`journal.${item.action}`), entity: t(`journal.of.${item.entityType}`) });
+    const name = item.entityType === 'person' ? personName(item.after) || personName(item.before) : '';
+    object = [item.treeName, name || item.entityId].filter(Boolean).join(' · ');
+    lines = diffLines(item.before, item.after);
+  }
+  const order = PRIMARY[item.action] || [];
+  const rank = (key) => { const at = order.indexOf(key); return at < 0 ? order.length : at; };
+  lines = lines
+    .map((line, index) => ({ ...line, index, label: audit ? auditField(text, line.key) : line.key }))
+    .sort((a, b) => rank(a.key) - rank(b.key) || a.index - b.index);
+  return { who, action, object, lines, shown: lines.slice(0, JOURNAL_SHOWN), more: Math.max(0, lines.length - JOURNAL_SHOWN) };
 }

@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Menu, Maximize, Minimize, Network, RefreshCw, RotateCcw, Search, Settings, Shield,
   ShieldCheck, Trash2, TreePine, Upload, Users, X, Zap, Globe
 } from 'lucide-react';
-import { AUDIT_ACTIONS, auditFeedLine, auditField, auditSubject, auditTitle, auditValue, groupByDay } from './adminJournal.js';
+import { AUDIT_ACTIONS, auditFeedLine, groupByDay, journalRow } from './adminJournal.js';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
 import { badgeText, countOpenReports, formatBytes } from './adminFormat.js';
 import { adminTranslator } from './adminI18n.js';
@@ -927,7 +927,8 @@ function PrivacyPage() {
   </div>}</>;
 }
 
-const JOURNAL_PAGE = 50;
+// Строк на странице журнала: выбор 50 / 100 / 200 (сервер отдаёт не больше 200).
+const JOURNAL_SIZES = [50, 100, 200];
 const JOURNAL_KINDS = {
   audit: { label: 'journal.audit', path: '/audit', filters: [['q', 'journal.searchAudit'], ['action', 'journal.action', [['', 'journal.anyAction'], ...AUDIT_ACTIONS.map(code => [code, `journal.act.${code}`])]]] },
   changes: { label: 'journal.changes', path: '/changes', filters: [['entityType', 'journal.entity', [['', 'journal.anyEntity'], ['person', 'journal.person'], ['relationship', 'journal.relationship']]], ['action', 'journal.action', [['', 'journal.anyAction'], ['create', 'journal.create'], ['update', 'journal.update'], ['delete', 'journal.delete']]]] }
@@ -941,11 +942,12 @@ function AuditPage() {
 }
 
 function JournalList({ kind }) {
-  const { t, date, dateTime } = useText();
+  const { t, date, dateTime, number } = useText();
   const config = JOURNAL_KINDS[kind];
   const [draft, setDraft] = useState(NO_FILTERS);
   const [applied, setApplied] = useState(NO_FILTERS);
   const [offset, setOffset] = useState(0);
+  const [pageSize, setPageSize] = useState(JOURNAL_SIZES[0]);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -956,7 +958,7 @@ function JournalList({ kind }) {
   useEffect(() => {
     let cancelled = false;
     setData(null); setError('');
-    const params = new URLSearchParams({ limit: String(JOURNAL_PAGE), offset: String(offset) });
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset) });
     for (const [key, value] of Object.entries(applied)) if (value) params.set(key, value);
     api(`${config.path}?${params}`).then(body => {
       if (cancelled) return;
@@ -966,7 +968,7 @@ function JournalList({ kind }) {
       setOpenDays(new Set(first ? [first.key] : []));
     }).catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
-  }, [config.path, applied, offset, reload]);
+  }, [config.path, applied, offset, pageSize, reload]);
   const toggleDay = key => setOpenDays(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
   // Очистка (D59): записи старше 7 дней, граница — из предпросмотра сервера.
   async function purge() {
@@ -1004,67 +1006,66 @@ function JournalList({ kind }) {
     {notice && <p className="adm-hint journal-notice" role="status">{notice}</p>}
     {confirmDialog}
     <section className="admin-card table-card">
-      <div className="table-caption"><strong>{data ? t('journal.count', { count: data.total }) : '—'}</strong><span>{data ? t('journal.shown', { from, to }) : ''}</span></div>
-      {data === null && !error ? <Loading/> : entries.length ? <div className="journal-days">{groupByDay(entries).map(group => {
-        const open = openDays.has(group.key);
-        const id = `journal-${kind}-${group.key}`;
-        return <section className="journal-day" key={group.key}>
-          <button type="button" className="journal-day-head" aria-expanded={open} aria-controls={id} onClick={() => toggleDay(group.key)}>
-            <ChevronDown size={16} aria-hidden="true" className={open ? 'journal-day-chevron open' : 'journal-day-chevron'}/>
-            <strong>{date(group.items[0].createdAt)}</strong><span>{t('journal.count', { count: group.items.length })}</span>
-          </button>
-          <div id={id} className="audit-list" hidden={!open}>{group.items.map(item => <JournalRow key={item.id} kind={kind} item={item}/>)}</div>
-        </section>;
-      })}</div> : data && <EmptyState text={t('journal.empty')}/>}
-      {data && data.total > JOURNAL_PAGE && <div className="journal-pager"><button className="table-action" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - JOURNAL_PAGE))}>← {t('pager.prev')}</button><span>{t('pager.range', { from, to, total: data.total })}</span><button className="table-action" disabled={offset + JOURNAL_PAGE >= data.total} onClick={() => setOffset(offset + JOURNAL_PAGE)}>{t('pager.next')} →</button></div>}
+      <div className="table-caption">
+        <strong>{data ? t('journal.count', { count: number(data.total) }) : '—'}</strong>
+        <span className="journal-caption-side">
+          <label className="journal-size">{t('journal.pageSize')} <select value={pageSize} onChange={e => { setOffset(0); setPageSize(Number(e.target.value)); }}>{JOURNAL_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+          <span>{data ? t('journal.shown', { from: number(from), to: number(to) }) : ''}</span>
+        </span>
+      </div>
+      {data === null && !error ? <Loading/> : entries.length ? <div className="journal-table-wrap">
+        <table className="journal-table" role="table" aria-label={t(config.label)}>
+          <thead><tr role="row">
+            <th scope="col" role="columnheader" className="jt-time">{t('journal.col.time')}</th>
+            <th scope="col" role="columnheader" className="jt-who">{t('journal.col.who')}</th>
+            <th scope="col" role="columnheader" className="jt-action">{t('journal.col.action')}</th>
+            <th scope="col" role="columnheader" className="jt-object">{t('journal.col.object')}</th>
+            <th scope="col" role="columnheader" className="jt-details">{t('journal.col.details')}</th>
+          </tr></thead>
+          {groupByDay(entries).map(group => {
+            const open = openDays.has(group.key);
+            const ids = group.items.map(item => `journal-${kind}-${item.id}`);
+            return <tbody key={group.key}>
+              <tr role="row" className="journal-day-row"><th scope="rowgroup" colSpan={5} role="rowheader">
+                <button type="button" className="journal-day-head" aria-expanded={open} aria-controls={ids.join(' ')} onClick={() => toggleDay(group.key)}>
+                  <ChevronDown size={16} aria-hidden="true" className={open ? 'journal-day-chevron open' : 'journal-day-chevron'}/>
+                  <strong>{date(group.items[0].createdAt)}</strong><span>{t('journal.count', { count: number(group.items.length) })}</span>
+                </button>
+              </th></tr>
+              {group.items.map((item, index) => <JournalEntry key={item.id} id={ids[index]} kind={kind} item={item} hidden={!open}/>)}
+            </tbody>;
+          })}
+        </table>
+      </div> : data && <EmptyState text={t('journal.empty')}/>}
+      {data && data.total > pageSize && <div className="journal-pager"><button className="table-action" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))}>← {t('pager.prev')}</button><span>{t('pager.range', { from: number(from), to: number(to), total: number(data.total) })}</span><button className="table-action" disabled={offset + pageSize >= data.total} onClick={() => setOffset(offset + pageSize)}>{t('pager.next')} →</button></div>}
     </section>
   </>;
 }
 
-function JournalRow({ kind, item }) {
+// «поле: было → стало» одной строкой; без «было» — только новое значение.
+const changeText = line => `${line.label}: ${[line.hasBefore ? line.before : null, line.hasAfter ? line.after : null].filter(value => value !== null).join(' → ')}`;
+const ChangeValue = ({ line }) => <>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</>;
+
+// Одна запись журнала — одна строка таблицы; все поля — в строке под ней по «ещё N».
+function JournalEntry({ id, kind, item, hidden }) {
   const text = useText();
-  const { t, dateTime } = text;
-  const audit = kind === 'audit';
-  const who = item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system'));
-  const title = audit ? auditTitle(text, item.action) : t('journal.changeTitle', { action: t(`journal.${item.action}`), entity: t(`journal.of.${item.entityType}`) });
-  const subject = audit ? auditSubject(text, item) : [item.treeName, item.entityId].filter(Boolean).join(' · ');
-  // Действия администраторов: значения и названия полей на языке сайта; изменения в деревьях — как были.
-  const show = audit ? (key, value) => auditValue(text, item.action, key, value) : undefined;
-  const hasBeforeAfter = kind === 'changes' || (item.details && ('before' in item.details || 'after' in item.details));
-  const lines = hasBeforeAfter
-    ? diffLines(kind === 'changes' ? item.before : item.details.before, kind === 'changes' ? item.after : item.details.after, show)
-    // Записи, сделанные до появления «было → стало», хранят только новые значения.
-    : diffLines(null, item.details, show);
-  return <div className="audit-row journal-row"><span className="audit-icon"><FileClock size={16}/></span><div><strong>{title}</strong><small>{who}{subject ? ` · ${subject}` : ''}</small>{lines.length > 0 && <div className="diff-lines">{lines.map(line => <div className="diff-line" key={line.key}><span>{audit ? auditField(text, line.key) : line.key}</span>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</div>)}</div>}</div><time>{dateTime(item.createdAt)}</time></div>;
-}
-
-function showValue(value) {
-  if (value === null || value === undefined || value === '') return '—';
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
-}
-
-// Строки «поле: было → стало». Создание (было нет) показывает заполненные поля,
-// удаление (стало нет) — прежние; правка — только изменившиеся.
-function diffLines(before, after, show = (_key, value) => showValue(value)) {
-  const was = before && typeof before === 'object' ? before : null;
-  const now = after && typeof after === 'object' ? after : null;
-  const keys = [...new Set([...Object.keys(was || {}), ...Object.keys(now || {})])];
-  const lines = [];
-  for (const key of keys) {
-    const a = was ? was[key] : undefined;
-    const b = now ? now[key] : undefined;
-    if (was && now) {
-      if (JSON.stringify(a) === JSON.stringify(b)) continue;
-      lines.push({ key, hasBefore: true, hasAfter: true, before: show(key, a), after: show(key, b) });
-    } else if (now) {
-      if (b === null || b === undefined || b === '') continue;
-      lines.push({ key, hasBefore: false, hasAfter: true, after: show(key, b) });
-    } else if (was) {
-      if (a === null || a === undefined || a === '') continue;
-      lines.push({ key, hasBefore: true, hasAfter: false, before: show(key, a) });
-    }
-  }
-  return lines;
+  const { t, dateTime, time } = text;
+  const [expanded, setExpanded] = useState(false);
+  const row = journalRow(text, kind, item);
+  const moreId = `${id}-more`;
+  return <>
+    <tr id={id} role="row" className="journal-entry" hidden={hidden}>
+      <td role="cell" className="jt-time"><time dateTime={item.createdAt} title={dateTime(item.createdAt)}>{time(item.createdAt)}</time></td>
+      <td role="cell" className="jt-who"><span className="jt-cut" title={row.who}>{row.who}</span></td>
+      <td role="cell" className="jt-action"><span className="jt-cut" title={row.action}>{row.action}</span></td>
+      <td role="cell" className="jt-object"><span className="jt-cut" title={row.object}>{row.object || '—'}</span></td>
+      <td role="cell" className="jt-details"><div className="jt-line">
+        <span className="jt-cut" title={row.lines.map(changeText).join('\n')}>{row.shown.length ? row.shown.map((line, index) => <span className="jt-field" key={line.key}>{index > 0 && ' · '}<span className="jt-label">{line.label}:</span> <ChangeValue line={line}/></span>) : '—'}</span>
+        {row.more > 0 && <button type="button" className="jt-more" aria-expanded={expanded} aria-controls={moreId} onClick={() => setExpanded(value => !value)}>{expanded ? t('journal.less') : t('journal.more', { count: row.more })}</button>}
+      </div></td>
+    </tr>
+    {row.more > 0 && <tr id={moreId} role="row" className="journal-more-row" hidden={hidden || !expanded}><td role="cell" colSpan={5}><div className="diff-lines">{row.lines.map(line => <div className="diff-line" key={line.key}><span>{line.label}</span><ChangeValue line={line}/></div>)}</div></td></tr>}
+  </>;
 }
 
 const SETTING_KEYS = ['environment', 'database', 'uploads', 'adminEmail'];

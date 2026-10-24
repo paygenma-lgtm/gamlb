@@ -303,6 +303,14 @@ export const ADMIN_TEXTS = {
     'journal.purgeConfirm': 'Удалить',
     'journal.purgeNothing': 'Удалять нечего: все записи этой вкладки моложе 7 дней.',
     'journal.purgeDone': 'Удалено записей: {count}.',
+    'journal.col.time': 'Время',
+    'journal.col.who': 'Кто',
+    'journal.col.action': 'Действие',
+    'journal.col.object': 'Объект',
+    'journal.col.details': 'Подробности',
+    'journal.more': 'ещё {count}',
+    'journal.less': 'свернуть',
+    'journal.pageSize': 'Строк:',
     'kpi.activeToday': 'Входили сегодня: {count}',
     'security.failure': 'неудачный вход',
     'security.reason.INVALID_CREDENTIALS': 'неверная почта или пароль',
@@ -795,6 +803,14 @@ export const ADMIN_TEXTS = {
     'journal.purgeConfirm': 'Löschen',
     'journal.purgeNothing': 'Nichts zu löschen: alle Einträge dieses Reiters sind jünger als 7 Tage.',
     'journal.purgeDone': 'Gelöschte Einträge: {count}.',
+    'journal.col.time': 'Zeit',
+    'journal.col.who': 'Wer',
+    'journal.col.action': 'Aktion',
+    'journal.col.object': 'Objekt',
+    'journal.col.details': 'Details',
+    'journal.more': 'noch {count}',
+    'journal.less': 'einklappen',
+    'journal.pageSize': 'Zeilen:',
     'journal.role.admin': 'Administrator',
     'kpi.activeToday': 'Heute angemeldet: {count}',
     'security.failure': 'fehlgeschlagene Anmeldung',
@@ -1288,6 +1304,14 @@ export const ADMIN_TEXTS = {
     'journal.purgeConfirm': 'Delete',
     'journal.purgeNothing': 'Nothing to delete: all entries of this tab are younger than 7 days.',
     'journal.purgeDone': 'Entries deleted: {count}.',
+    'journal.col.time': 'Time',
+    'journal.col.who': 'Who',
+    'journal.col.action': 'Action',
+    'journal.col.object': 'Object',
+    'journal.col.details': 'Details',
+    'journal.more': '{count} more',
+    'journal.less': 'collapse',
+    'journal.pageSize': 'Rows:',
     'journal.role.admin': 'Administrator',
     'kpi.activeToday': 'Signed in today: {count}',
     'security.failure': 'failed sign-in',
@@ -1505,6 +1529,7 @@ export function adminTranslator(lang) {
   const number = (value) => (typeof value === 'number' && Number.isFinite(value) ? new Intl.NumberFormat(locale).format(value) : '—');
   const date = (value) => { const d = validDate(value); return d ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(d) : '—'; };
   const dateTime = (value) => { const d = validDate(value); return d ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(d) : '—'; };
+  const time = (value) => { const d = validDate(value); return d ? new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(d) : '—'; };
   const relative = (value) => {
     const d = validDate(value);
     if (!d) return '—';
@@ -1516,5 +1541,5 @@ export function adminTranslator(lang) {
     return format.format(Math.round(hours / 24), 'day');
   };
   const bytes = (value) => formatBytes(value, code);
-  return { lang: code, locale, t, number, date, dateTime, relative, bytes };
+  return { lang: code, locale, t, number, date, dateTime, time, relative, bytes };
 }

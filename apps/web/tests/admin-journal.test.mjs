@@ -53,7 +53,10 @@ test('значения: роли, видимость, статусы, вкл/в�
   assert.equal(auditValue(ru, 'ADMIN_SETTING_UPDATED', 'list', ['10.0.0.1', '10.0.0.2']), '10.0.0.1, 10.0.0.2');
   assert.equal(auditValue(ru, 'ADMIN_SETTING_UPDATED', 'list', []), '—');
   assert.equal(auditValue(ru, 'SYSTEM_MESSAGE_SENT', 'email', 'ALL'), 'всем');
-  assert.equal(auditValue(ru, 'GM_IMPORT_LOADED', 'people', 1688018), '1688018');
+  // Решение владельца 23.10.2026 (таблица журнала, п. 2): счётчики — с разделителями разрядов.
+  assert.equal(auditValue(ru, 'GM_IMPORT_LOADED', 'people', 1688018), '1 688 018');
+  assert.equal(auditValue(adminTranslator('de'), 'GM_IMPORT_LOADED', 'people', 1688018), '1.688.018');
+  assert.equal(auditValue(ru, 'SOURCE_RECORDS_SAVED', 'headerRow', 1750), '1750');
   assert.equal(auditValue(ru, 'ADMIN_FILE_UPLOADED', 'extension', '.xlsx'), '.xlsx');
   assert.equal(auditValue(ru, 'USER_UPDATED', 'role', 'superhero'), 'superhero');
   assert.equal(auditValue(ru, 'USER_UPDATED', 'role', null), '—');
@@ -82,6 +85,33 @@ test('группы по дням: местная дата, порядок сох
   const groups = journal.groupByDay(entries);
   assert.deepEqual(groups.map(g => [g.key, g.items.map(i => i.id)]), [['2026-10-23', [1, 2]], ['2026-10-22', [3]], ['2026-09-01', [4]]]);
   assert.deepEqual(journal.groupByDay([]), []);
+});
+
+test('строка таблицы журнала: до трёх главных полей в строке, остальное — «ещё N»', () => {
+  assert.equal(typeof journal.journalRow, 'function', 'нет journalRow');
+  const gm = { actorName: 'Martens Gennadi', action: 'GM_IMPORT_LOADED', targetType: 'gm_import', targetId: '1', createdAt: '2026-10-18T06:21:00Z',
+    details: { size: 536358950, notes: 3896333, events: 2952739, living: 828358, people: 1688018, sources: 12121, families: 540381, fileName: 'gm2610.ged', citations: 2540619, skippedPeople: 0, skippedFamilies: 0 } };
+  const row = journal.journalRow(ru, 'audit', gm);
+  assert.equal(row.who, 'Martens Gennadi');
+  assert.equal(row.action, 'Справочник GRanDMA загружен');
+  assert.equal(row.object, 'Загрузка справочника: 1');
+  assert.deepEqual(row.shown.map(line => [line.label, line.after]), [['Людей', '1 688 018'], ['Семей', '540 381'], ['Имя файла', 'gm2610.ged']]);
+  assert.equal(row.more, 8);
+  assert.equal(row.lines.length, 11);
+
+  const role = journal.journalRow(ru, 'audit', { actorName: 'A', action: 'USER_UPDATED', targetType: 'user', targetId: 'u1', targetName: 'Anna', details: { before: { role: 'moderator' }, after: { role: 'user' } } });
+  assert.deepEqual(role.shown.map(line => [line.label, line.before, line.after]), [['Роль', 'Модератор', 'Пользователь']]);
+  assert.equal(role.more, 0);
+});
+
+test('вкладка «Изменения в деревьях»: объект — дерево и имя человека из снимка, не uuid', () => {
+  const row = journal.journalRow(ru, 'changes', { actorName: 'A', action: 'update', entityType: 'person', entityId: '9f1c0000-0000-4000-8000-000000000000', treeName: 'Martens',
+    before: { givenName: 'Johann', surname: 'Martens', birthDate: '1804' }, after: { givenName: 'Johann', surname: 'Martens', birthDate: 'ABT 1804' } });
+  assert.equal(row.action, 'Правка человека');
+  assert.equal(row.object, 'Martens · Johann Martens');
+  assert.deepEqual(row.shown.map(line => [line.label, line.before, line.after]), [['birthDate', '1804', 'ABT 1804']]);
+  const gone = journal.journalRow(ru, 'changes', { action: 'delete', entityType: 'person', entityId: 'p-1', treeName: 'T', before: null, after: null });
+  assert.equal(gone.object, 'T · p-1');
 });
 
 test('словари: ключи журнала есть во всех языках', () => {
