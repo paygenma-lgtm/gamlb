@@ -4,4 +4,15 @@ node_modules/
 dist/
 *.zip
 *.backup-*
+
+# Локальные данные вне git (решение владельца 23.10.2026): дампы баз, восстановленные фото,
+# распакованная база адресов, резервные копии файлов, рабочие папки агентов. Файлы не удаляются.
+/backups/
+/photo-recovery/
+# База адресов DB-IP — вне git (D50, решение владельца 23.10.2026).
+/geoip/
+/apps/api/data/geoip/*.mmdb
+/apps/api/backup-geoip-*/
+/import-cleanup-otchet-*.txt
 /.claude/worktrees/
+/test-accounts.local.txt

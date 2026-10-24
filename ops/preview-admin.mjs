@@ -46,10 +46,25 @@ const reports = [
   { id: 'r2', reason: 'Неверные даты', targetType: 'person', targetId: 'P-204', reporterName: 'Test Peter 4', createdAt: minutesAgo(300), status: 'reviewing' },
   { id: 'r3', reason: 'Дубль профиля', targetType: 'person', targetId: 'P-88', reporterName: 'Тест Ольга 5', createdAt: minutesAgo(2900), status: 'resolved' }
 ];
-const actions = ['USER_UPDATED', 'SESSIONS_REVOKED', 'TREE_VISIBILITY_UPDATED', 'MODERATION_REPORT_UPDATED'];
-const entries = Array.from({ length: 12 }, (_, i) => ({
-  id: `a${i}`, createdAt: minutesAgo(10 + i * 37), actorName: 'Тест Иван 1', actorId: 'u0', action: actions[i % actions.length],
-  targetType: 'user', targetId: `u${i}`, details: { before: { role: 'user' }, after: { role: 'moderator' } }
+const fileId = '11111111-1111-4111-8111-111111111111';
+const auditSamples = [
+  ['ADMIN_FILE_RESTORED', 'admin_file', fileId, 'Перепись_тест.xlsx', { fileName: 'Перепись_тест.xlsx' }],
+  ['ADMIN_FILE_HIDDEN', 'admin_file', fileId, 'Перепись_тест.xlsx', { fileName: 'Перепись_тест.xlsx' }],
+  ['ADMIN_FILE_DOWNLOADED', 'admin_file', fileId, 'Перепись_тест.xlsx', { fileName: 'Перепись_тест.xlsx', extension: '.xlsx' }],
+  ['ADMIN_FILE_UPLOADED', 'admin_file', fileId, 'Перепись_тест.xlsx', { fileName: 'Перепись_тест.xlsx', size: 366969, extension: '.xlsx', declaredMime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }],
+  ['USER_UPDATED', 'user', 'u3', 'Test Peter 4', { before: { role: 'moderator' }, after: { role: 'user' } }],
+  ['ADMIN_SETTING_UPDATED', 'admin_setting', 'search_tree_persons', null, { before: { value: false }, after: { value: true } }],
+  ['ADMIN_SETTING_UPDATED', 'admin_setting', 'admin_ip_allowlist', null, { before: { list: [] }, after: { list: ['203.0.113.5', '127.0.0.1'] } }],
+  ['USER_UPDATED', 'user', 'u3', 'Test Peter 4', { role: 'moderator' }],
+  ['TREE_VISIBILITY_UPDATED', 'tree', 't1', 'Дерево 2', { before: { visibility: 'private' }, after: { visibility: 'tree_members' } }],
+  ['SYSTEM_MESSAGE_SENT', 'user', 'ALL', null, { email: 'ALL', title: 'Тестовая рассылка', recipients: 120 }],
+  ['GM_IMPORT_LOADED', 'gm_import', '1', null, { fileName: 'gm2610.ged', size: 536358950, people: 1688018, families: 540381 }],
+  ['LOGIN_RECORDS_PURGED', 'login_records', null, null, { olderThanDays: 30, loginEvents: 0, loginFailures: 2 }]
+];
+// Записи за несколько дней: группы по дням и очистка старше 7 дней (D59).
+const entries = auditSamples.map(([action, targetType, targetId, targetName, details], i) => ({
+  id: `a${i}`, createdAt: minutesAgo(10 + i * 60 * 20), actorName: action === 'LOGIN_RECORDS_PURGED' ? null : 'Тест Иван 1', actorId: action === 'LOGIN_RECORDS_PURGED' ? null : 'u0',
+  action, targetType, targetId, targetName, details
 }));
 
 const flags = { searchTreePersons: { value: true, available: true } };
@@ -96,7 +111,10 @@ const server = http.createServer(async (req, res) => {
     return json(res, { files: r.slice, total: r.total, limit: r.limit, offset: r.offset });
   }
   if (p === '/api/admin/privacy') return json(res, { visibility: [{ visibility: 'private', count: 4 }, { visibility: 'public', count: 1 }, { visibility: 'tree_members', count: 2 }], persons: { total: 10, living: 6, private: 1 }, dna: { total: 3, sharing: 2 } });
-  if (p === '/api/admin/db') return json(res, { available: true, softDelete: true, job: null, imports: [{ id: '1', fileName: 'gm2610.ged', sha256: 'a3f19c0d5e7b2c4f8e1a9d6b3c5e7f9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e', people: 1688018, families: 540381, sources: 12121, loadedAt: minutesAgo(120), fileSize: 562036736, uploadedBy: 'Тест Иван 1', deletedAt: null }], treeImports: [{ id: '1', fileName: 'familie.ged', sizeBytes: 482304, people: 412, families: 130, relationships: 540, createdAt: minutesAgo(600), treeName: trees[0].name, userName: trees[0].owner.name }] });
+  if (/^\/api\/admin\/db\/imports\/1\/delete-preview$/.test(p)) return json(res, { fileName: 'gm2610.ged', people: 1688018, families: 540381 });
+  if (p === '/api/admin/db') return json(res, { available: true, softDelete: true, purge: true, job: null, imports: [
+    { id: '3', fileName: 'gm2510.ged', sha256: 'b4e2', people: 1690112, families: 540990, sources: 12100, loadedAt: minutesAgo(4000), fileSize: 561000000, uploadedBy: 'Тест Иван 1', deletedAt: null, purgedAt: minutesAgo(3000), purgedBy: 'Тест Иван 1', purgedPeople: 2094, purgedFamilies: 609 },
+    { id: '2', fileName: 'gm2409.ged', sha256: 'c5f3', people: 1500000, families: 500000, sources: 12000, loadedAt: minutesAgo(9000), fileSize: 520000000, uploadedBy: 'Тест Иван 1', deletedAt: minutesAgo(8000), purgedAt: null },{ id: '1', fileName: 'gm2610.ged', sha256: 'a3f19c0d5e7b2c4f8e1a9d6b3c5e7f9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e', people: 1688018, families: 540381, sources: 12121, loadedAt: minutesAgo(120), fileSize: 562036736, uploadedBy: 'Тест Иван 1', deletedAt: null }], treeImports: [{ id: '1', fileName: 'familie.ged', sizeBytes: 482304, people: 412, families: 130, relationships: 540, createdAt: minutesAgo(600), treeName: trees[0].name, userName: trees[0].owner.name }] });
   if (p === '/api/admin/db/files' && req.method === 'GET') return json(res, { available: true, records: true, files: archive });
   if (p === '/api/admin/db/files' && req.method === 'POST') { req.resume(); return json(res, { error: 'FILE_DUPLICATE' }, 409); }
   const fileAction = p.match(/^\/api\/admin\/db\/files\/([^/]+)(\/.*)?$/);
@@ -153,7 +171,20 @@ const server = http.createServer(async (req, res) => {
     report.status = (await readBody(req)).status || report.status;
     return json(res, { report });
   }
-  if (p === '/api/admin/audit') { const r = page(url, entries); return json(res, { entries: r.slice, total: r.total, limit: r.limit, offset: r.offset }); }
+  if (p === '/api/admin/audit/purge' || p === '/api/admin/changes/purge') {
+    const before = new Date(Date.now() - 168 * 3600000).toISOString();
+    const list = p.includes('/audit/') ? entries : [];
+    const old = list.filter((e) => e.createdAt < before);
+    if (req.method !== 'POST') return json(res, { kind: p.includes('/audit/') ? 'audit' : 'changes', count: old.length, before });
+    for (const e of old) list.splice(list.indexOf(e), 1);
+    if (p.includes('/audit/')) entries.unshift({ id: `a${Date.now()}`, createdAt: new Date().toISOString(), actorName: 'Тест Иван 1', actorId: 'u0', action: 'JOURNAL_PURGED', targetType: 'journal', targetId: 'audit', targetName: null, details: { journal: 'audit', olderThan: before, removed: old.length } });
+    return json(res, { kind: p.includes('/audit/') ? 'audit' : 'changes', removed: old.length, before });
+  }
+  if (p === '/api/admin/audit') {
+    const action = url.searchParams.get('action');
+    const r = page(url, action ? entries.filter((e) => e.action === action) : entries);
+    return json(res, { entries: r.slice, total: r.total, limit: r.limit, offset: r.offset });
+  }
   if (p === '/api/admin/changes') return json(res, { entries: [], total: 0, limit: 50, offset: 0 });
   if (p === '/api/admin/users') {
     const q = (url.searchParams.get('q') || '').toLowerCase();

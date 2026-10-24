@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client';
 import {
   Bell, ChevronDown, ChevronsLeft, ChevronsRight, Database, FileClock, Flag, HardDrive, Hourglass, Image,
   LayoutDashboard, Menu, Maximize, Minimize, Network, RefreshCw, RotateCcw, Search, Settings, Shield,
-  ShieldCheck, Trash2, TreePine, Upload, Users, Zap, Globe
+  ShieldCheck, Trash2, TreePine, Upload, Users, X, Zap, Globe
 } from 'lucide-react';
+import { AUDIT_ACTIONS, auditFeedLine, groupByDay, journalRow, loginDayLabel } from './adminJournal.js';
 import { ADMIN_PAGE, pagerState } from './adminPager.js';
 import { badgeText, countOpenReports, formatBytes } from './adminFormat.js';
 import { adminTranslator } from './adminI18n.js';
@@ -116,6 +117,19 @@ export function ModeSwitch({ current = 'admin', onSwitchToUser, onSwitchToAdmin 
       <button type="button" role="menuitem" className="adm-mode-item user" aria-current={isUser ? 'true' : undefined} onClick={toUser}>{t('mode.user')}</button>
     </div>}
   </div>;
+}
+
+// Свёрнутые и раскрытые дни списка: по умолчанию открыт самый свежий (byDefault у первого дня),
+// запоминается только то, что пользователь переключил сам; новые данные (resetKey) — заново.
+function useDayToggles(resetKey) {
+  const [state, setState] = useState({ resetKey, toggled: {} });
+  const toggled = state.resetKey === resetKey ? state.toggled : {};
+  const isOpen = (key, byDefault) => (key in toggled ? toggled[key] : byDefault);
+  const toggle = (key, byDefault) => setState(current => {
+    const known = current.resetKey === resetKey ? current.toggled : {};
+    return { resetKey, toggled: { ...known, [key]: !(key in known ? known[key] : byDefault) } };
+  });
+  return { isOpen, toggle };
 }
 
 // Окно подтверждения вместо window.confirm: ask({ title, text, confirmLabel }) → Promise<boolean>.
@@ -294,6 +308,9 @@ function GlobalSearch({ onOpenUser, onOpenTrees }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const root = useRef(null);
+  const input = useRef(null);
+  // Сначала фокус: onFocus ещё видит прежний результат и открыл бы список, сброс ниже его закрывает.
+  const clear = () => { input.current?.focus(); setQuery(''); setResult(null); setError(''); setOpen(false); };
   useEffect(() => {
     const value = query.trim();
     if (value.length < 2) { setResult(null); setError(''); return undefined; }
@@ -316,7 +333,8 @@ function GlobalSearch({ onOpenUser, onOpenTrees }) {
   const empty = result && !result.users.length && !result.trees.length && !result.reference.length && !(result.persons || []).length;
   return <div className="adm-search" ref={root}>
     <Search size={16} aria-hidden="true"/>
-    <input value={query} onChange={e => setQuery(e.target.value)} onFocus={() => result && setOpen(true)} placeholder={t('top.searchPlaceholder')} aria-label={t('top.searchPlaceholder')}/>
+    <input ref={input} value={query} onChange={e => setQuery(e.target.value)} onFocus={() => result && setOpen(true)} placeholder={t('top.searchPlaceholder')} aria-label={t('top.searchPlaceholder')}/>
+    {query && <button type="button" className="adm-search-clear" onClick={clear} aria-label={t('top.clearSearch')} title={t('top.clearSearch')}><X size={16} aria-hidden="true"/></button>}
     {open && (result || error) && <div className="adm-search-results" role="listbox">
       {error && <InlineError text={error}/>}
       {empty && <div className="adm-search-empty">{t('search.nothing')}</div>}
@@ -469,8 +487,11 @@ function feedKind(action = '') {
 }
 
 function Dashboard({ overview, reports, openReports, onReportChange, refresh, onRefresh, onNavigate }) {
-  const { t, number, bytes, date, dateTime, relative } = useText();
+  const text = useText();
+  const { t, number, bytes, date, dateTime, time, relative } = text;
   const { data, error } = overview;
+  // Лента складывается по дням; при «Обновить» снова открыт самый свежий день.
+  const feedDays = useDayToggles(refresh);
   const s = data?.stats || {};
   const shown = value => (data && value != null ? number(value) : '—');
   // При сбое подсчёта сервер отдаёт нули и database: 'unavailable': ноль не показываем.
@@ -481,7 +502,7 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
   const [reportError, setReportError] = useState('');
   // Лента безопасности: действия администраторов и неудачные входы вместе, новые сверху.
   const feed = auditState.data ? [
-    ...auditState.data.entries.map(item => ({ ...feedKind(item.action), id: `a-${item.id}`, at: item.createdAt, title: `${item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system'))} — ${item.action}`, note: [item.targetType, item.targetId].filter(Boolean).join(': ') })),
+    ...auditState.data.entries.map(item => ({ ...feedKind(item.action), id: `a-${item.id}`, at: item.createdAt, ...auditFeedLine(text, item) })),
     ...(securityState.data?.failures || []).map(item => ({ tone: 'rose', Icon: Shield, id: `f-${item.id}`, at: item.createdAt, title: `${item.email || '—'} — ${t('security.failure')}: ${t(`security.reason.${item.reason}`) === `security.reason.${item.reason}` ? item.reason : t(`security.reason.${item.reason}`)}`, note: item.ip ? t('security.ip', { ip: item.ip }) : '' }))
   ].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 6) : null;
   const latestReports = reports.data ? [...reports.data].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5) : null;
@@ -521,7 +542,17 @@ function Dashboard({ overview, reports, openReports, onReportChange, refresh, on
       <section className="admin-card">
         <CardHead title={t('security.title')} description={t('security.text')}/>
         {auditState.error && <InlineError text={auditState.error}/>}
-        {feed === null ? (auditState.error ? null : <Loading/>) : feed.length ? <div className="adm-feed">{feed.map(({ id, tone, Icon, at, title, note }) => <div className="adm-feed-item" key={id}><span className={`adm-feed-icon ${tone}`}><Icon size={14}/></span><div><strong>{title}</strong><small>{dateTime(at)}{note ? ` • ${note}` : ''}</small></div></div>)}</div> : <EmptyState text={t('security.empty')}/>}
+        {feed === null ? (auditState.error ? null : <Loading/>) : feed.length ? <div className="adm-feed-days">{groupByDay(feed, 'at').map((group, index) => {
+          const open = feedDays.isOpen(group.key, index === 0);
+          const dayId = `feed-day-${group.key}`;
+          return <div className="adm-feed-day" key={group.key}>
+            <button type="button" className="journal-day-head" aria-expanded={open} aria-controls={dayId} onClick={() => feedDays.toggle(group.key, index === 0)}>
+              <ChevronDown size={16} aria-hidden="true" className={open ? 'journal-day-chevron open' : 'journal-day-chevron'}/>
+              <strong>{date(group.items[0].at)}</strong><span>{t('journal.count', { count: number(group.items.length) })}</span>
+            </button>
+            <div id={dayId} className="adm-feed" hidden={!open}>{group.items.map(({ id, tone, Icon, at, title, note }) => <div className="adm-feed-item" key={id}><span className={`adm-feed-icon ${tone}`}><Icon size={14}/></span><div><strong>{title}</strong><small><time dateTime={at} title={dateTime(at)}>{time(at)}</time>{note ? ` • ${note}` : ''}</small></div></div>)}</div>
+          </div>;
+        })}</div> : <EmptyState text={t('security.empty')}/>}
         <div className="adm-card-foot"><span>{t('security.db')}: <b className={connected ? 'ok' : ''}>{data ? (connected ? t('status.connected') : t('status.notChecked')) : '—'}</b></span><button type="button" onClick={() => onNavigate('audit')}>{t('security.all')} →</button></div>
       </section>
     </div>
@@ -614,12 +645,14 @@ function MediaPage() {
 }
 
 // БД: загрузки закрытого справочника GRanDMA — что, объём, кто, когда; загрузка файла
-// с проверкой перед записью; мягкое скрытие загрузки и восстановление.
+// с проверкой перед записью (новый файл обновляет справочник); «Удалить» загрузку (D60)
+// и восстановление загрузок, скрытых до D60.
 const JOB_ACTIVE = ['checking', 'loading', 'deleting', 'restoring'];
 const dbError = (t, code) => { const text = t(`db.err.${code}`); return text === `db.err.${code}` ? code : text; };
 
 function DbPage() {
   const { t, number, dateTime, bytes } = useText();
+  const archive = useArchive();
   const [tick, setTick] = useState(0);
   const [confirmDialog, confirm] = useConfirm();
   const [actionError, setActionError] = useState('');
@@ -656,8 +689,13 @@ function DbPage() {
     } catch (e) { setActionError(dbError(t, e.message)); }
     finally { setUploading(false); }
   }
-  async function hide(item) {
-    if (!(await confirm({ title: t('db.hideTitle'), text: t('db.hideText', { name: item.fileName }), confirmLabel: t('db.hide') }))) return;
+  // «Удалить» (D60): окно с настоящими числами тех, кого удалит сервер, затем физическое удаление.
+  async function remove(item) {
+    setActionError('');
+    let preview;
+    try { preview = await api(`/db/imports/${item.id}/delete-preview`); }
+    catch (e) { setActionError(dbError(t, e.message)); return; }
+    if (!(await confirm({ title: t('db.deleteTitle'), text: t('db.deleteText', { name: preview.fileName, people: number(preview.people), families: number(preview.families) }), confirmLabel: t('db.delete') }))) return;
     setDismissed(null);
     run(() => api(`/db/imports/${item.id}`, { method: 'DELETE' }));
   }
@@ -671,7 +709,8 @@ function DbPage() {
   const r = job?.report;
   return <>{confirmDialog}<PageIntro title={t('nav.db')} description={t('db.text')}/>
     {(state.error || actionError) && <InlineError text={actionError || state.error}/>}
-    {state.data && state.data.available && <section className="admin-card adm-db-upload">
+    <div className="adm-db-uploads">
+    {state.data && state.data.available && <section className="admin-card">
       <CardHead title={t('db.uploadTitle')} description={t('db.uploadText')}/>
       <form className="toolbar" onSubmit={upload}>
         <label className="adm-file"><Upload size={16}/><span>{file ? `${file.name} · ${bytes(file.size)}` : t('db.chooseFile')}</span><input type="file" accept=".ged" onChange={e => setFile(e.target.files?.[0] || null)} disabled={busy || uploading}/></label>
@@ -689,7 +728,9 @@ function DbPage() {
             <div className="adm-kv"><span>{t('db.reportFamilies')}</span><strong>{number(r.families)}</strong></div>
             <div className="adm-kv"><span>{t('db.reportSources')}</span><strong>{number(r.sources)}</strong></div>
             <div className="adm-kv"><span>{t('db.reportLiving')}</span><strong>{number(r.living)}</strong></div>
-            <div className="adm-kv"><span>{t('db.reportExisting')}</span><strong>{number(r.skippedPeople)} / {number(r.skippedFamilies)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportAdded')}</span><strong>{number(r.addedPeople)} / {number(r.addedFamilies)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportUpdated')}</span><strong>{number(r.updatedPeople)} / {number(r.updatedFamilies)}</strong></div>
+            <div className="adm-kv"><span>{t('db.reportUnchanged')}</span><strong>{number(r.unchangedPeople)} / {number(r.unchangedFamilies)}</strong></div>
           </div>
           <div className="admin-page-actions"><button type="button" className="primary-button" onClick={() => run(() => api('/db/job/apply', { method: 'POST', body: JSON.stringify({ id: job.id }) }))}>{t('db.apply')}</button><button type="button" className="table-action" onClick={() => run(() => api('/db/job/cancel', { method: 'POST', body: JSON.stringify({ id: job.id }) }))}>{t('common.cancel')}</button></div>
         </>}
@@ -698,10 +739,12 @@ function DbPage() {
         {(job.status === 'done' || job.status === 'failed') && <button type="button" className="table-action" onClick={() => (job.kind === 'upload' && job.status === 'failed' ? run(() => api('/db/job/cancel', { method: 'POST', body: JSON.stringify({ id: job.id }) })) : setDismissed(job.id))}>{t('db.close')}</button>}
       </div>}
     </section>}
-    <section className="admin-card table-card"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>
-      {state.data === null && !state.error ? <Loading/> : !state.data ? null : !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td><td>{item.fileSize == null ? '—' : bytes(item.fileSize)}</td><td>{item.uploadedBy || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td><span className={`status-pill ${item.deletedAt ? 'rejected' : 'resolved'}`}>{item.deletedAt ? t('db.hidden') : t('db.active')}</span></td><td className="adm-right">{state.data.softDelete ? (item.deletedAt ? <button type="button" className="adm-row-action green" disabled={busy} onClick={() => restore(item)}><RotateCcw size={13}/> {t('db.restore')}</button> : <button type="button" className="adm-row-action rose" disabled={busy} onClick={() => hide(item)}><Trash2 size={13}/> {t('db.hide')}</button>) : '—'}</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}{!state.data.softDelete && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noSoftDelete')}</p>}</>}
+    <ArchiveUpload archive={archive}/>
+    </div>
+    <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.count', { count: state.data ? imports.length : '—' })}</strong><span>{t('db.note')}</span></div>
+      {state.data === null && !state.error ? <Loading/> : !state.data ? null : !state.data.available ? <EmptyState text={t('db.notInstalled')}/> : <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.sources')}</th><th>{t('db.loaded')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{imports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td><td>{item.fileSize == null ? '—' : bytes(item.fileSize)}</td><td>{item.uploadedBy || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.sources)}</td><td>{dateTime(item.loadedAt)}</td><td><span className={`status-pill ${item.purgedAt || item.deletedAt ? 'rejected' : 'resolved'}`}>{item.purgedAt ? t('db.deleted') : item.deletedAt ? t('db.hidden') : t('db.active')}</span>{item.purgedAt && <small className="adm-cell-note">{t('db.deletedBy', { who: item.purgedBy || '—', date: dateTime(item.purgedAt), people: number(item.purgedPeople), families: number(item.purgedFamilies) })}</small>}</td><td className="adm-right">{item.purgedAt ? '—' : item.deletedAt ? (state.data.softDelete ? <button type="button" className="adm-row-action green" disabled={busy} onClick={() => restore(item)}><RotateCcw size={13}/> {t('db.restore')}</button> : '—') : state.data.purge ? <button type="button" className="adm-row-action rose" disabled={busy} onClick={() => remove(item)}><Trash2 size={13}/> {t('db.delete')}</button> : '—'}</td></tr>)}</tbody></table></div>{!imports.length && <EmptyState text={t('db.empty')}/>}{!state.data.softDelete && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noSoftDelete')}</p>}{state.data.softDelete && !state.data.purge && imports.length > 0 && <p className="adm-hint adm-pad">{t('db.noPurge')}</p>}</>}
     </section>
-    <ArchiveSection/>
+    <ArchiveSection archive={archive}/>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.treeTitle')}</strong><span>{t('db.treeText')}</span></div>
       {state.data === null && !state.error ? <Loading/> : state.data && state.data.treeImports === null ? <EmptyState text={t('db.treeNotInstalled')}/> : state.data && <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.size')}</th><th>{t('db.tree')}</th><th>{t('db.user')}</th><th>{t('db.people')}</th><th>{t('db.families')}</th><th>{t('db.relations')}</th><th>{t('db.loaded')}</th></tr></thead><tbody>{state.data.treeImports.map(item => <tr key={item.id}><td><strong>{item.fileName}</strong></td><td>{bytes(item.sizeBytes)}</td><td>{item.treeName || '—'}</td><td>{item.userName || '—'}</td><td>{number(item.people)}</td><td>{number(item.families)}</td><td>{number(item.relationships)}</td><td>{dateTime(item.createdAt)}</td></tr>)}</tbody></table></div>{!state.data.treeImports.length && <EmptyState text={t('db.treeEmpty')}/>}</>}
     </section></>;
@@ -712,14 +755,17 @@ function DbPage() {
 const ARCHIVE_ACCEPT = '.pdf,.xlsx,.xls,.docx,.doc';
 const RECORD_FIELDS = ['village', 'name', 'gm', 'p', 'father', 'comment'];
 
-function ArchiveSection() {
-  const { t, dateTime, bytes, number } = useText();
+// Состояние архива — общее для карточки загрузки (стоит рядом с загрузкой справочника)
+// и таблицы документов: после загрузки или скрытия файла таблица обновляется.
+function useArchive() {
+  const { t } = useText();
   const [tick, setTick] = useState(0);
   const [confirmDialog, confirm] = useConfirm();
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState('');
   const [actionError, setActionError] = useState('');
+  const [listError, setListError] = useState('');
   const [parsing, setParsing] = useState(null);
   const [viewing, setViewing] = useState(null);
   const state = useLoaded(() => api('/db/files'), tick);
@@ -745,26 +791,38 @@ function ArchiveSection() {
     if (!(await confirm(hide
       ? { title: t('db.files.hideTitle'), text: t('db.files.hideText', { name: item.fileName }), confirmLabel: t('db.hide') }
       : { title: t('db.files.restoreTitle'), text: t('db.files.restoreText', { name: item.fileName }), confirmLabel: t('db.restore') }))) return;
-    setActionError(''); setMessage('');
+    setListError(''); setMessage('');
     try {
       await api(hide ? `/db/files/${item.id}` : `/db/files/${item.id}/restore`, { method: hide ? 'DELETE' : 'POST' });
       if (hide && parsing?.id === item.id) setParsing(null);
       if (hide && viewing?.id === item.id) setViewing(null);
       reload();
-    } catch (e) { setActionError(dbError(t, e.message)); }
+    } catch (e) { setListError(dbError(t, e.message)); }
   }
+  return { state, files, reload, file, setFile, uploading, upload, toggle, message, actionError, listError, parsing, setParsing, viewing, setViewing, confirmDialog };
+}
+
+function ArchiveUpload({ archive }) {
+  const { t, bytes } = useText();
+  const { state, file, setFile, uploading, upload, message, actionError } = archive;
+  return <section className="admin-card">
+    <CardHead title={t('db.files.title')} description={t('db.files.text')}/>
+    {state.data && !state.data.available ? <EmptyState text={t('db.files.notInstalled')}/> : <form className="toolbar" onSubmit={upload}>
+      <label className="adm-file"><Upload size={16}/><span>{file ? `${file.name} · ${bytes(file.size)}` : t('db.files.choose')}</span><input type="file" accept={ARCHIVE_ACCEPT} onChange={e => setFile(e.target.files?.[0] || null)} disabled={uploading}/></label>
+      <button className="primary-button" disabled={!file || uploading}>{uploading ? t('db.sending') : t('db.files.upload')}</button>
+    </form>}
+    {message && <p className="adm-hint" role="status">{message}</p>}
+    {actionError && <InlineError text={actionError}/>}
+  </section>;
+}
+
+function ArchiveSection({ archive }) {
+  const { t, dateTime, bytes, number } = useText();
+  const { state, files, reload, toggle, listError, parsing, setParsing, viewing, setViewing, confirmDialog } = archive;
   return <>{confirmDialog}
-    <section className="admin-card adm-db-upload adm-section-gap">
-      <CardHead title={t('db.files.title')} description={t('db.files.text')}/>
-      {state.data && !state.data.available ? <EmptyState text={t('db.files.notInstalled')}/> : <form className="toolbar" onSubmit={upload}>
-        <label className="adm-file"><Upload size={16}/><span>{file ? `${file.name} · ${bytes(file.size)}` : t('db.files.choose')}</span><input type="file" accept={ARCHIVE_ACCEPT} onChange={e => setFile(e.target.files?.[0] || null)} disabled={uploading}/></label>
-        <button className="primary-button" disabled={!file || uploading}>{uploading ? t('db.sending') : t('db.files.upload')}</button>
-      </form>}
-      {message && <p className="adm-hint" role="status">{message}</p>}
-      {actionError && <InlineError text={actionError}/>}
-    </section>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('db.files.count', { count: state.data ? files.length : '—' })}</strong><span>{t('db.note')}</span></div>
       {state.error && <InlineError text={dbError(t, state.error)}/>}
+      {listError && <InlineError text={listError}/>}
       {state.data === null && !state.error ? <Loading/> : state.data && state.data.available && <><div className="table-scroll"><table><thead><tr><th>{t('db.file')}</th><th>{t('db.files.type')}</th><th>{t('db.size')}</th><th>{t('db.by')}</th><th>{t('db.loaded')}</th><th>{t('db.files.records')}</th><th>{t('queue.status')}</th><th className="adm-right">{t('queue.actions')}</th></tr></thead><tbody>{files.map(item => <tr key={item.id}>
         <td><strong>{item.fileName}</strong><small className="adm-cell-note adm-mono" title={item.sha256}>SHA-256 {String(item.sha256 || '').slice(0, 12)}…</small></td>
         <td className="adm-mono">{String(item.extension || '').replace('.', '').toUpperCase()}</td>
@@ -886,10 +944,13 @@ const countryName = (code, lang) => {
 const ipReason = (t, code) => { const text = t(`ip.reason.${code}`); return text === `ip.reason.${code}` ? code : text; };
 
 function IpPage() {
-  const { t, lang, number, dateTime } = useText();
+  const text = useText();
+  const { t, lang, number, date, dateTime, time } = text;
   const [days, setDays] = useState(30);
   const stats = useLoaded(() => api(`/ip/stats?days=${days}`), days);
   const { data, error, loading, setOffset } = usePagedList('/ip/logins', NO_PAGE_FILTERS, 0);
+  // Входы по дням: на первой странице открыт самый свежий день, остальные свёрнуты.
+  const loginDays = useDayToggles(data);
   const countries = stats.data?.countries;
   const geoip = stats.data?.geoip;
   const entries = data?.entries || [];
@@ -902,7 +963,20 @@ function IpPage() {
     </section>
     <section className="admin-card table-card adm-section-gap"><div className="table-caption"><strong>{t('ip.recentTitle', { count: data ? data.total : '—' })}</strong><span>{t('ip.recentNote')}</span></div>
       {error && <InlineError text={error}/>}
-      {data === null && !error ? <Loading/> : data && data.entries === null ? <EmptyState text={t('ip.notInstalled')}/> : data && <><div className="table-scroll"><table><thead><tr><th>{t('ip.when')}</th><th>{t('ip.result')}</th><th>{t('ip.who')}</th><th>{t('ip.address')}</th><th>{t('ip.country')}</th><th>{t('ip.how')}</th></tr></thead><tbody>{entries.map(row => <tr key={`${row.kind}-${row.id}`}><td>{dateTime(row.createdAt)}</td><td><span className={`status-pill ${row.kind === 'ok' ? 'resolved' : 'rejected'}`}>{row.kind === 'ok' ? t('ip.ok') : t('ip.failed')}</span></td><td>{row.userName || row.email || '—'}{row.userName && row.email ? <small className="adm-cell-note">{row.email}</small> : null}</td><td className="adm-mono">{row.ip || '—'}</td><td>{country(row.country)}</td><td>{row.kind === 'ok' ? t(`ip.method.${row.detail}`) === `ip.method.${row.detail}` ? row.detail : t(`ip.method.${row.detail}`) : ipReason(t, row.detail)}</td></tr>)}</tbody></table></div>{!entries.length && <EmptyState text={t('ip.empty')}/>}<Pager data={data} count={entries.length} loading={loading} onPage={setOffset}/></>}
+      {data === null && !error ? <Loading/> : data && data.entries === null ? <EmptyState text={t('ip.notInstalled')}/> : data && <><div className="table-scroll"><table><thead><tr><th>{t('ip.when')}</th><th>{t('ip.result')}</th><th>{t('ip.who')}</th><th>{t('ip.address')}</th><th>{t('ip.country')}</th><th>{t('ip.how')}</th></tr></thead>{groupByDay(entries).map((group, index) => {
+        const byDefault = index === 0 && !data.offset;
+        const open = loginDays.isOpen(group.key, byDefault);
+        const ids = group.items.map(row => `login-${row.kind}-${row.id}`);
+        return <tbody key={group.key}>
+          <tr className="journal-day-row"><th scope="rowgroup" colSpan={6}>
+            <button type="button" className="journal-day-head" aria-expanded={open} aria-controls={ids.join(' ')} onClick={() => loginDays.toggle(group.key, byDefault)}>
+              <ChevronDown size={16} aria-hidden="true" className={open ? 'journal-day-chevron open' : 'journal-day-chevron'}/>
+              <strong>{date(group.items[0].createdAt)}</strong><span>{loginDayLabel(text, group.items)}</span>
+            </button>
+          </th></tr>
+          {group.items.map((row, rowIndex) => <tr key={`${row.kind}-${row.id}`} id={ids[rowIndex]} hidden={!open}><td><time dateTime={row.createdAt} title={dateTime(row.createdAt)}>{time(row.createdAt)}</time></td><td><span className={`status-pill ${row.kind === 'ok' ? 'resolved' : 'rejected'}`}>{row.kind === 'ok' ? t('ip.ok') : t('ip.failed')}</span></td><td>{row.userName || row.email || '—'}{row.userName && row.email ? <small className="adm-cell-note">{row.email}</small> : null}</td><td className="adm-mono">{row.ip || '—'}</td><td>{country(row.country)}</td><td>{row.kind === 'ok' ? t(`ip.method.${row.detail}`) === `ip.method.${row.detail}` ? row.detail : t(`ip.method.${row.detail}`) : ipReason(t, row.detail)}</td></tr>)}
+        </tbody>;
+      })}</table></div>{!entries.length && <EmptyState text={t('ip.empty')}/>}<Pager data={data} count={entries.length} loading={loading} onPage={setOffset}/></>}
     </section>
     <p className="adm-hint adm-ip-note"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>
   </>;
@@ -921,9 +995,10 @@ function PrivacyPage() {
   </div>}</>;
 }
 
-const JOURNAL_PAGE = 50;
+// Строк на странице журнала: выбор 50 / 100 / 200 (сервер отдаёт не больше 200).
+const JOURNAL_SIZES = [50, 100, 200];
 const JOURNAL_KINDS = {
-  audit: { label: 'journal.audit', path: '/audit', filters: [['q', 'journal.searchAudit'], ['action', 'journal.actionCode']] },
+  audit: { label: 'journal.audit', path: '/audit', filters: [['q', 'journal.searchAudit'], ['action', 'journal.action', [['', 'journal.anyAction'], ...AUDIT_ACTIONS.map(code => [code, `journal.act.${code}`])]]] },
   changes: { label: 'journal.changes', path: '/changes', filters: [['entityType', 'journal.entity', [['', 'journal.anyEntity'], ['person', 'journal.person'], ['relationship', 'journal.relationship']]], ['action', 'journal.action', [['', 'journal.anyAction'], ['create', 'journal.create'], ['update', 'journal.update'], ['delete', 'journal.delete']]]] }
 };
 const NO_FILTERS = { q: '', action: '', entityType: '', from: '', to: '' };
@@ -935,21 +1010,49 @@ function AuditPage() {
 }
 
 function JournalList({ kind }) {
-  const { t } = useText();
+  const { t, date, dateTime, number } = useText();
   const config = JOURNAL_KINDS[kind];
   const [draft, setDraft] = useState(NO_FILTERS);
   const [applied, setApplied] = useState(NO_FILTERS);
   const [offset, setOffset] = useState(0);
+  const [pageSize, setPageSize] = useState(JOURNAL_SIZES[0]);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [openDays, setOpenDays] = useState(() => new Set());
+  const [confirmDialog, confirm] = useConfirm();
   useEffect(() => {
     let cancelled = false;
     setData(null); setError('');
-    const params = new URLSearchParams({ limit: String(JOURNAL_PAGE), offset: String(offset) });
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset) });
     for (const [key, value] of Object.entries(applied)) if (value) params.set(key, value);
-    api(`${config.path}?${params}`).then(body => { if (!cancelled) setData(body); }).catch(e => { if (!cancelled) setError(e.message); });
+    api(`${config.path}?${params}`).then(body => {
+      if (cancelled) return;
+      setData(body);
+      // Открыт самый свежий день — первый на первой странице (D59), остальные свёрнуты.
+      const first = offset === 0 ? groupByDay(body.entries || [])[0] : null;
+      setOpenDays(new Set(first ? [first.key] : []));
+    }).catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
-  }, [config.path, applied, offset]);
+  }, [config.path, applied, offset, pageSize, reload]);
+  const toggleDay = key => setOpenDays(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  // Очистка (D59): записи старше 7 дней, граница — из предпросмотра сервера.
+  async function purge() {
+    setNotice(''); setError(''); setBusy(true);
+    try {
+      const preview = await api(`${config.path}/purge`);
+      if (!preview.count) { setNotice(t('journal.purgeNothing')); return; }
+      // Пока открыто окно, кнопка доступна: окно возвращает на неё фокус после закрытия.
+      setBusy(false);
+      if (!(await confirm({ title: t('journal.purgeTitle'), text: t('journal.purgeText', { tab: t(config.label), date: dateTime(preview.before), count: preview.count }), confirmLabel: t('journal.purgeConfirm') }))) return;
+      setBusy(true);
+      const result = await api(`${config.path}/purge`, { method: 'POST', body: JSON.stringify({ before: preview.before }) });
+      setNotice(t('journal.purgeDone', { count: result.removed }));
+      setOffset(0); setReload(value => value + 1);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
   const apply = () => { setOffset(0); setApplied(draft); };
   const reset = () => { setOffset(0); setDraft(NO_FILTERS); setApplied(NO_FILTERS); };
   const set = (key, value) => setDraft(current => ({ ...current, [key]: value }));
@@ -965,58 +1068,72 @@ function JournalList({ kind }) {
       <label className="journal-date">{t('journal.to')} <input type="date" value={draft.to} onChange={e => set('to', e.target.value)}/></label>
       <button className="primary-button" onClick={apply}>{t('journal.apply')}</button>
       <button className="table-action" onClick={reset}>{t('journal.reset')}</button>
+      <button type="button" className="table-action journal-purge" onClick={purge} disabled={busy}><Trash2 size={14} aria-hidden="true"/> {t('journal.purge')}</button>
     </div>
     {error && <InlineError text={error}/>}
+    {notice && <p className="adm-hint journal-notice" role="status">{notice}</p>}
+    {confirmDialog}
     <section className="admin-card table-card">
-      <div className="table-caption"><strong>{data ? t('journal.count', { count: data.total }) : '—'}</strong><span>{data ? t('journal.shown', { from, to }) : ''}</span></div>
-      {data === null && !error ? <Loading/> : entries.length ? <div className="audit-list">{entries.map(item => <JournalRow key={item.id} kind={kind} item={item}/>)}</div> : data && <EmptyState text={t('journal.empty')}/>}
-      {data && data.total > JOURNAL_PAGE && <div className="journal-pager"><button className="table-action" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - JOURNAL_PAGE))}>← {t('pager.prev')}</button><span>{t('pager.range', { from, to, total: data.total })}</span><button className="table-action" disabled={offset + JOURNAL_PAGE >= data.total} onClick={() => setOffset(offset + JOURNAL_PAGE)}>{t('pager.next')} →</button></div>}
+      <div className="table-caption">
+        <strong>{data ? t('journal.count', { count: number(data.total) }) : '—'}</strong>
+        <span className="journal-caption-side">
+          <label className="journal-size">{t('journal.pageSize')} <select value={pageSize} onChange={e => { setOffset(0); setPageSize(Number(e.target.value)); }}>{JOURNAL_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+          <span>{data ? t('journal.shown', { from: number(from), to: number(to) }) : ''}</span>
+        </span>
+      </div>
+      {data === null && !error ? <Loading/> : entries.length ? <div className="journal-table-wrap">
+        <table className="journal-table" role="table" aria-label={t(config.label)}>
+          <thead><tr role="row">
+            <th scope="col" role="columnheader" className="jt-time">{t('journal.col.time')}</th>
+            <th scope="col" role="columnheader" className="jt-who">{t('journal.col.who')}</th>
+            <th scope="col" role="columnheader" className="jt-action">{t('journal.col.action')}</th>
+            <th scope="col" role="columnheader" className="jt-object">{t('journal.col.object')}</th>
+            <th scope="col" role="columnheader" className="jt-details">{t('journal.col.details')}</th>
+          </tr></thead>
+          {groupByDay(entries).map(group => {
+            const open = openDays.has(group.key);
+            const ids = group.items.map(item => `journal-${kind}-${item.id}`);
+            return <tbody key={group.key}>
+              <tr role="row" className="journal-day-row"><th scope="rowgroup" colSpan={5} role="rowheader">
+                <button type="button" className="journal-day-head" aria-expanded={open} aria-controls={ids.join(' ')} onClick={() => toggleDay(group.key)}>
+                  <ChevronDown size={16} aria-hidden="true" className={open ? 'journal-day-chevron open' : 'journal-day-chevron'}/>
+                  <strong>{date(group.items[0].createdAt)}</strong><span>{t('journal.count', { count: number(group.items.length) })}</span>
+                </button>
+              </th></tr>
+              {group.items.map((item, index) => <JournalEntry key={item.id} id={ids[index]} kind={kind} item={item} hidden={!open}/>)}
+            </tbody>;
+          })}
+        </table>
+      </div> : data && <EmptyState text={t('journal.empty')}/>}
+      {data && data.total > pageSize && <div className="journal-pager"><button className="table-action" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))}>← {t('pager.prev')}</button><span>{t('pager.range', { from: number(from), to: number(to), total: number(data.total) })}</span><button className="table-action" disabled={offset + pageSize >= data.total} onClick={() => setOffset(offset + pageSize)}>{t('pager.next')} →</button></div>}
     </section>
   </>;
 }
 
-function JournalRow({ kind, item }) {
-  const { t, dateTime } = useText();
-  const who = item.actorName || item.actorEmail || (item.actorId ? item.actorId : t('common.system'));
-  const title = kind === 'audit' ? item.action : t('journal.changeTitle', { action: t(`journal.${item.action}`), entity: t(`journal.of.${item.entityType}`) });
-  const subject = kind === 'audit'
-    ? [item.targetType, item.targetId].filter(Boolean).join(': ')
-    : [item.treeName, item.entityId].filter(Boolean).join(' · ');
-  const hasBeforeAfter = kind === 'changes' || (item.details && ('before' in item.details || 'after' in item.details));
-  const lines = hasBeforeAfter
-    ? diffLines(kind === 'changes' ? item.before : item.details.before, kind === 'changes' ? item.after : item.details.after)
-    // Записи, сделанные до появления «было → стало», хранят только новые значения.
-    : diffLines(null, item.details);
-  return <div className="audit-row journal-row"><span className="audit-icon"><FileClock size={16}/></span><div><strong>{title}</strong><small>{who}{subject ? ` · ${subject}` : ''}</small>{lines.length > 0 && <div className="diff-lines">{lines.map(line => <div className="diff-line" key={line.key}><span>{line.key}</span>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</div>)}</div>}</div><time>{dateTime(item.createdAt)}</time></div>;
-}
+// «поле: было → стало» одной строкой; без «было» — только новое значение.
+const changeText = line => `${line.label}: ${[line.hasBefore ? line.before : null, line.hasAfter ? line.after : null].filter(value => value !== null).join(' → ')}`;
+const ChangeValue = ({ line }) => <>{line.hasBefore && <del>{line.before}</del>}{line.hasBefore && line.hasAfter && ' → '}{line.hasAfter && <ins>{line.after}</ins>}</>;
 
-function showValue(value) {
-  if (value === null || value === undefined || value === '') return '—';
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
-}
-
-// Строки «поле: было → стало». Создание (было нет) показывает заполненные поля,
-// удаление (стало нет) — прежние; правка — только изменившиеся.
-function diffLines(before, after) {
-  const was = before && typeof before === 'object' ? before : null;
-  const now = after && typeof after === 'object' ? after : null;
-  const keys = [...new Set([...Object.keys(was || {}), ...Object.keys(now || {})])];
-  const lines = [];
-  for (const key of keys) {
-    const a = was ? was[key] : undefined;
-    const b = now ? now[key] : undefined;
-    if (was && now) {
-      if (JSON.stringify(a) === JSON.stringify(b)) continue;
-      lines.push({ key, hasBefore: true, hasAfter: true, before: showValue(a), after: showValue(b) });
-    } else if (now) {
-      if (b === null || b === undefined || b === '') continue;
-      lines.push({ key, hasBefore: false, hasAfter: true, after: showValue(b) });
-    } else if (was) {
-      if (a === null || a === undefined || a === '') continue;
-      lines.push({ key, hasBefore: true, hasAfter: false, before: showValue(a) });
-    }
-  }
-  return lines;
+// Одна запись журнала — одна строка таблицы; все поля — в строке под ней по «ещё N».
+function JournalEntry({ id, kind, item, hidden }) {
+  const text = useText();
+  const { t, dateTime, time } = text;
+  const [expanded, setExpanded] = useState(false);
+  const row = journalRow(text, kind, item);
+  const moreId = `${id}-more`;
+  return <>
+    <tr id={id} role="row" className="journal-entry" hidden={hidden}>
+      <td role="cell" className="jt-time"><time dateTime={item.createdAt} title={dateTime(item.createdAt)}>{time(item.createdAt)}</time></td>
+      <td role="cell" className="jt-who"><span className="jt-cut" title={row.who}>{row.who}</span></td>
+      <td role="cell" className="jt-action"><span className="jt-cut" title={row.action}>{row.action}</span></td>
+      <td role="cell" className="jt-object"><span className="jt-cut" title={row.object}>{row.object || '—'}</span></td>
+      <td role="cell" className="jt-details"><div className="jt-line">
+        <span className="jt-cut" title={row.lines.map(changeText).join('\n')}>{row.shown.length ? row.shown.map((line, index) => <span className="jt-field" key={line.key}>{index > 0 && ' · '}<span className="jt-label">{line.label}:</span> <ChangeValue line={line}/></span>) : '—'}</span>
+        {row.more > 0 && <button type="button" className="jt-more" aria-expanded={expanded} aria-controls={moreId} onClick={() => setExpanded(value => !value)}>{expanded ? t('journal.less') : t('journal.more', { count: row.more })}</button>}
+      </div></td>
+    </tr>
+    {row.more > 0 && <tr id={moreId} role="row" className="journal-more-row" hidden={hidden || !expanded}><td role="cell" colSpan={5}><div className="diff-lines">{row.lines.map(line => <div className="diff-line" key={line.key}><span>{line.label}</span><ChangeValue line={line}/></div>)}</div></td></tr>}
+  </>;
 }
 
 const SETTING_KEYS = ['environment', 'database', 'uploads', 'adminEmail'];

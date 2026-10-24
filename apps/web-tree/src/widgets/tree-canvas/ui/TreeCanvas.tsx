@@ -17,6 +17,7 @@ import { TreeSkeleton } from '@/shared/ui/Skeleton';
 import { useLang } from '@/shared/i18n/useLang';
 import { useTreeStore } from '@/shared/model/treeStore';
 import { useFamilyTree } from '../model/useFamilyTree';
+import { useDnaProfiles } from '@/features/dna/model/useDnaProfiles';
 import { filterByName } from '@/features/person-list/model/ordering';
 import { MAX_ZOOM, MIN_ZOOM, viewportKeepingAnchor, viewportOnResize } from '../model/keepAnchor';
 import type { Point, Size } from '../model/keepAnchor';
@@ -106,6 +107,8 @@ interface Props {
   treeId: string;
   /** Главное лицо дерева; null — первый внесённый человек, как в виджете. */
   rootPersonId?: string | null;
+  /** Владелец дерева: только ему доступны данные ДНК и их значки. */
+  isOwner?: boolean;
 }
 
 /**
@@ -128,8 +131,10 @@ function busDrop(template: CardTemplate, album: boolean): number {
   return height / 2 - OUT;
 }
 
-function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
+function TreeCanvasInner({ treeId, rootPersonId = null, isOwner = false }: Props) {
   const query = useTreeStore((state) => state.query);
+  const openDna = useTreeStore((state) => state.openDna);
+  const dna = useDnaProfiles(treeId, isOwner);
   const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
   const selectPerson = useTreeStore((state) => state.selectPerson);
   const openAddPerson = useTreeStore((state) => state.openAddPerson);
@@ -328,6 +333,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
     ...(album
       ? { album: true, pressedArrow: albumArrow, onAlbumArrow: pressAlbumArrow }
       : {
+          dna,
           onAddRelative: handleAddRelative,
           onToggleLine: handlePill,
           // «+» над карточкой открывает меню родни (№14, 03.10).
@@ -337,7 +343,9 @@ function TreeCanvasInner({ treeId, rootPersonId = null }: Props) {
           // карандаш открывал панель, а редактор — кнопка «Редактировать» в ней).
           onEdit: openEditPerson,
           // Шестерёнка в углу карточки открывает боковую панель человека.
-          onOpenCard: openDrawer
+          // Значок совпадений ДНК (рядом, ниже) открывает страницу со всеми совпадениями.
+          onOpenCard: openDrawer,
+          onOpenDna: openDna
         })
   });
 

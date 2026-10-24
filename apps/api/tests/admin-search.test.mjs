@@ -1,4 +1,5 @@
-// Поиск людей в панели админа отдаёт годы, а не полные даты — без настоящей базы.
+// Поиск людей во всех деревьях (GET /api/admin/search, группа persons) — без настоящей базы.
+// По D48 администратор видит только имя, годы, дерево и владельца: полная дата не уходит.
 // Запуск: node --test apps/api/tests/admin-search.test.mjs
 
 import { test } from 'node:test';
@@ -6,47 +7,53 @@ import assert from 'node:assert/strict';
 
 import { searchTreePersons, yearOnly } from '../src/adminSearch.js';
 
-test('год — первая группа ровно из четырёх цифр', () => {
-  assert.equal(yearOnly('1850'), '1850');
-  assert.equal(yearOnly('15 FEB 2025'), '2025');
-  assert.equal(yearOnly('ABT 1804'), '1804');
-  assert.equal(yearOnly('BET 1840 AND 1850'), '1840');
-  assert.equal(yearOnly('1850/51'), '1850');
-  assert.equal(yearOnly('MAR 1850'), '1850');
-  assert.equal(yearOnly('1850-03-12'), '1850');
+const row = (id, birth, death) => ({
+  id, givenName: 'Anna', surname: 'Martens', treeName: 'Familie', ownerName: 'Owner',
+  birthFound: birth !== undefined, birthOriginal: birth?.[0] ?? null, birthYear: birth?.[1] ?? null,
+  deathFound: death !== undefined, deathOriginal: death?.[0] ?? null, deathYear: death?.[1] ?? null
 });
 
-test('нет года — null: пусто, пробелы, месяц, три цифры, пять цифр', () => {
-  for (const value of [null, undefined, '', '   ', 'MAR', '950', '12345', '18500']) {
-    assert.equal(yearOnly(value), null, String(value));
-  }
+const fakeDb = (rows) => {
+  const calls = [];
+  return { calls, query: async (sql, params) => { calls.push({ sql, params }); return { rows }; } };
+};
+
+test('в ответе только годы: полная дата рождения и смерти не уходит', async () => {
+  const db = fakeDb([
+    row('p1', ['12 MAR 1901', '1901'], ['ABT 1950', '1950']),
+    row('p2', ['unbekannt', '1850']),
+    row('p3', [null, null], [null, '1888']),
+    row('p4', ['BET 1840 AND 1850', '1840'], ['0850', '0850'])
+  ]);
+  const persons = await searchTreePersons(db, '%mart%');
+  assert.deepEqual(persons, [
+    { id: 'p1', givenName: 'Anna', surname: 'Martens', birth: '1901', death: '1950', treeName: 'Familie', ownerName: 'Owner' },
+    { id: 'p2', givenName: 'Anna', surname: 'Martens', birth: '?', death: null, treeName: 'Familie', ownerName: 'Owner' },
+    { id: 'p3', givenName: 'Anna', surname: 'Martens', birth: null, death: '1888', treeName: 'Familie', ownerName: 'Owner' },
+    { id: 'p4', givenName: 'Anna', surname: 'Martens', birth: '1840', death: '0850', treeName: 'Familie', ownerName: 'Owner' }
+  ]);
+  const json = JSON.stringify(persons);
+  for (const text of ['MAR', 'ABT', 'BET', 'unbekannt']) assert.equal(json.includes(text), false, text);
+  assert.deepEqual(db.calls[0].params, ['%mart%']);
 });
 
-test('полная дата в ответ не попадает', async () => {
-  const db = { query: async () => ({ rows: [{
-    id: 'p1', givenName: 'Anna', surname: 'Test', birthRaw: '15 FEB 2025', deathRaw: 'ABT 1999-07-01',
-    treeName: 'Тестовое дерево', ownerName: 'Владелец' }] }) };
-  const [person] = await searchTreePersons(db, '%anna%');
-  assert.equal(person.birth, '2025');
-  assert.equal(person.death, '1999');
-  assert.equal('birthRaw' in person, false);
-  assert.equal('deathRaw' in person, false);
-  assert.doesNotMatch(JSON.stringify(person), /FEB|ABT|07-01/);
+test('год: исходная запись главнее разобранной даты; нет события или даты — пусто', () => {
+  assert.equal(yearOnly(false, null, null), null);
+  assert.equal(yearOnly(true, null, null), null);
+  assert.equal(yearOnly(true, '  ', '1850'), '1850');
+  assert.equal(yearOnly(true, 'unbekannt', '1850'), '?');
+  assert.equal(yearOnly(true, 'FEB 1850', null), '1850');
+  assert.equal(yearOnly(true, '1700/01', '1700'), '1700');
+  assert.equal(yearOnly(true, 'ABT 850', null), '?');
+  assert.equal(yearOnly(true, null, '850'), '?');
 });
 
-test('человек без дат — birth и death null', async () => {
-  const db = { query: async () => ({ rows: [{ id: 'p2', givenName: 'Bob', surname: 'Test', birthRaw: null, deathRaw: null }] }) };
-  const [person] = await searchTreePersons(db, '%bob%');
-  assert.equal(person.birth, null);
-  assert.equal(person.death, null);
-});
-
-test('запрос берёт одно основное имя и детерминированный порядок событий', async () => {
-  let sql = '';
-  const db = { query: async (text) => { sql = text; return { rows: [] }; } };
+test('событие выбирается по дате, человек не повторяется при нескольких основных именах', async () => {
+  const db = fakeDb([]);
   await searchTreePersons(db, '%x%');
-  assert.match(sql, /join lateral/);
-  assert.match(sql, /order by pn\.id limit 1/);
-  assert.match(sql, /order by e\.date_from nulls last, e\.id limit 1/);
+  const { sql } = db.calls[0];
+  assert.match(sql, /distinct on \(p\.id\)/);
+  assert.equal((sql.match(/order by e\.date_from nulls last, e\.id limit 1/g) || []).length, 2);
   assert.doesNotMatch(sql, /order by e\.id limit 1/);
+  assert.match(sql, /limit 10/);
 });

@@ -64,6 +64,24 @@ export const de: Dictionary = {
   'card.completeness': 'Vollständigkeit des Profils',
   'card.born': 'Geboren',
   'card.died': 'Gestorben',
+  'card.dnaTest': 'DNA-Test vorhanden',
+  'card.dnaMatches': 'DNA-Übereinstimmungen',
+
+  // ── Страница ДНК-совпадений человека ─────────────────────────────────
+  'dna.back': '← Zurück zum Stammbaum',
+  'dna.title': 'DNA-Übereinstimmungen',
+  'dna.loading': 'Übereinstimmungen werden geladen…',
+  'dna.failed': 'Die Übereinstimmungen konnten nicht geladen werden.',
+  'dna.retry': 'Erneut versuchen',
+  'dna.empty': 'Für diese Person gibt es noch keine DNA-Übereinstimmungen.',
+  'dna.count': 'Übereinstimmungen',
+  'dna.sharedCm': 'Gemeinsame cM',
+  'dna.segments': 'Segmente',
+  'dna.relationship': 'Verwandtschaft',
+  'dna.age': 'Alter',
+  'dna.inMyTree': 'In Ihrem Stammbaum',
+  'dna.new': 'Neu',
+  'dna.noName': 'Ohne Namen',
 
   // ── Месяцы коротко — даты на карточке, как у MyHeritage ──────────────
   'date.month.1': 'Jan',

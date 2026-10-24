@@ -56,12 +56,18 @@ function likePattern(text) {
   return `%${String(text).replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
 }
 
+// target_id — текст: у рассылки там почта или 'ALL', у загрузок справочника — номер.
+// В uuid приводится только строка, прошедшая проверку шаблоном, иначе запрос упал бы.
+const asUuid = `(case when a.target_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then a.target_id::uuid end)`;
+
 /**
- * Страница журнала с фильтрами; у записи есть имя и почта автора.
+ * Страница журнала с фильтрами; у записи есть имя и почта автора и название цели
+ * (пользователь — имя или почта, дерево — название, файл архива — имя файла).
  * @param {object} f  actorId, action, targetType, q, from, to, limit, offset
+ * @param {{query: Function}} [db]
  * @returns {Promise<{entries: object[], total: number, limit: number, offset: number}>}
  */
-export async function searchAuditEntries(f = {}) {
+export async function searchAuditEntries(f = {}, db = getDb()) {
   const where = [];
   const params = [];
   const add = (sql, value) => {
@@ -83,15 +89,22 @@ export async function searchAuditEntries(f = {}) {
   }
   const { limit, offset } = clampPage(f);
   const clause = where.length ? `where ${where.join(' and ')}` : '';
-  const db = getDb();
   const total = (await db.query(`select count(*)::int as n from audit_log a ${clause}`, params)).rows[0].n;
+  // Таблица файлов архива появляется с миграцией 027; без неё имя файла не ищется.
+  const files = (await db.query("select to_regclass('public.admin_files') is not null as ok")).rows[0].ok;
   const { rows } = await db.query(
     `select a.id, a.created_at as "createdAt", a.actor_id as "actorId",
             u.name as "actorName", u.email as "actorEmail",
             a.action, a.target_type as "targetType", a.target_id as "targetId",
+            case a.target_type when 'user' then coalesce(nullif(tu.name, ''), tu.email)
+                               when 'tree' then tt.name
+                               ${files ? "when 'admin_file' then af.file_name" : ''} end as "targetName",
             a.tree_id as "treeId", a.details
      from audit_log a
      left join users u on u.id = a.actor_id
+     left join users tu on a.target_type = 'user' and tu.id = ${asUuid}
+     left join trees tt on a.target_type = 'tree' and tt.id = ${asUuid}
+     ${files ? `left join admin_files af on a.target_type = 'admin_file' and af.id = ${asUuid}` : ''}
      ${clause}
      order by a.created_at desc, a.id desc
      limit ${limit} offset ${offset}`,

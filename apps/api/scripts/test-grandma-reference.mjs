@@ -108,7 +108,7 @@ try {
             (select count(*)::int from gm_imports where file_name = 'sample.ged') as imports`,
     [GMS]
   )).rows[0];
-  check('повторная загрузка не плодит копии', counts.persons === 4 && counts.events === 5 && counts.notes === 2 && counts.citations === 1 && counts.imports === 1 && again.skippedExisting.people === 4, { counts, skipped: again.skippedExisting });
+  check('повторная загрузка не плодит копии', counts.persons === 4 && counts.events === 5 && counts.notes === 2 && counts.citations === 1 && counts.imports === 1 && again.unchanged.people === 4 && again.added.people === 0 && again.updated.people === 0, { counts, unchanged: again.unchanged });
 
   const stored = (await db.query('select * from gm_persons where gm = $1', ['9900002'])).rows[0];
   check('значения как в файле (дата, место, кодировка)', stored.birth_date === '28 JAN 1869' && stored.death_place === 'Mühlhausen' && stored.birth_year === 1869, stored);

@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MAX_UPLOAD_BYTES, isGedcomName, isBusy, publicJob, summary, applyUpload, cancelUpload, errorCode } from '../src/adminDb.js';
-import { countExisting } from '../src/grandmaReferenceLoad.js';
+import { MAX_UPLOAD_BYTES, isGedcomName, isBusy, publicJob, applyUpload, cancelUpload, errorCode } from '../src/adminDb.js';
+import { countPlan, familyHash } from '../src/grandmaReferenceLoad.js';
 
 test('принимается только файл .ged до 1 ГиБ', () => {
   assert.equal(MAX_UPLOAD_BYTES, 1073741824);
@@ -30,23 +30,19 @@ test('панель не видит путь к временному файлу �
   assert.equal(publicJob(null), null);
 });
 
-test('отчёт для панели: люди, семьи, источники, уже имеющиеся записи, живые', () => {
-  const short = summary({ people: 5, families: 2, sources: 1, events: 9, notes: 3, citations: 4, living: { living: 2 }, skippedExisting: { people: 1, families: 0 } });
-  assert.deepEqual(short, { people: 5, families: 2, sources: 1, events: 9, notes: 3, citations: 4, living: 2, skippedPeople: 1, skippedFamilies: 0 });
-});
-
-test('проверка без записи считает уже имеющиеся записи чтением, параметром', async () => {
+test('проверка без записи раскладывает пачку чтением, параметром: новые, изменённые, без изменений', async () => {
   const calls = [];
-  const reader = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [{ n: 2 }] }; } };
-  assert.equal(await countExisting(reader, 'gm_persons', ['1', '2', '3']), 2);
-  assert.match(calls[0].sql, /^select count\(\*\)::int as n from gm_persons where gm = any\(\$1::text\[\]\)$/);
-  assert.deepEqual(calls[0].params, [['1', '2', '3']]);
-  assert.equal(await countExisting(reader, 'gm_families', []), 0);
-  assert.equal(calls.length, 1);
-  // Повтор номера внутри пачки запись тоже пропускает.
-  assert.equal(await countExisting(reader, 'gm_families', ['F1', 'F1', 'F2']), 3);
-  assert.deepEqual(calls[1].params, [['F1', 'F2']]);
-  await assert.rejects(() => countExisting(reader, 'users', ['x']), /Unknown reference table/);
+  const fam = (id) => ({ fam: { fam: id, husband: null, wife: null }, children: [], events: [], notes: [], citations: [] });
+  const reader = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [{ key: 'F2', content_hash: familyHash(fam('F2')), last_import_id: '1' }, { key: 'F3', content_hash: 'старый', last_import_id: '1' }] }; } };
+  const report = { added: { people: 0, families: 0 }, updated: { people: 0, families: 0 }, unchanged: { people: 0, families: 0 } };
+  await countPlan(reader, 'gm_families', [fam('F1'), fam('F1'), fam('F2'), fam('F3')], true, report);
+  assert.match(calls[0].sql, /^select fam as key, content_hash, last_import_id from gm_families where fam = any\(\$1::text\[\]\)$/);
+  assert.deepEqual(calls[0].params, [['F1', 'F2', 'F3']]);
+  // Повтор номера внутри пачки запись пропускает — он считается «без изменений».
+  assert.deepEqual(report, { added: { people: 0, families: 1 }, updated: { people: 0, families: 1 }, unchanged: { people: 0, families: 2 } });
+  // До миграции 036 хеша нет: каждая имеющаяся запись — изменённая.
+  await countPlan(reader, 'gm_families', [fam('F9')], false, report);
+  assert.match(calls[1].sql, /null as content_hash/);
 });
 
 test('сбой загрузки показывает код, а не текст ошибки базы', () => {

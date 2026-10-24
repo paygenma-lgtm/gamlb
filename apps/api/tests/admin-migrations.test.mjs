@@ -41,6 +41,15 @@ test('окончания строк LF: контрольная сумма не �
   for (const name of ADDED) assert.doesNotMatch(read(name), /\r\n/, name);
 });
 
+test('035: только индекс журнала изменений под сортировку и очистку (решение владельца 23.10.2026)', () => {
+  const raw = read('035_change_log_created_index.sql');
+  assert.doesNotMatch(raw, /\r\n/);
+  const statements = code(raw).split(';').map((part) => part.trim()).filter(Boolean);
+  assert.deepEqual(statements, ['create index if not exists change_log_created_idx on change_log (created_at desc, id desc)']);
+  // Мигратор выполняет файл в транзакции: concurrently там недопустим.
+  assert.doesNotMatch(code(raw), /concurrently/);
+});
+
 test('записи источника не удаляются вместе с файлом архива: on delete restrict, файл скрывается мягко', () => {
   const sql = code(read('028_source_records.sql'));
   assert.match(sql, /references admin_files\(id\) on delete restrict/);

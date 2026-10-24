@@ -24,6 +24,7 @@ import {
   withoutCollapsedBranches
 } from './visibility';
 import type { LineMode } from './visibility';
+import type { PersonDna } from '@/features/dna/model/dnaBadges';
 
 /**
  * Пустой список кнопок — один на всё приложение.
@@ -90,6 +91,9 @@ interface Options {
   onEdit?: (personId: string) => void;
   /** Шестерёнка на карточке: открыть боковую панель человека. */
   onOpenCard?: (personId: string) => void;
+  /** ДНК по людям дерева (только владельцу) и открытие страницы совпадений. */
+  dna?: ReadonlyMap<string, PersonDna>;
+  onOpenDna?: (personId: string) => void;
   /**
    * Вид «Альбом» (решение владельца 04.10): у крайних рядов — стрелки ⌃ ⌄
    * там, где родня скрыта; `pressedArrow` — нажатая, она остаётся видна,
@@ -130,6 +134,8 @@ export function useFamilyTree({
   onOpenMenu,
   onEdit,
   onOpenCard,
+  dna,
+  onOpenDna,
   album = false,
   pressedArrow = null,
   onAlbumArrow
@@ -333,6 +339,8 @@ export function useFamilyTree({
           ...(onOpenMenu ? { onOpenMenu } : {}),
           ...(onEdit ? { onEdit } : {}),
           ...(onOpenCard ? { onOpenCard } : {}),
+          ...(dna?.has(entry.node.person.id) ? { dna: dna.get(entry.node.person.id) as PersonDna } : {}),
+          ...(onOpenDna ? { onOpenDna } : {}),
           ...(album
             ? {
                 album: true,
@@ -381,7 +389,7 @@ export function useFamilyTree({
         selectable: false
       };
     });
-  }, [album, albumArrows, display, ghosts, graph.anomalies, layout, lineRoot, metrics, onAddRelative, onAlbumArrow, onCloseGhosts, onEdit, onOpenCard, onOpenMenu, onToggleLine, selectedPersonId, withPill]);
+  }, [album, albumArrows, display, dna, ghosts, graph.anomalies, layout, lineRoot, metrics, onAddRelative, onAlbumArrow, onCloseGhosts, onEdit, onOpenCard, onOpenDna, onOpenMenu, onToggleLine, selectedPersonId, withPill]);
 
   const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 

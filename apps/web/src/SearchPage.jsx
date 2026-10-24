@@ -12,7 +12,9 @@ import React, {
   useCallback,
   useReducer,
 } from 'react';
-import { Search, Calendar, MapPin, User, ArrowRight, Bookmark, SlidersHorizontal, LayoutGrid } from 'lucide-react';
+import { Search, Calendar, MapPin, ArrowRight, Bookmark, LayoutGrid } from 'lucide-react';
+import { useLang } from './i18n.jsx';
+import { clearSearchHistory, readSearchHistory, saveSearchHistory } from './searchHistory.js';
 import './SearchPage.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -31,21 +33,21 @@ const CATEGORIES = [
 ];
 
 const COLLECTIONS = [
-  { id: 'vitals',     icon: '📜', label: 'Реестры рождений, браков и смерти' },
-  { id: 'census',     icon: '📋', label: 'Переписи' },
-  { id: 'trees',      icon: '🌳', label: 'Деревья' },
-  { id: 'immigration',icon: '🚢', label: 'Иммиграция' },
-  { id: 'news',       icon: '📰', label: 'Газеты' },
-  { id: 'military',   icon: '🎖️', label: 'Военные записи' },
-  { id: 'vitals',     icon: '⛪', label: 'Церковные книги' },
-  { id: 'all',        icon: '🗂️', label: 'Все коллекции' },
+  { id: 'vitals', icon: '📜', label: 'Реестры рождений, браков и смерти', labelDe: 'Geburts- und Sterberegister', labelEn: 'Birth and death records' },
+  { id: 'census', icon: '📋', label: 'Переписи', labelDe: 'Volkszählungen', labelEn: 'Census records' },
+  { id: 'trees', icon: '🌳', label: 'Деревья', labelDe: 'Stammbäume', labelEn: 'Family trees' },
+  { id: 'immigration', icon: '🚢', label: 'Иммиграция', labelDe: 'Einwanderung', labelEn: 'Immigration' },
+  { id: 'news', icon: '📰', label: 'Газеты', labelDe: 'Zeitungen', labelEn: 'Newspapers' },
+  { id: 'military', icon: '🎖️', label: 'Военные записи', labelDe: 'Militärakten', labelEn: 'Military records' },
+  { id: 'vitals', icon: '⛪', label: 'Церковные книги', labelDe: 'Kirchenbücher', labelEn: 'Church books' },
+  { id: 'all', icon: '🗂️', label: 'Все коллекции', labelDe: 'Alle Sammlungen', labelEn: 'All collections' },
 ];
 
 const SORT_OPTIONS = [
-  { value: 'relevance', label: 'По релевантности' },
-  { value: 'year_asc',  label: 'По году (возр.)' },
-  { value: 'year_desc', label: 'По году (убыв.)' },
-  { value: 'name_asc',  label: 'По имени' },
+  { value: 'relevance', label: 'По релевантности', labelDe: 'Nach Relevanz', labelEn: 'By relevance' },
+  { value: 'year_asc',  label: 'По году (возр.)', labelDe: 'Jahr aufsteigend', labelEn: 'Year ascending' },
+  { value: 'year_desc', label: 'По году (убыв.)', labelDe: 'Jahr absteigend', labelEn: 'Year descending' },
+  { value: 'name_asc',  label: 'По имени', labelDe: 'Nach Name', labelEn: 'By name' },
 ];
 
 const TYPE_ICONS = {
@@ -58,21 +60,12 @@ const TYPE_ICONS = {
   default:     '👤',
 };
 
-// Shared option lists for the gender / period controls — used both by the
-// compact toolbar quick-selects and by the full accordion's TagGroup, so
-// both views always render from the exact same data (no drift).
-const GENDER_OPTIONS = [
-  { value: 'any',    label: 'Любой' },
-  { value: 'male',   label: 'Мужской' },
-  { value: 'female', label: 'Женский' },
-];
-
 const PERIOD_OPTIONS = [
-  { value: 'all',  label: 'Все' },
-  { value: '1500', label: '1500–1700' },
-  { value: '1700', label: '1700–1850' },
-  { value: '1850', label: '1850–1950' },
-  { value: '1950', label: '1950+' },
+  { value: 'all',  label: 'Все', labelDe: 'Alle', labelEn: 'All' },
+  { value: '1500', label: '1500–1700', labelDe: '1500–1700', labelEn: '1500–1700' },
+  { value: '1700', label: '1700–1850', labelDe: '1700–1850', labelEn: '1700–1850' },
+  { value: '1850', label: '1850–1950', labelDe: '1850–1950', labelEn: '1850–1950' },
+  { value: '1950', label: '1950+', labelDe: '1950+', labelEn: '1950+' },
 ];
 
 // ── Filter state reducer ──────────────────────────────────────────────────────
@@ -94,13 +87,13 @@ const INITIAL_FILTERS = {
   birthPlace: '',
   deathYear:  '',
   deathPlace: '',
+  fatherName: '',
+  motherName: '',
+  spouseName: '',
   immYear:    '',
   immPlace:   '',
-  gender:     'any',
   period:     'all',    // maps to yearFrom / yearTo
   exact:      false,
-  withPhoto:  false,
-  withDocs:   false,
   sort:       'relevance',
   page:       1,
 };
@@ -117,23 +110,6 @@ const PERIOD_MAP = {
 // active-count badge and the conditional "Очистить" button. Deliberately
 // excludes q/type/sort/page — those are handled by the search bar, the
 // category tabs and the results toolbar respectively, not by this filter set.
-const FILTER_FIELDS = [
-  'firstName', 'lastName',
-  'birthYear', 'birthPlace',
-  'deathYear', 'deathPlace',
-  'immYear', 'immPlace',
-  'gender', 'period',
-  'exact', 'withPhoto', 'withDocs',
-];
-
-/** Pure helper — counts how many advanced-filter fields differ from their default. */
-function countActiveFilters(filters) {
-  return FILTER_FIELDS.reduce(
-    (n, key) => n + (filters[key] !== INITIAL_FILTERS[key] ? 1 : 0),
-    0
-  );
-}
-
 function filterReducer(state, action) {
   switch (action.type) {
     case 'SET_FIELD':
@@ -142,6 +118,8 @@ function filterReducer(state, action) {
       return { ...state, page: action.page };
     case 'RESET':
       return { ...INITIAL_FILTERS };
+    case 'LOAD':
+      return { ...INITIAL_FILTERS, ...action.filters, page: 1 };
     default:
       return state;
   }
@@ -154,14 +132,15 @@ function useSearch(filters) {
   const abortRef = useRef(null);
 
   const hasQuery = Boolean(
-    filters.q || filters.firstName || filters.lastName ||
+    filters && (filters.q || filters.firstName || filters.lastName ||
     filters.birthPlace || filters.deathPlace || filters.immPlace ||
+    filters.fatherName || filters.motherName || filters.spouseName ||
     filters.birthYear || filters.deathYear || filters.immYear ||
-    (filters.type !== 'all')
+    (filters.type !== 'all'))
   );
 
   const run = useCallback(async () => {
-    if (!hasQuery) {
+    if (!filters || !hasQuery) {
       setState({ loading: false, data: null, error: null });
       return;
     }
@@ -186,9 +165,11 @@ function useSearch(filters) {
       add('birthPlace', filters.birthPlace);
       add('deathYear',  filters.deathYear);
       add('deathPlace', filters.deathPlace);
+      add('fatherName', filters.fatherName);
+      add('motherName', filters.motherName);
+      add('spouseName', filters.spouseName);
       add('immYear',    filters.immYear);
       add('immPlace',   filters.immPlace);
-      add('gender',     filters.gender !== 'any' ? filters.gender : undefined);
       add('yearFrom',   period.yearFrom);
       add('yearTo',     period.yearTo);
       add('exact',      filters.exact ? 'true' : undefined);
@@ -222,7 +203,7 @@ function useSearch(filters) {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function ResultCard({ result, query }) {
+function ResultCard({ result, query, t }) {
   if (result.resultType === 'tree') {
     return (
       <article className="sp__card">
@@ -230,10 +211,10 @@ function ResultCard({ result, query }) {
         <div>
           <h3 className="sp__card__name">{result.name}</h3>
           {result.description && <div className="sp__card__meta"><span className="sp__card__meta-item">{result.description}</span></div>}
-          <div className="sp__card__meta"><span className="sp__card__meta-item">Владелец: {result.owner_name}</span></div>
+          <div className="sp__card__meta"><span className="sp__card__meta-item">{t('search-owner')}: {result.owner_name}</span></div>
         </div>
         <div className="sp__card__actions">
-          <button className="sp__card__btn sp__card__btn--primary">Открыть</button>
+          <button className="sp__card__btn sp__card__btn--primary">{t('search-open')}</button>
         </div>
       </article>
     );
@@ -254,8 +235,8 @@ function ResultCard({ result, query }) {
         </div>
         <div className="sp__card__actions">
           {result.url
-            ? <a className="sp__card__btn sp__card__btn--primary" href={result.url} target="_blank" rel="noreferrer">Открыть</a>
-            : <button className="sp__card__btn sp__card__btn--primary" disabled>Нет ссылки</button>}
+            ? <a className="sp__card__btn sp__card__btn--primary" href={result.url} target="_blank" rel="noreferrer">{t('search-open')}</a>
+            : <button className="sp__card__btn sp__card__btn--primary" disabled>{t('search-no-link')}</button>}
         </div>
       </article>
     );
@@ -277,9 +258,9 @@ function ResultCard({ result, query }) {
   };
 
   const tags = [
-    result.birth_date && 'Рождение',
-    result.death_date && 'Смерть',
-    result.imm_date   && 'Иммиграция',
+    result.birth_date && t('search-tag-birth'),
+    result.death_date && t('search-tag-death'),
+    result.imm_date   && t('search-tag-immigration'),
   ].filter(Boolean);
 
   return (
@@ -317,16 +298,16 @@ function ResultCard({ result, query }) {
       </div>
 
       <div className="sp__card__actions">
-        <button className="sp__card__btn sp__card__btn--primary">Открыть</button>
+        <button className="sp__card__btn sp__card__btn--primary">{t('search-open')}</button>
         <button className="sp__card__btn sp__card__btn--secondary">
-          <Bookmark size={12} /> Сохранить
+          <Bookmark size={12} /> {t('search-save')}
         </button>
       </div>
     </article>
   );
 }
 
-function Pagination({ page, pages, onPage }) {
+function Pagination({ page, pages, onPage, label }) {
   if (pages <= 1) return null;
 
   const items = [];
@@ -348,7 +329,7 @@ function Pagination({ page, pages, onPage }) {
     pushPage(pages);
   }
 
-  return <nav className="sp__pagination" aria-label="Страницы результатов">{items}</nav>;
+  return <nav className="sp__pagination" aria-label={label}>{items}</nav>;
 }
 
 function SkeletonList() {
@@ -359,397 +340,371 @@ function SkeletonList() {
   );
 }
 
-function TagGroup({ options, value, onChange }) {
-  return (
-    <div className="sp__tags">
-      {options.map(opt => (
-        <button
-          key={opt.value}
-          className={`sp__tag${value === opt.value ? ' sp__tag--active' : ''}`}
-          onClick={() => onChange(opt.value)}
-          type="button"
-        >{opt.label}</button>
-      ))}
-    </div>
-  );
-}
-
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function SearchPage() {
+  const { t, lang } = useLang();
   const [filters, dispatch] = useReducer(filterReducer, INITIAL_FILTERS);
-  const { loading, data, error, hasQuery } = useSearch(filters);
+  const [searchRequest, setSearchRequest] = useState(null);
+  const { loading, data, error, hasQuery } = useSearch(searchRequest);
   const [counts, setCounts] = useState(null);
-  const searchInputRef = useRef(null);
-
-  // Local UI-only state: whether the full filter accordion is open. This
-  // never touches `filters`, never triggers a fetch, and never changes the
-  // URL — it only controls what is rendered.
+  const [userId, setUserId] = useState(null);
+  const [identityReady, setIdentityReady] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [historyAvailable, setHistoryAvailable] = useState(true);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
-
-  // Same idea for the "Популярные коллекции" panel — collapsed by default
-  // behind its own toggle button (same size/style as "Фильтры") instead of
-  // always sitting inline, so the toolbar row is the single symmetric
-  // anchor and the page doesn't default to a lopsided multi-row card grid.
   const [collectionsExpanded, setCollectionsExpanded] = useState(false);
+  const [openChips, setOpenChips] = useState({});
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_BASE}/auth/me`, { credentials: 'include' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = await response.json();
+        if (!body.user?.id) throw new Error('Missing authenticated user');
+        if (!cancelled) {
+          setUserId(String(body.user.id));
+          setIdentityReady(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHistoryAvailable(false);
+          setIdentityReady(true);
+        }
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    let storage;
+    try { storage = window.localStorage; } catch { storage = null; }
+    const result = readSearchHistory(storage, userId);
+    setHistory(result.items);
+    setHistoryAvailable(result.available);
+  }, [userId]);
 
   useEffect(() => {
     let cancelled = false;
     fetch(API_BASE + '/search/counts', { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then(body => { if (!cancelled && body) setCounts(body.counts); })
-      .catch(() => {});
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = await response.json();
+        if (!cancelled) setCounts(body.counts);
+      })
+      .catch(() => {
+        if (!cancelled) setCounts(null);
+      });
     return () => { cancelled = true; };
   }, []);
 
   function formatCount(id) {
     if (!counts || typeof counts[id] !== 'number') return '…';
-    return counts[id].toLocaleString('ru-RU');
+    return counts[id].toLocaleString(lang === 'de' ? 'de-DE' : lang === 'en' ? 'en-US' : 'ru-RU');
   }
 
   const set = (field) => (value) => dispatch({ type: 'SET_FIELD', field, value });
+  const handleInputChange = (field) => (event) => set(field)(event.target.value);
 
-  const handleInputChange = (field) => (e) => set(field)(e.target.value);
-  const handleCheckChange = (field) => (e) => set(field)(e.target.checked);
+  function recordSearch(request) {
+    if (!userId) return;
+    let storage;
+    try { storage = window.localStorage; } catch { storage = null; }
+    const saved = saveSearchHistory(storage, userId, request);
+    const result = readSearchHistory(storage, userId);
+    setHistory(result.items);
+    setHistoryAvailable(saved && result.available);
+  }
 
-  const handleGlobalSearch = useCallback((e) => {
-    if (e.key === 'Enter') set('q')(e.target.value);
-  }, []);
+  function submitSearch(next = filters) {
+    const request = { ...next, page: 1 };
+    dispatch({ type: 'LOAD', filters: request });
+    setSearchRequest(request);
+    recordSearch(request);
+  }
 
-  const handleCategory = useCallback((id) => {
+  function selectCategory(id) {
+    const request = { ...filters, type: id, page: 1 };
     dispatch({ type: 'SET_FIELD', field: 'type', value: id });
-  }, []);
+    setSearchRequest(request);
+    recordSearch(request);
+  }
 
-  const handleCollectionClick = useCallback((id) => {
-    dispatch({ type: 'SET_FIELD', field: 'type', value: id });
-  }, []);
+  function selectHistory(entry) {
+    const request = { ...INITIAL_FILTERS, ...entry.params, page: 1 };
+    dispatch({ type: 'LOAD', filters: request });
+    setSearchRequest(request);
+  }
 
-  const handlePage = useCallback((page) => {
+  function clearHistory() {
+    let storage;
+    try { storage = window.localStorage; } catch { storage = null; }
+    const cleared = clearSearchHistory(storage, userId);
+    if (cleared) setHistory([]);
+    else setHistoryAvailable(false);
+  }
+
+  function toggleChip(id) {
+    setOpenChips((current) => ({ ...current, [id]: !current[id] }));
+  }
+
+  function changePage(page) {
     dispatch({ type: 'SET_PAGE', page });
+    setSearchRequest((current) => current ? { ...current, page } : current);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }
 
-  // Debounce global search input
-  const debounceRef = useRef(null);
-  const handleSearchInput = (e) => {
-    const val = e.target.value;
-    clearTimeout(debounceRef.current);
-    if (val.length === 0) set('q')('');
-    else debounceRef.current = setTimeout(() => set('q')(val), 400);
-  };
+  function changeSort(value) {
+    dispatch({ type: 'SET_FIELD', field: 'sort', value });
+    setSearchRequest((current) => current ? { ...current, sort: value, page: 1 } : current);
+  }
 
-  const activeFilterCount = countActiveFilters(filters);
+  const categoryLabel = (category) =>
+    lang === 'de' ? category.labelDe : lang === 'en' ? category.labelEn : category.label;
+  const collectionLabel = (collection) =>
+    lang === 'de' ? collection.labelDe : lang === 'en' ? collection.labelEn : collection.label;
+  const historyLabel = (entry) => [
+    entry.firstName,
+    entry.lastName,
+    entry.birthYear,
+    entry.birthPlace,
+  ].filter(Boolean).join(' · ');
 
   return (
     <div className="sp">
-
-      {/* ── Hero (compact) ──────────────────────────────────────── */}
       <header className="sp__hero">
-        {/* Заголовок/эйробров/подзаголовок убраны по просьбе владельца —
-            visually-hidden h1 оставлен, чтобы на странице сохранился
-            единственный семантический заголовок для скринридеров/SEO. */}
-        <h1 className="sp__sr-only">Поиск по архиву GAMLB</h1>
-
-        <div className="sp__searchbar" role="search">
-          <input
-            ref={searchInputRef}
-            className="sp__searchbar__input"
-            type="search"
-            placeholder="Введите имя, фамилию или ключевое слово…"
-            value={filters.q}
-            onChange={handleSearchInput}
-            onKeyDown={handleGlobalSearch}
-            aria-label="Глобальный поиск"
-          />
-          <button
-            className="sp__searchbar__btn"
-            onClick={() => set('q')(searchInputRef.current?.value ?? '')}
-            type="button"
-          >
-            <Search size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            Поиск
-          </button>
-        </div>
+        <h1 className="sp__hero-title">{t('search-page-title')}</h1>
+        <p className="sp__hero-subtitle">{t('search-page-description')}</p>
       </header>
 
-      {/* ── Content column: категории, тулбар, коллекции и результаты —
-          единый центрированный блок одной ширины, без full-bleed полос ── */}
       <div className="sp__content">
+        <form className="sp__search-panel sp__reference-panel" onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
+          <div className="sp__reference-fields">
+            <label className="sp__reference-field">
+              <span>{t('search-name-first')}</span>
+              <input className="sp__input" maxLength={100} value={filters.firstName} onChange={handleInputChange('firstName')} />
+            </label>
+            <label className="sp__reference-field">
+              <span>{t('search-name-last')}</span>
+              <input className="sp__input" maxLength={100} value={filters.lastName} onChange={handleInputChange('lastName')} />
+            </label>
+            <label className="sp__reference-field">
+              <span>{t('search-birth-year')}</span>
+              <input className="sp__input" type="number" min={1400} max={2100} value={filters.birthYear} onChange={handleInputChange('birthYear')} />
+            </label>
+            <label className="sp__reference-field">
+              <span>{t('search-birth-place')}</span>
+              <input className="sp__input" maxLength={200} value={filters.birthPlace} onChange={handleInputChange('birthPlace')} />
+            </label>
+          </div>
 
-        {/* ── Category tabs ─────────────────────────────────────── */}
-        <nav className="sp__tabs" aria-label="Категории записей">
+          <div className="sp__reference-chips" aria-label={t('search-related-filters')}>
+            {[
+              ['father', 'search-father', 'fatherName'],
+              ['mother', 'search-mother', 'motherName'],
+              ['spouse', 'search-spouse', 'spouseName'],
+              ['death', 'search-death', 'deathYear'],
+            ].map(([id, label, field]) => (
+              <button
+                key={id}
+                type="button"
+                className={`sp__chip${openChips[id] || filters[field] ? ' sp__chip--active' : ''}`}
+                aria-expanded={Boolean(openChips[id])}
+                onClick={() => toggleChip(id)}
+              >{t(label)}</button>
+            ))}
+            <button
+              type="button"
+              className={`sp__chip sp__chip--more${filtersExpanded ? ' sp__chip--active' : ''}`}
+              aria-expanded={filtersExpanded}
+              aria-controls="sp-more-filters"
+              onClick={() => setFiltersExpanded((open) => !open)}
+            >{t('search-more')}</button>
+          </div>
+
+          {openChips.father && (
+            <label className="sp__reference-field sp__relative-field">
+              <span>{t('search-father-name')}</span>
+              <input className="sp__input" maxLength={100} value={filters.fatherName} onChange={handleInputChange('fatherName')} />
+            </label>
+          )}
+          {openChips.mother && (
+            <label className="sp__reference-field sp__relative-field">
+              <span>{t('search-mother-name')}</span>
+              <input className="sp__input" maxLength={100} value={filters.motherName} onChange={handleInputChange('motherName')} />
+            </label>
+          )}
+          {openChips.spouse && (
+            <label className="sp__reference-field sp__relative-field">
+              <span>{t('search-spouse-name')}</span>
+              <input className="sp__input" maxLength={100} value={filters.spouseName} onChange={handleInputChange('spouseName')} />
+            </label>
+          )}
+          {openChips.death && (
+            <div className="sp__reference-fields sp__reference-fields--death">
+              <label className="sp__reference-field">
+                <span>{t('search-death-year')}</span>
+                <input className="sp__input" type="number" min={1400} max={2100} value={filters.deathYear} onChange={handleInputChange('deathYear')} />
+              </label>
+              <label className="sp__reference-field">
+                <span>{t('search-death-place')}</span>
+                <input className="sp__input" maxLength={200} value={filters.deathPlace} onChange={handleInputChange('deathPlace')} />
+              </label>
+            </div>
+          )}
+
+          {filtersExpanded && (
+            <div id="sp-more-filters" className="sp__more-filters" role="region" aria-label={t('search-more')}>
+              <label className="sp__reference-field">
+                <span>{t('search-immigration-year')}</span>
+                <input className="sp__input" type="number" min={1400} max={2100} value={filters.immYear} onChange={handleInputChange('immYear')} />
+              </label>
+              <label className="sp__reference-field">
+                <span>{t('search-immigration-place')}</span>
+                <input className="sp__input" maxLength={200} value={filters.immPlace} onChange={handleInputChange('immPlace')} />
+              </label>
+              <label className="sp__reference-field">
+                <span>{t('search-period')}</span>
+                <select className="sp__input" value={filters.period} onChange={(event) => set('period')(event.target.value)}>
+                  {PERIOD_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {lang === 'de' ? option.labelDe : lang === 'en' ? option.labelEn : option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="sp__exact-option">
+                <input type="checkbox" checked={filters.exact} onChange={(event) => set('exact')(event.target.checked)} />
+                {t('search-exact')}
+              </label>
+            </div>
+          )}
+
+          <button className="sp__searchbar__btn sp__reference-submit" type="submit">
+            <Search size={14} aria-hidden="true" />
+            {t('search-submit')}
+          </button>
+
+          {identityReady && (
+            <section className="sp__recent" aria-label={t('search-recent-title')}>
+              <div className="sp__recent-heading">
+                <h2>{t('search-recent-title')}</h2>
+                {userId && history.length > 0 && (
+                  <button type="button" className="sp__recent-clear" onClick={clearHistory}>
+                    {t('search-recent-clear')}
+                  </button>
+                )}
+              </div>
+              {!historyAvailable && <p className="sp__history-notice" role="status">{t('search-history-unavailable')}</p>}
+              {userId && history.length > 0 ? (
+                <div className="sp__recent-list">
+                  {history.map((entry, index) => (
+                    <button key={`${historyLabel(entry.params)}-${index}`} type="button" className="sp__recent-item" onClick={() => selectHistory(entry)}>
+                      <span>{historyLabel(entry.params) || t('search-recent-empty-query')}</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              ) : historyAvailable ? <p className="sp__history-notice">{t('search-recent-empty')}</p> : null}
+              {userId && <p className="sp__history-notice">{t('search-history-local')}</p>}
+            </section>
+          )}
+
+          <section className="sp__external" aria-label={t('search-external-title')}>
+            <h2>{t('search-external-title')}</h2>
+            <p>{t('search-external-notice')}</p>
+            <div className="sp__external-links">
+              <a href="https://www.familysearch.org/" target="_blank" rel="noopener noreferrer">{t('search-external-familysearch')}</a>
+              <a href="https://www.myheritage.com/" target="_blank" rel="noopener noreferrer">{t('search-external-myheritage')}</a>
+              <a href="https://familio.org/" target="_blank" rel="noopener noreferrer">{t('search-external-familio')}</a>
+            </div>
+          </section>
+        </form>
+
+        <nav className="sp__tabs" aria-label={t('search-categories')}>
           <ul className="sp__tabs__list">
-            {CATEGORIES.map(cat => (
-              <li key={cat.id} className="sp__tabs__item">
+            {CATEGORIES.map((category) => (
+              <li key={category.id} className="sp__tabs__item">
                 <button
-                  className={`sp__tabs__btn${filters.type === cat.id ? ' sp__tabs__btn--active' : ''}`}
-                  onClick={() => handleCategory(cat.id)}
+                  className={`sp__tabs__btn${filters.type === category.id ? ' sp__tabs__btn--active' : ''}`}
+                  onClick={() => selectCategory(category.id)}
                   type="button"
                 >
-                  {cat.label}
-                  <span className="sp__tabs__count">{formatCount(cat.id)}</span>
+                  {categoryLabel(category)}
+                  <span className="sp__tabs__count">{formatCount(category.id)}</span>
                 </button>
               </li>
             ))}
           </ul>
         </nav>
 
-        {/* ── Filters toolbar ───────────────────────────────────── */}
         <div className="sp__toolbar-bar">
-          <button
-            type="button"
-            className="sp__filters-toggle"
-            aria-expanded={filtersExpanded}
-            aria-controls="sp-filters-panel"
-            onClick={() => setFiltersExpanded(v => !v)}
-          >
-            <SlidersHorizontal size={14} />
-            Фильтры
-            {activeFilterCount > 0 && (
-              <span className="sp__filters-toggle__count">{activeFilterCount}</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            className="sp__filters-toggle"
-            aria-expanded={collectionsExpanded}
-            aria-controls="sp-collections-panel"
-            onClick={() => setCollectionsExpanded(v => !v)}
-          >
+          <button type="button" className="sp__filters-toggle" aria-expanded={collectionsExpanded} aria-controls="sp-collections-panel" onClick={() => setCollectionsExpanded((open) => !open)}>
             <LayoutGrid size={14} />
-            Коллекции
+            {t('search-collections')}
           </button>
-
-          <label className="sp__quick-field">
-            <span className="sp__sr-only">Период</span>
-            <select
-              className="sp__quick-select"
-              value={filters.period}
-              onChange={(e) => set('period')(e.target.value)}
-            >
-              {PERIOD_OPTIONS.map(o => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="sp__quick-field">
-            <span className="sp__sr-only">Пол</span>
-            <select
-              className="sp__quick-select"
-              value={filters.gender}
-              onChange={(e) => set('gender')(e.target.value)}
-            >
-              {GENDER_OPTIONS.map(o => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="sp__quick-check">
-            <input type="checkbox" checked={filters.withPhoto} onChange={handleCheckChange('withPhoto')} />
-            Только с фото
-          </label>
-
-          <label className="sp__quick-check">
-            <input type="checkbox" checked={filters.withDocs} onChange={handleCheckChange('withDocs')} />
-            С документами
-          </label>
-
-          {activeFilterCount > 0 && (
-            <button
-              type="button"
-              className="sp__toolbar-clear"
-              onClick={() => dispatch({ type: 'RESET' })}
-            >
-              Очистить
-            </button>
-          )}
         </div>
 
-        {/* ── Full filters accordion ────────────────────────────── */}
-        {filtersExpanded && (
-          <div
-            id="sp-filters-panel"
-            className="sp__accordion"
-            role="region"
-            aria-label="Полный набор фильтров"
-          >
-            <fieldset className="sp__accordion__group">
-              <legend className="sp__fg__label">Имя</legend>
-              <div className="sp__fg__row">
-                <input
-                  className="sp__input"
-                  placeholder="Имя и отчество"
-                  value={filters.firstName}
-                  onChange={handleInputChange('firstName')}
-                  aria-label="Имя и отчество"
-                />
-                <input
-                  className="sp__input"
-                  placeholder="Фамилия"
-                  value={filters.lastName}
-                  onChange={handleInputChange('lastName')}
-                  aria-label="Фамилия"
-                />
-              </div>
-            </fieldset>
-
-            <fieldset className="sp__accordion__group">
-              <legend className="sp__fg__label">Рождение</legend>
-              <div className="sp__fg__row">
-                <input className="sp__input" type="number" placeholder="Год" value={filters.birthYear} onChange={handleInputChange('birthYear')} aria-label="Год рождения" />
-                <input className="sp__input" placeholder="Населённый пункт" value={filters.birthPlace} onChange={handleInputChange('birthPlace')} aria-label="Место рождения" />
-              </div>
-            </fieldset>
-
-            <fieldset className="sp__accordion__group">
-              <legend className="sp__fg__label">Смерть</legend>
-              <div className="sp__fg__row">
-                <input className="sp__input" type="number" placeholder="Год" value={filters.deathYear} onChange={handleInputChange('deathYear')} aria-label="Год смерти" />
-                <input className="sp__input" placeholder="Населённый пункт" value={filters.deathPlace} onChange={handleInputChange('deathPlace')} aria-label="Место смерти" />
-              </div>
-            </fieldset>
-
-            <fieldset className="sp__accordion__group">
-              <legend className="sp__fg__label">Иммиграция</legend>
-              <div className="sp__fg__row">
-                <input className="sp__input" type="number" placeholder="Год" value={filters.immYear} onChange={handleInputChange('immYear')} aria-label="Год иммиграции" />
-                <input className="sp__input" placeholder="Населённый пункт" value={filters.immPlace} onChange={handleInputChange('immPlace')} aria-label="Место иммиграции" />
-              </div>
-            </fieldset>
-
-            <div className="sp__accordion__group">
-              <span className="sp__fg__label">Пол</span>
-              <TagGroup options={GENDER_OPTIONS} value={filters.gender} onChange={set('gender')} />
-            </div>
-
-            <div className="sp__accordion__group">
-              <span className="sp__fg__label">Период</span>
-              <TagGroup options={PERIOD_OPTIONS} value={filters.period} onChange={set('period')} />
-            </div>
-
-            <div className="sp__accordion__group">
-              <span className="sp__fg__label">Дополнительно</span>
-              <label className="sp__check">
-                <input type="checkbox" checked={filters.exact} onChange={handleCheckChange('exact')} />
-                Точное совпадение
-              </label>
-              <label className="sp__check">
-                <input type="checkbox" checked={filters.withPhoto} onChange={handleCheckChange('withPhoto')} />
-                Только с фото
-              </label>
-              <label className="sp__check">
-                <input type="checkbox" checked={filters.withDocs} onChange={handleCheckChange('withDocs')} />
-                С документами
-              </label>
-            </div>
-
-            <div className="sp__accordion__group sp__accordion__submit">
-              <button
-                className="sp__filters__submit"
-                type="button"
-                onClick={() => set('page')(1)}
-              >
-                <Search size={13} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                Искать
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ── Popular collections — collapsed behind its own toggle,
-            same as the filters accordion, in a fixed 4-col grid so all
-            8 cards always resolve to a clean, symmetric 4×2 block with
-            no uneven trailing row. ──────────────────────────────── */}
         {collectionsExpanded && (
-          <div
-            id="sp-collections-panel"
-            className="sp__collections-panel"
-            role="region"
-            aria-label="Популярные коллекции"
-          >
-            <p className="sp__collections__title">Популярные коллекции</p>
+          <div id="sp-collections-panel" className="sp__collections-panel" role="region" aria-label={t('search-collections')}>
+            <p className="sp__collections__title">{t('search-popular-collections')}</p>
             <div className="sp__collections__grid">
-              {COLLECTIONS.map((col, i) => (
-                <button
-                  key={i}
-                  className="sp__coll-card"
-                  onClick={() => handleCollectionClick(col.id)}
-                  type="button"
-                >
-                  <div className="sp__coll-card__icon">{col.icon}</div>
-                  <div className="sp__coll-card__name">{col.label}</div>
-                  <div className="sp__coll-card__count">{formatCount(col.id)} записей</div>
+              {COLLECTIONS.map((collection, index) => (
+                <button key={index} className="sp__coll-card" onClick={() => selectCategory(collection.id)} type="button">
+                  <div className="sp__coll-card__icon">{collection.icon}</div>
+                  <div className="sp__coll-card__name">{collectionLabel(collection)}</div>
+                  <div className="sp__coll-card__count">{formatCount(collection.id)}</div>
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        {/* ── Working area: results, or empty state ──────────────── */}
-        <section className="sp__results-area" aria-label="Результаты поиска">
-          {/* Idle state — no search performed yet. A compact placeholder
-              (same .sp__state pattern as "no results"/error below) instead
-              of leaving the area visually empty. */}
+        <section className="sp__results-area" aria-label={t('search-results')}>
           {!loading && !error && !hasQuery && (
             <div className="sp__state">
               <div className="sp__state__icon">🔍</div>
-              <h3>Начните поиск</h3>
-              <p>Введите имя, фамилию или ключевое слово в строке поиска выше, чтобы найти записи.</p>
+              <h3>{t('search-idle-title')}</h3>
+              <p>{t('search-idle-description')}</p>
             </div>
           )}
-
-          {/* Loading skeleton */}
           {loading && <SkeletonList />}
-
-          {/* Error */}
           {error && (
             <div className="sp__state" role="alert">
               <div className="sp__state__icon">⚠️</div>
-              <h3>Ошибка поиска</h3>
+              <h3>{t('search-error-title')}</h3>
               <p>{error}</p>
             </div>
           )}
-
-          {/* Results */}
           {!loading && data && (
             <>
               <div className="sp__toolbar">
-                <p className="sp__toolbar__count">
-                  Найдено: <strong>{data.total.toLocaleString()}</strong> записей
-                </p>
+                <p className="sp__toolbar__count">{t('search-result-count').replace('{count}', data.total.toLocaleString())}</p>
                 <div className="sp__toolbar__sort">
-                  <label htmlFor="sort-select">Сортировка:</label>
-                  <select
-                    id="sort-select"
-                    value={filters.sort}
-                    onChange={(e) => set('sort')(e.target.value)}
-                  >
-                    {SORT_OPTIONS.map(o => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
+                  <label htmlFor="sort-select">{t('search-sort')}</label>
+                  <select id="sort-select" value={searchRequest?.sort ?? filters.sort} onChange={(event) => changeSort(event.target.value)}>
+                    {SORT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {lang === 'de' ? option.labelDe : lang === 'en' ? option.labelEn : option.label}
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
-
               {data.results.length === 0 ? (
                 <div className="sp__state">
                   <div className="sp__state__icon">🔍</div>
-                  <h3>Записей не найдено</h3>
-                  <p>Попробуйте изменить параметры или очистить фильтры.</p>
+                  <h3>{t('search-empty-title')}</h3>
+                  <p>{t('search-empty-description')}</p>
                 </div>
               ) : (
                 <>
-                  {data.results.map(r => (
-                    <ResultCard key={r.id} result={r} query={filters.q} />
+                  {data.results.map((result) => (
+                    <ResultCard key={result.id} result={result} query={searchRequest?.q || searchRequest?.firstName || ''} t={t} />
                   ))}
-                  <Pagination
-                    page={data.page}
-                    pages={data.pages}
-                    onPage={handlePage}
-                  />
+                  <Pagination page={data.page} pages={data.pages} onPage={changePage} label={t('search-pages')} />
                 </>
               )}
             </>

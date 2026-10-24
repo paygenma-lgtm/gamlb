@@ -17,7 +17,7 @@
    откачена или не слита. Применённые миграции не переименовываются и не правятся (AGENTS §6).
 4. Применение миграции к любой базе — отдельное «да» владельца. Реестр этого разрешения не даёт.
 
-**Следующий свободный номер: 035.**
+**Следующий свободный номер: 037.**
 
 ## Занятые номера
 
@@ -32,6 +32,8 @@
 | 033 | `033_profile_preferences.sql` | ветка `claude/dna-consent` | не в `main`; применена на `gamlb_test` |
 | 034 | `034_join_requests.sql` | ветка `claude/dna-consent` | не в `main`; применена на `gamlb_test` |
 | 030–032 | `030_forum_rubrics.sql`, `031_forum_edit_search_reports.sql`, `032_forum_topic_mutes.sql` | коммиты `ea0e53a`, `09e8d05` ветки `claude/admin-ui-picture` | откачены коммитом `f4dc625` (запись D58 той ветки); нигде не применялись; номера совпадают с `claude/dna-consent` |
+| 035 | `035_change_log_created_index.sql` | ветка `claude/admin-search-years-b167ba` (PR #121) | не в `main`; применена на `gamlb_test` 24.10.2026; на боевой — нет |
+| 036 | `036_gm_reference_update.sql` | ветка `claude/admin-search-years-b167ba` (PR #121, D60 ветки) | не в `main`; применена на `gamlb_test` 24.10.2026; на боевой — нет |
 
 Источники: список файлов `main` и ветки `claude/dna-consent` — `git ls-tree` 23.10.2026;
 применение на `gamlb_test` — карточка STATE ветки `claude/admin-ui-picture` от 23.10.2026,
