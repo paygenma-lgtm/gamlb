@@ -16,6 +16,7 @@ import AdminApp from './admin.jsx';
 import { AdminAuthGate } from './google-auth.jsx';
 import MapView, { TimelineView, MennoniteHistoryPage } from "./features/history-map/HistoryMapView.jsx";
 import ImportGedcomView from "./features/gedcom/GedcomView.jsx";
+import MemberPage from "./features/members/MemberPage.jsx";
 import CabinetView, { ProfileView, PrivacyView, MessagesView, MembersView, ActivityView } from "./features/cabinet/CabinetView.jsx";
 import { PersonsView, AddPersonModal } from "./features/tree/TreeView.jsx";
 import PhotosView, { SourcesView } from "./features/sources-gallery/SourcesGalleryView.jsx";
@@ -68,6 +69,7 @@ function sectionLabelKey(id) {
 
 // Подпись раздела для хлебных крошек: своё подменю кабинета либо общее меню.
 function breadcrumbLabel(id, t, lang) {
+  if (id === 'member') return t('mem-title');
   const key = sectionLabelKey(id);
   if (key) return t(key);
   for (const section of sharedMenu) {
@@ -158,7 +160,7 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
 // Разделы, доступные по адресу /app?section=…&tab=… (ссылки из верхнего меню сайта).
 const ROUTABLE_SECTIONS = new Set([
   ...ALL_SECTIONS,
-  'access', 'activity', 'profile', 'privacy', 'cabinet'
+  'access', 'activity', 'profile', 'privacy', 'cabinet', 'member'
 ]);
 function readRoute() {
   try {
@@ -426,6 +428,7 @@ function App({ user, plan, onLogout }) {
         {active === 'access'    && <MembersView treeId={currentTreeId}/>}
         {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
         {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
+        {active === 'member'    && <MemberPage/>}
         {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
         {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} renderSection={sectionContent} onLogout={onLogout}/>}
       </div>

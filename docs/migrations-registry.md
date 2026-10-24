@@ -1,6 +1,6 @@
 # GAMLB — реестр номеров миграций
 
-Редакция: 23.10.2026. Ведёт главный агент (AGENTS §5а, D59).
+Редакция: 24.10.2026. Ведёт главный агент (AGENTS §5а, D59).
 
 Это реестр номеров файлов `apps/api/data/migrations/NNN_*.sql`. Он не совпадает
 с двумя другими документами:
@@ -26,18 +26,19 @@
 | 000 | `apps/api/data/schema.sql` (версия `000_schema.sql`) | `main` | начальная схема, не редактируется |
 | 001 | — | — | файла нет: исторический пропуск, номер не выдаётся |
 | 002–029 | `002_search.sql` … `029_login_events.sql` (28 файлов) | `main` f6f36b8 | в `main`; применение к базам — см. примечание ниже |
-| 030 | `030_dna_consents.sql` | ветка `claude/dna-consent` (23fee5b) | не в `main`; применена на `gamlb_test` |
-| 031 | `031_dna_consent_grants.sql` | ветка `claude/dna-consent` | не в `main`; применена на `gamlb_test` |
-| 032 | `032_email_change_requests.sql` | ветка `claude/dna-consent` | не в `main`; применена на `gamlb_test` |
-| 033 | `033_profile_preferences.sql` | ветка `claude/dna-consent` | не в `main`; применена на `gamlb_test` |
-| 034 | `034_join_requests.sql` | ветка `claude/dna-consent` | не в `main`; применена на `gamlb_test` |
+| 030 | `030_dna_consents.sql` | ветка `claude/dna-consent` (23fee5b); перенесена побайтно в ветку `claude/privacy-settings` 24.10.2026 (D65) | в `main` — после слияния `claude/privacy-settings`; применена на `gamlb_test`; на боевой — нет |
+| 031 | `031_dna_consent_grants.sql` | ветка `claude/dna-consent`; перенесена в `claude/privacy-settings` (D65) | то же |
+| 032 | `032_email_change_requests.sql` | ветка `claude/dna-consent`; перенесена в `claude/privacy-settings` (D65) | то же |
+| 033 | `033_profile_preferences.sql` | ветка `claude/dna-consent`; перенесена в `claude/privacy-settings` (D65) | то же |
+| 034 | `034_join_requests.sql` | ветка `claude/dna-consent`; перенесена в `claude/privacy-settings` (D65) | то же |
 | 030–032 | `030_forum_rubrics.sql`, `031_forum_edit_search_reports.sql`, `032_forum_topic_mutes.sql` | коммиты `ea0e53a`, `09e8d05` ветки `claude/admin-ui-picture` | откачены коммитом `f4dc625` (запись D58 той ветки); нигде не применялись; номера совпадают с `claude/dna-consent` |
-| 035 | `035_change_log_created_index.sql` | ветка `claude/admin-search-years-b167ba` (PR #121) | не в `main`; применена на `gamlb_test` 24.10.2026; на боевой — нет |
-| 036 | `036_gm_reference_update.sql` | ветка `claude/admin-search-years-b167ba` (PR #121, D60 ветки) | не в `main`; применена на `gamlb_test` 24.10.2026; на боевой — нет |
+| 035 | `035_change_log_created_index.sql` | ветка `claude/admin-search-years-b167ba` (PR #121) | в `main` с 65e6bfb (PR #121 слит 24.10.2026); применена на `gamlb_test` 24.10.2026; на боевой — нет |
+| 036 | `036_gm_reference_update.sql` | ветка `claude/admin-search-years-b167ba` (PR #121, D60 ветки) | в `main` с 65e6bfb (PR #121 слит 24.10.2026); применена на `gamlb_test` 24.10.2026; на боевой — нет |
 
 Источники: список файлов `main` и ветки `claude/dna-consent` — `git ls-tree` 23.10.2026;
 применение на `gamlb_test` — карточка STATE ветки `claude/admin-ui-picture` от 23.10.2026,
-в эту задачу не перепроверялось (база не открывалась).
+в эту задачу не перепроверялось (база не открывалась). Статусы 030–036 обновлены 24.10.2026: перенос 030–034
+в `claude/privacy-settings` — `git hash-object` против блобов 23fee5b; 035–036 в `main` — `git fetch origin`, `main` 0372f92.
 
 Примечание о 022–029 на боевой базе: записи расходятся. STATE ветки `claude/admin-ui-picture`
 (18.10.2026, вывод владельца `node scripts/migrate.js check`): применено 29 (000–029).

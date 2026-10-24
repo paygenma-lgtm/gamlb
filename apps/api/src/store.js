@@ -1,4 +1,5 @@
-import { getDb } from './db.js';
+import { getDb, withTransaction } from './db.js';
+import { EMAIL_CHANGE_TTL_MINUTES } from './emailChange.js';
 import { escapeLike } from './adminPaging.js';
 
 const USER_COLUMNS = `
@@ -195,6 +196,68 @@ export async function markPasswordResetUsed(id) {
   await db.query('update password_resets set used_at = now() where id = $1', [id]);
 }
 
+// ============ EMAIL CHANGE (миграция 032) ============
+
+// Новый запрос закрывает прежний активный (активный запрос один на пользователя). Срок кода считается часами БД.
+export async function createEmailChangeRequest(userId, newEmail, codeHash) {
+  return withTransaction(async (client) => {
+    await client.query('update email_change_requests set used_at = now() where user_id = $1 and used_at is null', [userId]);
+    const { rows } = await client.query(
+      `insert into email_change_requests (user_id, new_email, code_hash, expires_at)
+       values ($1, $2, $3, now() + make_interval(mins => $4))
+       returning id, new_email as "newEmail", expires_at as "expiresAt"`,
+      [userId, newEmail, codeHash, EMAIL_CHANGE_TTL_MINUTES]
+    );
+    return rows[0];
+  });
+}
+
+// Атомарно засчитывает попытку ввода кода ДО сравнения: параллельные запросы не обходят предел
+// maxAttempts. Нет активного непросроченного запроса или попытки кончились — null.
+export async function consumeEmailChangeAttempt(userId, maxAttempts) {
+  const { rows } = await getDb().query(
+    `update email_change_requests set attempts = attempts + 1
+      where user_id = $1 and used_at is null and expires_at > now() and attempts < $2
+      returning id, new_email as "newEmail", code_hash as "codeHash", attempts`,
+    [userId, maxAttempts]
+  );
+  return rows[0] || null;
+}
+
+export async function closeEmailChangeRequest(id) {
+  await getDb().query('update email_change_requests set used_at = now() where id = $1 and used_at is null', [id]);
+}
+
+// Подтверждение в одной транзакции: запрос закрывается (второе подтверждение того же запроса получит null),
+// адрес и номер версии сессий меняются одним UPDATE, неиспользованные коды сброса пароля гасятся (код, высланный
+// на прежний адрес, не должен подойти к новому). Адрес занят между запросом и подтверждением — ошибка
+// EMAIL_ALREADY_EXISTS (уникальность users.email, 23505), транзакция откатывается.
+export async function confirmEmailChange({ requestId, userId, newEmail }) {
+  try {
+    return await withTransaction(async (client) => {
+      const closed = await client.query(
+        'update email_change_requests set used_at = now() where id = $1 and user_id = $2 and used_at is null returning id',
+        [requestId, userId]
+      );
+      if (!closed.rows[0]) return null;
+      const { rows } = await client.query(
+        `update users set email = $2, email_verified = true, email_verify_code_hash = null, email_verify_expires = null,
+                session_version = session_version + 1, updated_at = now()
+          where id = $1 returning ${USER_COLUMNS}`,
+        [userId, String(newEmail).toLowerCase()]
+      );
+      await client.query('update password_resets set used_at = now() where user_id = $1 and used_at is null', [userId]);
+      return rows[0] || null;
+    });
+  } catch (error) {
+    if (error && error.code === '23505') {
+      const taken = new Error('EMAIL_ALREADY_EXISTS');
+      taken.code = 'EMAIL_ALREADY_EXISTS';
+      throw taken;
+    }
+    throw error;
+  }
+}
 // ============ PLANS API ============
 
 export async function getAllPlans() {

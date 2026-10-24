@@ -361,10 +361,10 @@
   font: inherit; font-size: 0.92rem; color: var(--text-muted); white-space: nowrap; }
 .dna-tab:hover { color: var(--text); }
 .dna-tab.active { color: var(--accent, var(--text)); border-bottom-color: var(--accent, var(--text)); font-weight: 600; }
-.dna-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
-.dna-stat { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
-.dna-stat span { display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 6px; }
-.dna-stat strong { font-size: 1.5rem; line-height: 1.1; }
+.dna-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 210px)); gap: 12px; margin-top: 18px; margin-bottom: 18px; }
+.dna-stat { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; }
+.dna-stat span { display: block; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 2px; }
+.dna-stat strong { font-size: 1.2rem; line-height: 1.1; }
 .dna-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .dna-raw { font-size: 0.8rem; }
 .dna-raw.ok { color: #2e7d4f; }
@@ -508,7 +508,12 @@ body, .app-shell { background: #0f2133; }
 .dna-match-figures { color: #cfe0ec; }
 .dna-match-figures strong { color: #e8eef4; }
 .dna-raw-privacy, .dna-raw-hint, .dna-raw-formats, .dna-share { color: #8fa8bd; }
-.dna-stat { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
+/* «Выбрать файл» и «Чей это тест»: одна сетка, кнопка и список одного размера, подпись справа
+   тем же шрифтом и цветом, что «Файл не выбран». */
+.dna-raw-grid { display: grid; grid-template-columns: max-content max-content; gap: 10px 12px; align-items: center; justify-content: start; margin-bottom: 13px; }
+.dna-raw-grid > .button { width: 100%; justify-content: center; box-sizing: border-box; }
+.dna-raw-grid .dna-raw-select { width: 100%; height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); color: #cfe0ec; cursor: pointer; }
+.dna-stat { background: rgba(255,255,255,.05); border: 1px solid #fff; }
 .timeline-row h3 { color: #e8eef4; }
 .timeline-row p, .timeline-date { color: #8fa8bd; }
 

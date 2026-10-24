@@ -14,6 +14,9 @@ import AdminApp, { AdminTextScope } from '../../admin.jsx';
 import UserShell from './UserShell.jsx';
 import UserDashboard from './UserDashboard.jsx';
 import { ACTIVITY_LABELS } from './activityLabels.js';
+import PrivacyPage, { AvatarVisibilityCard, TreeVisibilityCard } from './PrivacyPage.jsx';
+import { PasswordChange, SignOutAll, EmailChange } from './AccountParts.jsx';
+import { buildProfileBody, formFromUser, canChangePassword } from './accountModel.js';
 
 
 // ---------------------------------------------------------------------------
@@ -90,11 +93,9 @@ function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTre
           {page !== 'dashboard' && <div className="cu-legacy">
             {sectionBody}
             {page === 'account' && <ProfileView user={user} plan={plan} showPlan={false}/>}
-            {page === 'privacy' && <>
-              <PrivacyView tree={tree} user={user} onChanged={onTreeChanged}/>
-              {/* Участников и приглашения сервер отдаёт только владельцу дерева. */}
-              {ownsTree && <MembersView treeId={treeId}/>}
-            </>}
+            {/* Участников и приглашения сервер отдаёт только владельцу дерева. */}
+            {page === 'privacy' && <PrivacyPage tree={tree} user={user} onChanged={onTreeChanged}
+              membersSlot={<MembersView treeId={treeId}/>}/>}
             {/* Лента текущего дерева — на вкладке, к которой дерево относится:
                 своё — «Мои деревья», чужое — «Деревья с доступом». */}
             {page === 'trees'   && <>
@@ -319,10 +320,10 @@ export function ProfileView({ user, plan, showPlan = true }) {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState('');
   const fileRef = useRef(null);
-  const [lastName, setLastName] = useState((user && user.lastName) || '');
-  const [firstName, setFirstName] = useState((user && user.firstName) || '');
-  const [patronymic, setPatronymic] = useState((user && user.patronymic) || '');
-  const [address, setAddress] = useState((user && user.address) || '');
+  // Последнее сохранённое состояние: свойство user после PATCH не обновляется, «Отменить» откатывает к этому снимку.
+  const [base, setBase] = useState(user);
+  const [form, setForm] = useState(() => formFromUser(user));
+  const setField = key => e => { setSaved(false); setForm(f => ({ ...f, [key]: e.target.value })); };
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -362,10 +363,17 @@ export function ProfileView({ user, plan, showPlan = true }) {
   }
 
   async function save() {
+    // Пустые поля не отправляются: сервер отвечал бы 400 (адрес от 3 знаков, имя и фамилия от 1).
+    const payload = buildProfileBody(form);
+    if (Object.keys(payload).length === 0) return;
     setSaving(true); setSaved(false);
     try {
-      await apiFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify({ lastName, firstName, patronymic: patronymic || undefined, address }) });
+      const body = await apiFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify(payload) });
       setSaved(true);
+      if (body && body.user) {
+        setBase(body.user);
+        if (window.gamlbHeader) window.gamlbHeader.update({ user: body.user });
+      }
     } catch (e) {
       alert(t('x-save') + ((e.body && e.body.error) || e.message));
     } finally {
@@ -373,24 +381,24 @@ export function ProfileView({ user, plan, showPlan = true }) {
     }
   }
 
-  return <>
+  return <div className="cp-compact">
     <PageTitle eyebrow={t('p-profile')} title={t('h-personal')} description={t('d-profile')}/>
     <section className="panel settings-card">
-      <div style={{display:'flex', gap:20, alignItems:'center', marginBottom:24}}>
+      <h3>{t('cab-acc-info')}</h3>
+      <div className="cp-top">
         {avatar
           ? <img src={avatar} alt={(user && user.name) || ''} className="avatar"
-                 style={{width:64, height:64, objectFit:'cover', borderRadius:'50%'}}
+                 style={{width:48, height:48, objectFit:'cover', borderRadius:'50%'}}
                  onError={() => setAvatar(null)}/>
-          : <div className="avatar" style={{width:64, height:64, fontSize:'1.4rem', background:'#1a3a5c'}}>{initialsOf(user && user.name)}</div>}
-        <div style={{flex:1}}>
-          <strong style={{fontSize:'1.1rem'}}>{user && user.name}</strong><br/>
-          <small style={{color:'var(--text-muted)'}}>{user && user.email}</small>
-          {/* Сквозной номер пользователя: им человек называет себя в переписке
-              и в обращении в поддержку, uuid для этого не годится. */}
-          {user && user.number
-            ? <><br/><small style={{color:'var(--text-muted)'}}>{t('p-number')}: {user.number}</small></>
-            : null}
-          <div style={{display:'flex', gap:8, marginTop:10, flexWrap:'wrap'}}>
+          : <div className="avatar" style={{width:48, height:48, fontSize:'1.1rem', background:'#1a3a5c'}}>{initialsOf(user && user.name)}</div>}
+        <div className="cp-top-info">
+          <div className="cp-who">
+            <strong>{user && user.name}</strong>
+            {/* Сквозной номер пользователя: им человек называет себя в переписке
+                и в обращении в поддержку, uuid для этого не годится. */}
+            <small>{user && user.email}{user && user.number ? ' · ' + t('p-number') + ': ' + user.number : ''}</small>
+          </div>
+          <div className="cp-photo-row">
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp"
                    style={{display:'none'}}
                    onChange={e => uploadAvatar(e.target.files && e.target.files[0])}/>
@@ -398,24 +406,41 @@ export function ProfileView({ user, plan, showPlan = true }) {
               {avatarBusy ? t('s-saving') : t('av-upload')}
             </Button>
             {avatar && <Button secondary disabled={avatarBusy} onClick={removeAvatar}>{t('av-remove')}</Button>}
+            <small>{t('av-hint')}</small>
           </div>
-          <small style={{color:'var(--text-muted)', display:'block', marginTop:6}}>{t('av-hint')}</small>
-          {avatarError && <small style={{color:'#c0392b', display:'block', marginTop:6}}>{avatarError}</small>}
+          {avatarError && <small style={{color:'#c0392b', display:'block'}}>{avatarError}</small>}
         </div>
       </div>
-      <label><span>{t('f-lastname')}</span><input value={lastName} onChange={e => setLastName(e.target.value)}/></label>
-      <label><span>{t('f-firstname')}</span><input value={firstName} onChange={e => setFirstName(e.target.value)}/></label>
-      <label><span>{t('f-patronymic')}</span><input value={patronymic} onChange={e => setPatronymic(e.target.value)}/></label>
-      <label><span>{t('f-address')}</span><input value={address} onChange={e => setAddress(e.target.value)}/></label>
+      <div className="cp-grid">
+        <label><span>{t('f-lastname')}</span><input maxLength={100} value={form.lastName} onChange={setField('lastName')}/></label>
+        <label><span>{t('f-firstname')}</span><input maxLength={100} value={form.firstName} onChange={setField('firstName')}/></label>
+        <label><span>{t('f-patronymic')}</span><input maxLength={100} value={form.patronymic} onChange={setField('patronymic')}/></label>
+        <label><span>{t('f-address')}</span><input maxLength={300} value={form.address} onChange={setField('address')}/></label>
+      </div>
       {showPlan && <>
-        <h3 style={{marginTop:24}}>{t('f-subscription')}</h3>
+        <h3 style={{marginTop:16}}>{t('f-subscription')}</h3>
         <PlanCard plan={plan}/>
       </>}
-      <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', gap:16, marginTop:8}}>
-        <div>
-          <Button onClick={save} disabled={saving}>{saving ? t('s-saving') : t('s-save-changes')}</Button>
-          {saved && <span style={{ marginLeft: 12, color: '#2e7d5b' }}>{t('b-saved')}</span>}
-        </div>
+      <div className="cp-actions">
+        <Button onClick={save} disabled={saving}>{saving ? t('s-saving') : t('s-save-changes')}</Button>
+        <Button secondary onClick={() => { setForm(formFromUser(base)); setSaved(false); }} disabled={saving}>{t('b-cancel')}</Button>
+        {saved && <span style={{ color: '#2e7d5b' }}>{t('b-saved')}</span>}
+        <small>{t('cab-acc-clear-note')}</small>
+      </div>
+    </section>
+    <div className="cp-two">
+      <section className="panel settings-card">
+        <h3>{t('cab-acc-login')}</h3>
+        <p className="cp-email">{t('cab-acc-email')}: <strong>{user && user.email}</strong></p>
+        <EmailChange canChange={canChangePassword(user)}/>
+        <h4 className="cp-sub">{t('cab-acc-pw-change')}</h4>
+        <PasswordChange email={user && user.email} canChange={canChangePassword(user)}/>
+        <h4 className="cp-sub">{t('cab-acc-signout')}</h4>
+        <SignOutAll/>
+      </section>
+      <section className="panel settings-card">
+        <h3>{t('cab-acc-delete-head')}</h3>
+        <p className="cp-danger">{t('cab-acc-delete-desc')}</p>
         <button
           type="button"
           onClick={() => setDeleteOpen(true)}
@@ -423,10 +448,10 @@ export function ProfileView({ user, plan, showPlan = true }) {
                   padding:'8px 14px', borderRadius:8, cursor:'pointer', fontSize:'.82rem'}}>
           {t('acc-delete')}
         </button>
-      </div>
-    </section>
+      </section>
+    </div>
     {deleteOpen && <DeleteAccountDialog onClose={() => setDeleteOpen(false)}/>}
-  </>;
+  </div>;
 }
 
 // Удаление аккаунта в два шага: сперва человек видит, что именно будет
@@ -490,6 +515,8 @@ function DeleteAccountDialog({ onClose }) {
             {t('acc-del-persons')}: <strong>{preview.persons}</strong><br/>
             {t('acc-del-documents')}: <strong>{preview.documents}</strong><br/>
             {t('acc-del-dna')}: <strong>{preview.dnaProfiles}</strong>
+            {preview.profileComments > 0 && <><br/>{t('acc-del-comments')}: <strong>{preview.profileComments}</strong></>}
+            {preview.joinRequests > 0 && <><br/>{t('acc-del-join-requests')}: <strong>{preview.joinRequests}</strong></>}
             {preview.treeNames && preview.treeNames.length > 0 && (
               <div style={{marginTop:8, fontSize:'.78rem', color:'#8fa8bd'}}>
                 {preview.treeNames.join(', ')}
@@ -538,68 +565,14 @@ function DeleteAccountDialog({ onClose }) {
   );
 }
 
+// Отдельный раздел сайта «Конфиденциальность» (main.jsx): те же две карточки, что на странице
+// кабинета (PrivacyPage.jsx), без повторной разметки.
 export function PrivacyView({ tree, user, onChanged }) {
   const { t } = useLang();
-  const [visibility, setVisibility] = useState((tree && tree.visibility) || 'private');
-  const [avatarVisibility, setAvatarVisibility] = useState((user && user.avatarVisibility) || 'everyone');
-  const [avatarSaving, setAvatarSaving] = useState(false);
-  const [avatarSaved, setAvatarSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => { setVisibility((tree && tree.visibility) || 'private'); }, [tree && tree.id]);
-  useEffect(() => { setAvatarVisibility((user && user.avatarVisibility) || 'everyone'); }, [user && user.avatarVisibility]);
-
-  async function saveAvatarVisibility() {
-    setAvatarSaving(true); setAvatarSaved(false);
-    try {
-      const body = await apiFetch('/auth/avatar/visibility', {
-        method: 'PATCH',
-        body: JSON.stringify({ visibility: avatarVisibility })
-      });
-      setAvatarSaved(true);
-      if (window.gamlbHeader) window.gamlbHeader.update({ user: body.user });
-    } catch (e) {
-      alert(t('x-save') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setAvatarSaving(false);
-    }
-  }
-
-  async function save() {
-    setSaving(true);
-    try {
-      await apiFetch('/trees/' + tree.id, { method: 'PATCH', body: JSON.stringify({ visibility }) });
-      await onChanged();
-    } catch (e) {
-      alert(t('x-save') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return <>
     <PageTitle eyebrow={t('p-privacy')} title={t('h-visibility')} description={t('d-privacy')}/>
-    <section className="panel settings-card">
-      <h3>{t('f-tree-vis')}</h3>
-      <div className="radio-group">
-        <label><input type="radio" name="tree-vis" checked={visibility === 'private'} onChange={() => setVisibility('private')}/><span>{t('f-onlyme')}</span></label>
-        <label><input type="radio" name="tree-vis" checked={visibility === 'tree_members'} onChange={() => setVisibility('tree_members')}/><span>{t('f-tree-members')}</span></label>
-        <label><input type="radio" name="tree-vis" checked={visibility === 'public'} onChange={() => setVisibility('public')}/><span>{t('f-all-reg')}</span></label>
-      </div>
-      <Button onClick={save} disabled={saving} style={{marginTop:20}}>{saving ? t('s-saving') : t('s-save')}</Button>
-    </section>
-    <section className="panel settings-card">
-      <h3>{t('f-avatar-vis')}</h3>
-      <div className="radio-group">
-        <label><input type="radio" name="avatar-vis" checked={avatarVisibility === 'everyone'} onChange={() => setAvatarVisibility('everyone')}/><span>{t('f-avatar-everyone')}</span></label>
-        <label><input type="radio" name="avatar-vis" checked={avatarVisibility === 'only_me'} onChange={() => setAvatarVisibility('only_me')}/><span>{t('f-avatar-onlyme')}</span></label>
-        <label><input type="radio" name="avatar-vis" checked={avatarVisibility === 'nobody'} onChange={() => setAvatarVisibility('nobody')}/><span>{t('f-avatar-nobody')}</span></label>
-      </div>
-      <small style={{color:'var(--text-muted)', display:'block', marginTop:8}}>{t('d-avatar-vis')}</small>
-      <div style={{display:'flex', alignItems:'center', gap:12, marginTop:20}}>
-        <Button onClick={saveAvatarVisibility} disabled={avatarSaving}>{avatarSaving ? t('s-saving') : t('s-save')}</Button>
-        {avatarSaved && <span style={{color:'#2e7d5b'}}>{t('b-saved')}</span>}
-      </div>
-    </section>
+    <TreeVisibilityCard tree={tree} onChanged={onChanged}/>
+    <AvatarVisibilityCard user={user}/>
   </>;
 }
 

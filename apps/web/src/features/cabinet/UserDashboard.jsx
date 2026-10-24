@@ -7,7 +7,7 @@ import { apiFetch } from '../../shared/api.js';
 import { useLang } from '../../i18n.jsx';
 import { CardHead, EmptyState, Metric, PageIntro, useText } from '../../admin.jsx';
 import { activityLabelKey } from './activityLabels.js';
-import { buildTips, pickSummary } from './dashboardData.js';
+import { birthTip, buildTips, mergeTips, pickSummary } from './dashboardData.js';
 
 const FEED_LIMIT = 6;
 
@@ -33,11 +33,13 @@ export default function UserDashboard({ user, tree, treeId, ownsTree, onNavigate
   const stats = useApi(ownsTree && treeId ? `/trees/${treeId}/stats` : null);
   const activity = useApi(treeId ? `/trees/${treeId}/activity?limit=${FEED_LIMIT}` : null);
   const dates = useApi(treeId ? `/trees/${treeId}/anniversaries?days=90` : null);
+  // Только признак «даты рождения нет» (свои данные); ошибка и загрузка подсказку не показывают.
+  const prefs = useApi('/profile-prefs');
 
   const s = pickSummary(summary.data);
   const st = stats.data;
   const first = (user && (user.firstName || (user.name || '').split(' ')[0])) || '';
-  const tips = buildTips(s, st);
+  const tips = mergeTips(ownsTree ? buildTips(s, st) : null, birthTip(prefs.data));
   const shown = value => (value != null ? number(value) : '—');
   const gender = st ? `${number(st.male)} ${t('cab-male')} · ${number(st.female)} ${t('cab-female')}` : null;
 
@@ -80,9 +82,9 @@ export default function UserDashboard({ user, tree, treeId, ownsTree, onNavigate
       </section>
     </div>
 
-    {ownsTree && <section className="admin-card cu-tips">
+    {(ownsTree || tips) && <section className="admin-card cu-tips">
       <CardHead title={t('cab-start-title')} description={t('cab-start-desc')}/>
-      {summary.loading ? <div className="admin-loading small">{t('b-loading')}</div>
+      {ownsTree && (summary.loading || prefs.loading) ? <div className="admin-loading small">{t('b-loading')}</div>
         : tips === null ? null
         : tips.length
           ? <div className="adm-feed">{tips.map(tip => <button type="button" className="cu-tip" key={tip.key} onClick={() => onNavigate(tip.section)}>

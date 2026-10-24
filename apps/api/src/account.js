@@ -35,11 +35,40 @@ export async function getDeletionPreview(db, userId) {
     [userId]
   );
 
+  // Комментарии к профилям (миграция 033): свои и чужие к моему профилю уходят каскадом. Пока миграция не
+  // применена, таблицы нет — окно удаления не должно ломаться.
+  let profileComments = 0;
+  try {
+    const c = await db.query(
+      'select count(*)::int as n from profile_comments where deleted_at is null and (author_id = $1 or profile_user_id = $1)',
+      [userId]
+    );
+    profileComments = Number(c.rows[0].n || 0);
+  } catch (error) {
+    if (error.code !== '42P01') throw error;
+  }
+
+  // Запросы на присоединение (миграция 034): мои запросы и запросы к моим деревьям, всех статусов, уходят каскадом.
+  // Один count с OR считает строку один раз. Пока миграция не применена, таблицы нет — окно не ломается.
+  let joinRequests = 0;
+  try {
+    const j = await db.query(
+      `select count(*)::int as n from tree_join_requests r
+        where r.user_id = $1 or exists (select 1 from trees t where t.id = r.tree_id and t.owner_id = $1)`,
+      [userId]
+    );
+    joinRequests = Number(j.rows[0].n || 0);
+  } catch (error) {
+    if (error.code !== '42P01') throw error;
+  }
+
   return {
     trees: Number(counts.trees || 0),
     persons: Number(counts.persons || 0),
     documents: Number(counts.documents || 0),
     dnaProfiles: Number(counts.dna_profiles || 0),
+    profileComments,
+    joinRequests,
     // Скольким людям открыты его деревья: они потеряют доступ.
     sharedWith: Number(counts.shared_with || 0),
     treeNames: trees.rows.map(r => r.name)

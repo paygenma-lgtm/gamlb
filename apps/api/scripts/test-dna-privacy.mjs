@@ -19,6 +19,7 @@ import { getDb } from '../src/db.js';
 import genealogyRouter from '../src/genealogy.js';
 import dnaRouter from '../src/dna.js';
 import ydnaRouter from '../src/ydna.js';
+import { DNA_CONSENT_VERSION } from '../src/dnaConsent.js';
 
 const dbName = (process.env.DATABASE_URL || '').split('?')[0].split('/').pop();
 if (!dbName.includes('test')) {
@@ -90,12 +91,20 @@ async function addPerson(treeId, person) {
   return r.body?.person?.id;
 }
 
-async function addProfile(treeId, personId) {
+// Сравнение и показ совпадений — только при согласии (WORK_PLAN, Безопасность, 1.26),
+// поэтому наборы по умолчанию получают его; consent: false оставляет набор без согласия.
+async function addProfile(treeId, personId, { consent = true } = {}) {
   const r = await request('POST', `/trees/${treeId}/dna/profiles`, {
     personId, testingCompany: 'Testlabor', yHaplogroup: 'R1a-M417'
   });
   check('набор ДНК добавлен', r.status === 201 && r.body?.profile?.id, r.body);
-  return r.body?.profile?.id;
+  check('новый набор без согласия и с выключенным сравнением', r.body?.profile?.share_for_matching === false && r.body?.profile?.consent_active === false, r.body?.profile);
+  const id = r.body?.profile?.id;
+  if (consent) {
+    const c = await request('POST', `/trees/${treeId}/dna/profiles/${id}/consent`, { version: DNA_CONSENT_VERSION });
+    check('согласие на набор дано', c.status === 201 && c.body?.profile?.consent_active === true, c.body);
+  }
+  return id;
 }
 
 // Совпадение так, как его записывает dnaQueue.js: подпись — имя и фамилия.
@@ -165,6 +174,113 @@ async function run() {
   // Своих наборов два (я и брат), поэтому каждый чужой встречается дважды.
   check('Y-ДНК: живой и скрытый — <Private> Fremd', people.filter((p) => p === '<Private> Fremd').length === 4, people);
   check('Y-ДНК: имён живого и скрытого нет', !people.some((p) => /Lebend|Versteckt/.test(p || '')), people);
+
+  console.log('Согласие на сравнение (1.26)');
+  current = OTHER;
+  const noConsent = await addPerson(theirs, { givenName: 'Ohne', surname: 'Zustimmung', sex: 'male', birthDate: '1890', deathDate: '1950', livingStatus: 'deceased' });
+  const noConsentProfile = await addProfile(theirs, noConsent, { consent: false });
+  await addMatch(myProfile, noConsentProfile, 'Ohne Zustimmung');
+  current = OWNER;
+  r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
+  check('набор без согласия не виден в списке совпадений', !(r.body?.matches || []).some((m) => m.matched_profile_id === noConsentProfile), r.body);
+  r = await request('GET', `/trees/${mine}/ydna`);
+  check('набор без согласия не участвует в Y-ДНК', !(r.body?.matches || []).some((m) => m.person === 'Ohne Zustimmung'), r.body);
+
+  current = OTHER;
+  r = await request('PATCH', `/trees/${theirs}/dna/profiles/${noConsentProfile}`, { shareForMatching: true });
+  check('включить сравнение без согласия — 409 CONSENT_REQUIRED', r.status === 409 && r.body?.error === 'CONSENT_REQUIRED', r.body);
+  r = await request('POST', `/trees/${theirs}/dna/profiles/${noConsentProfile}/consent`, { version: 'старая' });
+  check('согласие на другую версию текста — 409', r.status === 409 && r.body?.error === 'CONSENT_VERSION_MISMATCH', r.body);
+  r = await request('POST', `/trees/${theirs}/dna/profiles/${noConsentProfile}/consent`, { version: DNA_CONSENT_VERSION });
+  check('согласие дано — 201', r.status === 201 && r.body?.profile?.consent_active === true && r.body?.profile?.share_for_matching === true, r.body);
+  r = await request('POST', `/trees/${theirs}/dna/profiles/${noConsentProfile}/consent`, { version: DNA_CONSENT_VERSION });
+  check('повторное согласие ничего не меняет — 200', r.status === 200, r.body);
+  const active = await getDb().query('select count(*)::int as n from dna_consents where profile_id=$1 and withdrawn_at is null', [noConsentProfile]);
+  check('активная запись согласия одна', active.rows[0].n === 1, active.rows[0]);
+
+  current = OWNER;
+  r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
+  check('после согласия обеих сторон совпадение видно', (r.body?.matches || []).some((m) => m.matched_profile_id === noConsentProfile), r.body);
+  r = await request('GET', `/trees/${mine}/ydna`);
+  check('после согласия набор участвует в Y-ДНК', (r.body?.matches || []).some((m) => m.person === 'Ohne Zustimmung'), r.body);
+
+  current = OTHER;
+  r = await request('DELETE', `/trees/${theirs}/dna/profiles/${noConsentProfile}/consent`);
+  check('отзыв согласия выключает сравнение', r.status === 200 && r.body?.profile?.consent_active === false && r.body?.profile?.share_for_matching === false, r.body);
+  r = await request('POST', `/trees/${theirs}/dna/profiles/${noConsentProfile}/consent`, { version: DNA_CONSENT_VERSION });
+  check('повторное согласие после отзыва — новая запись', r.status === 201, r.body);
+  r = await request('PATCH', `/trees/${theirs}/dna/profiles/${noConsentProfile}`, { shareForMatching: false });
+  check('PATCH shareForMatching:false отзывает согласие', r.status === 200 && r.body?.profile?.consent_active === false, r.body);
+  r = await request('PATCH', `/trees/${theirs}/dna/profiles/${noConsentProfile}`, { shareForMatching: true });
+  check('после такого отзыва включить без согласия нельзя — 409', r.status === 409, r.body);
+  current = OWNER;
+  r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
+  check('после отзыва другая сторона совпадения не видит', !(r.body?.matches || []).some((m) => m.matched_profile_id === noConsentProfile), r.body);
+  const kept = await getDb().query('select count(*)::int as n from dna_matches where profile_id=$1 and matched_profile_id=$2', [myProfile, noConsentProfile]);
+  check('сама строка совпадения не удалена', kept.rows[0].n === 1, kept.rows[0]);
+  const history = await getDb().query('select count(*)::int as n from dna_consents where profile_id=$1 and withdrawn_at is not null', [noConsentProfile]);
+  check('отозванные записи согласия остались историей (отзыв через DELETE и через PATCH)', history.rows[0].n === 2, history.rows[0]);
+  r = await request('GET', `/trees/${mine}/dna/profiles`);
+  const own = (r.body?.profiles || []).find((p) => p.id === myProfile);
+  check('счётчик совпадений профиля учитывает фильтр согласия', own && own.match_count === 4, own);
+
+  console.log('Согласия при загрузке и раскрытие профиля (этап 2)');
+  current = OWNER;
+  const bare = await addProfile(mine, undefined, { consent: false });
+  const upload = async (fields) => {
+    const form = new FormData();
+    form.append('file', new Blob(['rsid\tchromosome\tposition\tgenotype\n']), 'raw.txt');
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    const res = await fetch(`${base}/trees/${mine}/dna/profiles/${bare}/file`, { method: 'POST', body: form });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  };
+  let up = await upload({});
+  check('загрузка файла без согласий — 409 CONSENT_REQUIRED, нужны оба', up.status === 409 && up.body?.error === 'CONSENT_REQUIRED' && up.body.missing.join() === 'rights,storage', up);
+  up = await upload({ rights: 'true', consentVersion: DNA_CONSENT_VERSION });
+  check('только право на данные — 409, не хватает хранения', up.status === 409 && up.body?.missing?.join() === 'storage', up);
+  const docs = await getDb().query('select count(*)::int as n from documents where tree_id=$1', [mine]);
+  check('отклонённая загрузка не оставила документа в базе', docs.rows[0].n === 0, docs.rows[0]);
+  up = await upload({ rights: 'true', storage: 'true', consentVersion: 'старая' });
+  check('согласия на другую версию текста — 409', up.status === 409 && up.body?.error === 'CONSENT_VERSION_MISMATCH', up);
+  up = await upload({ rights: 'true', storage: 'true', consentVersion: DNA_CONSENT_VERSION });
+  check('оба согласия даны вместе с файлом — 201', up.status === 201 && up.body?.documentId, up);
+  const given = await getDb().query("select kind from dna_consent_grants where profile_id=$1 and withdrawn_at is null order by kind", [bare]);
+  check('в базе записаны именно rights и storage, раскрытия нет', given.rows.map((x) => x.kind).join() === 'rights,storage', given.rows);
+  r = await request('GET', `/trees/${mine}/dna/profiles`);
+  const bareRow = (r.body?.profiles || []).find((p) => p.id === bare);
+  check('в списке наборов: rights и storage активны, раскрытие и сравнение выключены', bareRow?.rights_active === true && bareRow?.storage_active === true && bareRow?.disclosure_active === false && bareRow?.consent_active === false, bareRow);
+
+  const foreignFields = (list, id) => list.find((m) => m.matched_profile_id === id) || {};
+  r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
+  let theirDead = foreignFields(r.body?.matches || [], deadProfile);
+  check('без раскрытия: ни владельца, ни названия дерева, ни его id, ни фамилий', theirDead.matched_owner_name === null && theirDead.matched_tree_name === null && theirDead.matched_tree_id === null && theirDead.shared_surnames?.length === 0, theirDead);
+  check('без раскрытия остаются имя умершего и сантиморганы', theirDead.matched_name === 'Tot Fremd' && Number(theirDead.shared_cm) === 120, theirDead);
+
+  r = await request('POST', `/trees/${mine}/dna/profiles/${myProfile}/grants/disclosure`, { version: DNA_CONSENT_VERSION });
+  check('раскрытие дано только мной — 201', r.status === 201, r.body);
+  r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
+  theirDead = foreignFields(r.body?.matches || [], deadProfile);
+  check('раскрытие только у одной стороны — по-прежнему скрыто', theirDead.matched_owner_name === null && theirDead.matched_tree_name === null, theirDead);
+
+  current = OTHER;
+  r = await request('POST', `/trees/${theirs}/dna/profiles/${deadProfile}/grants/disclosure`, { version: DNA_CONSENT_VERSION });
+  check('раскрытие дано и второй стороной — 201', r.status === 201, r.body);
+  current = OWNER;
+  r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
+  theirDead = foreignFields(r.body?.matches || [], deadProfile);
+  check('раскрытие у обеих сторон — владелец и название дерева видны', theirDead.matched_owner_name === 'Чужой (ДНК)' && theirDead.matched_tree_name === 'Тестовое древо (ДНК, чужое)', theirDead);
+  const ownBrother = foreignFields(r.body?.matches || [], brotherProfile);
+  check('люди из своего дерева раскрытия не требуют', ownBrother.matched_tree_name === 'Тестовое древо (ДНК, моё)', ownBrother);
+
+  current = OTHER;
+  r = await request('DELETE', `/trees/${theirs}/dna/profiles/${deadProfile}/grants/disclosure`);
+  check('отзыв раскрытия — 200', r.status === 200 && r.body?.active === false, r.body);
+  current = OWNER;
+  r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
+  theirDead = foreignFields(r.body?.matches || [], deadProfile);
+  check('после отзыва второй стороной снова скрыто', theirDead.matched_owner_name === null && theirDead.matched_tree_name === null, theirDead);
+  r = await request('POST', `/trees/${mine}/dna/profiles/${myProfile}/grants/nonsense`, { version: DNA_CONSENT_VERSION });
+  check('неизвестный вид согласия — 400', r.status === 400, r.body);
 
   console.log('Удаление своих деревьев');
   for (const [user, id] of created.splice(0)) {

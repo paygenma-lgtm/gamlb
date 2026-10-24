@@ -30,9 +30,14 @@ import {
   createPasswordReset,
   findActivePasswordResets,
   markPasswordResetUsed,
-  bumpSessionVersion
+  bumpSessionVersion,
+  createEmailChangeRequest,
+  consumeEmailChangeAttempt,
+  closeEmailChangeRequest,
+  confirmEmailChange
 } from './store.js';
-import { sendVerificationEmail, sendPasswordResetEmail } from './mailer.js';
+import { sendVerificationEmail, sendPasswordResetEmail, sendEmailChangeCodeEmail, sendEmailChangeNoticeEmail } from './mailer.js';
+import { EMAIL_CHANGE_MAX_ATTEMPTS, canStartEmailChange, isSameEmail } from './emailChange.js';
 import { getDb } from './db.js';
 import { getDeletionPreview, deleteAccount } from './account.js';
 import genealogyRouter from './genealogy.js';
@@ -44,6 +49,8 @@ import archiveCatalogRouter from './archive-catalog.js';
 import communityRouter from './community.js';
 import placeCatalogRouter from './place-catalog.js';
 import userAvatarRouter from './user-avatar.js';
+import profilesRouter from './profiles.js';
+import joinRequestsRouter from './joinRequests.js';
 import dnaRouter from './dna.js';
 import plansRouter from './plans.js';
 import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
@@ -120,6 +127,27 @@ app.use(
   })
 );
 
+// Смена адреса почты (за вошедшим): письма — не больше 5 в час на пользователя (считаются только удавшиеся запросы),
+// ошибки (неверный пароль, неверный код) — не больше 10 за 15 минут на пользователя. Ограничители стоят после
+// requireUser, поэтому ключ — id пользователя, а не IP (за прокси IP общий, WORK_PLAN 1.7).
+const emailChangeMailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => req.user.id,
+  skipFailedRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'TOO_MANY_EMAIL_REQUESTS' }
+});
+const emailChangeFailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  keyGenerator: (req) => req.user.id,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'TOO_MANY_ATTEMPTS' }
+});
 const nameField = z.string().trim().min(1).max(100);
 
 // Отчество из регистрации аккаунта убрано: у владельца учётной записи
@@ -149,20 +177,27 @@ const verifyEmailSchema = z.object({
 });
 const resendVerificationSchema = z.object({ email: z.string().trim().email().max(254) });
 const forgotPasswordSchema = z.object({ email: z.string().trim().email().max(254) });
+const emailChangeRequestSchema = z.object({
+  newEmail: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(1).max(128)
+});
+const emailChangeConfirmSchema = z.object({ code: z.string().trim().length(6) });
 const resetPasswordSchema = z.object({
   email: z.string().trim().email().max(254),
   code: z.string().trim().length(6),
   newPassword: z.string().min(8).max(128)
 });
 
+const sessionCookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: 'lax',
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  path: '/'
+};
+
 function setSession(res, user, req, method) {
-  res.cookie(cookieName, issueSession(user), {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: '/'
-  });
+  res.cookie(cookieName, issueSession(user), sessionCookieOptions);
   // Время входа и запись входа с IP и страной для панели администратора (D50);
   // вход не ждёт записи.
   touchLastLogin(user.id);
@@ -287,6 +322,74 @@ app.post('/api/auth/resend-verification', async (req, res, next) => {
   }
 });
 
+// Смена адреса электронной почты с подтверждением (миграция 032). Шаг 1: вошедший пользователь с паролем вводит
+// новый адрес и текущий пароль; код уходит на НОВЫЙ адрес, на старый — уведомление. Адрес в users не меняется.
+// Порядок проверок: пароль раньше занятости адреса, чтобы без пароля нельзя было узнавать, какие адреса заняты.
+app.post('/api/auth/email-change/request', requireUser, emailChangeMailLimiter, emailChangeFailLimiter, async (req, res, next) => {
+  try {
+    const data = emailChangeRequestSchema.parse(req.body);
+    const start = canStartEmailChange(req.user, process.env.ADMIN_EMAIL);
+    if (!start.ok) return res.status(start.status).json({ error: start.error });
+    // 403, а не 401: клиентская обёртка apiFetch на любой 401 считает сессию истёкшей и уводит со страницы.
+    if (!(await verifyPassword(data.password, req.user.passwordHash))) {
+      return res.status(403).json({ error: 'INVALID_PASSWORD' });
+    }
+    if (isSameEmail(req.user.email, data.newEmail)) return res.status(400).json({ error: 'SAME_EMAIL' });
+    if (await findUserByEmail(data.newEmail)) return res.status(409).json({ error: 'EMAIL_ALREADY_EXISTS' });
+
+    const code = generateNumericCode(6);
+    const request = await createEmailChangeRequest(req.user.id, data.newEmail, await hashCode(code));
+    try {
+      await sendEmailChangeCodeEmail(data.newEmail, code);
+    } catch (error) {
+      await closeEmailChangeRequest(request.id);
+      throw error;
+    }
+    // Уведомление на старый адрес не должно ломать запрос: ошибка отправки только пишется в лог.
+    sendEmailChangeNoticeEmail(req.user.email, { kind: 'requested', newEmail: data.newEmail })
+      .catch((error) => console.error('[email-change] уведомление на старый адрес не отправлено:', error.message));
+    res.json({ ok: true, expiresAt: request.expiresAt });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
+
+// Шаг 2: код с нового адреса. Попытка засчитывается ДО сравнения (после EMAIL_CHANGE_MAX_ATTEMPTS неверных запрос
+// закрывается). Успех: адрес меняется, остальные сессии отзываются, текущая перевыдаётся тем же способом, что
+// и при входе, но БЕЗ записи входа (это не вход); уведомление уходит на старый адрес.
+app.post('/api/auth/email-change/confirm', requireUser, emailChangeFailLimiter, async (req, res, next) => {
+  try {
+    const data = emailChangeConfirmSchema.parse(req.body);
+    const pending = await consumeEmailChangeAttempt(req.user.id, EMAIL_CHANGE_MAX_ATTEMPTS);
+    if (!pending) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
+    if (!(await verifyCode(data.code, pending.codeHash))) {
+      if (pending.attempts >= EMAIL_CHANGE_MAX_ATTEMPTS) await closeEmailChangeRequest(pending.id);
+      return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
+    }
+
+    const oldEmail = req.user.email;
+    let updated;
+    try {
+      updated = await confirmEmailChange({ requestId: pending.id, userId: req.user.id, newEmail: pending.newEmail });
+    } catch (error) {
+      if (error && error.code === 'EMAIL_ALREADY_EXISTS') {
+        await closeEmailChangeRequest(pending.id);
+        return res.status(409).json({ error: 'EMAIL_ALREADY_EXISTS' });
+      }
+      throw error;
+    }
+    if (!updated) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
+
+    res.cookie(cookieName, issueSession(updated), sessionCookieOptions);
+    sendEmailChangeNoticeEmail(oldEmail, { kind: 'changed', newEmail: updated.email })
+      .catch((error) => console.error('[email-change] уведомление на старый адрес не отправлено:', error.message));
+    res.json({ user: { ...publicUser(updated), isAdmin: isAdminUser(updated), hasPassword: Boolean(updated.passwordHash) } });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT' });
+    next(error);
+  }
+});
 // Удаление аккаунта. Два шага: сперва человек видит, что именно будет
 // стёрто, и лишь отдельный запрос с паролем выполняет удаление.
 app.get('/api/account/deletion-preview', requireUser, async (req, res, next) => {
@@ -487,7 +590,9 @@ app.get('/api/auth/me', requireUser, async (req, res, next) => {
     const userPlan = await getUserPlan(req.user.id);
     res.json({
       // isAdmin считается тем же правилом, что requireAdmin: роль или ADMIN_EMAIL.
-      user: { ...publicUser(req.user), isAdmin: isAdminUser(req.user) },
+      // hasPassword — только булево (хеш наружу не уходит): вход через Google оставляет аккаунт без пароля,
+      // и интерфейс не предлагает ему сменить пароль кодом на почту (письма для такого аккаунта нет).
+      user: { ...publicUser(req.user), isAdmin: isAdminUser(req.user), hasPassword: Boolean(req.user.passwordHash) },
       plan: userPlan || null
     });
   } catch (error) {
@@ -565,6 +670,8 @@ app.use('/api', requireUser, archiveCatalogRouter);
 app.use('/api', requireUser, communityRouter);
 app.use('/api', requireUser, placeCatalogRouter);
 app.use('/api', requireUser, userAvatarRouter);
+app.use('/api', requireUser, profilesRouter);
+app.use('/api', requireUser, joinRequestsRouter);
 app.use('/api', requireUser, dnaRouter);
 
 app.use(express.static(new URL('../public', import.meta.url).pathname));

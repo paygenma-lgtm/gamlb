@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { pickSummary, buildTips } from '../src/features/cabinet/dashboardData.js';
+import { pickSummary, buildTips, birthTip, mergeTips } from '../src/features/cabinet/dashboardData.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(HERE, '../src');
@@ -22,7 +22,7 @@ const SITE_KEYS = [
   'cab-tree-label', 'cab-updated', 'cab-m-people', 'cab-m-families', 'cab-m-sources', 'cab-m-docs',
   'cab-m-events', 'cab-male', 'cab-female', 'cab-shared-note', 'cab-dates-title', 'cab-dates-desc',
   'cab-feed-title', 'cab-feed-desc', 'cab-start-title', 'cab-start-desc', 'cab-start-done',
-  'cab-tip-people', 'cab-tip-docs', 'cab-tip-sources', 'cab-tip-events'
+  'cab-tip-people', 'cab-tip-docs', 'cab-tip-sources', 'cab-tip-events', 'cab-tip-birth'
 ];
 
 test('кабинет собирается из оболочки и панели; выбор режима — в блоке с логотипом', async () => {
@@ -73,6 +73,36 @@ test('summary читается из ответа { summary }, подсказки
   assert.deepEqual(buildTips(pickSummary({ summary: { people: 0, sources: 0, events: 0 } }), null).map(t => t.key), ['cab-tip-people']);
   assert.deepEqual(buildTips(pickSummary({ summary: { people: 5, sources: 2, events: 3 } }), { documents: 4 }), []);
   assert.equal(buildTips(null, null), null, 'без данных сервера «всё заполнено» не показывается');
+});
+
+test('подсказка про дату рождения: только при «даты нет» (null); загрузка, ошибка и указанная дата — без подсказки', () => {
+  assert.deepEqual(birthTip({ preferences: { birthDate: null } }), { key: 'cab-tip-birth', section: 'privacy' });
+  assert.equal(birthTip({ preferences: { birthDate: '1990-05-17' } }), null, 'дата указана');
+  assert.equal(birthTip({ preferences: {} }), null, 'нет поля — не считаем, что даты нет');
+  assert.equal(birthTip({ preferences: { birthDate: undefined } }), null);
+  assert.equal(birthTip(null), null, 'идёт загрузка');
+  assert.equal(birthTip({ error: 'INTERNAL_SERVER_ERROR' }), null, 'ошибка (например, до миграции 033)');
+  assert.equal(birthTip('x'), null);
+});
+
+test('подсказки владельца и про дату рождения объединяются; участнику чужого дерева достаётся своя', () => {
+  const birth = { key: 'cab-tip-birth', section: 'privacy' };
+  assert.equal(mergeTips(null, null), null);
+  assert.deepEqual(mergeTips(null, birth), [birth], 'участник чужого дерева');
+  assert.deepEqual(mergeTips([], birth), [birth], 'владелец: всё заполнено, но даты нет — «всё готово» не показываем');
+  assert.deepEqual(mergeTips([], null), []);
+  assert.deepEqual(mergeTips([{ key: 'cab-tip-docs', section: 'photos' }], birth).map(t => t.key), ['cab-tip-docs', 'cab-tip-birth']);
+  assert.equal(mergeTips(null, null), null);
+});
+
+test('панель берёт признак «даты нет» из /profile-prefs и не выводит саму дату', async () => {
+  const text = await read('features/cabinet/UserDashboard.jsx');
+  assert.match(text, /useApi\('\/profile-prefs'\)/);
+  assert.match(text, /birthTip\(prefs\.data\)/);
+  assert.doesNotMatch(text, /birthDate/, 'дата рождения в разметке и состоянии панели не используется');
+  assert.match(text, /\(ownsTree \|\| tips\) && <section className="admin-card cu-tips">/);
+  // «всё готово» не мелькает, пока не пришёл ответ /profile-prefs: владелец без даты рождения увидел бы его на миг
+  assert.match(text, /ownsTree && \(summary\.loading \|\| prefs\.loading\)/);
 });
 
 test('панель не показывает владельческую статистику участнику чужого дерева', async () => {

@@ -1,0 +1,18 @@
+/* Страница «Участники» (поиск, профиль, комментарии). Миграция 033, слова владельца 18.10.2026. */
+.mem-search{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:12px}
+.mem-field{display:flex;flex-direction:column;gap:6px;flex:1 1 260px;max-width:420px;font-size:13px}
+.mem-field input{min-height:38px;padding:0 10px;width:100%;box-sizing:border-box}
+.mem-hint{display:block;margin-top:8px;color:var(--text-muted,#8fa8bd);font-size:13px}
+.mem-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.mem-item{display:flex;align-items:center;gap:12px;width:100%;padding:8px 10px;border:1px solid rgba(143,168,189,.3);border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mem-item:hover,.mem-item:focus-visible{border-color:#d4a73a}
+.mem-avatar{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover}
+.mem-avatar-letter{display:inline-flex;align-items:center;justify-content:center;background:#d4a73a;color:#0e2233;font-weight:600}
+.mem-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mem-name{margin:0;overflow-wrap:anywhere}
+.mem-comment-form{display:flex;flex-direction:column;gap:10px;align-items:flex-start;margin:12px 0}
+.mem-comment-form textarea{width:100%;box-sizing:border-box;padding:10px;font:inherit;resize:vertical}
+.mem-comments{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.mem-comment-meta{font-size:13px;color:var(--text-muted,#8fa8bd)}
+.mem-comment-body{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mem-del{margin-left:10px;border:0;background:none;color:#c0392b;font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
