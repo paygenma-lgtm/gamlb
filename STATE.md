@@ -7,6 +7,10 @@
 
 ## Сейчас
 
+- **Codex, ДНК (D69):** допуск записан (24.10.2026); работа Codex принята главным агентом после пяти проходов Контролёра и
+  перенесена на `main` ветками `claude/dna-codex-transfer` — [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md);
+  push, PR и слияние — владелец.
+
 - **Прежние слияния в `main`:** PR #121 (65e6bfb, 08:25 UTC), PR #122 (0372f92, 08:37 UTC), PR #123 (880f497, 12:14 UTC),
   PR #124 (7c52569, 13:06 UTC, запись «слито» в `STATE.md`).
 - **GitHub `main`:** 1dd5d6a — PR [#125](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/125) (перенос `dna-consent`, D65,
