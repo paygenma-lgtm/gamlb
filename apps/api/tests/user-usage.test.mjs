@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { USAGE_SQL, readUsage } from '../src/usage.js';
+import { generalDocumentSql } from '../src/dnaOwner.js';
 
 const read = (name) => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
 
@@ -64,6 +65,21 @@ test('маршрут /user/usage: вход обязателен, id берётс
   assert.doesNotMatch(body, /req\.(params|query|body)/, 'чужой id из запроса принимать нельзя');
 });
 
-test('usage.js не тянет зависимостей: ни одного import', () => {
-  assert.doesNotMatch(read('usage.js'), /^import\s/m);
+test('документы и байты исключают файлы ДНК тем же предикатом, что список документов дерева', () => {
+  const predicate = generalDocumentSql('d');
+  assert.equal(USAGE_SQL.split(predicate).length - 1, 2, 'ровно в подзапросах documents и bytes');
+  const head = USAGE_SQL.slice(0, USAGE_SQL.indexOf('as persons'));
+  const docs = USAGE_SQL.slice(USAGE_SQL.indexOf('as persons'), USAGE_SQL.indexOf('as documents'));
+  const bytes = USAGE_SQL.slice(USAGE_SQL.indexOf('as documents'));
+  assert.ok(docs.includes(predicate), 'в подсчёте документов');
+  assert.ok(bytes.includes(predicate), 'в сумме байт');
+  assert.ok(!head.includes('dna_profiles'), 'деревья и персоны предикатом не фильтруются');
+  assert.equal(USAGE_SQL.split('$1').length - 1, 4, 'параметр один — $1');
+  assert.doesNotMatch(USAGE_SQL, /\$[2-9]/);
+});
+
+test('usage.js: единственный import — предикат документов из dnaOwner.js', () => {
+  const imports = read('usage.js').match(/^import\s.*$/gm) || [];
+  assert.equal(imports.length, 1);
+  assert.match(imports[0], /from '\.\/dnaOwner\.js'/);
 });

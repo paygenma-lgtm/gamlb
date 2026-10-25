@@ -3,19 +3,24 @@
 // использование»). Только чтение и только деревья, где пользователь владелец: деревья с
 // доступом на просмотр (tree_access) не считаются. Отдаются числа, без имён, путей и id.
 //
-// Формы подсчёта те же, что в окне удаления аккаунта (account.js, getDeletionPreview):
-// персоны — только живые строки (deleted_at is null), документы — все строки documents
-// деревьев владельца. Размер — сумма documents.size_bytes: миниатюры и OCR-текст в неё
-// не входят, поэтому это оценка снизу, а не полный объём диска.
+// Персоны считаются как в окне удаления аккаунта (account.js, getDeletionPreview): только живые
+// строки (deleted_at is null). Документы и размер — только общие документы деревьев владельца,
+// без файлов ДНК: тот же предикат generalDocumentSql, что у списка документов дерева, поэтому
+// число равно сумме длин списков по деревьям владельца. Окно удаления аккаунта считает все
+// файлы, которые будут стёрты, включая ДНК, и с этим числом не совпадает намеренно. Размер —
+// сумма documents.size_bytes: миниатюры и OCR-текст в неё не входят, поэтому это оценка снизу,
+// а не полный объём диска.
+
+import { generalDocumentSql } from './dnaOwner.js';
 
 export const USAGE_SQL = `select
        (select count(*)::int from trees t where t.owner_id = $1) as trees,
        (select count(*)::int from persons p
           join trees t on t.id = p.tree_id where t.owner_id = $1 and p.deleted_at is null) as persons,
        (select count(*)::int from documents d
-          join trees t on t.id = d.tree_id where t.owner_id = $1) as documents,
+          join trees t on t.id = d.tree_id where t.owner_id = $1 and ${generalDocumentSql('d')}) as documents,
        (select coalesce(sum(d.size_bytes), 0)::text from documents d
-          join trees t on t.id = d.tree_id where t.owner_id = $1) as bytes`;
+          join trees t on t.id = d.tree_id where t.owner_id = $1 and ${generalDocumentSql('d')}) as bytes`;
 
 /**
  * Счётчики аккаунта. bigint из PostgreSQL приходит строкой: за пределом безопасного
