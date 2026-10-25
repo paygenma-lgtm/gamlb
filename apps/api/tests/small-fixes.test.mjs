@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseDate } from '../src/dateParse.js';
 import { isPgInputError } from '../src/pgErrors.js';
 import { markOcrFailed } from '../src/ocrStatus.js';
+import { dateFrom } from '../src/grandmaGedcom.js';
 
 const read = (name) => fs.readFile(fileURLToPath(new URL(`../src/${name}`, import.meta.url)), 'utf8');
 
@@ -39,6 +40,25 @@ test('genealogy.js, timeline.js и gedcom.js не держат своих коп
   for (const name of ['genealogy.js', 'timeline.js']) {
     assert.match(await read(name), /import \{ parseDate \} from '\.\/dateParse\.js';/, name);
   }
+});
+
+// ── Справочник GRanDMA: dateFrom идёт в events.date_from (колонка date) при импорте в дерево ──
+test('dateFrom: год 0000 даёт null, а не недопустимую дату', () => {
+  for (const value of ['0000', 'ABT 0000', '0000-05-05']) assert.equal(dateFrom(value), null, value);
+});
+
+test('dateFrom совпадает с parseDate на остальных значениях', () => {
+  for (const value of ['bef 1819', 'без даты', '12345', '1850-02-30', '0001', '9999', '', null, undefined]) {
+    assert.equal(dateFrom(value), parseDate(value), String(value));
+  }
+  assert.equal(dateFrom('bef 1819'), '1819-01-01');
+  assert.equal(dateFrom('без даты'), null);
+});
+
+test('grandmaGedcom.js не держит своей копии разбора года', async () => {
+  const source = await read('grandmaGedcom.js');
+  assert.ok(!/\$\{m\[1\]\}-01-01/.test(source), 'остался собственный разбор года');
+  assert.match(source, /from '\.\/dateParse\.js'/);
 });
 
 // ── OCR: ошибка не должна менять документ чужого дерева или уже готовый ──

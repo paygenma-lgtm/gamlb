@@ -27,6 +27,7 @@ import { parseGedcom, exportGedcom } from './gedcom.js';
 import { loadGedcomData } from './gedcomData.js';
 import { parseDate } from './dateParse.js';
 import { markOcrFailed } from './ocrStatus.js';
+import { deleteTreeWithFiles } from './treeDelete.js';
 import { relationshipInputError, isDuplicateRelationshipError } from './relationshipGuard.js';
 
 const router = Router();
@@ -180,11 +181,13 @@ router.post('/trees', async (req, res, next) => {
 });
 router.delete('/trees/:treeId', async (req, res, next) => {
   try {
-    const { rowCount } = await getDb().query('delete from trees where id=$1 and owner_id=$2', [
-      treeId(req),
-      req.user.id
-    ]);
-    if (!rowCount) return res.status(404).json({ error: 'TREE_NOT_FOUND' });
+    // Запись дерева и файлы его документов и ДНК-кэшей стираются вместе (порядок — в treeDelete.js).
+    const deleted = await deleteTreeWithFiles(withTransaction, {
+      treeId: treeId(req),
+      ownerId: req.user.id,
+      uploadDir
+    });
+    if (!deleted) return res.status(404).json({ error: 'TREE_NOT_FOUND' });
     res.status(204).end();
   } catch (e) {
     next(e);
