@@ -16,6 +16,7 @@ import UserDashboard from './UserDashboard.jsx';
 import { ACTIVITY_LABELS } from './activityLabels.js';
 import PrivacyPage, { AvatarVisibilityCard, TreeVisibilityCard } from './PrivacyPage.jsx';
 import { PasswordChange, SignOutAll, EmailChange } from './AccountParts.jsx';
+import UsageBlock from './UsageBlock.jsx';
 import { buildProfileBody, formFromUser, canChangePassword } from './accountModel.js';
 
 
@@ -781,6 +782,7 @@ function PlanView({ plan }) {
     <section className="panel settings-card">
       <PlanCard plan={plan}/>
     </section>
+    <UsageBlock/>
   </>;
 }
 
