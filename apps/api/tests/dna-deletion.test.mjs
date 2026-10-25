@@ -40,7 +40,7 @@ test('deleteAccount removes document storage and genotype cache when raw documen
       if (sql.includes('delete from users')) return { rowCount: 1, rows: [] };
       return { rows: [{}], rowCount: 0 };
     }};
-    const result=await deleteAccount(db,'user-1');
+    const result=await deleteAccount(db,'user-1',{ uploadDir: dir });
     await gone(storagePath); await gone(f.genotype); await gone(f.invalid); assert.equal(result.filesRemoved,3); assert.deepEqual(profileQueryParams, ['user-1']);
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
 });

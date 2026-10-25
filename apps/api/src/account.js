@@ -31,9 +31,9 @@ async function collectAccountFiles(db, userId, uploadDir) {
   for (const row of documents.rows) paths.push(row.storage_path, row.thumbnail_path);
 
   const profiles = await db.query(
-    `select dp.id, dp.genotype_path
-       from dna_profiles dp
-       join trees t on t.id = dp.tree_id
+    `select p.genotype_path, p.id
+       from dna_profiles p
+       join trees t on t.id = p.tree_id
       where t.owner_id = $1`,
     [userId]
   );
