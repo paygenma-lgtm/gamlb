@@ -7,21 +7,24 @@
 
 ## Сейчас
 
-- **Прежние слияния в `main`:** PR [#123](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/123) (880f497) слит владельцем
-  24.10.2026 12:14 UTC (`gh pr view 123`); PR #121 (65e6bfb, 08:25 UTC) и PR #122 (0372f92, 08:37 UTC).
-- **GitHub `main`:** 7c52569 — PR [#124](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/124) (запись «слито» в `STATE.md`) слит
-  владельцем 2026-10-24 13:06 UTC (`gh pr view 124`, `git rev-parse origin/main`). Статус «слито», не «выложено»: выкладки на боевой не было
-  (по записям сессии; сервер не проверялся).
+- **Прежние слияния в `main`:** PR #121 (65e6bfb, 08:25 UTC), PR #122 (0372f92, 08:37 UTC), PR #123 (880f497, 12:14 UTC),
+  PR #124 (7c52569, 13:06 UTC, запись «слито» в `STATE.md`).
+- **GitHub `main`:** 1dd5d6a — PR [#125](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/125) (перенос `dna-consent`, D65,
+  миграции 030–034 как файлы) слит владельцем 2026-10-24 13:09 UTC (`gh pr view 125`, `git rev-parse origin/main`). Статус «слито»,
+  не «выложено»: выкладки на боевой не было (по записям сессии; сервер не проверялся), миграции 030–036 к боевой не применялись.
 - **Главный агент:** с 24.10.2026 — эта сессия (D63; ветки `claude/admin-search-years-b167ba`, затем `claude/rules-d64`).
   Прежде — сессия ветки `claude/parallel-agents` (история). Проверяющих агентов по работе VS Code и Codex запускает
   главный агент (D66 заменяет D64, 24.10.2026).
 - **Правила в `main`:** PR #123 (D66–D68: порядок совместной работы, области Codex, статус «готово») —
   [docs/state/rules-d66.md](docs/state/rules-d66.md); PR #122 (D64, заменена D66) — [docs/state/rules-d64.md](docs/state/rules-d64.md).
-- **Ветка `claude/privacy-settings`** (PR [#125](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/125) открыт): перенос `claude/dna-consent`
-  (D65, коммит 13a2e43 от 0372f92) и два слияния `main` отдельными merge-коммитами (880f497, затем 7c52569; без rebase);
-  карточка — [docs/state/privacy-settings.md](docs/state/privacy-settings.md). Слияние PR — владелец.
-- **Один следующий шаг:** владелец сливает PR #125 после проверки (миграции 030–034 к базам не применяются); выкладка PR #121
-  на боевой — отдельным решением (бэкап → 035 и 036 → пересборка, D12).
+- **Ветка `claude/privacy-settings`** слита (PR #125, 1dd5d6a): перенос `claude/dna-consent` (D65) и два слияния `main`;
+  карточка — [docs/state/privacy-settings.md](docs/state/privacy-settings.md).
+- **Ветка `claude/state-pr125`** от `main` 1dd5d6a: эта запись «слито» (STATE и реестр миграций). Коммит локальный; push и PR — владелец.
+- **Исполнитель VS Code:** рабочая папка `C:\Users\saber\GAMLB-vscode` (вне Documents: защита папок Windows закрывает Documents для git),
+  ветка `vscode/web-index-split` от 880f497; поручение `web-index-split` подготовлено и проверено Аналитиком и Расчётчиком, владельцу
+  выдано текстом; исполнителю пока не передано. Карточка исполнителя появится в его ветке.
+- **Один следующий шаг:** владелец передаёт поручение VS Code; выкладка PR #121 и #125 на боевой — отдельным решением и планом
+  (бэкап → миграции 035, 036 и 030–034 отдельным шагом → пересборка, D12).
 
 ## Задачи (карточки)
 
@@ -31,9 +34,10 @@
 | `claude/admin-search-years-b167ba` | главный агент (D63) | [docs/state/admin-search-years-b167ba.md](docs/state/admin-search-years-b167ba.md) | слито (PR #121, 65e6bfb); на 8081 — сборка из 53cc7d9 (до слияния `main`), 035 и 036 применены на `gamlb_test`; на боевой не выложено |
 | `claude/rules-d64` | главный агент (D63) | [docs/state/rules-d64.md](docs/state/rules-d64.md) | слито (PR #122, 0372f92); D64 заменена D66 |
 | `claude/rules-d66` | главный агент (D63) | [docs/state/rules-d66.md](docs/state/rules-d66.md) | слито (PR #123, 880f497) |
-| `claude/privacy-settings` | главный агент (D63) | [docs/state/privacy-settings.md](docs/state/privacy-settings.md) | перенос `claude/dna-consent` (D65): конфиденциальность, ДНК-согласия, миграции 030–034; PR #125 открыт, слияние — владелец |
+| `claude/privacy-settings` | главный агент (D63) | [docs/state/privacy-settings.md](docs/state/privacy-settings.md) | перенос `claude/dna-consent` (D65): конфиденциальность, ДНК-согласия, миграции 030–034; слито (PR #125, 1dd5d6a) |
 | `claude/state-pr123` | главный агент (D63) | запись «слито» в `STATE.md` | слито (PR #124, 7c52569) |
-| `vscode/<задача>` | исполнитель 1 — VS Code (D60) | будет создана | главная страница: перенос из `apps/web/index.html`; ждёт слияния правил, решения владельца о месте рабочей папки (D60) и пересказа |
+| `claude/state-pr125` | главный агент (D63) | эта запись | запись «слито» (STATE, реестр миграций); коммит локальный, push и PR — владелец |
+| `vscode/web-index-split` | исполнитель 1 — VS Code (D60) | будет создана исполнителем | копии встроенного кода `apps/web/index.html` в новые файлы, `index.html` не менять; папка `C:\Users\saber\GAMLB-vscode`, база 880f497; ждёт передачи поручения владельцем и пересказа с «да» |
 | `claude/<задача>` | главный агент сам (D60) | будет создана | древо: кольца в цепочках браков («План древа» 1.1–1.3); ждёт слияния правил и пересказа |
 | `codex/<задача>` | исполнитель 2 — Codex (D60) | будет создана | поиск: содержание задачи и место рабочей папки (D60) назовёт владелец |
 
@@ -68,7 +72,7 @@
 ## Реестры
 
 - Номера миграций — `docs/migrations-registry.md` (следующий свободный: 037).
-- Решения — `DECISIONS.md` (следующий свободный: D69; D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
+- Решения — `DECISIONS.md` (следующий свободный: D69; D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, слито PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
 
 ## История
 
