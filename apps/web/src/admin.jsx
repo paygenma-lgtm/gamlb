@@ -991,7 +991,8 @@ function PrivacyPage() {
   return <><PageIntro title={t('nav.privacy')} description={t('privacy.text')}/>{state.error && <InlineError text={state.error}/>}{data === null && !state.error ? <Loading/> : data && <div className="adm-privacy-grid">
     <section className="admin-card"><CardHead title={t('privacy.trees')}/>{['private', 'tree_members', 'public'].map(key => <div className="adm-kv" key={key}><span>{t(`visibility.${key}`)}</span><strong>{number(visibility[key] || 0)}</strong></div>)}</section>
     <section className="admin-card"><CardHead title={t('privacy.persons')}/><div className="adm-kv"><span>{t('privacy.personsTotal')}</span><strong>{number(data.persons.total)}</strong></div><div className="adm-kv"><span>{t('privacy.living')}</span><strong>{number(data.persons.living)}</strong></div><div className="adm-kv"><span>{t('privacy.private')}</span><strong>{number(data.persons.private)}</strong></div><p className="adm-hint">{t('privacy.livingNote')}</p></section>
-    <section className="admin-card"><CardHead title={t('privacy.dna')}/><div className="adm-kv"><span>{t('privacy.dnaTotal')}</span><strong>{number(data.dna.total)}</strong></div><div className="adm-kv"><span>{t('privacy.dnaSharing')}</span><strong>{number(data.dna.sharing)}</strong></div><p className="adm-hint">{t('privacy.dnaNote')}</p></section>
+    <section className="admin-card"><CardHead title={t('privacy.dnaProfiles')}/><div className="adm-kv"><span>{t('privacy.dnaProfilesTotal')}</span><strong>{number(data.dnaProfiles?.total || 0)}</strong></div><div className="adm-kv"><span>{t('privacy.dnaProfilesConsent')}</span><strong>{number(data.dnaProfiles?.consent || 0)}</strong></div></section>
+
   </div>}</>;
 }
 

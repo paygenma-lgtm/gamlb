@@ -13,11 +13,14 @@ export function readStoredLang() {
   return 'de';
 }
 
+import { dnaTexts } from './features/dna/dnaTexts.js';
+
 const dict = {
   de: {
     // Подвал: правовые страницы, доступные с любой страницы сайта
     'foot-legal': 'Rechtliches',
     'foot-privacy': 'Datenschutz',
+    'privacy.dnaProfiles': 'DNA-Profile', 'privacy.dnaProfilesTotal': 'Gesamt', 'privacy.dnaProfilesConsent': 'Mit Einwilligung',
     'foot-terms': 'Nutzungsbedingungen',
     'foot-imprint': 'Impressum',
     'foot-contact': 'Kontakt',
@@ -938,7 +941,7 @@ const dict = {
     'c-citation': 'Dieses Zitat löschen?',
     'c-match': 'Diese Übereinstimmung löschen?',
     'c-source': 'Diese Quelle mitsamt allen Zitaten löschen?',
-    'c-dna': 'Dieses DNA-Profil mitsamt allen Übereinstimmungen löschen?',
+    'c-dna': 'Dieses DNA-Profil ausblenden und Einwilligungen widerrufen? Die Quelldateien bleiben gespeichert.',
     'c-tree': 'Diesen Stammbaum mitsamt allen Personen und Beziehungen löschen? Das lässt sich nicht rückgängig machen.',
     'o-noname': 'Ohne Namen',
     'o-nocit': 'Keine Zitate',
@@ -1058,6 +1061,7 @@ const dict = {
   en: {
     'foot-legal': 'Legal',
     'foot-privacy': 'Privacy Policy',
+    'privacy.dnaProfiles': 'DNA profiles', 'privacy.dnaProfilesTotal': 'Total', 'privacy.dnaProfilesConsent': 'With consent',
     'foot-terms': 'Terms of Use',
     'foot-imprint': 'Imprint',
     'foot-contact': 'Contact',
@@ -1973,7 +1977,7 @@ const dict = {
     'c-citation': 'Delete this citation?',
     'c-match': 'Delete this match?',
     'c-source': 'Delete this source together with all its citations?',
-    'c-dna': 'Delete this DNA profile together with all its matches?',
+    'c-dna': 'Hide this DNA profile and revoke its consents? Source files remain stored.',
     'c-tree': 'Delete this tree together with all its people and relationships? This cannot be undone.',
     'o-noname': 'Unnamed',
     'o-nocit': 'No citations',
@@ -2093,6 +2097,7 @@ const dict = {
   ru: {
     'foot-legal': 'Юридическое',
     'foot-privacy': 'Защита данных',
+    'privacy.dnaProfiles': 'Профили ДНК', 'privacy.dnaProfilesTotal': 'Всего', 'privacy.dnaProfilesConsent': 'С согласием',
     'foot-terms': 'Условия пользования',
     'foot-imprint': 'Выходные данные',
     'foot-contact': 'Контакты',
@@ -3008,7 +3013,7 @@ const dict = {
     'c-citation': 'Удалить эту цитату?',
     'c-match': 'Удалить это совпадение?',
     'c-source': 'Удалить этот источник вместе со всеми цитатами?',
-    'c-dna': 'Удалить этот ДНК-профиль вместе со всеми совпадениями?',
+    'c-dna': 'Скрыть этот ДНК-профиль и отозвать согласия? Исходные файлы останутся в хранилище.',
     'c-tree': 'Удалить это дерево вместе со всеми людьми и связями? Это необратимо.',
     'o-noname': 'Без имени',
     'o-nocit': 'Без цитат',
@@ -3126,6 +3131,8 @@ const dict = {
     'st-tree': 'Дерево',
   }
 };
+
+for (const lang of SUPPORTED_LANGS) Object.assign(dict[lang], dnaTexts[lang]);
 
 const LangContext = createContext({ lang: 'de', setLang: () => {}, t: k => k });
 

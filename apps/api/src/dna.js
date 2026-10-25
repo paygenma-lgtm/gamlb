@@ -1,23 +1,64 @@
 import path from 'node:path';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
+import { ownerOnlyProfileParams } from './dnaOwner.js';
 import { DNA_CONSENT_VERSION, hasActiveConsent, sharingSql } from './dnaConsent.js';
 import { GRANT_KINDS, UPLOAD_KINDS, activeGrantKinds, applyDisclosure, decideDisclosure, decideUploadConsent, grantSql } from './dnaConsentGrants.js';
-import { inspectRawDnaFile } from './dnaFile.js';
+import { writeEncryptedFile } from './dnaVault.js';
+import { assertDnaKeyProviderConfigured } from './dnaKeyProvider.js';
+import { removeDnaDerivedFiles } from './dnaFileCleanup.js';
+
+export async function cleanupProfileGenotype(genotypePath) { return removeDnaDerivedFiles(genotypePath); }
+export async function finalizeDnaReplacement(genotypePath) { return cleanupProfileGenotype(genotypePath); }
+import { runDnaTask } from './dnaJobs.js';
 import { enqueueProfileMatching } from './dnaQueue.js';
 import { relationKeyBetween } from './treeTools.js';
 import { assertPersonsInTree } from './treeScope.js';
 import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
 
 const router = Router();
+ownerOnlyProfileParams(router, getDb);
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || './data/uploads');
+
 await fs.mkdir(uploadDir, { recursive: true });
 // Сырые файлы тестов (raw data от 23andMe/AncestryDNA/MyHeritage) обычно .txt/.csv/.zip —
 // без ограничения по mime-типу, как у импорта GEDCOM.
-const dnaUpload = multer({ dest: uploadDir, limits: { fileSize: 50 * 1024 * 1024 } });
+const dnaUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 8, fieldSize: 4096 } });
+const uploadsByUser = new Map();
+async function reserveProtectedUpload(req, res, next) {
+  try {
+    await assertDnaKeyProviderConfigured();
+    const userUploads = uploadsByUser.get(req.user.id) || 0;
+    if (userUploads >= 2) return res.status(429).json({ error: 'DNA_BUSY' });
+    uploadsByUser.set(req.user.id, userUploads + 1);
+    req.setTimeout(120000);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      const remaining = (uploadsByUser.get(req.user.id) || 1) - 1;
+      if (remaining) uploadsByUser.set(req.user.id, remaining); else uploadsByUser.delete(req.user.id);
+    };
+    req.dnaUploadRelease = release;
+    const releaseIfIdle = () => { if (!req.dnaUploadHandling) release(); };
+    res.once('finish', releaseIfIdle); res.once('close', releaseIfIdle);
+    next();
+  } catch (error) { next(error); }
+}
+function safeDnaReport(error) {
+  return { status: error.message === 'RAR_UNSUPPORTED' ? 'RAR_UNSUPPORTED' : 'PARSE_FAILED',
+    errorCode: /^[A-Z][A-Z0-9_]+$/.test(error.message) ? error.message : 'DNA_SOURCE_UNREADABLE',
+    vendor: null, totalSnps: null, ySnps: null, yCalled: null };
+}
+async function saveDnaReport(profileId, documentId, report) {
+  await getDb().query(
+    'update dna_profiles set raw_vendor=$1, raw_status=$2, raw_snp_count=$3, raw_y_snp_count=$4, raw_y_called_count=$5, raw_mt_snp_count=$7, raw_mt_called_count=$8, raw_genome_build=$9, raw_error_code=$10, raw_analyzed_at=now() where id=$6 and raw_file_document_id=$11 and deleted_at is null',
+    [report.vendor || null, report.status, report.totalSnps ?? null, report.ySnps ?? null, report.yCalled ?? null, profileId, report.mtSnps ?? null, report.mtCalled ?? null, report.genomeBuild || null, report.errorCode || null, documentId]);
+}
 
 function treeId(req) { return req.params.treeId; }
 async function assertTree(ownerId, id) { const { rows } = await getDb().query('select * from trees where id=$1 and owner_id=$2', [id, ownerId]); if (!rows[0]) { const e = new Error('TREE_NOT_FOUND'); e.status = 404; throw e; } return rows[0]; }
@@ -27,7 +68,10 @@ const profileSchema = z.object({
   testingCompany: z.string().trim().min(1).max(120),
   kitReference: z.string().trim().max(120).optional(),
   testedAt: z.string().trim().max(20).optional(),
-  yHaplogroup: z.string().trim().max(60).optional(),
+  yHaplogroup: z.string().max(60).regex(/^[A-Za-z0-9+*._~'\\/@ -]*$/).optional(),
+  yHaplogroupSource: z.string().trim().max(500).optional(),
+  mtHaplogroup: z.string().max(60).regex(/^[A-Za-z0-9+*._~'\\/@ -]*$/).optional(),
+  mtHaplogroupSource: z.string().trim().max(500).optional(),
   shareForMatching: z.boolean().optional(),
   notes: z.string().trim().max(1000).optional()
 });
@@ -40,6 +84,10 @@ const matchSchema = z.object({
   sharedSegments: z.coerce.number().int().min(0).max(200).optional(),
   notes: z.string().trim().max(1000).optional()
 });
+function publicDnaProfile(row, extra = {}) {
+  const { genotype_path, ...safe } = row;
+  return { ...safe, ...extra };
+}
 
 router.get('/trees/:treeId/dna/profiles', async (req, res, next) => {
   try {
@@ -55,14 +103,14 @@ router.get('/trees/:treeId/dna/profiles', async (req, res, next) => {
               (select count(*)::int from dna_matches m
                  left join dna_profiles mp on mp.id = m.matched_profile_id
                 where m.profile_id = d.id
-                  and (m.is_auto is not true or (${sharingSql('d')} and ${sharingSql('mp')}))) as match_count
+                  and (m.is_auto is not true or (m.algorithm_version=2 and m.source_document_id is not distinct from d.raw_file_document_id and m.matched_source_document_id is not distinct from mp.raw_file_document_id and ${sharingSql('d')} and ${sharingSql('mp')}))) as match_count
        from dna_profiles d
        left join persons p on p.id = d.person_id and p.deleted_at is null
        left join person_names n on n.person_id = p.id and n.is_primary = true
-       where d.tree_id = $1 order by d.created_at desc`,
-      [treeId(req)]
+       where d.tree_id = $1 and d.created_by=$2 and d.deleted_at is null order by d.created_at desc`,
+      [treeId(req), req.user.id]
     );
-    res.json({ profiles: rows });
+  res.json({ profiles: rows.map(row => publicDnaProfile(row)) });
   } catch (e) { next(e); }
 });
 
@@ -70,104 +118,87 @@ router.post('/trees/:treeId/dna/profiles', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const d = profileSchema.parse(req.body);
+    if ((d.mtHaplogroup && !d.mtHaplogroupSource) || (d.yHaplogroup && !d.yHaplogroupSource)) return res.status(400).json({ error: 'HAPLOGROUP_SOURCE_REQUIRED' });
     await assertPersonsInTree(treeId(req), [d.personId]);
     const { rows } = await getDb().query(
-      `insert into dna_profiles (tree_id, person_id, testing_company, kit_reference, tested_at, y_haplogroup, notes, created_by, share_for_matching)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,false) returning *`,
-      [treeId(req), d.personId || null, d.testingCompany, d.kitReference || null, d.testedAt || null, d.yHaplogroup || null, d.notes || null, req.user.id]
+      `insert into dna_profiles (tree_id, person_id, testing_company, kit_reference, tested_at, y_haplogroup, notes, created_by, share_for_matching, y_haplogroup_source, mt_haplogroup, mt_haplogroup_source)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,false,$9,$10,$11) returning *`,
+      [treeId(req), d.personId || null, d.testingCompany, d.kitReference || null, d.testedAt || null, d.yHaplogroup || null, d.notes || null, req.user.id, d.yHaplogroupSource || null, d.mtHaplogroup || null, d.mtHaplogroupSource || null]
     );
     // Сравнение выключено, пока владелец набора не даст согласие (POST …/consent).
-    res.status(201).json({ profile: { ...rows[0], match_count: 0, consent_active: false, rights_active: false, storage_active: false, disclosure_active: false } });
+    res.status(201).json({ profile: publicDnaProfile(rows[0], { match_count: 0, consent_active: false, rights_active: false, storage_active: false, disclosure_active: false }) });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
 });
 
 // Загрузка сырого файла теста (raw data) — переиспользует общую таблицу documents,
 // скачивание идёт через уже существующий общий эндпоинт /trees/:treeId/documents/:id/file.
-router.post('/trees/:treeId/dna/profiles/:profileId/file', dnaUpload.single('file'), async (req, res, next) => {
+router.post('/trees/:treeId/dna/profiles/:profileId/file', reserveProtectedUpload, dnaUpload.single('file'), async (req, res, next) => {
+  req.dnaUploadHandling = true;
+  let sourceCommitted = false, encryptedPath, replacedGenotypePath;
   try {
     await assertTree(req.user.id, treeId(req));
     if (!req.file) return res.status(400).json({ error: 'FILE_REQUIRED' });
-    const profile = (await getDb().query('select * from dna_profiles where id=$1 and tree_id=$2', [req.params.profileId, treeId(req)])).rows[0];
-    if (!profile) { await fs.rm(req.file.path, { force: true }).catch(() => {}); return res.status(404).json({ error: 'PROFILE_NOT_FOUND' }); }
-    // Файл принимается только при двух отдельных согласиях: право на данные (rights) и хранение
-    // файла (storage). Их присылает форма загрузки полями rights/storage = 'true' вместе с версией
-    // текста, либо они уже даны ранее (POST …/grants/:kind). Без них файл, уже лежащий на диске
-    // после multer, стирается и в базу не попадает.
-    const given = UPLOAD_KINDS.filter((kind) => req.body && req.body[kind] === 'true');
-    if (given.length && req.body.consentVersion !== DNA_CONSENT_VERSION) {
-      await fs.rm(req.file.path, { force: true }).catch(() => {});
-      return res.status(409).json({ error: 'CONSENT_VERSION_MISMATCH', current: DNA_CONSENT_VERSION });
-    }
-    // Проверка и запись — в одной транзакции под блокировкой набора: отзыв согласия между
-    // проверкой и записью файла невозможен.
-    let refusal = null;
-    const documentId = await withTransaction(async (client) => {
-      await client.query('select id from dna_profiles where id=$1 for update', [profile.id]);
+    const profile = (await getDb().query('select * from dna_profiles where id=$1 and tree_id=$2 and created_by=$3 and deleted_at is null', [req.params.profileId, treeId(req), req.user.id])).rows[0];
+    if (!profile) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
+    const given = UPLOAD_KINDS.filter(kind => req.body && req.body[kind] === 'true');
+    if (given.length && req.body.consentVersion !== DNA_CONSENT_VERSION) return res.status(409).json({ error: 'CONSENT_VERSION_MISMATCH', current: DNA_CONSENT_VERSION });
+    const initial = decideUploadConsent([...await activeGrantKinds(getDb(), profile.id), ...given]);
+    if (!initial.ok) return res.status(409).json({ error: 'CONSENT_REQUIRED', missing: initial.missing });
+    const documentId = crypto.randomUUID();
+    const storedName = 'dna-' + documentId + '.enc';
+    encryptedPath = path.join(uploadDir, storedName);
+    const context = { documentId, ownerId: req.user.id, kind: 'raw' };
+    // Key-service calls and encryption are outside the database transaction.
+    await writeEncryptedFile(encryptedPath, req.file.buffer, context);
+    req.file.buffer.fill(0);
+    await withTransaction(async client => {
+      const locked = (await client.query('select id,raw_file_document_id,genotype_path from dna_profiles where id=$1 and created_by=$2 and deleted_at is null for update', [profile.id, req.user.id])).rows[0];
+      if (!locked) throw Object.assign(new Error('PROFILE_NOT_FOUND'), { status: 404 });
       const decision = decideUploadConsent([...await activeGrantKinds(client, profile.id), ...given]);
-      if (!decision.ok) { refusal = decision; return null; }
-      for (const kind of given) {
-        await client.query(
-          `insert into dna_consent_grants (profile_id, kind, user_id, consent_version) values ($1,$2,$3,$4)
-           on conflict (profile_id, kind) where withdrawn_at is null do nothing`,
-          [profile.id, kind, req.user.id, DNA_CONSENT_VERSION]
-        );
-      }
-      const inserted = await client.query(
-        `insert into documents(tree_id,person_id,original_name,stored_name,mime_type,size_bytes,storage_path)
-         values($1,$2,$3,$4,$5,$6,$7) returning id`,
-        [treeId(req), profile.person_id, req.file.originalname, req.file.filename, req.file.mimetype || 'application/octet-stream', req.file.size, req.file.path]
-      );
-      await client.query('update dna_profiles set raw_file_document_id=$1 where id=$2', [inserted.rows[0].id, profile.id]);
-      return inserted.rows[0].id;
+      if (!decision.ok) throw Object.assign(new Error('CONSENT_REQUIRED'), { status: 409 });
+      for (const kind of given) await client.query(
+        'insert into dna_consent_grants(profile_id,kind,user_id,consent_version) values($1,$2,$3,$4) on conflict(profile_id,kind) where withdrawn_at is null do nothing',
+        [profile.id, kind, req.user.id, DNA_CONSENT_VERSION]);
+      if (locked.raw_file_document_id) await client.query(
+        'update documents set is_dna=true,dna_owner_id=$2,dna_removed_at=now() where id=$1 and tree_id=$3 and (dna_owner_id is null or dna_owner_id=$2)',
+        [locked.raw_file_document_id, req.user.id, treeId(req)]);
+      await client.query(
+        'insert into documents(id,tree_id,person_id,original_name,stored_name,mime_type,size_bytes,storage_path,is_dna,dna_owner_id) values($1,$2,$3,$4,$5,$6,$7,$8,true,$9)',
+        [documentId, treeId(req), profile.person_id, req.file.originalname, storedName, req.file.mimetype || 'application/octet-stream', req.file.size, encryptedPath, req.user.id]);
+      replacedGenotypePath = locked.genotype_path;
+      await client.query("update dna_profiles set raw_file_document_id=$1,raw_status='PENDING',raw_error_code=null,raw_vendor=null,raw_snp_count=null,raw_y_snp_count=null,raw_y_called_count=null,raw_mt_snp_count=null,raw_mt_called_count=null,raw_genome_build=null,raw_analyzed_at=null,genotype_path=null,genotype_snp_count=null where id=$2", [documentId, profile.id]);
     });
-    if (refusal) {
-      await fs.rm(req.file.path, { force: true }).catch(() => {});
-      return res.status(409).json({ error: 'CONSENT_REQUIRED', missing: refusal.missing });
-    }
-
-    // Первый этап конвейера: распаковать (zip/rar/gz), определить формат,
-    // посчитать маркеры Y-хромосомы. Ошибка разбора не должна терять сам файл —
-    // он уже сохранён, поэтому статус пишем и в неудачном случае.
-    let report = null;
-    try {
-      report = await inspectRawDnaFile(req.file.path);
-    } catch (err) {
-      report = { status: err.message === 'RAR_UNSUPPORTED' ? 'RAR_UNSUPPORTED' : 'PARSE_FAILED', vendor: null, totalSnps: null, ySnps: null, yCalled: null };
-    }
-    await getDb().query(
-      `update dna_profiles set raw_vendor=$1, raw_status=$2, raw_snp_count=$3, raw_y_snp_count=$4, raw_y_called_count=$5, raw_analyzed_at=now() where id=$6`,
-      [report.vendor || null, report.status, report.totalSnps ?? null, report.ySnps ?? null, report.yCalled ?? null, req.params.profileId]
-    );
-    // Разбор в нормализованный вид и сравнение с другими тестами идут фоном:
-    // ответ на загрузку не должен ждать минуты расчёта.
-    enqueueProfileMatching(req.params.profileId);
+    sourceCommitted = true;
+    if (replacedGenotypePath) { try { await finalizeDnaReplacement(replacedGenotypePath); } catch (error) { console.error('Не удалось удалить старый кэш ДНК:', replacedGenotypePath, error.message); } }
+    let report;
+    try { report = await runDnaTask({ task: 'inspect', path: encryptedPath, context }); }
+    catch (error) { report = safeDnaReport(error); }
+    await saveDnaReport(profile.id, documentId, report);
+    enqueueProfileMatching(profile.id);
     res.status(201).json({ documentId, report });
-  } catch (e) { if (req.file) await fs.rm(req.file.path, { force: true }).catch(() => {}); next(e); }
+  } catch (error) {
+    if (encryptedPath && !sourceCommitted) await fs.rm(encryptedPath, { force: true }).catch(() => {});
+    next(error);
+  } finally { req.file?.buffer?.fill(0); req.dnaUploadRelease?.(); }
 });
 
-// Повторный разбор уже загруженного файла (например, после доработки парсера).
+// Re-analysis uses authenticated decryption inside the bounded worker.
 router.post('/trees/:treeId/dna/profiles/:profileId/analyze', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
-    const { rows } = await getDb().query(
-      `select d.storage_path from dna_profiles p
-       join documents d on d.id = p.raw_file_document_id
-       where p.id=$1 and p.tree_id=$2`,
-      [req.params.profileId, treeId(req)]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'RAW_FILE_NOT_FOUND' });
-    let report;
-    try {
-      report = await inspectRawDnaFile(rows[0].storage_path);
-    } catch (err) {
-      report = { status: err.message === 'RAR_UNSUPPORTED' ? 'RAR_UNSUPPORTED' : 'PARSE_FAILED', vendor: null, totalSnps: null, ySnps: null, yCalled: null };
+    const source = (await getDb().query(
+      'select d.id,d.storage_path,d.stored_name from dna_profiles p join documents d on d.id=p.raw_file_document_id and d.tree_id=p.tree_id and d.dna_owner_id=p.created_by and d.dna_removed_at is null where p.id=$1 and p.tree_id=$2 and p.created_by=$3 and p.deleted_at is null',
+      [req.params.profileId, treeId(req), req.user.id])).rows[0];
+    if (!source) return res.status(404).json({ error: 'RAW_FILE_NOT_FOUND' });
+    if (!/^dna-[0-9a-f-]+\.enc$/i.test(source.stored_name || '')) {
+      return res.status(409).json({ report: { status: 'REUPLOAD_REQUIRED', errorCode: 'DNA_LEGACY_REUPLOAD_REQUIRED' } });
     }
-    await getDb().query(
-      `update dna_profiles set raw_vendor=$1, raw_status=$2, raw_snp_count=$3, raw_y_snp_count=$4, raw_y_called_count=$5, raw_analyzed_at=now() where id=$6`,
-      [report.vendor || null, report.status, report.totalSnps ?? null, report.ySnps ?? null, report.yCalled ?? null, req.params.profileId]
-    );
+    let report;
+    try { report = await runDnaTask({ task: 'inspect', path: source.storage_path, context: { documentId: source.id, ownerId: req.user.id, kind: 'raw' } }); }
+    catch (error) { report = safeDnaReport(error); }
+    await saveDnaReport(req.params.profileId, source.id, report);
     res.json({ report });
-  } catch (e) { next(e); }
+  } catch (error) { next(error); }
 });
 
 // Частичное обновление набора (в т.ч. ввод Y-гаплогруппы по отчёту лаборатории).
@@ -175,12 +206,21 @@ router.patch('/trees/:treeId/dna/profiles/:profileId', async (req, res, next) =>
   try {
     await assertTree(req.user.id, treeId(req));
     const d = profilePatchSchema.parse(req.body);
+    if (['mtHaplogroup','mtHaplogroupSource','yHaplogroup','yHaplogroupSource'].some(key => d[key] !== undefined)) {
+      const current = (await getDb().query('select y_haplogroup, y_haplogroup_source, mt_haplogroup, mt_haplogroup_source from dna_profiles where id=$1 and tree_id=$2', [req.params.profileId, treeId(req)])).rows[0];
+      if (!current) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
+      for (const [key, col] of [['yHaplogroup','y_haplogroup'],['mtHaplogroup','mt_haplogroup']]) {
+        const group = d[key] === undefined ? current[col] : d[key];
+        const source = d[key + 'Source'] === undefined ? current[col + '_source'] : d[key + 'Source'];
+        if (group && !source) return res.status(400).json({ error: 'HAPLOGROUP_SOURCE_REQUIRED' });
+      }
+    }
     await assertPersonsInTree(treeId(req), [d.personId]);
     // Включить сравнение можно только после согласия (POST …/consent); выключить — всегда.
     if (d.shareForMatching === true && !(await hasActiveConsent(req.params.profileId))) {
       return res.status(409).json({ error: 'CONSENT_REQUIRED' });
     }
-    const cols = { person_id: 'personId', testing_company: 'testingCompany', kit_reference: 'kitReference', tested_at: 'testedAt', y_haplogroup: 'yHaplogroup', notes: 'notes', share_for_matching: 'shareForMatching' };
+    const cols = { person_id: 'personId', testing_company: 'testingCompany', kit_reference: 'kitReference', tested_at: 'testedAt', y_haplogroup: 'yHaplogroup', y_haplogroup_source: 'yHaplogroupSource', mt_haplogroup: 'mtHaplogroup', mt_haplogroup_source: 'mtHaplogroupSource', notes: 'notes', share_for_matching: 'shareForMatching' };
     const sets = [];
     const values = [];
     for (const [col, key] of Object.entries(cols)) {
@@ -204,7 +244,7 @@ router.patch('/trees/:treeId/dna/profiles/:profileId', async (req, res, next) =>
     // обратно сравнение — совпадения должны обновиться сами. Только при согласии.
     const consentActive = await hasActiveConsent(rows[0].id);
     if (rows[0].share_for_matching === true && consentActive && rows[0].raw_file_document_id) enqueueProfileMatching(rows[0].id);
-    res.json({ profile: { ...rows[0], consent_active: consentActive } });
+  res.json({ profile: publicDnaProfile(rows[0], { consent_active: consentActive }) });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
 });
 
@@ -242,7 +282,7 @@ router.post('/trees/:treeId/dna/profiles/:profileId/consent', async (req, res, n
     });
     if (!result) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
     if (result.profile.raw_file_document_id) enqueueProfileMatching(result.profile.id);
-    res.status(result.created ? 201 : 200).json({ profile: { ...result.profile, consent_active: true } });
+    res.status(result.created ? 201 : 200).json({ profile: publicDnaProfile(result.profile, { consent_active: true }) });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
 });
 
@@ -258,7 +298,7 @@ router.delete('/trees/:treeId/dna/profiles/:profileId/consent', async (req, res,
       return (await client.query('update dna_profiles set share_for_matching = false where id=$1 returning *', [found.id])).rows[0];
     });
     if (!profile) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
-    res.json({ profile: { ...profile, consent_active: false } });
+    res.json({ profile: publicDnaProfile(profile, { consent_active: false }) });
   } catch (e) { next(e); }
 });
 
@@ -294,20 +334,30 @@ router.delete('/trees/:treeId/dna/profiles/:profileId/grants/:kind', async (req,
       const profile = (await client.query('select id from dna_profiles where id=$1 and tree_id=$2 for update', [req.params.profileId, treeId(req)])).rows[0];
       if (!profile) return false;
       await client.query('update dna_consent_grants set withdrawn_at = now() where profile_id=$1 and kind=$2 and withdrawn_at is null', [profile.id, req.params.kind]);
-      return true;
+    return true;
     });
     if (!found) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
     res.json({ kind: req.params.kind, active: false });
   } catch (e) { next(e); }
 });
 
+export async function deleteDnaProfile({ transaction, profileId, treeIdValue, userId, cleanup = cleanupProfileGenotype }) {
+  const found = await transaction(async client => {
+    const profile = (await client.query('select id,raw_file_document_id,genotype_path from dna_profiles where id=$1 and tree_id=$2 and created_by=$3 and deleted_at is null for update', [profileId, treeIdValue, userId])).rows[0];
+    if (!profile) return false;
+    await client.query('update dna_profiles set deleted_at=now(),share_for_matching=false where id=$1', [profile.id]);
+    if (profile.raw_file_document_id) await client.query('update documents set is_dna=true,dna_owner_id=$2,dna_removed_at=now() where id=$1 and (dna_owner_id is null or dna_owner_id=$2)', [profile.raw_file_document_id, userId]);
+    await client.query('update dna_consents set withdrawn_at=now() where profile_id=$1 and withdrawn_at is null', [profile.id]);
+    await client.query('update dna_consent_grants set withdrawn_at=now() where profile_id=$1 and withdrawn_at is null', [profile.id]);
+    await client.query('update dna_lineage_consents set withdrawn_at=now() where profile_id=$1 and withdrawn_at is null', [profile.id]);
+    return { genotypePath: profile.genotype_path };
+  });
+  if (!found) return false;
+  try { await cleanup(found.genotypePath); } catch (error) { console.error('Не удалось удалить кэш ДНК:', found.genotypePath, error.message); }
+  return true;
+}
 router.delete('/trees/:treeId/dna/profiles/:profileId', async (req, res, next) => {
-  try {
-    await assertTree(req.user.id, treeId(req));
-    const { rowCount } = await getDb().query('delete from dna_profiles where id=$1 and tree_id=$2', [req.params.profileId, treeId(req)]);
-    if (!rowCount) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
-    res.status(204).end();
-  } catch (e) { next(e); }
+  try { await assertTree(req.user.id, treeId(req)); const deleted = await deleteDnaProfile({ transaction: withTransaction, profileId: req.params.profileId, treeIdValue: treeId(req), userId: req.user.id }); if (!deleted) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' }); res.status(204).end(); } catch (e) { next(e); }
 });
 
 // Возрастная вилка по дате рождения: точный возраст живого человека —
@@ -359,7 +409,7 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
        left join events b on b.person_id = p2.id and b.event_type = 'birth'
        left join events d on d.person_id = p2.id and d.event_type = 'death'
        where m.profile_id = $1
-         and (m.is_auto is not true or (${sharingSql('own')} and ${sharingSql('mp')}))
+         and (m.is_auto is not true or (m.algorithm_version=2 and m.source_document_id is not distinct from own.raw_file_document_id and m.matched_source_document_id is not distinct from mp.raw_file_document_id and ${sharingSql('own')} and ${sharingSql('mp')}))
        order by m.shared_cm desc nulls last, m.created_at desc`,
       [req.params.profileId]
     );
@@ -381,6 +431,9 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
     const enriched = [];
     for (const m of rows) {
       const item = { ...m };
+    delete item.genotype_path;
+    delete item.source_document_id;
+    delete item.matched_source_document_id;
       item.in_my_tree = m.matched_tree_id === treeId(req);
       // Владелец, название дерева и общие фамилии чужого совпадения — только если раскрытие
       // дано у обеих сторон пары (отдельное согласие, миграция 031); свои люди — всегда.
@@ -483,3 +536,4 @@ router.delete('/trees/:treeId/dna/matches/:matchId', async (req, res, next) => {
 });
 
 export default router;
+

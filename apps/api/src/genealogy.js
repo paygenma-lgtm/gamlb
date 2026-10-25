@@ -5,6 +5,8 @@ import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
+import { checkDnaDocument, generalDocumentSql } from './dnaOwner.js';
+import { readEncryptedFile } from './dnaVault.js';
 import { geocodeAndUpsertPlace } from './geocode.js';
 import { sendMail } from './mailer.js';
 import { logActivity } from './home.js';
@@ -24,6 +26,13 @@ import { assertPersonsInTree } from './treeScope.js';
 import { parseGedcom, exportGedcom } from './gedcom.js';
 
 const router = Router();
+router.param('documentId', async (req, res, next, id) => {
+  try {
+    const action = (req.method === 'GET' || req.method === 'HEAD') && req.path.endsWith('/file') ? 'file' : 'generic';
+    req.dnaDocumentAccess = await checkDnaDocument(getDb(), id, req.user.id, action);
+    next();
+  } catch (error) { next(error); }
+});
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || './data/uploads');
 await fs.mkdir(uploadDir, { recursive: true });
 const ALLOWED_DOCUMENT_TYPES = new Set([
@@ -679,6 +688,7 @@ router.patch('/trees/:treeId/people/:personId/avatar', async (req, res, next) =>
       throw e;
     }
     if (d.documentId) {
+      await checkDnaDocument(getDb(), d.documentId, req.user.id, 'avatar');
       const doc = (
         await getDb().query('select id from documents where id=$1 and tree_id=$2', [
           d.documentId,
@@ -1292,7 +1302,7 @@ router.get('/trees/:treeId/documents', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const { rows } = await getDb().query(
-      'select d.id,d.tree_id,d.person_id,d.original_name,d.mime_type,d.size_bytes,d.description,d.taken_date,d.ocr_status,d.ocr_text,d.created_at, n.given_name,n.surname from documents d left join persons p on p.id=d.person_id and p.deleted_at is null left join person_names n on n.person_id=p.id and n.is_primary=true where d.tree_id=$1 order by d.created_at desc',
+      'select d.id,d.tree_id,d.person_id,d.original_name,d.mime_type,d.size_bytes,d.description,d.taken_date,d.ocr_status,d.ocr_text,d.created_at, n.given_name,n.surname from documents d left join persons p on p.id=d.person_id and p.deleted_at is null left join person_names n on n.person_id=p.id and n.is_primary=true where d.tree_id=$1 and ' + generalDocumentSql('d') + ' order by d.created_at desc',
       [treeId(req)]
     );
     res.json({ documents: rows });
@@ -1310,8 +1320,17 @@ router.get('/trees/:treeId/documents/:documentId/file', async (req, res, next) =
     if (!rows[0]) return res.status(404).json({ error: 'DOCUMENT_NOT_FOUND' });
     const doc = rows[0];
     res.type(doc.mime_type);
-    res.setHeader('Content-Disposition', 'inline; filename="' + encodeURIComponent(doc.original_name) + '"');
-    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Content-Disposition', (req.dnaDocumentAccess?.dna ? 'attachment' : 'inline') + '; filename="' + encodeURIComponent(doc.original_name) + '"');
+    if (req.dnaDocumentAccess?.dna) { res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff'); }
+    if (!req.dnaDocumentAccess?.dna) res.setHeader('Cache-Control', 'private, max-age=3600');
+    if (req.dnaDocumentAccess?.dna && /^dna-[0-9a-f-]+\.enc$/i.test(doc.stored_name || '')) {
+      const bytes = await readEncryptedFile(doc.storage_path, { documentId: doc.id, ownerId: req.user.id, kind: 'raw' });
+      res.once('finish', () => bytes.fill(0)); res.once('close', () => bytes.fill(0));
+      res.removeHeader('ETag');
+      res.setHeader('Content-Length', bytes.length);
+      return res.end(bytes);
+    }
+    // Legacy sources are not silently rewritten; only their owner may download them.
     res.sendFile(path.resolve(doc.storage_path));
   } catch (e) {
     next(e);

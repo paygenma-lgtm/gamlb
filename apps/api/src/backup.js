@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { Router } from 'express';
 import archiver from 'archiver';
 import { getDb } from './db.js';
+import { generalDocumentSql } from './dnaOwner.js';
 import { exportGedcom } from './gedcom.js';
 
 const router = Router();
@@ -40,7 +41,7 @@ router.get('/trees/:treeId/backup', async (req, res, next) => {
     )).rows;
 
     const documents = (await db.query(
-      'select id, person_id, original_name, mime_type, size_bytes, storage_path, description, taken_date, created_at from documents where tree_id = $1',
+      'select id, person_id, original_name, mime_type, size_bytes, storage_path, description, taken_date, created_at from documents d where d.tree_id = $1 and ' + generalDocumentSql('d'),
       [treeId(req)]
     )).rows;
 
