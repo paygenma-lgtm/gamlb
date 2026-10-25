@@ -7,7 +7,7 @@ import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
 import { DEFAULT_CARD_DISPLAY, metricsFor, RECT_CARD_DESIGN, RECT_CARD_SCALE, ROUND_AVATAR_SIZE } from '../model/displaySettings';
 import { useLang } from '@/shared/i18n/useLang';
-import { DNA_BADGE_SIZE, badgeCount, dnaSpots } from '@/features/dna/model/dnaBadges';
+import { DNA_BADGE_SIZE, DNA_CARD_BADGE_SIZE, badgeCount, dnaCardSpots, dnaSpots } from '@/features/dna/model/dnaBadges';
 import type { PersonDna } from '@/features/dna/model/dnaBadges';
 
 export type { CardDisplaySettings, CardMetrics, CardTemplate };
@@ -473,6 +473,13 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
   const spots = iconSpots(round, metrics.width);
   const dnaAt = dnaSpots(round, metrics.width);
   const matchCountLabel = dna ? badgeCount(dna.matches) : '';
+  const showDnaTest = Boolean(!album && dna && !person.privacyMasked && dna.tests > 0);
+  const showDnaMatches = Boolean(!album && dna && !person.privacyMasked && matchCountLabel && onOpenDna);
+  // Прямоугольная карточка: значки внутри, в правом верхнем углу; круглая — по дуге у фото.
+  const dnaCard = dnaCardSpots(metrics.width, showDnaTest, showDnaMatches);
+  const dnaTestAt = round ? dnaAt.test : dnaCard.test;
+  const dnaMatchesAt = round ? dnaAt.matches : dnaCard.matches;
+  const dnaSize = round ? DNA_BADGE_SIZE : DNA_CARD_BADGE_SIZE;
 
   // Точка входа линии от родителей в «Древе» поднята к «+», в «Альбоме» —
   // на краю карточки. React Flow замеряет точки только при смене размера
@@ -640,10 +647,12 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
       {/* Значки ДНК (слова владельца 17.10): «есть тест» и «есть совпадения» со
           счётчиком; второй открывает страницу со всеми совпадениями. Золотые,
           как остальные значки; в «Альбоме» и у скрытого живого их нет. */}
-      {!album && dna && !person.privacyMasked && dna.tests > 0 ? (
+      {showDnaTest && dnaTestAt ? (
         <span
-          className="absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center text-accent"
-          style={{ left: dnaAt.test.x, top: dnaAt.test.y, width: DNA_BADGE_SIZE, height: DNA_BADGE_SIZE }}
+          className={`absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center ${
+            round ? 'text-accent' : 'rounded-full bg-[#d63b3b] text-white'
+          }`}
+          style={{ left: dnaTestAt.x, top: dnaTestAt.y, width: dnaSize, height: dnaSize }}
           role="img"
           aria-label={`${t('card.dnaTest')}: ${name}`}
           title={t('card.dnaTest')}
@@ -651,22 +660,26 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
           <DnaIcon />
         </span>
       ) : null}
-      {!album && dna && !person.privacyMasked && matchCountLabel && onOpenDna ? (
+      {showDnaMatches && dnaMatchesAt && onOpenDna ? (
         <button
           type="button"
           onClick={(event) => {
             event.stopPropagation();
             onOpenDna(person.id);
           }}
-          className="nopan nodrag absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center text-accent hover:text-white"
-          style={{ left: dnaAt.matches.x, top: dnaAt.matches.y, width: DNA_BADGE_SIZE, height: DNA_BADGE_SIZE }}
+          className={`nopan nodrag absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center ${
+            round ? 'text-accent hover:text-white' : 'rounded-full bg-accent text-ink hover:bg-white'
+          }`}
+          style={{ left: dnaMatchesAt.x, top: dnaMatchesAt.y, width: dnaSize, height: dnaSize }}
           aria-label={`${t('card.dnaMatches')}: ${matchCountLabel} — ${name}`}
           title={t('card.dnaMatches')}
         >
           <DnaIcon />
           <span
             aria-hidden="true"
-            className="absolute -right-1.5 -top-1.5 min-w-[13px] rounded-full bg-accent px-[3px] text-center text-[9px] font-bold leading-[13px] text-ink"
+            className={`absolute min-w-[13px] rounded-full px-[3px] text-center text-[9px] font-bold leading-[13px] ${
+              round ? '-right-1.5 -top-1.5 bg-accent text-ink' : '-bottom-1 -left-1.5 bg-ink text-accent'
+            }`}
           >
             {matchCountLabel}
           </span>

@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-const { DNA_BADGE_SIZE, badgeCount, dnaSpots, groupDnaByPerson, mergeMatches, toProfileLite, toMatchLite } = await import(
+const { DNA_BADGE_SIZE, DNA_CARD_BADGE_SIZE, badgeCount, dnaCardSpots, dnaSpots, groupDnaByPerson, mergeMatches, toProfileLite, toMatchLite } = await import(
   '../src/features/dna/model/dnaBadges.ts'
 );
 
@@ -101,23 +101,41 @@ test('карточка совпадения не несёт имя владел�
 const box = (cx, cy, size) => ({ x1: cx - size / 2, x2: cx + size / 2, y1: cy - size / 2, y2: cy + size / 2 });
 const overlap = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
 
-test('прямоугольная карточка 154 px: значки ДНК внутри ширины и не налезают на шестерёнку и пилюлю', () => {
+// Высота прямоугольной карточки после масштаба 154/228 (displaySettings.ts): compact, standard, detailed.
+const RECT_HEIGHTS = { compact: 58, standard: 71, detailed: 81 };
+
+test('прямоугольная карточка: значки ДНК внутри, в правом верхнем углу, ДНК сверху, совпадения под ним', () => {
   const width = 154;
-  const cx = width / 2;
-  const y = -13;
-  const gear = box(cx - 42, y, 24);
-  const pencil = box(cx - 22, y, 24);
-  const plus = box(cx, y, 24);
-  const pill = { ...box(cx + 33, y, 24), x1: cx + 33 - 20, x2: cx + 33 + 20 };
-  const spots = dnaSpots(false, width);
-  const test = box(spots.test.x, spots.test.y, DNA_BADGE_SIZE);
-  const matches = box(spots.matches.x, spots.matches.y, DNA_BADGE_SIZE);
-  for (const mine of [test, matches]) {
-    assert.ok(mine.x1 >= 0 && mine.x2 <= width, 'значок внутри ширины карточки');
-    for (const other of [gear, pencil, plus, pill]) assert.ok(!overlap(mine, other), 'не налезает на соседний значок');
+  const spots = dnaCardSpots(width, true, true);
+  assert.ok(spots.test && spots.matches);
+  const test = box(spots.test.x, spots.test.y, DNA_CARD_BADGE_SIZE);
+  const matches = box(spots.matches.x, spots.matches.y, DNA_CARD_BADGE_SIZE);
+  for (const [template, height] of Object.entries(RECT_HEIGHTS)) {
+    for (const mine of [test, matches]) {
+      assert.ok(mine.x1 >= 0 && mine.x2 <= width, `${template}: внутри ширины`);
+      assert.ok(mine.y1 >= 0 && mine.y2 <= height, `${template}: внутри высоты`);
+    }
   }
-  assert.ok(test.x2 < matches.x1);
-  assert.ok(spots.test.x < cx && spots.matches.x > cx, 'тест слева, совпадения справа');
+  assert.ok(!overlap(test, matches), 'значки не налезают друг на друга');
+  assert.ok(test.y2 < matches.y1, 'ДНК выше совпадений');
+  assert.equal(spots.test.x, spots.matches.x, 'один столбец');
+  assert.ok(spots.test.x > width / 2, 'правая половина карточки');
+  // Угол карточки скруглён радиусом 12 px: ближайшая к углу точка значка внутри скругления.
+  const cornerX = width - 12;
+  const cornerY = 12;
+  const far = Math.hypot(spots.test.x - cornerX, spots.test.y - cornerY) + DNA_CARD_BADGE_SIZE / 2;
+  assert.ok(far <= 12, 'верхний значок не выступает за скруглённый угол');
+});
+
+test('прямоугольная карточка: нет теста — значок совпадений на верхнем месте; нет значка — нет места', () => {
+  const both = dnaCardSpots(154, true, true);
+  const onlyMatches = dnaCardSpots(154, false, true);
+  assert.equal(onlyMatches.test, null);
+  assert.deepEqual(onlyMatches.matches, both.test, 'место теста занято совпадениями');
+  const onlyTest = dnaCardSpots(154, true, false);
+  assert.deepEqual(onlyTest.test, both.test);
+  assert.equal(onlyTest.matches, null);
+  assert.deepEqual(dnaCardSpots(154, false, false), { test: null, matches: null });
 });
 
 test('круглая карточка: значки ДНК внизу дуги, ниже линии брака и вне других значков', () => {
@@ -145,6 +163,9 @@ test('круглая карточка: значки ДНК внизу дуги, 
 test('PersonNode: значки ДНК золотые, только при наличии колбэка, в «Альбоме» их нет', () => {
   const node = read('../src/entities/person/ui/PersonNode.tsx');
   assert.match(node, /dnaSpots\(/);
+  assert.match(node, /dnaCardSpots\(metrics\.width, showDnaTest, showDnaMatches\)/);
+  assert.match(node, /round \? dnaAt\.test : dnaCard\.test/, 'круглая карточка — прежняя дуга');
+  assert.match(node, /bg-\[#d63b3b\]/, 'значок ДНК красный');
   assert.match(node, /onOpenDna/);
   assert.match(node, /t\('card\.dnaTest'\)/);
   assert.match(node, /t\('card\.dnaMatches'\)/);
