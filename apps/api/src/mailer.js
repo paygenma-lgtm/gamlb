@@ -22,15 +22,21 @@ function getTransporter() {
 
 // Отправляет письмо. Если SMTP не настроен (SMTP_HOST/SMTP_USER/SMTP_PASS
 // отсутствуют в .env), не падает и не притворяется, что письмо ушло —
-// явно пишет содержимое в лог сервера, чтобы код/ссылку можно было
-// увидеть и протестировать флоу до подключения реального почтового сервера.
+// явно пишет в лог сервера факт неотправки; содержимое письма (код/ссылка) —
+// только при LOG_AUTH_CODES=true, чтобы протестировать флоу на тестовой копии.
 export async function sendMail({ to, subject, text, html }) {
   if (!isConfigured()) {
     if (!warnedMissingConfig) {
-      console.warn('[mailer] SMTP_HOST/SMTP_USER/SMTP_PASS не заданы в .env — письма не отправляются, только логируются.');
+      console.warn('[mailer] SMTP_HOST/SMTP_USER/SMTP_PASS не заданы в .env — письма не отправляются (тело письма пишется в лог только при LOG_AUTH_CODES=true).');
       warnedMissingConfig = true;
     }
-    console.log(`[mailer] (не отправлено, SMTP не настроен) → ${to} | ${subject}\n${text}`);
+    // Тело письма содержит коды подтверждения и сброса пароля: в лог оно идёт только
+    // при явном LOG_AUTH_CODES=true (тестовая копия). Иначе — только факт неотправки.
+    if (process.env.LOG_AUTH_CODES === 'true') {
+      console.log(`[mailer] (не отправлено, SMTP не настроен) → ${to} | ${subject}\n${text}`);
+    } else {
+      console.log(`[mailer] (не отправлено, SMTP не настроен) | ${subject}`);
+    }
     return { delivered: false };
   }
   await getTransporter().sendMail({

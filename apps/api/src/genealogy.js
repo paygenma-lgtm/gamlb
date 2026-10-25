@@ -24,6 +24,10 @@ import { parseFields, isLiving, notLivingSql, visibilityCondition } from './priv
 import { makeThumbnail } from './utils/thumbnail.js';
 import { assertPersonsInTree } from './treeScope.js';
 import { parseGedcom, exportGedcom } from './gedcom.js';
+import { loadGedcomData } from './gedcomData.js';
+import { parseDate } from './dateParse.js';
+import { markOcrFailed } from './ocrStatus.js';
+import { relationshipInputError, isDuplicateRelationshipError } from './relationshipGuard.js';
 
 const router = Router();
 router.param('documentId', async (req, res, next, id) => {
@@ -1027,6 +1031,8 @@ router.post('/trees/:treeId/relationships', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const d = relationSchema.parse(req.body);
+    const inputError = relationshipInputError(d);
+    if (inputError) return res.status(400).json({ error: inputError });
     await assertPersonsInTree(treeId(req), [d.fromPersonId, d.toPersonId]);
     const relationship = await withTransaction(async (c) => {
       const { rows } = await c.query(
@@ -1065,6 +1071,7 @@ router.post('/trees/:treeId/relationships', async (req, res, next) => {
   } catch (e) {
     if (e instanceof z.ZodError)
       return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() });
+    if (isDuplicateRelationshipError(e)) return res.status(409).json({ error: 'RELATIONSHIP_EXISTS' });
     next(e);
   }
 });
@@ -1203,35 +1210,7 @@ router.post('/trees/:treeId/import/gedcom', gedcomUpload.single('file'), async (
 router.get('/trees/:treeId/export/gedcom', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
-    const people = (
-      await getDb().query(
-        // Пол и смерть тоже выгружаются (пакет 5, 09.10): прежде в файле были
-        // только имя и рождение.
-        `select p.id, p.sex, n.given_name, n.surname,
-                (select date_original from events where person_id=p.id and event_type='birth' order by id limit 1) as birth_date,
-                (select description from events where person_id=p.id and event_type='birth' order by id limit 1) as birth_place,
-                (select date_original from events where person_id=p.id and event_type='death' order by id limit 1) as death_date,
-                (select description from events where person_id=p.id and event_type='death' order by id limit 1) as death_place
-           from persons p
-           left join person_names n on n.person_id=p.id and n.is_primary=true
-          where p.tree_id=$1 and p.deleted_at is null`,
-        [treeId(req)]
-      )
-    ).rows;
-    const families = (
-      await getDb().query(
-        `select f.id,
-        array_remove(array_agg(distinct case when fm.role='partner' then fm.person_id end),null) as partners,
-        array_remove(array_agg(distinct case when fm.role='child' then fm.person_id end),null) as children,
-        m.date_original as marriage_date, m.description as marriage_place
-      from families f
-      join family_members fm on fm.family_id=f.id
-      left join lateral (select date_original,description from events where family_id=f.id and event_type='marriage' order by id limit 1) m on true
-      where f.tree_id=$1
-      group by f.id, m.date_original, m.description`,
-        [treeId(req)]
-      )
-    ).rows;
+    const { people, families } = await loadGedcomData(getDb(), treeId(req));
     res.type('text/plain').attachment('gamlb-tree.ged').send(exportGedcom({ people, families }));
   } catch (e) {
     next(e);
@@ -1401,14 +1380,8 @@ router.post('/trees/:treeId/documents/:documentId/ocr', async (req, res, next) =
       await worker.terminate();
     }
   } catch (e) {
-    await getDb()
-      .query("update documents set ocr_status='failed' where id=$1", [req.params.documentId])
-      .catch(() => {});
+    await markOcrFailed(getDb(), { treeId: treeId(req), documentId: req.params.documentId });
     next(e);
   }
 });
 export default router;
-function parseDate(v) {
-  const m = String(v || '').match(/(\d{4})/);
-  return m ? `${m[1]}-01-01` : null;
-}

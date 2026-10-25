@@ -8,10 +8,55 @@
 // собирается до удаления записей, а сами файлы стираются после — если
 // удаление в базе не прошло, файлы остаются на месте.
 
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import {
+  defaultUploadDir,
+  genotypeCachePath,
+  avatarFilePath,
+  removeStoredFiles
+} from './uploadCleanup.js';
 import { removeDnaDerivedFiles } from './dnaFileCleanup.js';
 
+// Все файлы пользователя на диске: документы деревьев (с миниатюрами), кэш
+// генотипа ДНК, аватар и вложения форума. Вложения собираются и из чужих
+// сообщений в его темах: каскад удаляет эти записи вместе с темой.
+async function collectAccountFiles(db, userId, uploadDir) {
+  const paths = [];
+  const documents = await db.query(
+    `select d.storage_path, d.thumbnail_path
+       from documents d
+       join trees t on t.id = d.tree_id
+      where t.owner_id = $1`,
+    [userId]
+  );
+  for (const row of documents.rows) paths.push(row.storage_path, row.thumbnail_path);
+
+  const profiles = await db.query(
+    `select dp.id, dp.genotype_path
+       from dna_profiles dp
+       join trees t on t.id = dp.tree_id
+      where t.owner_id = $1`,
+    [userId]
+  );
+  const genotypePaths = [];
+  for (const row of profiles.rows) {
+    paths.push(genotypeCachePath(uploadDir, row.id));
+    if (row.genotype_path) genotypePaths.push(row.genotype_path);
+  }
+
+  const avatar = await db.query('select avatar_file from users where id = $1', [userId]);
+  paths.push(avatarFilePath(uploadDir, avatar.rows[0]?.avatar_file));
+
+  const attachments = await db.query(
+    `select fa.storage_path, fa.thumbnail_path
+       from forum_attachments fa
+       join forum_posts fp on fp.id = fa.post_id
+       join forum_topics ft on ft.id = fp.topic_id
+      where fa.uploaded_by = $1 or fp.author_id = $1 or ft.created_by = $1`,
+    [userId]
+  );
+  for (const row of attachments.rows) paths.push(row.storage_path, row.thumbnail_path);
+  return { paths, genotypePaths };
+}
 
 /**
  * Что будет удалено вместе с аккаунтом. Только чтение.
@@ -82,22 +127,9 @@ export async function getDeletionPreview(db, userId) {
  * Полное стирание. Возвращает сводку о том, что удалено.
  * Вызывать только после проверки пароля.
  */
-export async function deleteAccount(db, userId) {
+export async function deleteAccount(db, userId, { uploadDir = defaultUploadDir() } = {}) {
   // Пути к файлам собираются до удаления: после каскада записей не будет.
-  const files = await db.query(
-    `select d.storage_path
-       from documents d
-       join trees t on t.id = d.tree_id
-      where t.owner_id = $1 and d.storage_path is not null`,
-    [userId]
-  );
-  const profiles = await db.query(
-    `select p.genotype_path
-       from dna_profiles p
-       join trees t on t.id = p.tree_id
-      where t.owner_id = $1 and p.genotype_path is not null`,
-    [userId]
-  );
+  const { paths, genotypePaths } = await collectAccountFiles(db, userId, uploadDir);
 
   const preview = await getDeletionPreview(db, userId);
 
@@ -108,17 +140,15 @@ export async function deleteAccount(db, userId) {
   if (!rowCount) return null;
 
   // Файлы стираются последними: если удаление в базе не прошло, они целы.
-  let filesRemoved = 0;
-  for (const row of files.rows) {
-    if (!row.storage_path) continue;
-    try { await fs.rm(row.storage_path, { force: true }); filesRemoved++; }
-    catch (error) { console.error('Не удалось удалить файл документа:', row.storage_path, error.message); }
+  // Отсутствующий или недоступный файл не отменяет удаление аккаунта: запись
+  // о нём уже стёрта, возвращать её некуда.
+  let filesRemoved = await removeStoredFiles(paths, uploadDir);
+  // Защищённые файлы генотипа и карантин .invalid-*.enc стираются помощником переноса ДНК (D69).
+  for (const genotypePath of genotypePaths) {
+    try { filesRemoved += await removeDnaDerivedFiles(genotypePath); }
+    catch (error) { console.error('Не удалось удалить кэш ДНК:', genotypePath, error.message); }
   }
-  for (const row of profiles.rows) {
-    if (!row.genotype_path) continue;
-    try { filesRemoved += await removeDnaDerivedFiles(row.genotype_path); }
-    catch (error) { console.error('Не удалось удалить кэш ДНК:', row.genotype_path, error.message); }
-  }
+
   return {
     trees: preview.trees,
     persons: preview.persons,
