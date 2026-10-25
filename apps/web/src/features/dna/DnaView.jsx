@@ -42,14 +42,6 @@ const DNA_RAW_LABELS = {
 };
 
 // Строка о загруженном сыром файле: компания, число маркеров, пригодность для расчёта.
-// Доля общей ДНК считается от 7085 сМ — полной длины обеих копий аутосом.
-// Та же база, что у крупных сервисов: 3536 сМ у родителя с ребёнком дают 49,9%.
-const FULL_GENOME_CM = 7085;
-function sharedPercent(cm) {
-  if (cm == null) return '—';
-  const pct = (Number(cm) / FULL_GENOME_CM) * 100;
-  return (pct >= 10 ? pct.toFixed(1) : pct.toFixed(2)) + '%';
-}
 
 // Подпись степени родства: у рассчитанных совпадений приходит ключ перевода,
 // у внесённых вручную — свободный текст пользователя.
@@ -62,20 +54,23 @@ function relationLabel(match, t) {
 function DnaRawSummary({ profile, t }) {
   if (!profile.raw_file_document_id) return <span className="dna-raw none">{t('dna-raw-none')}</span>;
   if (!profile.raw_status) return <span className="dna-raw">{t('dna-raw-pending')}</span>;
-  const cls = profile.raw_status === 'Y_READY' ? 'dna-raw ok' : 'dna-raw warn';
+  const cls = profile.raw_snp_count > 0 ? 'dna-raw ok' : 'dna-raw warn';
   const counts = profile.raw_snp_count
     ? ' · ' + profile.raw_snp_count.toLocaleString() + ' ' + t('dna-markers') +
       (profile.raw_y_called_count ? ', Y — ' + profile.raw_y_called_count.toLocaleString() : '')
     : '';
   return <span className={cls}>
-    {(profile.raw_vendor || t('dna-raw-vendor-unknown')) + counts + ' · ' + t(DNA_RAW_LABELS[profile.raw_status] || 'dna-raw-failed')}
+    {profile.raw_error_code ? t('dna-error-' + profile.raw_error_code) + ' · ' : ''}
+    {profile.raw_file_document_id && <span>{t('dna-genome-build')}: {profile.raw_genome_build ? 'GRCh' + profile.raw_genome_build : t('dna-build-unknown')} · {t('dna-processing-status')}: {profile.match_status?.startsWith('DONE:') ? t('dna-state-DONE') : t('dna-state-' + (profile.match_status || 'PENDING'))} · </span>}
+    {(profile.raw_vendor || t('dna-raw-vendor-unknown')) + counts + ' · ' + t(profile.raw_snp_count > 0 ? 'dna-file-read' : (DNA_RAW_LABELS[profile.raw_status] || 'dna-raw-failed'))}
   </span>;
 }
 
 
-function DnaView({ treeId, people, initialTab, onNavigate }) {
+function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
   const { t } = useLang();
-  const [tab, setTab] = useState(DNA_TABS.includes(initialTab) ? initialTab : 'overview');
+  const [tab, setTab] = useState(mode || (DNA_TABS.includes(initialTab) ? initialTab : 'overview'));
+  useEffect(() => { if (mode) setTab(mode); }, [mode]);
   const [profiles, setProfiles] = useState(null);
   const [matches, setMatches] = useState([]);
   const [error, setError] = useState('');
@@ -104,7 +99,7 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
         try {
           const r = await apiFetch('/trees/' + treeId + '/dna/profiles/' + pr.id + '/matches');
           return r.matches.map(m => ({ ...m, profile: pr }));
-        } catch { return []; }
+        } catch (error) { throw error; }
       }));
       // Рассчитанное совпадение записывается с обеих сторон, чтобы его видел и
       // владелец второго теста. Когда оба набора в одном древе, обе записи попадают
@@ -208,11 +203,12 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
     }
   }
 
+  if (error && profiles === null) return <section className="panel"><p role="alert">{error}</p><Button onClick={load}>{t('dna-retry')}</Button></section>;
   if (openProfile) return <DnaProfileView treeId={treeId} profile={openProfile} onBack={() => { setOpenProfile(null); load(); }}/>;
 
   const loading = profiles === null;
   const list = profiles || [];
-  const relationKeys = [...new Set(matches.map(m => m.relationship_key).filter(Boolean))];
+  const relationKeys = [...new Set(matches.filter(m => !m.is_auto || m.in_my_tree).map(m => m.relationship_key).filter(Boolean))];
   const sortedMatches = matches
     .filter(m => !matchQuery || (m.matched_name || '').toLowerCase().includes(matchQuery.toLowerCase()))
     .filter(m => matchRel === 'all' || m.relationship_key === matchRel)
@@ -223,19 +219,19 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
     });
 
   return <>
-    <PageTitle eyebrow={t('ph-dna')} title={t('h-dna')} description={t('d-dna')}
+    <PageTitle eyebrow={t('ph-dna')} title={t(mode ? 'dna-section-' + mode : 'h-dna')} description={t('d-dna')}
       action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-dna')}</Button>}/>
     {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
 
-    <div className="dna-tabs" role="tablist">
+    {!mode && <div className="dna-tabs" role="tablist">
       {DNA_TABS.map(id => (
         <button key={id} role="tab" aria-selected={tab === id}
           className={tab === id ? 'dna-tab active' : 'dna-tab'}
           onClick={() => setTab(id)}>{t('dna-tab-' + id)}</button>
       ))}
-    </div>
+    </div>}
 
-    {!loading && tab === 'overview' && <>
+    {!loading && tab === 'kits' && <>
     <section className="panel dna-raw-panel">
       <h3 style={{ marginBottom: 6 }}>{t('dna-raw-title')}</h3>
       <p className="dna-raw-privacy">{t('dna-raw-privacy')}</p>
@@ -243,7 +239,7 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
       <div className="dna-raw-grid">
         <label className={rawUploading ? 'button secondary disabled' : 'button secondary'} style={{ cursor: rawUploading ? 'default' : 'pointer' }}>
           <Upload size={16}/> {t('dna-raw-choose')}
-          <input type="file" accept=".zip,.rar,.gz,.txt,.csv" style={{ display: 'none' }} disabled={rawUploading}
+          <input type="file" accept=".zip,.gz,.txt,.csv,.tsv" style={{ display: 'none' }} disabled={rawUploading}
             onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) { setRawFile(f); setRawError(''); } }}/>
         </label>
         <span className="dna-raw-hint">{rawFile ? rawFile.name : t('dna-raw-nofile')}</span>
@@ -287,7 +283,7 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
              <tbody>{sortedMatches.slice(0, 5).map(m => (
                <tr key={m.id}>
                  <td><strong>{m.matched_name}</strong></td>
-                 <td>{relationLabel(m, t)}</td>
+                 <td>{m.in_my_tree && m.relation_word_key ? t(m.relation_word_key) : m.is_auto ? t('dna-estimate-unverified') : relationLabel(m, t)}</td>
                  <td>{m.shared_cm != null ? m.shared_cm + ' ' + t('dna-cm') : '—'}</td>
                  <td>{m.profile.testing_company}</td>
                </tr>
@@ -328,6 +324,7 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
               </div>
               <div className="dna-match-main">
                 <strong>{m.matched_name}</strong>
+                <span className="dna-match-kit">{t(m.is_auto ? 'dna-entry-auto' : 'dna-entry-manual')}</span>
                 {m.is_new && <span className="dna-new-badge">{t('dna-new')}</span>}
                 {m.age_range && <span className="dna-match-kit">{t('dna-age-from')} {m.age_range.from} {t('dna-age-to')} {m.age_range.to}</span>}
                 <span className="dna-match-kit">{m.profile.testing_company}{m.profile.kit_reference ? ' · ' + m.profile.kit_reference : ''}</span>
@@ -340,12 +337,12 @@ function DnaView({ treeId, people, initialTab, onNavigate }) {
               </div>
               <div className="dna-match-rel">
                 <span className="dna-match-label">{t('dna-probable-rel')}</span>
-                <strong>{m.relation_word_key ? t(m.relation_word_key) : relationLabel(m, t)}</strong>
-                {m.relation_word_key && <span className="dna-match-kit">{relationLabel(m, t)}</span>}
+                <strong>{m.in_my_tree && m.relation_word_key ? t(m.relation_word_key) : m.is_auto ? t('dna-estimate-unverified') : relationLabel(m, t)}</strong>
+                {!m.is_auto && m.relation_word_key && <span className="dna-match-kit">{m.in_my_tree && m.relation_word_key ? t(m.relation_word_key) : m.is_auto ? t('dna-estimate-unverified') : relationLabel(m, t)}</span>}
               </div>
               <div className="dna-match-figures">
                 <span className="dna-match-label">{t('dna-quality')}</span>
-                <span>{t('dna-shared-dna')}: <strong>{sharedPercent(m.shared_cm)}</strong>{m.shared_cm != null ? ' (' + m.shared_cm + ' ' + t('dna-cm') + ')' : ''}</span>
+                <span>{t('f-shared-cm')}: <strong>{m.shared_cm != null ? m.shared_cm + ' ' + t('dna-cm') : '—'}</strong></span>
                 <span>{t('dna-shared-segments')}: <strong>{m.shared_segments != null ? m.shared_segments : '—'}</strong></span>
                 <span>{t('dna-largest-segment')}: <strong>{m.largest_segment_cm != null ? m.largest_segment_cm + ' ' + t('dna-cm') : '—'}</strong></span>
               </div>
@@ -411,7 +408,7 @@ function DnaMatchDetail({ match, onClose }) {
       <h2>{match.matched_name}</h2>
       <div className="members-list">
         <div className="member-row"><div>
-          <strong>{sharedPercent(match.shared_cm)}{match.shared_cm != null ? ' · ' + match.shared_cm + ' ' + t('dna-cm') : ''}</strong>
+          <strong>{match.shared_cm != null ? match.shared_cm + ' ' + t('dna-cm') : '—'}</strong>
           <small>{t('dna-shared-dna')}</small></div></div>
         <div className="member-row"><div>
           <strong>{match.shared_segments != null ? match.shared_segments : '—'}</strong>
@@ -420,7 +417,7 @@ function DnaMatchDetail({ match, onClose }) {
           <strong>{match.largest_segment_cm != null ? match.largest_segment_cm + ' ' + t('dna-cm') : '—'}</strong>
           <small>{t('dna-largest-segment')}</small></div></div>
         <div className="member-row"><div>
-          <strong>{match.relation_word_key ? t(match.relation_word_key) : relationLabel(match, t)}</strong>
+          <strong>{match.in_my_tree && match.relation_word_key ? t(match.relation_word_key) : match.is_auto ? t('dna-estimate-unverified') : relationLabel(match, t)}</strong>
           <small>{t('dna-probable-rel')}</small></div></div>
         {match.age_range && <div className="member-row"><div>
           <strong>{t('dna-age-from')} {match.age_range.from} {t('dna-age-to')} {match.age_range.to}</strong>
@@ -503,6 +500,7 @@ export function YDnaView({ treeId }) {
 function EditHaplogroupModal({ treeId, profile, onClose, onSaved }) {
   const { t } = useLang();
   const [value, setValue] = useState(profile.y_haplogroup || '');
+  const [source, setSource] = useState(profile.y_haplogroup_source || '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -512,7 +510,7 @@ function EditHaplogroupModal({ treeId, profile, onClose, onSaved }) {
     try {
       await apiFetch('/trees/' + treeId + '/dna/profiles/' + profile.id, {
         method: 'PATCH',
-        body: JSON.stringify({ yHaplogroup: value.trim() })
+        body: JSON.stringify({ yHaplogroup: value.trim(), yHaplogroupSource: source.trim() })
       });
       onSaved();
     } catch (e) {
@@ -529,6 +527,7 @@ function EditHaplogroupModal({ treeId, profile, onClose, onSaved }) {
       <label>{t('dna-haplogroup')}
         <input autoFocus value={value} onChange={e => setValue(e.target.value)} placeholder="R1a-M458"/>
       </label>
+      <label>{t('dna-lineage-source')}<input value={source} onChange={e => setSource(e.target.value)} required={!!value.trim()}/></label>
       <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{t('dna-haplo-hint')}</p>
       <div className="modal-actions">
         <Button secondary onClick={onClose}>{t('b-cancel')}</Button>
@@ -767,7 +766,7 @@ function DnaProfileView({ treeId, profile, onBack }) {
          <tbody>{matches.map(m => (
            <tr key={m.id}>
              <td><strong>{m.matched_name}</strong>{m.notes && <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{m.notes}</div>}</td>
-             <td>{relationLabel(m, t)}</td>
+             <td>{m.in_my_tree && m.relation_word_key ? t(m.relation_word_key) : m.is_auto ? t('dna-estimate-unverified') : relationLabel(m, t)}</td>
              <td>{m.shared_cm != null ? m.shared_cm + ' сМ' : '—'}{m.shared_segments != null ? ' / ' + m.shared_segments + ' сегм.' : ''}</td>
              <td><button className="text-button" onClick={() => handleDelete(m.id)}><Trash2 size={14}/></button></td>
            </tr>

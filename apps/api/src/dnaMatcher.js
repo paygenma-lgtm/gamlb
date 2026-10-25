@@ -16,7 +16,7 @@ export const MIN_SEGMENT_SNPS = 700;
 // должен быть верным — иначе родитель и ребёнок попадают в диапазон сиблингов.
 export const CM_PER_MB = 1.233;
 // Одиночное несовпадение — обычная ошибка чтения чипа, сегмент из-за неё
-// разрывать нельзя. Рвём только на серии подряд идущих несовпадений.
+// разрывать нельзя. Текущая эвристика допускает две ошибки суммарно внутри участка; третья закрывает его.
 const MISMATCH_TOLERANCE = 2;
 
 // Длина участка в сантиморганах. Основной путь — генетическая карта;
@@ -35,7 +35,9 @@ export function spanToCm(chromosome, startPosition, endPosition) {
  * Сравнивает два буфера нормализованных генотипов слиянием по (chr, position).
  * Возвращает { totalCm, segmentCount, sharedSnps, segments }.
  */
+export const MAX_SEGMENT_GAP_BP = 1000000; // Conservative coverage heuristic, not a biological IBD boundary.
 export function compareGenotypeStores(bufA, bufB) {
+  if (bufA.length % RECORD_SIZE || bufB.length % RECORD_SIZE) throw new Error('INVALID_GENOTYPE_STORE');
   const countA = Math.floor(bufA.length / RECORD_SIZE);
   const countB = Math.floor(bufB.length / RECORD_SIZE);
   let i = 0, j = 0;
@@ -74,7 +76,7 @@ export function compareGenotypeStores(bufA, bufB) {
     if (posA > span.max) span.max = posA;
 
     // Переход на другую хромосому закрывает участок в любом случае.
-    if (runChr && runChr !== chrA) closeRun();
+    if (runChr && (runChr !== chrA || posA - runEnd > MAX_SEGMENT_GAP_BP)) closeRun();
 
     if (isHalfIdentical(codeA, codeB)) {
       if (!runChr) { runChr = chrA; runStart = posA; runSnps = 0; mismatches = 0; }

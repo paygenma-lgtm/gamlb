@@ -19,14 +19,17 @@ import { getDb } from '../src/db.js';
 import genealogyRouter from '../src/genealogy.js';
 import dnaRouter from '../src/dna.js';
 import ydnaRouter from '../src/ydna.js';
+import dnaToolsRouter from '../src/dnaTools.js';
 import { DNA_CONSENT_VERSION } from '../src/dnaConsent.js';
 
-const dbName = (process.env.DATABASE_URL || '').split('?')[0].split('/').pop();
-if (!dbName.includes('test')) {
-  console.error(`Отказ: DATABASE_URL указывает на базу "${dbName}". Тест создаёт и удаляет деревья и запускается только на базе с "test" в имени.`);
-  process.exit(1);
+const target = new URL(process.env.DATABASE_URL || 'postgres://invalid/');
+if (!['localhost','127.0.0.1'].includes(target.hostname) || target.port !== '55439' ||
+    target.pathname !== '/gamlb_dna_audit_test' || target.username !== 'dna_audit') {
+  throw Error('Use only isolated localhost:55439/gamlb_dna_audit_test as dna_audit');
 }
 
+const { startDnaTestKms } = await import('../tests/helpers/dnaTestKms.mjs');
+const kms = await startDnaTestKms();
 const OWNER = { id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', role: 'user' };
 const OTHER = { id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', role: 'user' };
 let current = OWNER;
@@ -37,6 +40,7 @@ app.use((req, _res, next) => { req.user = current; next(); });
 app.use('/api', genealogyRouter);
 app.use('/api', dnaRouter);
 app.use('/api', ydnaRouter);
+app.use('/api', dnaToolsRouter);
 app.use((err, _req, res, _next) => { res.status(err.status || 500).json({ error: err.message }); });
 
 const server = app.listen(0);
@@ -95,7 +99,7 @@ async function addPerson(treeId, person) {
 // поэтому наборы по умолчанию получают его; consent: false оставляет набор без согласия.
 async function addProfile(treeId, personId, { consent = true } = {}) {
   const r = await request('POST', `/trees/${treeId}/dna/profiles`, {
-    personId, testingCompany: 'Testlabor', yHaplogroup: 'R1a-M417'
+    personId, testingCompany: 'Testlabor', yHaplogroup: 'R1a-M417', yHaplogroupSource: 'Synthetic privacy test report'
   });
   check('набор ДНК добавлен', r.status === 201 && r.body?.profile?.id, r.body);
   check('новый набор без согласия и с выключенным сравнением', r.body?.profile?.share_for_matching === false && r.body?.profile?.consent_active === false, r.body?.profile);
@@ -103,6 +107,8 @@ async function addProfile(treeId, personId, { consent = true } = {}) {
   if (consent) {
     const c = await request('POST', `/trees/${treeId}/dna/profiles/${id}/consent`, { version: DNA_CONSENT_VERSION });
     check('согласие на набор дано', c.status === 201 && c.body?.profile?.consent_active === true, c.body);
+    const lineage = await request('PATCH', `/trees/${treeId}/dna/profiles/${id}/lineage-consent/y`, { enabled: true, version: '2026-10-lineage-v1' });
+    check('отдельное согласие Y-ДНК дано', lineage.status === 200 && lineage.body.enabled === true, lineage.body);
   }
   return id;
 }
@@ -110,8 +116,8 @@ async function addProfile(treeId, personId, { consent = true } = {}) {
 // Совпадение так, как его записывает dnaQueue.js: подпись — имя и фамилия.
 async function addMatch(profileId, otherProfileId, name) {
   await getDb().query(
-    `insert into dna_matches (profile_id, matched_profile_id, matched_name, shared_cm, is_auto, computed_at)
-     values ($1, $2, $3, 120, true, now())`,
+    `insert into dna_matches (profile_id, matched_profile_id, matched_name, shared_cm, is_auto, computed_at, algorithm_version)
+     values ($1, $2, $3, 120, true, now(), 2)`,
     [profileId, otherProfileId, name]
   );
 }
@@ -147,6 +153,11 @@ async function run() {
   let r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
   check('запрос совпадений — 200', r.status === 200 && Array.isArray(r.body?.matches), r.body);
   const matches = r.body?.matches || [];
+  check('privacy fixture includes all four allowed automatic matches', matches.length === 4, matches);
+  await getDb().query('update dna_matches set algorithm_version=1 where profile_id=$1 and matched_profile_id=$2', [myProfile, deadProfile]);
+  const stale = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
+  check('old algorithm version is hidden', !stale.body?.matches?.some(m => m.matched_profile_id === deadProfile), stale.body);
+  await getDb().query('update dna_matches set algorithm_version=2 where profile_id=$1 and matched_profile_id=$2', [myProfile, deadProfile]);
   const byProfile = (id) => matches.find((m) => m.matched_profile_id === id) || {};
   const json = JSON.stringify(matches);
 
@@ -202,7 +213,13 @@ async function run() {
   r = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
   check('после согласия обеих сторон совпадение видно', (r.body?.matches || []).some((m) => m.matched_profile_id === noConsentProfile), r.body);
   r = await request('GET', `/trees/${mine}/ydna`);
-  check('после согласия набор участвует в Y-ДНК', (r.body?.matches || []).some((m) => m.person === 'Ohne Zustimmung'), r.body);
+  check('общего согласия недостаточно для Y-ДНК', !(r.body?.matches || []).some((m) => m.person === 'Ohne Zustimmung'), r.body);
+  current = OTHER;
+  r = await request('PATCH', `/trees/${theirs}/dna/profiles/${noConsentProfile}/lineage-consent/y`, { enabled: true, version: '2026-10-lineage-v1' });
+  check('отдельное согласие Y-ДНК принято', r.status === 200 && r.body?.enabled === true, r.body);
+  current = OWNER;
+  r = await request('GET', `/trees/${mine}/ydna`);
+  check('после отдельного согласия набор участвует в Y-ДНК', (r.body?.matches || []).some((m) => m.person === 'Ohne Zustimmung'), r.body);
 
   current = OTHER;
   r = await request('DELETE', `/trees/${theirs}/dna/profiles/${noConsentProfile}/consent`);
@@ -296,6 +313,7 @@ run()
     for (const [user, id] of created) await getDb().query('delete from trees where id=$1 and owner_id=$2', [id, user.id]).catch(() => {});
     server.close();
     await getDb().end();
+    await kms.close();
     console.log(failures ? `\n${failures} проверок не прошли` : '\nВсе проверки пройдены');
     process.exit(failures ? 1 : 0);
   });

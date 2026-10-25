@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { startDnaTestKms } from './helpers/dnaTestKms.mjs';
+import { writeEncryptedFile, readEncryptedFile } from '../src/dnaVault.js';
+import { buildProtectedGenotypeStore, readProtectedGenotypeStore } from '../src/dnaProtectedGenotypes.js';
+import { runDnaTask } from '../src/dnaJobs.js';
+import { createDnaQueue } from '../src/dnaQueue.js';
+const ctx = documentId => ({ documentId, ownerId:'synthetic-owner', kind:'raw' });
+const raw=Buffer.from('# Synthetic only build37\n'+Array.from({length:710},(_,i)=>'rs'+i+'\t1\t'+(1000000+i*50000)+'\tAA').join('\n'));
+test('protected gzip inspection, genotype cache and worker comparison never persist plaintext',async t=>{
+  const kms=await startDnaTestKms();t.after(()=>kms.close());
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'gamlb-encrypted-pipeline-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const input=path.join(dir,'raw.enc'), cache=path.join(dir,'cache.enc');
+  await writeEncryptedFile(input,zlib.gzipSync(raw),ctx('source'));
+  const report=await runDnaTask({task:'inspect',path:input,context:ctx('source')});
+  assert.equal(report.totalSnps,710);assert.equal(report.genomeBuild,'37');assert.equal(report.sampleY,undefined);
+  await buildProtectedGenotypeStore(input,cache,ctx('source'));
+  const loaded=await readProtectedGenotypeStore(cache,{...ctx('source'),kind:'genotypes'});
+  assert.equal(loaded.metadata.snpCount,710);assert.equal(loaded.buffer.length,710*6);loaded.clear();
+  const result=await runDnaTask({task:'compareStores',paths:[cache,cache],contexts:[ctx('source'),ctx('source')]});
+  assert.ok(result.segmentCount>0);
+  assert.deepEqual((await fs.readdir(dir)).sort(),['cache.enc','raw.enc']);
+  for(const file of await fs.readdir(dir)){const bytes=await fs.readFile(path.join(dir,file));assert.equal(bytes.includes(raw.subarray(0,40)),false);assert.equal(bytes.subarray(0,9).toString(),'GAMLBDNA1')}
+  const broken=await fs.readFile(input);broken[broken.length-1]^=1;const bad=path.join(dir,'tampered.enc');await fs.writeFile(bad,broken);
+  await assert.rejects(runDnaTask({task:'inspect',path:bad,context:ctx('source')}),/DNA_VAULT_INVALID/);
+  kms.setAvailable(false);
+  await assert.rejects(readEncryptedFile(input,ctx('source')),/DNA_KMS_UNAVAILABLE/);
+  await assert.rejects(writeEncryptedFile(path.join(dir,'unavailable.enc'),raw,ctx('unavailable')),/DNA_KMS_UNAVAILABLE/);
+  await assert.rejects(fs.access(path.join(dir,'unavailable.enc')));
+});
+test('automatic queue computes with encrypted source/cache and creates no json or bin sidecars',async t=>{
+  const kms=await startDnaTestKms();t.after(()=>kms.close());
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'gamlb-encrypted-queue-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const profiles=['first','second'].map(id=>({id,raw_file_document_id:id+'-doc',created_by:'synthetic-owner',tree_id:'synthetic-tree',share_for_matching:true}));
+  for(const p of profiles)await writeEncryptedFile(path.join(dir,p.raw_file_document_id+'.enc'),raw,ctx(p.raw_file_document_id));
+  const published=[];
+  const db={async query(sql,values){
+    if(sql.includes('select d.*')&&sql.includes('where d.id=$1'))return {rows:profiles.filter(p=>p.id===values[0])};
+    if(sql.includes('select storage_path'))return {rows:[{storage_path:path.join(dir,values[0]+'.enc')}]};
+    if(sql.includes('where d.id=any'))return {rows:profiles.filter(p=>values[0].includes(p.id))};
+    if(sql.includes('where d.id<>$1'))return {rows:profiles.filter(p=>p.id!==values[0])};
+    if(sql.startsWith('insert into dna_matches'))published.push(values);
+    return {rows:[]};
+  }};
+  const queue=createDnaQueue({database:()=>db,transaction:fn=>fn(db),activeConsent:async()=>true});
+  await queue.processProfile('first');
+  assert.equal(published.length,2);
+  const files=await fs.readdir(dir);assert.equal(files.length,4);assert.ok(files.every(f=>f.endsWith('.enc')));
+  for(const file of files)assert.equal((await fs.readFile(path.join(dir,file))).subarray(0,9).toString(),'GAMLBDNA1');
+});

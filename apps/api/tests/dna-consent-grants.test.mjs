@@ -86,20 +86,7 @@ test('маршруты: выдача и отзыв каждого согласи
   assert.match(dna, /disclosure_active/);
 });
 
-test('загрузка файла: согласия проверяются до записи документа, файл без согласия стирается', () => {
-  const dna = src('dna.js');
-  const upload = dna.slice(dna.indexOf("/file', dnaUpload.single"), dna.indexOf("/analyze'"));
-  const lock = upload.indexOf('for update');
-  const check = upload.indexOf('decideUploadConsent');
-  const insert = upload.indexOf('insert into documents');
-  assert.ok(lock > 0 && check > 0 && insert > 0, 'нужны блокировка набора, проверка согласий и запись документа');
-  assert.ok(lock < check && check < insert, 'сначала блокировка набора, затем проверка, затем запись документа');
-  // проверка идёт в той же транзакции, что и запись: отзыв между ними невозможен
-  assert.ok(upload.indexOf('withTransaction') < lock, 'блокировка внутри транзакции');
-  const refusal = upload.slice(insert);
-  assert.match(refusal, /CONSENT_REQUIRED/);
-  assert.match(refusal, /fs\.rm\(req\.file\.path/);
-});
+// Upload consent ordering and rollback are exercised through the real router in dna-owner-privacy.test.mjs.
 
 test('совпадения: без раскрытия у обеих сторон чужое дерево и владелец скрыты, запрос фамилий чужого дерева не идёт', () => {
   const dna = src('dna.js');

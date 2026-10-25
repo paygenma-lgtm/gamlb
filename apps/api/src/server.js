@@ -52,6 +52,7 @@ import userAvatarRouter from './user-avatar.js';
 import profilesRouter from './profiles.js';
 import joinRequestsRouter from './joinRequests.js';
 import dnaRouter from './dna.js';
+import dnaToolsRouter from './dnaTools.js';
 import plansRouter from './plans.js';
 import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
 import { recordLogin, recordLoginFailure, startLoginRetention, touchLastLogin } from './adminActivity.js';
@@ -673,6 +674,7 @@ app.use('/api', requireUser, userAvatarRouter);
 app.use('/api', requireUser, profilesRouter);
 app.use('/api', requireUser, joinRequestsRouter);
 app.use('/api', requireUser, dnaRouter);
+app.use('/api', requireUser, dnaToolsRouter);
 
 app.use(express.static(new URL('../public', import.meta.url).pathname));
 app.use((error, _req, res, _next) => {

@@ -1,11 +1,15 @@
 # GAMLB — состояние: оглавление
 
-Обновлено 24.10.2026. С этой даты `STATE.md` — короткое оглавление; его ведёт главный агент
+Обновлено 25.10.2026. С 24.10.2026 `STATE.md` — короткое оглавление; его ведёт главный агент
 (AGENTS §5а, D59). Карточки задач — `docs/state/<ветка без claude/>.md`. Прежний `STATE.md`
 (редакция 22.10.2026, 251 строка) дословно, побайтно лежит в `docs/history/STATE-until-2026-10-23.md`:
 там живые пункты, «Позже», блокировки, нерешённое 12.10 и порядок выкладки — они не отменены.
 
 ## Сейчас
+
+- **Codex, ДНК (24.10.2026, D69):** допуск записан; папка `C:\Users\saber\Documents\GAMLB-Codex`, ветка
+  `codex/dna-six-sections`. Работа перенесена на `main` ветвью `claude/dna-codex-transfer`
+  ([карточка](docs/state/dna-codex-transfer.md)); Контролёр — ПОДТВЕРЖДАЮ по чтению; push и PR — D72, слияние — владелец.
 
 - **Прежние слияния в `main`:** PR [#123](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/123) (880f497) слит владельцем
   24.10.2026 12:14 UTC (`gh pr view 123`); PR #121 (65e6bfb, 08:25 UTC) и PR #122 (0372f92, 08:37 UTC).
@@ -32,7 +36,9 @@
 | `claude/rules-d64` | главный агент (D63) | [docs/state/rules-d64.md](docs/state/rules-d64.md) | слито (PR #122, 0372f92); D64 заменена D66 |
 | `claude/rules-d66` | главный агент (D63) | [docs/state/rules-d66.md](docs/state/rules-d66.md) | слито (PR #123, 880f497) |
 | `claude/privacy-settings` | главный агент (D63) | [docs/state/privacy-settings.md](docs/state/privacy-settings.md) | перенос `claude/dna-consent` (D65): конфиденциальность, ДНК-согласия, миграции 030–034; PR #125 открыт, слияние — владелец |
+| `vscode/turkestan` | исполнитель — VS Code, Copilot (D70) | [docs/state/turkestan.md](docs/state/turkestan.md) | задача TURK-1 выдана, не начата; ждёт пересказа Copilot владельцу и ответов на вопросы 1–3 карточки |
 | `claude/state-pr123` | главный агент (D63) | запись «слито» в `STATE.md` | слито (PR #124, 7c52569) |
+| `claude/dna-codex-transfer` | главный агент (D63) | [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md) | перенос ДНК Codex (D69) на `main` 1dd5d6a; миграция 037 не применялась; проверено без БД, Контролёр — ПОДТВЕРЖДАЮ по чтению; push и PR — владелец |
 | `vscode/<задача>` | исполнитель 1 — VS Code (D60) | будет создана | главная страница: перенос из `apps/web/index.html`; ждёт слияния правил, решения владельца о месте рабочей папки (D60) и пересказа |
 | `claude/<задача>` | главный агент сам (D60) | будет создана | древо: кольца в цепочках браков («План древа» 1.1–1.3); ждёт слияния правил и пересказа |
 | `codex/<задача>` | исполнитель 2 — Codex (D60) | будет создана | поиск: содержание задачи и место рабочей папки (D60) назовёт владелец |
@@ -67,8 +73,8 @@
 
 ## Реестры
 
-- Номера миграций — `docs/migrations-registry.md` (следующий свободный: 037).
-- Решения — `DECISIONS.md` (следующий свободный: D69; D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
+- Номера миграций — `docs/migrations-registry.md` (следующий свободный: 038; 037 выдан ветке `claude/dna-codex-transfer`).
+- Решения — `DECISIONS.md` (следующий свободный: D73; D69 — область Codex «ДНК», D70 — «Туркестан» у Copilot и передача ему форума и поиска, D71 — разовый push и PR ветки `claude/d70-turkestan`, D72 — разовый push и PR ветки `claude/dna-codex-transfer`; D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
 
 ## История
 

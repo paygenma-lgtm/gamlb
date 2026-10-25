@@ -7,6 +7,7 @@ import { Router } from 'express';
 import { getDb } from './db.js';
 import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
 import { sharingSql } from './dnaConsent.js';
+import { lineageConsentSql } from './dnaTools.js';
 import { decideDisclosure, grantSql } from './dnaConsentGrants.js';
 
 const router = Router();
@@ -62,13 +63,7 @@ function haplogroupChain(hg) {
 
 // Насколько две гаплогруппы близки: доля совпавшей цепочки уточнений.
 function chainMatch(a, b) {
-  const ca = haplogroupChain(a), cb = haplogroupChain(b);
-  if (!ca.length || !cb.length || ca[0] !== cb[0]) return 0;
-  let shared = 0;
-  for (let i = 0; i < Math.min(ca.length, cb.length); i++) {
-    if (ca[i] === cb[i]) shared++; else break;
-  }
-  return shared / Math.max(ca.length, cb.length);
+  return normalizeHaplogroup(a) && normalizeHaplogroup(a) === normalizeHaplogroup(b) ? 1 : 0;
 }
 
 router.get('/trees/:treeId/ydna', async (req, res, next) => {
@@ -76,14 +71,14 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
     await assertTree(req.user.id, treeId(req));
 
     const { rows: mine } = await getDb().query(
-      `select d.id, d.y_haplogroup, d.testing_company, d.kit_reference, ${sharingSql('d')} as sharing,
+      `select d.id, d.y_haplogroup, d.testing_company, d.kit_reference, (${sharingSql('d')} and ${lineageConsentSql('d', 'y')}) as sharing,
               ${grantSql('d', 'disclosure')} as disclosure,
               n.given_name, n.surname
        from dna_profiles d
        left join persons p on p.id = d.person_id and p.deleted_at is null
        left join person_names n on n.person_id = p.id and n.is_primary = true
-       where d.tree_id = $1 and d.y_haplogroup is not null and d.y_haplogroup <> ''`,
-      [treeId(req)]
+       where d.tree_id = $1 and d.created_by=$2 and d.deleted_at is null and d.y_haplogroup is not null and d.y_haplogroup <> ''`,
+      [treeId(req), req.user.id]
     );
 
     const profiles = mine.map(p => {
@@ -122,7 +117,7 @@ router.get('/trees/:treeId/ydna', async (req, res, next) => {
          join users u on u.id = t.owner_id
          left join persons p on p.id = d.person_id and p.deleted_at is null
          left join person_names n on n.person_id = p.id and n.is_primary = true
-         where d.tree_id <> $1 and ${sharingSql('d')}
+         where d.tree_id <> $1 and ${sharingSql('d')} and ${lineageConsentSql('d', 'y')}
            and d.y_haplogroup is not null and d.y_haplogroup <> ''`,
         [treeId(req)]
       );
