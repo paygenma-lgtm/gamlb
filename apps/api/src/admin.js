@@ -6,6 +6,7 @@ import { getDb } from './db.js';
 import { listUsers, listUsersPage, listUsersByIds, publicUser, updateUser, bumpSessionVersion } from './store.js';
 import { adminPageQuery, adminUsersQuery } from './adminPaging.js';
 import { readMediaStats } from './adminMedia.js';
+import { generalDocumentSql } from './dnaOwner.js';
 import { searchTreePersons } from './adminSearch.js';
 import { previewPurge, purgeJournal } from './journalPurge.js';
 import { averageResponseHours, growthPercent, readDiskUsage, readGrowth, readLastImport } from './adminStats.js';
@@ -290,7 +291,7 @@ router.get('/media', async (req, res, next) => {
   try {
     const { limit, offset } = adminPageQuery.parse(req.query);
     const db = getDb();
-    const where = 'where not exists (select 1 from dna_profiles p where p.raw_file_document_id = d.id)';
+    const where = 'where ' + generalDocumentSql('d');
     const total = (await db.query(`select count(*)::int as n from documents d ${where}`)).rows[0].n;
     const { rows } = await db.query(`
       select d.id, d.original_name as "name", d.mime_type as "mimeType", d.size_bytes::text as "sizeBytes",
@@ -316,9 +317,11 @@ router.get('/privacy', async (_req, res, next) => {
              count(*) filter (where not ${notLivingSql('p')})::int as living,
              count(*) filter (where p.privacy_status = 'private')::int as private
       from persons p where p.deleted_at is null`)).rows[0];
-    const dna = (await db.query(
-      'select count(*)::int as total, count(*) filter (where share_for_matching)::int as sharing from dna_profiles')).rows[0];
-    res.json({ visibility, persons, dna });
+    const dnaProfiles = (await db.query(`
+      select count(*)::int as total,
+             count(*) filter (where exists (select 1 from dna_consents c where c.profile_id = d.id and c.withdrawn_at is null))::int as consent
+        from dna_profiles d where d.deleted_at is null`)).rows[0];
+    res.json({ visibility, persons, dnaProfiles });
   } catch (error) { next(error); }
 });
 

@@ -72,8 +72,12 @@ window.GAMLB_MENU = [
     id: 'dna',
     labels: { ru: 'ДНК', de: 'DNA', en: 'DNA' },
     items: [
-      { id: 'dna',  labels: { ru: 'ДНК-тесты и совпадения', de: 'DNA-Tests und Übereinstimmungen', en: 'DNA tests and matches' } },
-      { id: 'ydna', labels: { ru: 'Y-ДНК',                  de: 'Y-DNA',                           en: 'Y-DNA' } }
+      { id: 'dna', labels: { ru: 'Обзор', de: 'Übersicht', en: 'Overview' } },
+      { id: 'dna-matches', labels: { ru: 'Совпадения ДНК', de: 'DNA-Übereinstimmungen', en: 'DNA matches' } },
+      { id: 'ydna', labels: { ru: 'Y-ДНК', de: 'Y-DNA', en: 'Y-DNA' } },
+      { id: 'mtdna', labels: { ru: 'mtDNA', de: 'mtDNA', en: 'mtDNA' } },
+      { id: 'dna-tools', labels: { ru: 'Инструменты ДНК', de: 'DNA-Werkzeuge', en: 'DNA tools' } },
+      { id: 'dna-kits', labels: { ru: 'Управление наборами ДНК', de: 'DNA-Kits verwalten', en: 'Manage DNA kits' } }
     ]
   },
   {

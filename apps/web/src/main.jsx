@@ -20,7 +20,7 @@ import MemberPage from "./features/members/MemberPage.jsx";
 import CabinetView, { ProfileView, PrivacyView, MessagesView, MembersView, ActivityView } from "./features/cabinet/CabinetView.jsx";
 import { PersonsView, AddPersonModal } from "./features/tree/TreeView.jsx";
 import PhotosView, { SourcesView } from "./features/sources-gallery/SourcesGalleryView.jsx";
-import DnaView, { YDnaView } from "./features/dna/DnaView.jsx";
+import DnaWorkspace from "./features/dna/DnaWorkspace.jsx";
 import ForumView, { ColonyTopNav, ColonyTopNavCollapsed, SuggestSettlementModal } from "./features/forum/ForumView.jsx";
 import { apiFetch } from "./shared/api.js";
 import { countUnread } from "./shared/unread.js";
@@ -168,7 +168,7 @@ function readRoute() {
     const section = p.get('section');
     // Прежний раздел «Колонии» заменён разделом «История меннонитов».
     // Сохранившиеся ссылки ?section=colonies продолжают работать.
-    const resolved = section === 'colonies' ? 'history' : section;
+    const resolved = section === 'colonies' ? 'history' : section === 'dna' && p.get('tab') === 'matches' ? 'dna-matches' : section === 'dna' && p.get('tab') === 'kits' ? 'dna-kits' : section;
     return { section: resolved && ROUTABLE_SECTIONS.has(resolved) ? resolved : null, tab: p.get('tab') };
   } catch { return { section: null, tab: null }; }
 }
@@ -268,6 +268,7 @@ function App({ user, plan, onLogout }) {
   useEffect(() => {
     const url = new URL(window.location.href);
     url.searchParams.set('section', active);
+    if (['dna', 'dna-matches', 'ydna', 'mtdna', 'dna-tools', 'dna-kits'].includes(active)) url.searchParams.delete('tab');
     if (skipNextHistoryPush.current) {
       // Самая первая отрисовка: адрес уже соответствует разделу (или ещё нет,
       // если раздел выбран по умолчанию) — фиксируем текущее состояние без
@@ -404,7 +405,7 @@ function App({ user, plan, onLogout }) {
         {active === 'backup'    && <BackupView treeId={currentTreeId} tree={currentTree} peopleCount={people.length} documentsHint={people.length === 0}/>}
         {active === 'manage'    && <ManageView tree={currentTree} onChanged={loadTrees} onDelete={() => deleteTree(currentTreeId)}/>}
         {active === 'history'   && <MennoniteHistoryPage/>}
-        {active === 'dna'       && <DnaView treeId={currentTreeId} people={people} initialTab={route.section === 'dna' ? route.tab : null} onNavigate={(section, personId) => { setActive(section); if (personId) setSelectedPersonId(personId); }}/>}
+        {['dna', 'dna-matches', 'ydna', 'mtdna', 'dna-tools', 'dna-kits'].includes(active) && <DnaWorkspace key={currentTreeId} section={active} treeId={currentTreeId} people={people} onNavigate={(section, personId) => { setActive(section); if (personId) setSelectedPersonId(personId); }}/>}
         {active === 'forum'     && <ForumView user={user}
           colonyTree={colonyTree} heading={colonyHeading} motherColony={colonyMother} settlement={colonySettlement}
           onColonyTreeChanged={loadColonyTree}/>}
@@ -424,7 +425,7 @@ function App({ user, plan, onLogout }) {
         {active === 'kinship'       && <KinshipView treeId={currentTreeId} people={people}/>}
         {active === 'tree-stats'    && <TreeStatsView treeId={currentTreeId}/>}
         {active === 'tree-matches'  && <TreeMatchesView treeId={currentTreeId}/>}
-        {active === 'ydna'          && <YDnaView treeId={currentTreeId}/>}
+
         {active === 'access'    && <MembersView treeId={currentTreeId}/>}
         {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
         {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
