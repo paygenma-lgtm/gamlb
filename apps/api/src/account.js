@@ -9,6 +9,9 @@
 // удаление в базе не прошло, файлы остаются на месте.
 
 import fs from 'node:fs/promises';
+import path from 'node:path';
+import { removeDnaDerivedFiles } from './dnaFileCleanup.js';
+
 
 /**
  * Что будет удалено вместе с аккаунтом. Только чтение.
@@ -88,6 +91,13 @@ export async function deleteAccount(db, userId) {
       where t.owner_id = $1 and d.storage_path is not null`,
     [userId]
   );
+  const profiles = await db.query(
+    `select p.genotype_path
+       from dna_profiles p
+       join trees t on t.id = p.tree_id
+      where t.owner_id = $1 and p.genotype_path is not null`,
+    [userId]
+  );
 
   const preview = await getDeletionPreview(db, userId);
 
@@ -100,16 +110,15 @@ export async function deleteAccount(db, userId) {
   // Файлы стираются последними: если удаление в базе не прошло, они целы.
   let filesRemoved = 0;
   for (const row of files.rows) {
-    try {
-      await fs.rm(row.storage_path, { force: true });
-      filesRemoved++;
-    } catch (error) {
-      // Отсутствующий или недоступный файл не должен отменять удаление
-      // аккаунта: запись о нём уже стёрта, возвращать её некуда.
-      console.error('Не удалось удалить файл документа:', row.storage_path, error.message);
-    }
+    if (!row.storage_path) continue;
+    try { await fs.rm(row.storage_path, { force: true }); filesRemoved++; }
+    catch (error) { console.error('Не удалось удалить файл документа:', row.storage_path, error.message); }
   }
-
+  for (const row of profiles.rows) {
+    if (!row.genotype_path) continue;
+    try { filesRemoved += await removeDnaDerivedFiles(row.genotype_path); }
+    catch (error) { console.error('Не удалось удалить кэш ДНК:', row.genotype_path, error.message); }
+  }
   return {
     trees: preview.trees,
     persons: preview.persons,
@@ -118,3 +127,4 @@ export async function deleteAccount(db, userId) {
     filesRemoved: filesRemoved
   };
 }
+

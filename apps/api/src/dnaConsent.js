@@ -10,7 +10,7 @@ export const DNA_CONSENT_VERSION = '2026-10-v1';
 // SQL-условие «набор участвует в сравнении» для таблицы dna_profiles под псевдонимом alias.
 export function sharingSql(alias) {
   if (!/^[a-z][a-z0-9_]*$/i.test(alias)) throw new Error('INVALID_ALIAS');
-  return `(${alias}.share_for_matching is true and exists (select 1 from dna_consents c where c.profile_id = ${alias}.id and c.withdrawn_at is null))`;
+  return `(${alias}.share_for_matching is true and ${alias}.deleted_at is null and exists (select 1 from dna_consents c where c.profile_id = ${alias}.id and c.withdrawn_at is null))`;
 }
 
 export async function hasActiveConsent(profileId) {

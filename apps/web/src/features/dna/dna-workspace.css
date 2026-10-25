@@ -1,0 +1,29 @@
+.content:has(.dna-workspace){min-width:0;width:100%}
+.dna-workspace .form-grid label{display:grid;gap:6px;min-width:0}
+.dna-workspace .form-grid select{width:100%;min-width:0;max-width:100%}
+.dna-workspace{width:100%;max-width:100%;min-width:0;color:#dce7ee;--text-muted:#a9bdca;--border:#42596b;--accent:#d1a762}
+.dna-workspace .dna-stat span{color:#b7c8d5}
+.dna-workspace .dna-stat strong{color:#f4e7d2}
+.dna-workspace .dna-section-nav a{color:#dce7ee}
+.dna-workspace .dna-section-nav a[aria-current=page]{color:#102a43}
+.dna-section-nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 22px;padding:8px 0;border-bottom:1px solid var(--border,#d7dee5)}
+.dna-section-nav a{display:block;padding:10px 13px;border-radius:7px;text-decoration:none;color:inherit;line-height:1.35}
+.dna-section-nav a[aria-current=page]{background:var(--accent,#31546c);color:#fff}
+.dna-section-nav a:focus-visible,.dna-workspace button:focus-visible{outline:3px solid #c9a45b;outline-offset:3px}
+.dna-explanation{color:var(--text-muted,#657383);line-height:1.6;max-width:90ch}
+.dna-lineage-form{display:grid;gap:14px}
+.dna-lineage-form label{display:grid;gap:6px}
+.dna-lineage-form input,.dna-lineage-form select{width:100%;min-width:0}
+.dna-lineage-consent{border:1px solid var(--border);border-radius:8px;padding:14px;min-width:0}
+.dna-lineage-consent label{display:flex;align-items:flex-start;gap:10px}
+.dna-lineage-consent input[type=checkbox]{width:auto;flex:0 0 auto;margin-top:4px}
+.dna-lineage-form .button{justify-self:start}
+.dna-table-wrap{max-width:100%;overflow-x:auto;margin:16px 0}
+.dna-table-wrap td{overflow-wrap:anywhere}
+.dna-chromosomes{display:grid;gap:7px;margin:20px 0}
+.dna-chromosome{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:9px;font-variant-numeric:tabular-nums}
+.dna-chromosome svg{width:100%;height:22px}
+.dna-chromosome-bg{fill:var(--border,#dce3ea)}
+.dna-chromosome-segment{fill:#bc984a}
+.dna-workspace .panel h4{margin-top:20px}
+@media(max-width:600px){.dna-section-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.dna-section-nav a{padding:9px;font-size:13px}.dna-workspace .form-grid{grid-template-columns:1fr}.dna-workspace .persons-table{font-size:12px}}

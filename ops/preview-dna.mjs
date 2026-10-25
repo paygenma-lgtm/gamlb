@@ -10,6 +10,8 @@
 // Адрес: http://127.0.0.1:8766/app?section=dna (порт — переменная PREVIEW_PORT). Остановка: Ctrl+C.
 
 import http from 'node:http';
+import { recordsToBuffer } from '../apps/api/src/dnaGenotypes.js';
+import { compareGenotypeStores } from '../apps/api/src/dnaMatcher.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +52,14 @@ const foreign = [
   { id: 'm2', matched_profile_id: 'f2', matched_name: '<Private> Muster', matched_tree_name: 'Musterbaum', matched_owner_name: 'Muster Nutzer', shared_cm: 210, shared_segments: 11, largest_segment_cm: 31, estimated_relationship: 'Distant cousin (подставные данные)', shared_surnames: [], other_disclosure: false }
 ];
 
+// Explicit synthetic fixture mode for the tools UI; never used by production API.
+if (process.env.PREVIEW_DNA_READY === '1') {
+  for (const p of profiles) {
+    p.raw_file_document_id = 'synthetic-document-' + p.id;
+    p.grants.rights = true; p.grants.storage = true; p.grants.matching = true;
+    p.share_for_matching = true;
+  }
+}
 const view = (p) => ({
   ...Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'grants')),
   share_for_matching: p.grants.matching && p.share_for_matching,
@@ -188,9 +198,29 @@ const server = http.createServer(async (req, res) => {
     const profile = find(m[1]);
     const d = await readBody(req);
     if (d.shareForMatching === true && !profile.grants.matching) return json(res, { error: 'CONSENT_REQUIRED' }, 409);
-    if (d.yHaplogroup !== undefined) profile.y_haplogroup = d.yHaplogroup;
+    for (const [key, column] of Object.entries({ yHaplogroup: 'y_haplogroup', yHaplogroupSource: 'y_haplogroup_source', mtHaplogroup: 'mt_haplogroup', mtHaplogroupSource: 'mt_haplogroup_source' })) if (d[key] !== undefined) profile[column] = d[key];
     if (d.testingCompany) profile.testing_company = d.testingCompany;
     return json(res, { profile: view(profile) });
+  }
+  if ((m = p.match(/^\/api\/trees\/[^/]+\/dna\/lineages\/(y|mt)$/))) {
+    const field = m[1] === 'y' ? 'y_haplogroup' : 'mt_haplogroup';
+    return json(res, { profiles: profiles.map(k => ({ id: k.id, person: [k.given_name, k.surname].filter(Boolean).join(' '), testingCompany: k.testing_company, kitReference: k.kit_reference, haplogroup: k[field], source: k[field + '_source'], lineageConsent: !!k['lineage_' + m[1]], sharing: k.grants.matching && !!k['lineage_' + m[1]] })), matches: [], truncated: false });
+  }
+  if ((m = p.match(/^\/api\/trees\/[^/]+\/dna\/profiles\/([^/]+)\/lineage-consent\/(y|mt)$/)) && req.method === 'PATCH') {
+    const profile = find(m[1]), d = await readBody(req);
+    if (!profile) return json(res, { error: 'PROFILE_NOT_FOUND' }, 404);
+    if (d.enabled && !profile.grants.matching) return json(res, { error: 'CONSENT_REQUIRED' }, 409);
+    profile['lineage_' + m[2]] = !!d.enabled;
+    return json(res, { enabled: !!d.enabled });
+  }
+  if (p === '/api/trees/' + TREE + '/dna/compare' && req.method === 'POST') {
+    const d = await readBody(req);
+    const chosen = [find(d.profileA), find(d.profileB)];
+    if (chosen.some(k => !k)) return json(res, { error: 'PROFILE_NOT_FOUND' }, 404);
+    if (chosen.some(k => !k.grants.matching || !k.grants.rights || !k.grants.storage)) return json(res, { error: 'CONSENT_REQUIRED' }, 409);
+    const records = Array.from({ length: 710 }, (_, i) => ({ chr: 1, pos: 1000000 + i * 50000, code: 9 }));
+    const result = compareGenotypeStores(recordsToBuffer(records), recordsToBuffer(records));
+    return json(res, { ...result, profileA: d.profileA, profileB: d.profileB, chromosomeSpans: { 1: records.at(-1).pos }, genomeBuild: '37', method: 'HIR_CANDIDATES_V2', quality: chosen.map(() => ({ totalSnps: 710, noCalls: 0, duplicates: 0, conflicts: 0 })) });
   }
   if (p === `/api/trees/${TREE}/ydna`) {
     return json(res, {
@@ -212,7 +242,7 @@ const server = http.createServer(async (req, res) => {
   // исходниками, а не в dist: без них список разделов пуст и ?section=dna не открывается.
   const shared = path.join(root, 'apps', 'web', path.basename(p));
   if (/^\/[\w.-]+\.(js|css)$/.test(p) && !fs.existsSync(file) && fs.existsSync(shared)) file = shared;
-  else if (!file.startsWith(dist + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, 'app.html');
+  else if ((!file.startsWith(dist + path.sep) && file !== shared) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, 'app.html');
   const ext = path.extname(file);
   res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   if (path.basename(file) === 'app.html') {
