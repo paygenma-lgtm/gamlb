@@ -7,9 +7,7 @@
 
 ## Сейчас
 
-- **Codex, ДНК (D69):** допуск записан (24.10.2026); работа Codex принята главным агентом после пяти проходов Контролёра и
-  перенесена на `main` ветками `claude/dna-codex-transfer` — [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md);
-  push, PR и слияние — владелец.
+- **Codex, ДНК (D69):** допуск записан (24.10.2026); работа Codex перенесена на `main` ветвью `claude/dna-codex-transfer` (PR #127, f753ac8, слит владельцем 25.10.2026 15:16 UTC) — [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md). Слито, не выложено; миграция 037 не применялась.
 
 - **Прежние слияния в `main`:** PR #121 (65e6bfb, 08:25 UTC), PR #122 (0372f92, 08:37 UTC), PR #123 (880f497, 12:14 UTC),
   PR #124 (7c52569, 13:06 UTC, запись «слито» в `STATE.md`).
@@ -42,9 +40,10 @@
 | `claude/rules-d64` | главный агент (D63) | [docs/state/rules-d64.md](docs/state/rules-d64.md) | слито (PR #122, 0372f92); D64 заменена D66 |
 | `claude/rules-d66` | главный агент (D63) | [docs/state/rules-d66.md](docs/state/rules-d66.md) | слито (PR #123, 880f497) |
 | `claude/privacy-settings` | главный агент (D63) | [docs/state/privacy-settings.md](docs/state/privacy-settings.md) | перенос `claude/dna-consent` (D65): конфиденциальность, ДНК-согласия, миграции 030–034; слито (PR #125, 1dd5d6a) |
+| `vscode/turkestan` | исполнитель — VS Code, Copilot (D70) | [docs/state/turkestan.md](docs/state/turkestan.md) | слито (PR #126, 50562d2): задача TURK-1 выдана, не начата; ждёт пересказа Copilot владельцу и ответов на вопросы 1–3 карточки |
 | `claude/state-pr123` | главный агент (D63) | запись «слито» в `STATE.md` | слито (PR #124, 7c52569) |
-| `claude/state-pr125` | главный агент (D63) | эта запись | запись «слито» (STATE, реестр миграций); коммит локальный, push и PR — владелец |
-| `claude/dna-codex-transfer` | главный агент (D63) | [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md) | перенос ДНК Codex (D69) на `main` 1dd5d6a; миграция 037 не применялась; проверено без БД, Контролёр — ПОДТВЕРЖДАЮ по чтению; push и PR — владелец |
+| `claude/state-pr125` | главный агент (D63) | эта запись | запись «слито» (STATE, реестр миграций); влита в интеграционную ветку, отдельного PR нет |
+| `claude/dna-codex-transfer` | главный агент (D63) | [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md) | слито (PR #127, f753ac8); миграция 037 не применялась; проверено без БД, Контролёр — ПОДТВЕРЖДАЮ по чтению |
 | `claude/plan-usage` | главный агент (D63) | [docs/state/plan-usage.md](docs/state/plan-usage.md) | блок «Использование» на вкладке «Тариф и использование»; влито в `integration/2026-10-25`; 25.10.2026 по слову владельца файлы ДНК исключены из чисел блока (`generalDocumentSql`), тест добавлен; окно удаления аккаунта не менялось |
 | `vscode/web-index-split` | исполнитель 1 — VS Code (D60) | карточка в папке исполнителя `C:\Users\saber\GAMLB-vscode` (в `main` не включена) | копии встроенного кода `apps/web/index.html` в новые файлы; принято главным агентом на базе 880f497 (Контролёр — ПОДТВЕРЖДАЮ по чтению), **в интеграцию 25.10.2026 не включено**: PR #125 добавил строку в `index.html` (`joinRequests`, около строки 3960), поэтому закреплённый хеш и срезы `main.js`, `profile-dropdown.js` устарели (3 теста падали); нужно пересоздать копии от текущего `main` |
 | `claude/<задача>` | главный агент сам (D60) | будет создана | древо: кольца в цепочках браков («План древа» 1.1–1.3); ждёт слияния правил и пересказа |
@@ -83,7 +82,7 @@
 ## Реестры
 
 - Номера миграций — `docs/migrations-registry.md` (следующий свободный: 038; 037 выдан ветке `claude/dna-codex-transfer`).
-- Решения — `DECISIONS.md` (следующий свободный: D70; D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, слито PR #125), D66–D68 — правила совместной работы (в `main`), D69 — область Codex «ДНК»; D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
+- Решения — `DECISIONS.md` (следующий свободный: D73; D69 — область Codex «ДНК», D70 — «Туркестан» у Copilot и передача ему форума и поиска, D71 — разовый push и PR ветки `claude/d70-turkestan`, D72 — разовый push и PR ветки `claude/dna-codex-transfer`; D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
 
 ## История
 
