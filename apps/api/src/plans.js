@@ -8,6 +8,8 @@ import {
   assignPlanToUser,
   cancelUserPlan
 } from './store.js';
+import { getDb } from './db.js';
+import { readUsage } from './usage.js';
 
 const router = express.Router();
 
@@ -48,6 +50,18 @@ router.get('/user/plan', async (req, res, next) => {
     }
     const userPlan = await getUserPlan(req.user.id);
     res.json({ plan: userPlan || null });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Использование аккаунта: только чтение, только свои деревья (см. usage.js).
+router.get('/user/usage', async (req, res, next) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'UNAUTHENTICATED' });
+    }
+    res.json({ usage: await readUsage(getDb(), req.user.id) });
   } catch (error) {
     next(error);
   }

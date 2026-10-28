@@ -7,25 +7,29 @@
 
 ## Сейчас
 
-- **Codex, ДНК (24.10.2026, D69):** допуск записан; папка `C:\Users\saber\Documents\GAMLB-Codex`, ветка
-  `codex/dna-six-sections`. Работа перенесена на `main` ветвью `claude/dna-codex-transfer`
-  ([карточка](docs/state/dna-codex-transfer.md)); Контролёр — ПОДТВЕРЖДАЮ по чтению; push и PR — D72, слияние — владелец.
+- **Codex, ДНК (D69):** допуск записан (24.10.2026); работа Codex перенесена на `main` ветвью `claude/dna-codex-transfer` (PR #127, f753ac8, слит владельцем 25.10.2026 15:16 UTC) — [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md). Слито, не выложено; миграция 037 не применялась.
 
-- **Прежние слияния в `main`:** PR [#123](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/123) (880f497) слит владельцем
-  24.10.2026 12:14 UTC (`gh pr view 123`); PR #121 (65e6bfb, 08:25 UTC) и PR #122 (0372f92, 08:37 UTC).
-- **GitHub `main`:** 7c52569 — PR [#124](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/124) (запись «слито» в `STATE.md`) слит
-  владельцем 2026-10-24 13:06 UTC (`gh pr view 124`, `git rev-parse origin/main`). Статус «слито», не «выложено»: выкладки на боевой не было
-  (по записям сессии; сервер не проверялся).
+- **Прежние слияния в `main`:** PR #121 (65e6bfb, 08:25 UTC), PR #122 (0372f92, 08:37 UTC), PR #123 (880f497, 12:14 UTC),
+  PR #124 (7c52569, 13:06 UTC, запись «слито» в `STATE.md`).
+- **GitHub `main`:** 1dd5d6a — PR [#125](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/125) (перенос `dna-consent`, D65,
+  миграции 030–034 как файлы) слит владельцем 2026-10-24 13:09 UTC (`gh pr view 125`, `git rev-parse origin/main`). Статус «слито»,
+  не «выложено»: выкладки на боевой не было (по записям сессии; сервер не проверялся), миграции 030–036 к боевой не применялись.
 - **Главный агент:** с 24.10.2026 — эта сессия (D63; ветки `claude/admin-search-years-b167ba`, затем `claude/rules-d64`).
   Прежде — сессия ветки `claude/parallel-agents` (история). Проверяющих агентов по работе VS Code и Codex запускает
   главный агент (D66 заменяет D64, 24.10.2026).
 - **Правила в `main`:** PR #123 (D66–D68: порядок совместной работы, области Codex, статус «готово») —
   [docs/state/rules-d66.md](docs/state/rules-d66.md); PR #122 (D64, заменена D66) — [docs/state/rules-d64.md](docs/state/rules-d64.md).
-- **Ветка `claude/privacy-settings`** (PR [#125](https://github.com/paygenma-lgtm/GAMLB-MASTER/pull/125) открыт): перенос `claude/dna-consent`
-  (D65, коммит 13a2e43 от 0372f92) и два слияния `main` отдельными merge-коммитами (880f497, затем 7c52569; без rebase);
-  карточка — [docs/state/privacy-settings.md](docs/state/privacy-settings.md). Слияние PR — владелец.
-- **Один следующий шаг:** владелец сливает PR #125 после проверки (миграции 030–034 к базам не применяются); выкладка PR #121
-  на боевой — отдельным решением (бэкап → 035 и 036 → пересборка, D12).
+- **Ветка `claude/privacy-settings`** слита (PR #125, 1dd5d6a): перенос `claude/dna-consent` (D65) и два слияния `main`;
+  карточка — [docs/state/privacy-settings.md](docs/state/privacy-settings.md).
+- **Ветка `claude/state-pr125`** от `main` 1dd5d6a: эта запись «слито» (STATE и реестр миграций). Коммит локальный; push и PR — владелец.
+- **Исполнитель VS Code:** рабочая папка `C:\Users\saber\GAMLB-vscode` (вне Documents: защита папок Windows закрывает Documents для git),
+  ветка `vscode/web-index-split` от 880f497; работа выполнена (7 новых файлов, не закоммичены) и принята главным агентом на этой базе,
+  но в интеграцию 25.10.2026 не включена: `index.html` в `main` с тех пор изменился (PR #125). Копии нужно пересоздать от текущего `main`.
+- **Интеграционная ветка `integration/2026-10-25`** (локально, от `main` 1dd5d6a): влиты `claude/state-pr125`, `claude/d69-codex-dna`,
+  `claude/plan-usage`, `claude/dna-codex-transfer`. `test:host` 958/958 (после исключения файлов ДНК из блока «Использование»), `test:dna` 90/90, `build:web` и `typecheck:tree` успешны;
+  Контролёр — ПОДТВЕРЖДАЮ по чтению. Push, PR и слияние — владелец; миграция 037 нигде не применялась.
+- **Один следующий шаг:** владелец делает push и PR ветки `integration/2026-10-25`; выкладка PR #121, #125 и интеграции на боевой —
+  отдельным решением и планом (бэкап → миграции 030–037 отдельным шагом → пересборка, D12).
 
 ## Задачи (карточки)
 
@@ -35,11 +39,13 @@
 | `claude/admin-search-years-b167ba` | главный агент (D63) | [docs/state/admin-search-years-b167ba.md](docs/state/admin-search-years-b167ba.md) | слито (PR #121, 65e6bfb); на 8081 — сборка из 53cc7d9 (до слияния `main`), 035 и 036 применены на `gamlb_test`; на боевой не выложено |
 | `claude/rules-d64` | главный агент (D63) | [docs/state/rules-d64.md](docs/state/rules-d64.md) | слито (PR #122, 0372f92); D64 заменена D66 |
 | `claude/rules-d66` | главный агент (D63) | [docs/state/rules-d66.md](docs/state/rules-d66.md) | слито (PR #123, 880f497) |
-| `claude/privacy-settings` | главный агент (D63) | [docs/state/privacy-settings.md](docs/state/privacy-settings.md) | перенос `claude/dna-consent` (D65): конфиденциальность, ДНК-согласия, миграции 030–034; PR #125 открыт, слияние — владелец |
-| `vscode/turkestan` | исполнитель — VS Code, Copilot (D70) | [docs/state/turkestan.md](docs/state/turkestan.md) | задача TURK-1 выдана, не начата; ждёт пересказа Copilot владельцу и ответов на вопросы 1–3 карточки |
+| `claude/privacy-settings` | главный агент (D63) | [docs/state/privacy-settings.md](docs/state/privacy-settings.md) | перенос `claude/dna-consent` (D65): конфиденциальность, ДНК-согласия, миграции 030–034; слито (PR #125, 1dd5d6a) |
+| `vscode/turkestan` | исполнитель — VS Code, Copilot (D70) | [docs/state/turkestan.md](docs/state/turkestan.md) | слито (PR #126, 50562d2): задача TURK-1 выдана, не начата; ждёт пересказа Copilot владельцу и ответов на вопросы 1–3 карточки |
 | `claude/state-pr123` | главный агент (D63) | запись «слито» в `STATE.md` | слито (PR #124, 7c52569) |
-| `claude/dna-codex-transfer` | главный агент (D63) | [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md) | перенос ДНК Codex (D69) на `main` 1dd5d6a; миграция 037 не применялась; проверено без БД, Контролёр — ПОДТВЕРЖДАЮ по чтению; push и PR — владелец |
-| `vscode/<задача>` | исполнитель 1 — VS Code (D60) | будет создана | главная страница: перенос из `apps/web/index.html`; ждёт слияния правил, решения владельца о месте рабочей папки (D60) и пересказа |
+| `claude/state-pr125` | главный агент (D63) | эта запись | запись «слито» (STATE, реестр миграций); влита в интеграционную ветку, отдельного PR нет |
+| `claude/dna-codex-transfer` | главный агент (D63) | [docs/state/dna-codex-transfer.md](docs/state/dna-codex-transfer.md) | слито (PR #127, f753ac8); миграция 037 не применялась; проверено без БД, Контролёр — ПОДТВЕРЖДАЮ по чтению |
+| `claude/plan-usage` | главный агент (D63) | [docs/state/plan-usage.md](docs/state/plan-usage.md) | блок «Использование» на вкладке «Тариф и использование»; влито в `integration/2026-10-25`; 25.10.2026 по слову владельца файлы ДНК исключены из чисел блока (`generalDocumentSql`), тест добавлен; окно удаления аккаунта не менялось |
+| `vscode/web-index-split` | исполнитель 1 — VS Code (D60) | карточка в папке исполнителя `C:\Users\saber\GAMLB-vscode` (в `main` не включена) | копии встроенного кода `apps/web/index.html` в новые файлы; принято главным агентом на базе 880f497 (Контролёр — ПОДТВЕРЖДАЮ по чтению), **в интеграцию 25.10.2026 не включено**: PR #125 добавил строку в `index.html` (`joinRequests`, около строки 3960), поэтому закреплённый хеш и срезы `main.js`, `profile-dropdown.js` устарели (3 теста падали); нужно пересоздать копии от текущего `main` |
 | `claude/<задача>` | главный агент сам (D60) | будет создана | древо: кольца в цепочках браков («План древа» 1.1–1.3); ждёт слияния правил и пересказа |
 | `codex/<задача>` | исполнитель 2 — Codex (D60) | будет создана | поиск: содержание задачи и место рабочей папки (D60) назовёт владелец |
 
@@ -62,6 +68,8 @@
   Записи о 022–029 на боевой расходятся — см. `docs/migrations-registry.md`.
 - Список разрешённых IP и страна на боевом — только после проверки цепочки прокси (WORK_PLAN 1.7).
 - Защита `main` средствами GitHub не подтверждена (403, 15.10.2026).
+- Правовая проверка одна — по готовому проекту целиком (D61, слова владельца 24.10.2026, подтверждено 25.10.2026); пометки
+  «требует проверки юристом» остаются списком вопросов к ней. До неё функции совпадений и ДНК для пользователей не включать.
 - Старые команды восстановления в ops и force-baseline не исполнять; исправление
   скриптов/операций с БД — отдельные задачи, не ослабление запретов документов.
 - Backups и файл тестовых учётных записей не удалять ради чистоты; .gitignore
@@ -74,7 +82,7 @@
 ## Реестры
 
 - Номера миграций — `docs/migrations-registry.md` (следующий свободный: 038; 037 выдан ветке `claude/dna-codex-transfer`).
-- Решения — `DECISIONS.md` (следующий свободный: D73; D69 — область Codex «ДНК», D70 — «Туркестан» у Copilot и передача ему форума и поиска, D71 — разовый push и PR ветки `claude/d70-turkestan`, D72 — разовый push и PR ветки `claude/dna-codex-transfer`; D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
+- Решения — `DECISIONS.md` (следующий свободный: D76; D69 — область Codex «ДНК», D70 — «Туркестан» у Copilot и передача ему форума и поиска, D71 — разовый push и PR ветки `claude/d70-turkestan`, D72 — разовый push и PR ветки `claude/dna-codex-transfer`, D73 — разовый push и PR ветки `claude/dna-badge-card` (PR #129), D74 — постоянный push рабочих веток `claude/*`, `fix/*`, `docs/*`, `feat/*` (в `main`, PR #131), D75 — разовый push и PR готовых веток захода 25.10.2026 (`integration/2026-10-25`, `claude/admin-ui-picture`; в ветке был записан как D74, перенумерован при слиянии с `main`); D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
 
 ## История
 

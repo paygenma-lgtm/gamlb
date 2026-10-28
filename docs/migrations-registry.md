@@ -1,6 +1,6 @@
 # GAMLB — реестр номеров миграций
 
-Редакция: 24.10.2026. Ведёт главный агент (AGENTS §5а, D59).
+Редакция: 24.10.2026 (PR #125 слит). Ведёт главный агент (AGENTS §5а, D59).
 
 Это реестр номеров файлов `apps/api/data/migrations/NNN_*.sql`. Он не совпадает
 с двумя другими документами:
@@ -26,7 +26,7 @@
 | 000 | `apps/api/data/schema.sql` (версия `000_schema.sql`) | `main` | начальная схема, не редактируется |
 | 001 | — | — | файла нет: исторический пропуск, номер не выдаётся |
 | 002–029 | `002_search.sql` … `029_login_events.sql` (28 файлов) | `main` f6f36b8 | в `main`; применение к базам — см. примечание ниже |
-| 030 | `030_dna_consents.sql` | ветка `claude/dna-consent` (23fee5b); перенесена побайтно в ветку `claude/privacy-settings` 24.10.2026 (D65) | в `main` — после слияния `claude/privacy-settings`; применена на `gamlb_test`; на боевой — нет |
+| 030 | `030_dna_consents.sql` | ветка `claude/dna-consent` (23fee5b); перенесена побайтно в ветку `claude/privacy-settings` 24.10.2026 (D65) | в `main` с 1dd5d6a (PR #125 слит 24.10.2026); применена на `gamlb_test`; на боевой — нет |
 | 031 | `031_dna_consent_grants.sql` | ветка `claude/dna-consent`; перенесена в `claude/privacy-settings` (D65) | то же |
 | 032 | `032_email_change_requests.sql` | ветка `claude/dna-consent`; перенесена в `claude/privacy-settings` (D65) | то же |
 | 033 | `033_profile_preferences.sql` | ветка `claude/dna-consent`; перенесена в `claude/privacy-settings` (D65) | то же |
