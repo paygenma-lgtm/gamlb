@@ -8,7 +8,7 @@
 #   - база gamlb_test — интеграционные тесты (scripts/test-*.mjs) отказываются
 #     запускаться, если в имени базы нет «test»; это защита от продакшна;
 #   - своя кука gamlb_test_session — сессии копии и сайта не пересекаются;
-#   - SMTP не задан: письма не отправляются, а пишутся в лог api;
+#   - SMTP не задан: письма не отправляются, а при LOG_AUTH_CODES=true пишутся в лог api;
 #   - Google-вход не настроен: он привязан к адресу gamlb.org, на копии
 #     входим по паролю;
 #   - каталог apps/api/tests примонтирован в контейнер, чтобы тесты с базой
@@ -64,6 +64,8 @@ services:
       SMTP_USER: ""
       SMTP_PASS: ""
       SMTP_FROM: ""
+      # Без SMTP код подтверждения берётся из лога api; на боевой флаг не задан.
+      LOG_AUTH_CODES: "true"
       # Страна по IP (D50): файл DB-IP из папки ./geoip (вне git), только для чтения.
       GEOIP_CSV: /app/geoip/dbip-country-lite.csv.gz
       ADMIN_IP_ALLOWLIST_OFF: ""

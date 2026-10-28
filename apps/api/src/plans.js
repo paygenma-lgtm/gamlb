@@ -13,6 +13,15 @@ import { readUsage } from './usage.js';
 
 const router = express.Router();
 
+// Выбор без оплаты допустим только для активного тарифа с ценой 0. Платёжного
+// шлюза нет (оплата отложена, D15). price — numeric, из pg приходит строкой;
+// null/пустая строка не должны превращаться в 0.
+export function isSelfServicePlan(plan) {
+  if (!plan || plan.is_active !== true) return false;
+  if (plan.price === null || plan.price === undefined || String(plan.price).trim() === '') return false;
+  return Number(plan.price) === 0;
+}
+
 router.get('/plans', async (_req, res, next) => {
   try {
     const plans = await getAllPlans();
@@ -83,6 +92,11 @@ router.post('/user/plan/select', async (req, res, next) => {
 
     if (!plan) {
       return res.status(404).json({ error: 'PLAN_NOT_FOUND' });
+    }
+
+    // F30: сам пользователь выбирает только бесплатный активный тариф.
+    if (!isSelfServicePlan(plan)) {
+      return res.status(403).json({ error: 'PLAN_NOT_AVAILABLE' });
     }
 
     const subscription = await assignPlanToUser(req.user.id, plan.id);

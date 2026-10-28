@@ -58,6 +58,7 @@ import adminRouter, { requireAdmin, isAdminUser } from './admin.js';
 import { recordLogin, recordLoginFailure, startLoginRetention, touchLastLogin } from './adminActivity.js';
 import { startGeoIp } from './geoip.js';
 import { requireAllowedIp } from './adminIpAllowlist.js';
+import { isPgInputError } from './pgErrors.js';
 import { createAdminMfa } from './adminMfa.js';
 import searchRouter from './search.js';
 import grandmaRefRouter from './grandmaRef.js';
@@ -677,9 +678,15 @@ app.use('/api', requireUser, dnaRouter);
 app.use('/api', requireUser, dnaToolsRouter);
 
 app.use(express.static(new URL('../public', import.meta.url).pathname));
-app.use((error, _req, res, _next) => {
+app.use((error, req, res, _next) => {
   if (error.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'FILE_TOO_LARGE' });
   if (error.message === 'UNSUPPORTED_FILE_TYPE') return res.status(400).json({ error: 'UNSUPPORTED_FILE_TYPE' });
+  // Неверный uuid или дата от клиента — ошибка ввода (400), а не сбой сервера. В журнал идут
+  // только код и функция PostgreSQL: текст ошибки содержит присланное значение.
+  if (isPgInputError(error)) {
+    console.warn(`[api] ввод отклонён PostgreSQL ${error.code} ${error.routine || ''} (${req.method})`);
+    return res.status(400).json({ error: 'INVALID_INPUT' });
+  }
   console.error(error);
   const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
   res.status(status).json({ error: status === 500 ? 'INTERNAL_SERVER_ERROR' : error.message || 'REQUEST_FAILED' });

@@ -82,7 +82,7 @@
 ## Реестры
 
 - Номера миграций — `docs/migrations-registry.md` (следующий свободный: 038; 037 выдан ветке `claude/dna-codex-transfer`).
-- Решения — `DECISIONS.md` (следующий свободный: D75; D69 — область Codex «ДНК», D70 — «Туркестан» у Copilot и передача ему форума и поиска, D71 — разовый push и PR ветки `claude/d70-turkestan`, D72 — разовый push и PR ветки `claude/dna-codex-transfer`, D73 — разовый push и PR ветки `claude/dna-badge-card` (PR #129), D74 — разовый push и PR готовых веток захода 25.10.2026 (`integration/2026-10-25`, `claude/admin-ui-picture`); D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
+- Решения — `DECISIONS.md` (следующий свободный: D76; D69 — область Codex «ДНК», D70 — «Туркестан» у Copilot и передача ему форума и поиска, D71 — разовый push и PR ветки `claude/d70-turkestan`, D72 — разовый push и PR ветки `claude/dna-codex-transfer`, D73 — разовый push и PR ветки `claude/dna-badge-card` (PR #129), D74 — постоянный push рабочих веток `claude/*`, `fix/*`, `docs/*`, `feat/*` (в `main`, PR #131), D75 — разовый push и PR готовых веток захода 25.10.2026 (`integration/2026-10-25`, `claude/admin-ui-picture`; в ветке был записан как D74, перенумерован при слиянии с `main`); D65 — перенос `dna-consent` (ветка `claude/privacy-settings`, PR #125), D66–D68 — правила совместной работы (в `main`); D52, D53, D59, D60 есть и у `main`, и у ветки — помета в ID, D63).
 
 ## История
 

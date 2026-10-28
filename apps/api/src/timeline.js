@@ -2,12 +2,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from './db.js';
 import { geocodeAndUpsertPlace } from './geocode.js';
+import { parseDate } from './dateParse.js';
 
 const router = Router();
 
 function treeId(req) { return req.params.treeId; }
 async function assertTree(ownerId, id) { const { rows } = await getDb().query('select * from trees where id=$1 and owner_id=$2', [id, ownerId]); if (!rows[0]) { const e = new Error('TREE_NOT_FOUND'); e.status = 404; throw e; } return rows[0]; }
-function parseDate(v) { const m = String(v || '').match(/(\d{4})/); return m ? `${m[1]}-01-01` : null; }
 
 const eventSchema = z.object({
   personId: z.string().uuid(),

@@ -132,9 +132,10 @@ interface Spot {
 const DNA_ARC_DEGREES = 113;
 
 /**
- * Где стоят значки ДНК. Прямоугольная карточка — тот же ряд над верхним краем:
- * «тест» у левого края, «совпадения» у правого. Круглая — по дуге вокруг фото,
- * внизу с обеих сторон, чтобы не лечь на линию брака и на другие значки.
+ * Где стоят значки ДНК круглой карточки: по дуге вокруг фото, внизу с обеих сторон,
+ * чтобы не лечь на линию брака и на другие значки. У прямоугольной карточки значки
+ * стоят внутри (`dnaCardSpots`); ветка `round = false` — прежний ряд над верхним краем,
+ * на карточке не используется.
  */
 export function dnaSpots(round: boolean, width: number): { test: Spot; matches: Spot } {
   if (round) {
@@ -150,4 +151,35 @@ export function dnaSpots(round: boolean, width: number): { test: Spot; matches: 
   const y = -13;
   const inset = DNA_BADGE_SIZE / 2 + 1;
   return { test: { x: inset, y }, matches: { x: width - inset, y } };
+}
+
+/** Сторона круглого значка ДНК внутри прямоугольной карточки. */
+export const DNA_CARD_BADGE_SIZE = 18;
+
+/** Отступ значка от правого и верхнего краёв карточки; радиус скругления угла — 12 px. */
+const DNA_CARD_INSET = 4;
+
+/** Просвет между двумя значками в правом верхнем углу карточки. */
+const DNA_CARD_GAP = 2;
+
+/**
+ * Места значков ДНК внутри прямоугольной карточки (слова владельца 25.10.2026): столбец
+ * в правом верхнем углу, «ДНК» сверху, «совпадения» под ним. Нет теста — значок совпадений
+ * занимает верхнее место. Центры в px карточки; нет значка — null.
+ */
+export function dnaCardSpots(
+  width: number,
+  showTest: boolean,
+  showMatches: boolean
+): { test: Spot | null; matches: Spot | null } {
+  const radius = DNA_CARD_BADGE_SIZE / 2;
+  const x = width - DNA_CARD_INSET - radius;
+  const at = (slot: number): Spot => ({
+    x,
+    y: DNA_CARD_INSET + radius + slot * (DNA_CARD_BADGE_SIZE + DNA_CARD_GAP)
+  });
+  return {
+    test: showTest ? at(0) : null,
+    matches: showMatches ? at(showTest ? 1 : 0) : null
+  };
 }
