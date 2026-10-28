@@ -7,6 +7,8 @@
 //
 // Идентификатор записи в файле — сам номер GRanDMA: «0 @I660559@ INDI».
 
+import { parseDate } from './dateParse.js';
+
 const EVENT_TAGS = {
   BIRT: 'birth',
   DEAT: 'death',
@@ -226,10 +228,10 @@ export function precisionOf(value) {
   return 'exact';
 }
 
-// Как у прежнего импорта (genealogy.js, parseDate): первый год → «ГГГГ-01-01».
+// Как у прежнего импорта (genealogy.js, parseDate): первый год → «ГГГГ-01-01»;
+// год 0000 даёт null (общий разбор — dateParse.js; '0000-01-01'::date → 22008).
 export function dateFrom(value) {
-  const m = (value ?? '').toString().match(/(\d{4})/);
-  return m ? `${m[1]}-01-01` : null;
+  return parseDate(value);
 }
 
 // ── Сравнение событий найденного человека с GRanDMA ──────────────────

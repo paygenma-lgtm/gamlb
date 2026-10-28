@@ -102,13 +102,14 @@ export async function readPeopleList(db, treeId, isOwner, query) {
     where.push(onlyNotLivingForStranger);
   }
   if (query.birthFrom !== null && query.birthFrom !== undefined) {
+    // Год «0000» (его сохраняет parseDate как date_original при пустом date_from) — это «года нет».
     where.push('coalesce(b.date_from, ' +
-      "to_date(substring(b.date_original from '\\d{4}'), 'YYYY')) >= " +
+      "to_date(nullif(substring(b.date_original from '\\d{4}'), '0000'), 'YYYY')) >= " +
       'make_date(' + addParam(query.birthFrom) + '::int, 1, 1)');
   }
   if (query.birthTo !== null && query.birthTo !== undefined) {
     where.push('coalesce(b.date_from, ' +
-      "to_date(substring(b.date_original from '\\d{4}'), 'YYYY')) <= " +
+      "to_date(nullif(substring(b.date_original from '\\d{4}'), '0000'), 'YYYY')) <= " +
       'make_date(' + addParam(query.birthTo) + '::int, 12, 31)');
   }
 

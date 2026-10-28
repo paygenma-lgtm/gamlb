@@ -11,8 +11,33 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { parseGedcom, exportGedcom } from '../src/gedcom.js';
+import { loadGedcomData } from '../src/gedcomData.js';
 
 const genealogySource = await fs.readFile(fileURLToPath(new URL('../src/genealogy.js', import.meta.url)), 'utf8');
+const backupSource = await fs.readFile(fileURLToPath(new URL('../src/backup.js', import.meta.url)), 'utf8');
+
+// F09: бэкап передавал в exportGedcom связи вместо семей — в tree.ged не было FAM.
+test('backup.js собирает GEDCOM из люди+семьи (loadGedcomData), а не из relationships', () => {
+  assert.ok(/exportGedcom\(await loadGedcomData\(/.test(backupSource));
+  assert.ok(!/exportGedcom\(\{[^)]*relationships/.test(backupSource));
+});
+
+test('loadGedcomData отдаёт семьи, и tree.ged содержит блоки FAM', async () => {
+  const db = {
+    query: async (sql) => (/from families f/.test(sql)
+      ? { rows: [{ id: 'f1', partners: ['p1', 'p2'], children: ['p3'], marriage_date: '1935', marriage_place: null }] }
+      : { rows: [
+          { id: 'p1', sex: 'M', given_name: 'Пётр', surname: 'Тестов' },
+          { id: 'p2', sex: 'F', given_name: 'Анна', surname: 'Тестова' },
+          { id: 'p3', sex: 'M', given_name: 'Иван', surname: 'Тестов' }
+        ] })
+  };
+  const data = await loadGedcomData(db, 'tree-1');
+  assert.equal(data.families.length, 1);
+  const lines = exportGedcom(data).split('\r\n');
+  assert.ok(lines.includes('0 @f1@ FAM'));
+  assert.ok(lines.includes('1 CHIL @p3@'));
+});
 
 test('genealogy.js импортирует parseGedcom и exportGedcom из gedcom.js', () => {
   const imports = genealogySource.match(/^import\s*\{([^}]*)\}\s*from\s*'\.\/gedcom\.js';/m);
@@ -136,10 +161,11 @@ test('exportGedcom: пишет пол и смерть', () => {
   assert.equal(lines[at + 2], '2 PLAC Vancouver, British Columbia, Canada');
 });
 
-test('genealogy.js: импорт записывает пол, выгрузка читает пол и смерть', () => {
+test('genealogy.js: импорт записывает пол, выгрузка читает пол и смерть', async () => {
   const importBody = genealogySource.slice(genealogySource.indexOf("router.post('/trees/:treeId/import/gedcom'"), genealogySource.indexOf("router.get('/trees/:treeId/export/gedcom'"));
   assert.match(importBody, /insert into persons\(tree_id, ?sex\)/, 'импорт не пишет пол');
-  const exportBody = genealogySource.slice(genealogySource.indexOf("router.get('/trees/:treeId/export/gedcom'"));
+  // Запрос людей для выгрузки вынесен в gedcomData.js (общий с бэкапом, F09).
+  const exportBody = await fs.readFile(fileURLToPath(new URL('../src/gedcomData.js', import.meta.url)), 'utf8');
   assert.match(exportBody, /p\.sex/, 'выгрузка не читает пол');
   assert.match(exportBody, /as death_date/, 'выгрузка не читает дату смерти');
   assert.match(exportBody, /as death_place/, 'выгрузка не читает место смерти');

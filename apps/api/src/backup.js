@@ -5,6 +5,7 @@ import archiver from 'archiver';
 import { getDb } from './db.js';
 import { generalDocumentSql } from './dnaOwner.js';
 import { exportGedcom } from './gedcom.js';
+import { loadGedcomData } from './gedcomData.js';
 
 const router = Router();
 
@@ -68,7 +69,7 @@ router.get('/trees/:treeId/backup', async (req, res, next) => {
     archive.append(JSON.stringify(dataJson, null, 2), { name: 'data.json' });
 
     try {
-      const gedcomText = exportGedcom({ people, relationships });
+      const gedcomText = exportGedcom(await loadGedcomData(db, treeId(req)));
       archive.append(gedcomText, { name: 'tree.ged' });
     } catch (gedcomError) {
       console.error('Backup GEDCOM export failed:', gedcomError.message);
