@@ -150,3 +150,21 @@
 .cabinet-user .cu-legacy .cp-requests{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:12px}
 .cabinet-user .cu-legacy .cp-request-msg{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .cabinet-user .cu-legacy .cp-request-actions{display:flex;gap:10px;flex-wrap:wrap}
+/* Страница тарифов (D76): три карточки в ряд от 1010 px, иначе друг под другом; ширина строки 3x220 + 2x12 = 684 px */
+.cabinet-user .cu-legacy .plans-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.cabinet-user .cu-legacy .plan-tile{background:var(--a-card);border:1px solid var(--a-line);border-radius:10px;padding:16px;color:var(--a-text);min-width:0}
+.cabinet-user .cu-legacy .plan-tile.current{border-color:var(--a-gold)}
+.cabinet-user .cu-legacy .plan-tile header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cabinet-user .cu-legacy .plan-tile h3{margin:0;font-size:1.05rem;color:var(--a-title)}
+.cabinet-user .cu-legacy .plan-tag{font-size:12px;color:var(--a-muted);border:1px solid var(--a-line);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.cabinet-user .cu-legacy .plan-tag.on{color:var(--a-gold-text);border-color:var(--a-gold)}
+.cabinet-user .cu-legacy .plan-price{margin:8px 0 2px;font-size:1.5rem;color:var(--a-title)}
+.cabinet-user .cu-legacy .plan-status{margin:0 0 6px;font-size:13px;color:var(--a-muted)}
+.cabinet-user .cu-legacy .plan-limits{margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--a-line)}
+.cabinet-user .cu-legacy .plan-limits div{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}
+.cabinet-user .cu-legacy .plan-limits dt{color:var(--a-muted)}
+.cabinet-user .cu-legacy .plan-limits dd{margin:0;color:var(--a-text)}
+.cabinet-user .cu-legacy .plan-features{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.cabinet-user .cu-legacy .plan-features li{display:flex;align-items:center;gap:6px}
+.cabinet-user .cu-legacy .plan-features svg{color:var(--a-gold-text);flex:none}
+@media (max-width:1010px){.cabinet-user .cu-legacy .plans-grid{grid-template-columns:1fr}}

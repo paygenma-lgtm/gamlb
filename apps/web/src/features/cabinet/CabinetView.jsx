@@ -16,7 +16,7 @@ import UserDashboard from './UserDashboard.jsx';
 import { ACTIVITY_LABELS } from './activityLabels.js';
 import PrivacyPage, { AvatarVisibilityCard, TreeVisibilityCard } from './PrivacyPage.jsx';
 import { PasswordChange, SignOutAll, EmailChange } from './AccountParts.jsx';
-import UsageBlock from './UsageBlock.jsx';
+import PlansGrid from './PlansGrid.jsx';
 import { buildProfileBody, formFromUser, canChangePassword } from './accountModel.js';
 
 
@@ -779,10 +779,7 @@ function PlanView({ plan }) {
   const { t } = useLang();
   return <>
     <PageTitle eyebrow={t('cab-tab-plan')} title={t('cab-plan-title')} description={t('cab-plan-desc')}/>
-    <section className="panel settings-card">
-      <PlanCard plan={plan}/>
-    </section>
-    <UsageBlock/>
+    <PlansGrid plan={plan}/>
   </>;
 }
 
