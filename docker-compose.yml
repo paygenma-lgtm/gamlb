@@ -46,12 +46,59 @@ services:
       GEOIP_CSV: /app/geoip/dbip-country-lite.csv.gz
       # Аварийный выключатель списка разрешённых IP для админки (D50): ADMIN_IP_ALLOWLIST_OFF=true в .env.
       ADMIN_IP_ALLOWLIST_OFF: ${ADMIN_IP_ALLOWLIST_OFF:-}
+      # Ключевой сервис ДНК (Vault Transit, D69): значения берутся из .env на сервере, в git их нет.
+      # Адрес только https://; пока DNA_KMS_URL пуст или файла токена нет, загрузка ДНК отвечает
+      # 503 DNA_KMS_UNAVAILABLE и файл не сохраняется (так же, как до этой строки).
+      DNA_KMS_URL: ${DNA_KMS_URL:-}
+      DNA_KMS_TOKEN_FILE: ${DNA_KMS_TOKEN_FILE:-/run/secrets/gamlb-dna-transit-token}
+      DNA_KMS_KEY_NAME: ${DNA_KMS_KEY_NAME:-gamlb-dna}
+      # Доверие к самоподписанному сертификату Vault: файл лежит в каталоге секретов; нет файла — Node только предупреждает.
+      NODE_EXTRA_CA_CERTS: ${DNA_KMS_CA_FILE:-/run/secrets/vault-ca.pem}
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
       - gamlb_uploads:/app/data/uploads
       - ./geoip:/app/geoip:ro
+      # Каталог с файлом токена вне репозитория, только для чтения; путь меняется через DNA_KMS_SECRETS_DIR в .env.
+      - ${DNA_KMS_SECRETS_DIR:-/etc/gamlb/secrets}:/run/secrets:ro
+
+  # Ключевой сервис ДНК (D78): Vault с шифрованием Transit, только внутри сети compose, порты наружу не публикуются.
+  # Хранилище — именованный том gamlb_vault_data (не удалять, иначе все ДНК-файлы станут нечитаемыми);
+  # TLS-каталог вне репозитория. Порядок включения — ops/dna-kms/RUNBOOK.md; без шагов оттуда сервис закрыт.
+  vault:
+    image: hashicorp/vault:1.17
+    container_name: gamlb-vault
+    restart: unless-stopped
+    # Профиль: обычный `docker compose up -d` без имён сервис не поднимает (нет сертификата — был бы цикл перезапусков);
+    # `docker compose up -d vault` включает его по имени, после чего он стартует сам (restart: unless-stopped).
+    profiles: ["dna-kms"]
+    cap_add:
+      - IPC_LOCK
+    command: ["vault", "server", "-config=/vault/config/vault.hcl"]
+    volumes:
+      - gamlb_vault_data:/vault/file
+      - ./ops/dna-kms/vault.hcl:/vault/config/vault.hcl:ro
+      - ${DNA_KMS_TLS_DIR:-/etc/gamlb/vault-tls}:/vault/tls:ro
+
+  # Авто-распечатывание (D78, выбор владельца): после перезапуска Vault закрыт; этот контейнер раз в 15 секунд
+  # проверяет его и вводит две доли ключа из файла /unseal/init-output (вывод `vault operator init`; каталог на
+  # сервере, права только root, вне git, смонтирован только для чтения). Порты не публикуются.
+  vault-unseal:
+    image: hashicorp/vault:1.17
+    container_name: gamlb-vault-unseal
+    restart: unless-stopped
+    profiles: ["dna-kms"]
+    depends_on:
+      - vault
+    environment:
+      VAULT_ADDR: https://vault:8200
+      VAULT_CACERT: /vault/tls/vault.pem
+    entrypoint: ["sh", "/unseal-loop.sh"]
+    volumes:
+      - ./ops/dna-kms/unseal-loop.sh:/unseal-loop.sh:ro
+      - ${DNA_KMS_TLS_DIR:-/etc/gamlb/vault-tls}:/vault/tls:ro
+      - ${DNA_KMS_UNSEAL_DIR:-/etc/gamlb/vault-unseal}:/unseal:ro
 
   web:
     build:
@@ -67,3 +114,4 @@ services:
 volumes:
   gamlb_postgres_data:
   gamlb_uploads:
+  gamlb_vault_data:
