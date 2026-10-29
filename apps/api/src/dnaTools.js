@@ -6,6 +6,8 @@ import { grantSql, decideDisclosure } from './dnaConsentGrants.js';
 import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
 import { ownerOnlyProfileParams } from './dnaOwner.js';
 import { runDnaJob } from './dnaJobs.js';
+import { estimateRelationshipKey } from './dnaMatcher.js';
+import { relationKeyBetween } from './treeTools.js';
 
 export const LINEAGE_CONSENT_VERSION = '2026-10-lineage-v1';
 export function lineageConsentSql(alias, kind) {
@@ -92,7 +94,7 @@ export function createDnaToolsRouter({ database = getDb, run = runDnaJob } = {})
     const { profileA, profileB } = z.object({ profileA: uuid, profileB: uuid }).strict().parse(req.body);
     if (profileA === profileB) return res.status(400).json({ error: 'DISTINCT_PROFILES_REQUIRED' });
     const load = async () => (await database().query(
-      `select d.id, d.raw_file_document_id, doc.storage_path, ${sharingSql('d')} as sharing,
+      `select d.id, d.person_id, d.raw_file_document_id, doc.storage_path, ${sharingSql('d')} as sharing,
        ${grantSql('d', 'rights')} as rights_active, ${grantSql('d', 'storage')} as storage_active
        from dna_profiles d left join documents doc on doc.id=d.raw_file_document_id and doc.tree_id=d.tree_id and (doc.dna_owner_id is null or doc.dna_owner_id=d.created_by) and doc.dna_removed_at is null
        where d.tree_id=$1 and d.id=any($2::uuid[]) and d.created_by=$3 and d.deleted_at is null`, [req.params.treeId, [profileA, profileB], req.user.id])).rows;
@@ -106,7 +108,19 @@ export function createDnaToolsRouter({ database = getDb, run = runDnaJob } = {})
     if (after.length !== 2 || after.some(p => !p.sharing || !p.rights_active || !p.storage_active || p.raw_file_document_id !== profiles.find(o => o.id === p.id)?.raw_file_document_id)) {
       return res.status(409).json({ error: 'DNA_INPUT_CHANGED' });
     }
-    res.set('Cache-Control', 'no-store').json({ ...result, profileA, profileB });
+    // Родство для строки «По дереву / По ДНК»: оценка по сантиморганам и родство по дереву (если у обоих наборов указан
+    // человек и они связаны). Только ключи перевода; связи в дереве по результату не создаются (D37). Сбой расчёта дерева
+    // не ломает сравнение.
+    const personA = ordered[0].person_id || null;
+    const personB = ordered[1].person_id || null;
+    let treeRelationKey = null;
+    try { treeRelationKey = await relationKeyBetween(req.params.treeId, personA, personB); } catch { treeRelationKey = null; }
+    res.set('Cache-Control', 'no-store').json({
+      ...result, profileA, profileB,
+      samePerson: Boolean(personA && personA === personB),
+      treeRelationKey,
+      dnaRelationKey: estimateRelationshipKey(result.totalCm, result.coverage)
+    });
   }));
   return router;
 }

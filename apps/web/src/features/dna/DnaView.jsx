@@ -8,6 +8,8 @@ import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
 import { displayName } from '../../shared/people.js';
 import { useLang } from '../../i18n.jsx';
 import { DNA_CONSENT_VERSION } from './consentVersion.js';
+import { groupMatches, matchGroup } from './dnaModel.js';
+import { JOIN_ERROR_KEYS } from '../cabinet/privacyModel.js';
 
 // ---------------------------------------------------------------------------
 // Аутосомная ДНК и Y-ДНК
@@ -51,6 +53,43 @@ function relationLabel(match, t) {
   return '—';
 }
 
+// Родство в карточке совпадения: по дереву (если человек из своего дерева), иначе оценка по ДНК, иначе запись пользователя.
+function matchRelationText(m, t) {
+  if (m.in_my_tree && m.relation_word_key) return t(m.relation_word_key);
+  if (m.relationship_key) return t(m.relationship_key);
+  return relationLabel(m, t);
+}
+const ownerName = p => [p && p.given_name, p && p.surname].filter(Boolean).join(' ');
+
+// Ссылка на дерево совпавшего: для человека из своего дерева — открыть дерево на нём; для чужого дерева (адрес приходит
+// только при раскрытии у обеих сторон, D65) — запрос доступа через существующие запросы на присоединение. Запрос просит
+// доступ ко всему дереву владельца, а не к одному человеку, об этом написано рядом.
+function MatchTreeAction({ m, treeId }) {
+  const { t } = useLang();
+  const [state, setState] = useState({ busy: false, done: false, error: '' });
+  if (m.in_my_tree && m.matched_person_id) {
+    return <a className="button secondary" style={{ textDecoration: 'none' }}
+      href={'/tree/' + treeId + '?person=' + encodeURIComponent(m.matched_person_id)}>{t('dna-goto-tree')}</a>;
+  }
+  if (!m.matched_tree_id) return null;
+  async function request() {
+    setState({ busy: true, done: false, error: '' });
+    try {
+      await apiFetch('/trees/' + m.matched_tree_id + '/join-requests', { method: 'POST', body: JSON.stringify({ message: null }) });
+      setState({ busy: false, done: true, error: '' });
+    } catch (e) {
+      const code = (e.body && e.body.error) || e.message;
+      setState({ busy: false, done: false, error: JOIN_ERROR_KEYS[code] ? t(JOIN_ERROR_KEYS[code]) : t('x-error') + code });
+    }
+  }
+  return <>
+    {state.done ? <span className="dna-match-note">{t('dna-request-sent')}</span>
+      : <Button secondary onClick={request} disabled={state.busy}>{t('dna-request-access')}</Button>}
+    <small className="dna-match-note">{t('dna-request-access-note')}</small>
+    {state.error && <span className="form-error">{state.error}</span>}
+  </>;
+}
+
 function DnaRawSummary({ profile, t }) {
   if (!profile.raw_file_document_id) return <span className="dna-raw none">{t('dna-raw-none')}</span>;
   if (!profile.raw_status) return <span className="dna-raw">{t('dna-raw-pending')}</span>;
@@ -77,7 +116,6 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
   const [showAdd, setShowAdd] = useState(false);
   const [openProfile, setOpenProfile] = useState(null);
   const [editHaplo, setEditHaplo] = useState(null);
-  const [addMatchFor, setAddMatchFor] = useState(null);
   const [rawFile, setRawFile] = useState(null);
   const [rawPersonId, setRawPersonId] = useState('');
   const [rawUploading, setRawUploading] = useState(false);
@@ -85,7 +123,7 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
   const [matchQuery, setMatchQuery] = useState('');
   const [matchSort, setMatchSort] = useState('cm');
   const [matchRel, setMatchRel] = useState('all');
-  const [matchDetail, setMatchDetail] = useState(null);
+  const [openMatchId, setOpenMatchId] = useState(null);
   const [consentFor, setConsentFor] = useState(null);
   const [disclosureFor, setDisclosureFor] = useState(null);
   const [uploadGrants, setUploadGrants] = useState(NO_GRANTS);
@@ -155,9 +193,10 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
     } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
   }
 
-  // Открытие совпадения снимает пометку «новое».
+  // Открытие совпадения раскрывает карточку «вы и совпавший» под строкой и снимает пометку «новое»; повторное нажатие сворачивает.
   async function openMatch(m) {
-    setMatchDetail(m);
+    if (openMatchId === m.id) { setOpenMatchId(null); return; }
+    setOpenMatchId(m.id);
     if (!m.viewed_at) {
       await apiFetch('/trees/' + treeId + '/dna/matches/' + m.id, {
         method: 'PATCH', body: JSON.stringify({ viewed: true })
@@ -220,8 +259,8 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
 
   return <>
     <PageTitle eyebrow={t('ph-dna')} title={t(mode ? 'dna-section-' + mode : 'h-dna')} description={t('d-dna')}
-      action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-dna')}</Button>}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
+      action={(mode || tab) === 'kits' ? <Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-dna')}</Button> : undefined}/>
+    {error &&<div className="form-error"><AlertCircle size={15}/> {error}</div>}
 
     {!mode && <div className="dna-tabs" role="tablist">
       {DNA_TABS.map(id => (
@@ -263,7 +302,9 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
     {loading ? <section className="panel"><p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p></section> :
      list.length === 0 ? <section className="panel">
        <EmptyState icon={Dna} title={t('e-dna-tests')} text={t('et-dna')}
-         action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-dna')}</Button>}/>
+         action={(mode || tab) === 'kits' || !onNavigate
+           ? <Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-dna')}</Button>
+           : <Button onClick={() => onNavigate('dna-kits')}>{t('dna-section-kits')}</Button>}/>
      </section> : <>
 
       {tab === 'overview' && <>
@@ -273,8 +314,26 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
           <div className="dna-stat"><span>{t('dna-stat-closest')}</span>
             <strong>{sortedMatches[0] && sortedMatches[0].shared_cm != null ? sortedMatches[0].shared_cm + ' ' + t('dna-cm') : '—'}</strong></div>
           <div className="dna-stat"><span>{t('dna-stat-haplo')}</span>
-            <strong>{list.filter(p => p.y_haplogroup).length} / {list.length}</strong></div>
+            <strong>{list.filter(p => p.y_haplogroup || p.mt_haplogroup).length} / {list.length}</strong></div>
         </div>
+        {/* Все загруженные наборы с именем владельца (человек из дерева, выбранный в «Чей это тест»). */}
+        <section className="panel">
+          <h3 style={{ marginBottom: 10 }}>{t('dna-kits-title')}</h3>
+          <div className="members-list">{list.map(p => (
+            <div className="member-row" key={p.id}>
+              <div>
+                <strong>{ownerName(p) || t('dna-owner-unknown')}</strong>
+                <small>{[
+                  p.testing_company,
+                  p.match_count + ' ' + t('dna-matches-short'),
+                  p.y_haplogroup && 'Y ' + p.y_haplogroup,
+                  p.mt_haplogroup && 'mt ' + p.mt_haplogroup
+                ].filter(Boolean).join(' · ')}</small>
+              </div>
+              <span className="dna-match-kit">{p.consent_active && p.share_for_matching ? t('dna-kit-sharing-on') : t('dna-kit-sharing-off')}</span>
+            </div>
+          ))}</div>
+        </section>
         <section className="panel">
           <h3 style={{ marginBottom: 10 }}>{t('dna-top-matches')}</h3>
           {sortedMatches.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>{t('et-match')}</p> :
@@ -295,7 +354,6 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
       {tab === 'matches' && <section className="panel">
         <div className="dna-panel-head">
           <h3>{t('dna-tab-matches')}</h3>
-          <Button onClick={() => setAddMatchFor(list[0].id)}><Plus size={17}/> {t('b-add-match')}</Button>
         </div>
         {sortedMatches.length === 0 ? <EmptyState icon={Dna} title={t('e-matches')} text={t('et-match')}/> : <>
           <div className="dna-match-tools">
@@ -312,8 +370,11 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
             </select>
           </div>
           <p className="dna-match-count">{t('dna-found-prefix')} {sortedMatches.length}</p>
-          <div className="dna-match-list">{sortedMatches.map(m => (
-            <article className={m.is_new ? 'dna-match-card is-new' : 'dna-match-card'} key={m.id}>
+          <div className="dna-match-list">{groupMatches(sortedMatches).map(g => <React.Fragment key={g.group}>
+            <h4 className="dna-group-title">{t('dna-group-' + g.group)}</h4>
+            {g.items.map(m => (
+            <React.Fragment key={m.id}>
+            <article className={m.is_new ? 'dna-match-card is-new' : 'dna-match-card'}>
               <div className="dna-match-side">
                 <button className={m.is_favorite ? 'dna-star on' : 'dna-star'} title={t('dna-favorite')}
                   onClick={() => toggleFavorite(m)}>★</button>
@@ -347,13 +408,33 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
                 <span>{t('dna-largest-segment')}: <strong>{m.largest_segment_cm != null ? m.largest_segment_cm + ' ' + t('dna-cm') : '—'}</strong></span>
               </div>
               <div className="dna-match-actions">
-                <Button onClick={() => openMatch(m)}>{t('dna-open-match')}</Button>
-                {m.in_my_tree && m.matched_person_id &&
-                  <Button secondary onClick={() => onNavigate && onNavigate('persons', m.matched_person_id)}>{t('dna-goto-tree')}</Button>}
+                <Button onClick={() => openMatch(m)}>{t(openMatchId === m.id ? 'dna-close-match' : 'dna-open-match')}</Button>
+                <MatchTreeAction m={m} treeId={treeId}/>
               </div>
               <button className="dna-match-delete" title={t('b-delete')} onClick={() => handleDeleteMatch(m.id, m.mirrorId)}><Trash2 size={15}/></button>
             </article>
-          ))}</div>
+            {openMatchId === m.id && <div className="dna-compare-card">
+              <div className="dna-compare-side">
+                <div className="dna-match-avatar"><User size={26}/></div>
+                <strong>{ownerName(m.profile) || t('dna-owner-unknown')}</strong>
+                <small>{t('dna-compare-you')} · {m.profile.testing_company}</small>
+              </div>
+              <div className="dna-compare-mid">
+                <span className="dna-match-label">{t('dna-probable-rel')}</span>
+                <strong>{matchRelationText(m, t)}</strong>
+                <small>{t('dna-group-' + matchGroup(m))}</small>
+              </div>
+              <div className="dna-compare-side">
+                {m.avatar_document_id
+                  ? <img className="dna-match-photo" alt=""
+                      src={'/api/trees/' + treeId + '/documents/' + m.avatar_document_id + '/file'}/>
+                  : <div className="dna-match-avatar"><User size={26}/></div>}
+                <strong>{m.matched_name}</strong>
+                {m.matched_tree_name && <small>{m.matched_tree_name}{m.in_my_tree ? '' : ' · ' + (m.matched_owner_name || '')}</small>}
+              </div>
+            </div>}
+            </React.Fragment>
+          ))}</React.Fragment>)}</div>
         </>}
       </section>}
 
@@ -386,52 +467,14 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
 
     {showAdd && <AddDnaProfileModal treeId={treeId} people={people} onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); load(); }}/>}
     {editHaplo && <EditHaplogroupModal treeId={treeId} profile={editHaplo} onClose={() => setEditHaplo(null)} onSaved={() => { setEditHaplo(null); load(); }}/>}
-    {matchDetail && <DnaMatchDetail match={matchDetail} onClose={() => setMatchDetail(null)}/>}
     {consentFor && <DnaConsentModal treeId={treeId} profile={consentFor} onClose={() => setConsentFor(null)} onGiven={() => { setConsentFor(null); load(); }}/>}
     {disclosureFor && <DnaDisclosureModal treeId={treeId} profile={disclosureFor} onClose={() => setDisclosureFor(null)} onGiven={() => { setDisclosureFor(null); load(); }}/>}
-    {addMatchFor && <AddDnaMatchModal treeId={treeId} profileId={addMatchFor} profiles={list} onProfileChange={setAddMatchFor}
-      onClose={() => setAddMatchFor(null)} onCreated={() => { setAddMatchFor(null); load(); }}/>}
   </>;
 }
 
 
 
 
-
-// Окно одного совпадения: те же цифры крупнее плюс сведения о человеке.
-function DnaMatchDetail({ match, onClose }) {
-  const { t } = useLang();
-  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-    <div className="modal-card" role="dialog" aria-modal="true" style={{ width: 'min(560px, 100%)' }}>
-      <button className="modal-close" onClick={onClose}><X/></button>
-      <span className="eyebrow">{t('dna-tab-matches')}</span>
-      <h2>{match.matched_name}</h2>
-      <div className="members-list">
-        <div className="member-row"><div>
-          <strong>{match.shared_cm != null ? match.shared_cm + ' ' + t('dna-cm') : '—'}</strong>
-          <small>{t('dna-shared-dna')}</small></div></div>
-        <div className="member-row"><div>
-          <strong>{match.shared_segments != null ? match.shared_segments : '—'}</strong>
-          <small>{t('dna-shared-segments')}</small></div></div>
-        <div className="member-row"><div>
-          <strong>{match.largest_segment_cm != null ? match.largest_segment_cm + ' ' + t('dna-cm') : '—'}</strong>
-          <small>{t('dna-largest-segment')}</small></div></div>
-        <div className="member-row"><div>
-          <strong>{match.in_my_tree && match.relation_word_key ? t(match.relation_word_key) : match.is_auto ? t('dna-estimate-unverified') : relationLabel(match, t)}</strong>
-          <small>{t('dna-probable-rel')}</small></div></div>
-        {match.age_range && <div className="member-row"><div>
-          <strong>{t('dna-age-from')} {match.age_range.from} {t('dna-age-to')} {match.age_range.to}</strong>
-          <small>{t('dna-age')}</small></div></div>}
-        {match.shared_surnames && match.shared_surnames.length > 0 && <div className="member-row"><div>
-          <strong>{match.shared_surnames.join(', ')}</strong>
-          <small>{t('dna-shared-surnames')}</small></div></div>}
-        {match.matched_tree_name && <div className="member-row"><div>
-          <strong>{match.matched_tree_name}</strong>
-          <small>{match.in_my_tree ? t('dna-in-your-tree') : match.matched_owner_name}</small></div></div>}
-      </div>
-    </div>
-  </div>;
-}
 
 // ==================== Y-ДНК: отцовская линия ====================
 
@@ -675,7 +718,6 @@ function AddDnaProfileModal({ treeId, people, onClose, onCreated }) {
 function DnaProfileView({ treeId, profile, onBack }) {
   const { t } = useLang();
   const [matches, setMatches] = useState(null);
-  const [showAdd, setShowAdd] = useState(false);
   const [error, setError] = useState('');
   const [rawFileDocId, setRawFileDocId] = useState(profile.raw_file_document_id || null);
   const [raw, setRaw] = useState(profile);
@@ -730,7 +772,7 @@ function DnaProfileView({ treeId, profile, onBack }) {
   return <>
     <button className="text-button" onClick={onBack} style={{ marginBottom: 16 }}>← Назад к тестам</button>
     {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <PageTitle eyebrow={t('p-dna')} title={profile.testing_company} description={profile.kit_reference ? t('o-kit-p') + profile.kit_reference : t('o-matches-found')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-match')}</Button>}/>
+    <PageTitle eyebrow={t('p-dna')} title={profile.testing_company} description={profile.kit_reference ? t('o-kit-p') + profile.kit_reference : t('o-matches-found')}/>
     <section className="panel" style={{ marginBottom: 16 }}>
       <h3 style={{ marginBottom: 10 }}>{t('dna-raw-file')}</h3>
       <input ref={fileInputRef} type="file" style={{ display: 'none' }} onChange={handleFileChange}/>
@@ -760,7 +802,7 @@ function DnaProfileView({ treeId, profile, onBack }) {
     </section>
     <section className="panel">
       {matches === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       matches.length === 0 ? <EmptyState icon={Dna} title={t('e-matches')} text={t('et-match')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('s-add')}</Button>}/> :
+       matches.length === 0 ? <EmptyState icon={Dna} title={t('e-matches')} text={t('et-match')}/> :
        <table className="persons-table">
          <thead><tr><th>{t('f-firstname')}</th><th>{t('f-relation')}</th><th>{t('f-shared-cm')}</th><th></th></tr></thead>
          <tbody>{matches.map(m => (
@@ -774,62 +816,7 @@ function DnaProfileView({ treeId, profile, onBack }) {
        </table>
       }
     </section>
-    {showAdd && <AddDnaMatchModal treeId={treeId} profileId={profile.id} onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); load(); }}/>}
   </>;
-}
-
-function AddDnaMatchModal({ treeId, profileId, profiles, onProfileChange, onClose, onCreated }) {
-  const { t } = useLang();
-  const [matchedName, setMatchedName] = useState('');
-  const [estimatedRelationship, setEstimatedRelationship] = useState('');
-  const [sharedCm, setSharedCm] = useState('');
-  const [sharedSegments, setSharedSegments] = useState('');
-  const [notes, setNotes] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    setError('');
-    if (!matchedName.trim()) { setError(t('v-match')); return; }
-    setBusy(true);
-    try {
-      await apiFetch('/trees/' + treeId + '/dna/profiles/' + profileId + '/matches', {
-        method: 'POST',
-        body: JSON.stringify({
-          matchedName: matchedName.trim(), estimatedRelationship: estimatedRelationship.trim() || undefined,
-          sharedCm: sharedCm ? Number(sharedCm) : undefined, sharedSegments: sharedSegments ? Number(sharedSegments) : undefined,
-          notes: notes.trim() || undefined
-        })
-      });
-      onCreated();
-    } catch (e) {
-      setError(t('x-error') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-    <div className="modal-card" role="dialog" aria-modal="true">
-      <button className="modal-close" onClick={onClose}><X/></button>
-      <span className="eyebrow">{t('nf-match')}</span>
-      <h2>{t('b-add-match')}</h2>
-      {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-      {profiles && profiles.length > 1 && <label>{t('dna-kit')}
-        <select value={profileId} onChange={e => onProfileChange && onProfileChange(e.target.value)}>
-          {profiles.map(p => <option key={p.id} value={p.id}>{p.testing_company}{p.kit_reference ? ' · ' + p.kit_reference : ''}</option>)}
-        </select>
-      </label>}
-      <label>{t('f-match-name')}<input autoFocus value={matchedName} onChange={e => setMatchedName(e.target.value)}/></label>
-      <label>{t('f-est-rel')}<input value={estimatedRelationship} onChange={e => setEstimatedRelationship(e.target.value)} placeholder={t('f-cousin')}/></label>
-      <div className="form-grid">
-        <label>{t('f-shared-cm-full')}<input value={sharedCm} onChange={e => setSharedCm(e.target.value)} placeholder="250"/></label>
-        <label>{t('f-segments')}<input value={sharedSegments} onChange={e => setSharedSegments(e.target.value)} placeholder="12"/></label>
-      </div>
-      <label>{t('f-note')}<textarea rows="3" value={notes} onChange={e => setNotes(e.target.value)}/></label>
-      <div className="modal-actions"><Button secondary onClick={onClose}>{t('b-cancel')}</Button><Button onClick={submit} disabled={busy}>{busy ? t('s-adding') : t('s-add')}</Button></div>
-    </div>
-  </div>;
 }
 
 export default DnaView;

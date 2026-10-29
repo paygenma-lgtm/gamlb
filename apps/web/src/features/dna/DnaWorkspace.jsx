@@ -3,7 +3,7 @@ import DnaView from './DnaView.jsx';
 import { apiFetch } from '../../shared/api.js';
 import { useLang } from '../../i18n.jsx';
 import { PageTitle, Button } from '../../shared/ui.jsx';
-import { DNA_SECTIONS, SECTION_KEYS, kitLabel, segmentCsv, chromosomeRows } from './dnaModel.js';
+import { DNA_SECTIONS, SECTION_KEYS, kitLabel, segmentCsv, chromosomeRows, compareVerdict } from './dnaModel.js';
 import './dna-workspace.css';
 
 function message(t, error) {
@@ -143,6 +143,13 @@ function DnaTools({ treeId, onNavigate }) {
       </form>
       {result && <section className="panel" aria-live="polite"><h3>{t('dna-comparison-result')}</h3>
         <p>{result.totalCm} {t('dna-cm')} · {result.segmentCount} {t('dna-shared-segments')} · {result.sharedSnps.toLocaleString()} {t('dna-common-positions')}</p>
+        {/* Родство: по дереву (если оба набора привязаны к людям и они связаны) и по ДНК (группа по сантиморганам). */}
+        <div className="dna-relation-summary">
+          <p><strong>{t('dna-by-tree')}:</strong> {result.samePerson ? t('dna-same-person') : result.treeRelationKey ? t(result.treeRelationKey) : t('dna-tree-unlinked')}</p>
+          <p><strong>{t('dna-by-dna')}:</strong> {result.dnaRelationKey ? t(result.dnaRelationKey) : '—'}</p>
+          {(result.samePerson || (result.totalCm >= 3300 && (result.coverage ?? 0) >= 0.99)) && <p className="dna-explanation">{t('dna-full-genome')}</p>}
+          {!result.samePerson && <p><strong>{t('dna-verdict-' + compareVerdict(result))}</strong></p>}
+        </div>
         <p className="dna-explanation">GRCh37 · {t('dna-threshold-note')}</p>
         {!result.segmentCount ? <p>{t('dna-no-candidate-segments')}</p> : <>
           <h4>{t('dna-chromosomes')}</h4><p className="dna-explanation">{t('dna-axis-note')}</p>

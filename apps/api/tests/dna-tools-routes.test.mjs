@@ -33,6 +33,21 @@ test('owner pair produces output without disclosing filesystem paths', async t =
   const a = await api(t); const r = await compare(a);
   assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.doesNotMatch(JSON.stringify(await r.json()), /synthetic/);
 });
+test('compare returns relation keys: same person in both kits is flagged, DNA group comes from cM and coverage', async t => {
+  const P = '30000000-0000-4000-8000-000000000001';
+  const a = await api(t, { profiles: [{ ...own(A), person_id: P }, { ...own(B), person_id: P }], run: async () => ({ totalCm: 3535.31, coverage: 0.99, segments: [], quality: [] }) });
+  const body = await (await compare(a)).json();
+  assert.equal(body.samePerson, true);
+  assert.equal(body.treeRelationKey, null, 'у одного человека нет родства с самим собой');
+  assert.equal(body.dnaRelationKey, 'dna-rel-parent-child');
+});
+test('compare without linked persons: no tree relation and not the same person; missing coverage tolerated', async t => {
+  const a = await api(t, { run: async () => ({ totalCm: 700, segments: [], quality: [] }) });
+  const body = await (await compare(a)).json();
+  assert.equal(body.samePerson, false);
+  assert.equal(body.treeRelationKey, null);
+  assert.equal(body.dnaRelationKey, 'dna-rel-first-cousin');
+});
 test('foreign tree or foreign profile is rejected before computation', async t => {
   const a = await api(t, { owner: false, run: () => { throw Error('must not run'); } }); assert.equal((await compare(a)).status, 404);
   const b = await api(t, { profiles: [own(A)], run: () => { throw Error('must not run'); } }); assert.equal((await compare(b)).status, 404);
