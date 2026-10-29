@@ -14,7 +14,13 @@ function getTransporter() {
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT || 587),
       secure: process.env.SMTP_SECURE === 'true',
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      // Без своих таймаутов зависший почтовый сервер держал запрос до двух минут,
+      // а nginx отвечал клиенту 504 на 60-й секунде. Недоступный или молчащий сервер
+      // теперь даёт отказ за 10–20 секунд; полную сумму за все команды SMTP это не ограничивает.
+      connectionTimeout: 10 * 1000,
+      greetingTimeout: 10 * 1000,
+      socketTimeout: 20 * 1000
     });
   }
   return transporter;

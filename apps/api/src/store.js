@@ -191,9 +191,22 @@ export async function findActivePasswordResets(userId) {
   return rows;
 }
 
-export async function markPasswordResetUsed(id) {
+// Занимает код атомарно: true получает только тот запрос, который первым пометил код
+// использованным. Два параллельных запроса с одним кодом не проходят оба.
+export async function claimPasswordReset(id) {
   const db = getDb();
-  await db.query('update password_resets set used_at = now() where id = $1', [id]);
+  const { rowCount } = await db.query(
+    'update password_resets set used_at = now() where id = $1 and used_at is null',
+    [id]
+  );
+  return rowCount === 1;
+}
+
+// После успешной смены пароля остальные выданные коды больше не действуют.
+// Записи только помечаются использованными, не удаляются.
+export async function closeActivePasswordResets(userId) {
+  const db = getDb();
+  await db.query('update password_resets set used_at = now() where user_id = $1 and used_at is null', [userId]);
 }
 
 // ============ EMAIL CHANGE (миграция 032) ============

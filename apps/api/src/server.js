@@ -29,7 +29,8 @@ import {
   getPlanByName,
   createPasswordReset,
   findActivePasswordResets,
-  markPasswordResetUsed,
+  claimPasswordReset,
+  closeActivePasswordResets,
   bumpSessionVersion,
   createEmailChangeRequest,
   consumeEmailChangeAttempt,
@@ -68,7 +69,9 @@ import treeToolsRouter from './treeTools.js';
 import ydnaRouter from './ydna.js';
 import { enqueueAllShared } from './dnaQueue.js';
 import { status as migrationStatus } from './migrator.js';
-import { csrfProtection, csrfTokenHandler } from './csrf.js';
+import { csrfProtection, csrfTokenHandler, parseAllowedOrigins } from './csrf.js';
+import { mountAuthLimiters } from './authLimits.js';
+import { registerAccount, emailSendFailed, ensureDelivered } from './registration.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -76,7 +79,8 @@ const port = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 const cookieName = process.env.COOKIE_NAME || 'gamlb_session';
 const { router: adminMfaRouter, requireAdminMfa } = createAdminMfa({ cookieName, isProduction });
-const allowedOrigin = process.env.FRONTEND_ORIGIN || `http://localhost:${port}`;
+// FRONTEND_ORIGIN — один адрес сайта или несколько через запятую.
+const allowedOrigins = parseAllowedOrigins(process.env.FRONTEND_ORIGIN, `http://localhost:${port}`);
 
 const EMAIL_VERIFY_TTL_MS = 30 * 60 * 1000;   // 30 минут
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 минут
@@ -92,7 +96,7 @@ if (isProduction && !String(process.env.ADMIN_EMAIL || '').trim()) {
 }
 
 app.use(helmet());
-app.use(cors({ origin: allowedOrigin, credentials: true }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 // Ответы API не кэшируются: почти каждый из них содержит данные конкретного
 // человека — профиль, древо, документы, ДНК. Без этого заголовка браузер
 // вправе оставить их у себя и показать после выхода, а промежуточный прокси —
@@ -108,26 +112,12 @@ app.use(cookieParser());
 // самого токена. Ограничитель частоты стоит после — незачем тратить его квоту
 // на запросы, отбитые по происхождению.
 app.get('/api/csrf-token', csrfTokenHandler({ secure: isProduction }));
-app.use(csrfProtection({ allowedOrigins: [allowedOrigin], secure: isProduction }));
+app.use(csrfProtection({ allowedOrigins, secure: isProduction }));
 
-app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 60 }));
-// Коды подтверждения/сброса — доп. лимит поверх общего, короткие коды перебираемы.
-app.use(['/api/auth/verify-email', '/api/auth/reset-password'], rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }));
-
-// Отправка писем ограничена жёстче остального: каждый такой запрос порождает
-// письмо на чужой ящик. Без ограничителя любой человек, зная адрес, мог бы
-// завалить его письмами, а SendGrid счёл бы это рассылкой спама и закрыл
-// отправку для всего сайта.
-app.use(
-  ['/api/auth/resend-verification', '/api/auth/forgot-password'],
-  rateLimit({
-    windowMs: 60 * 60 * 1000,
-    limit: 5,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { error: 'TOO_MANY_EMAIL_REQUESTS' }
-  })
-);
+// Ограничители регистрации, входа и писем с кодами — authLimits.js. Письма на
+// чужой ящик ограничены по адресу почты: без этого любой, зная адрес, завалил бы
+// его письмами, а SendGrid счёл бы это рассылкой спама и закрыл отправку сайту.
+mountAuthLimiters(app);
 
 // Смена адреса почты (за вошедшим): письма — не больше 5 в час на пользователя (считаются только удавшиеся запросы),
 // ошибки (неверный пароль, неверный код) — не больше 10 за 15 минут на пользователя. Ограничители стоят после
@@ -217,7 +207,23 @@ async function issueEmailVerification(user) {
     emailVerifyCodeHash: codeHash,
     emailVerifyExpires: new Date(Date.now() + EMAIL_VERIFY_TTL_MS)
   });
-  await sendVerificationEmail(user.email, code);
+  try {
+    ensureDelivered(await sendVerificationEmail(user.email, code), process.env.LOG_AUTH_CODES === 'true');
+  } catch (error) {
+    // Только код ошибки: в тексте ошибки почтового сервера может быть адрес получателя.
+    console.error('[auth] письмо с кодом подтверждения не отправлено:', (error && (error.code || error.name)) || 'ошибка');
+    throw emailSendFailed();
+  }
+}
+
+async function assignFreePlan(user) {
+  try {
+    const freePlan = await getPlanByName('Free');
+    return freePlan ? await assignPlanToUser(user.id, freePlan.id) : null;
+  } catch (planError) {
+    console.error('Failed to assign plan:', planError.message);
+    return null;
+  }
 }
 
 async function requireUser(req, res, next) {
@@ -242,41 +248,17 @@ app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.post('/api/auth/register', async (req, res, next) => {
   try {
     const data = registerSchema.parse(req.body);
-    const email = data.email.toLowerCase();
-    if (await findUserByEmail(email)) {
-      return res.status(409).json({ error: 'EMAIL_ALREADY_EXISTS' });
-    }
-    const displayName = [data.lastName, data.firstName].filter(Boolean).join(' ');
-    const user = await createUser({
-      name: displayName,
-      lastName: data.lastName,
-      firstName: data.firstName,
-      address: data.address || null,
-      email,
-      passwordHash: await hashPassword(data.password),
-      provider: 'password',
-      avatar: null,
-      emailVerified: false
+    // Логика — registration.js: повтор неподтверждённого адреса заново шлёт код,
+    // сбой письма не превращается в 500. Единый уровень доступа (тариф Free)
+    // выдаётся всем новым аккаунтам, выбор тарифа с клиента не принимается.
+    const result = await registerAccount(data, {
+      findUserByEmail,
+      createUser,
+      hashPassword,
+      assignFreePlan,
+      issueEmailVerification
     });
-
-    // Единый уровень доступа для всех новых аккаунтов. Выбор тарифа на этом
-    // шаге больше не предлагается и с клиента не принимается.
-    let assignedPlan = null;
-    try {
-      const freePlan = await getPlanByName('Free');
-      if (freePlan) assignedPlan = await assignPlanToUser(user.id, freePlan.id);
-    } catch (planError) {
-      console.error('Failed to assign plan:', planError.message);
-    }
-
-    // Сессию не выдаём, пока email не подтверждён.
-    await issueEmailVerification(user);
-
-    return res.status(201).json({
-      verificationRequired: true,
-      email: user.email,
-      plan: assignedPlan || null
-    });
+    return res.status(result.status).json(result.body);
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: error.flatten() });
     next(error);
@@ -287,7 +269,8 @@ app.post('/api/auth/verify-email', async (req, res, next) => {
   try {
     const data = verifyEmailSchema.parse(req.body);
     const user = await findUserByEmail(data.email.toLowerCase());
-    if (!user) return res.status(400).json({ error: 'INVALID_CODE' });
+    // Один ответ для неизвестного адреса и неверного кода: иначе по тексту ошибки видно, есть ли аккаунт.
+    if (!user) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
     // Подтверждённая почта: код уже стёрт, сессию здесь не выдаём — иначе
     // вход в чужой аккаунт по одному e-mail (аудит 01.10.2026, п. 1).
     if (user.emailVerified) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
@@ -486,8 +469,19 @@ app.post('/api/auth/reset-password', async (req, res, next) => {
     }
     if (!matched) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
 
-    await updateUser(user.id, { passwordHash: await hashPassword(data.newPassword) });
-    await markPasswordResetUsed(matched.id);
+    // Код занимается атомарно: второй параллельный запрос с тем же кодом отказывает.
+    if (!(await claimPasswordReset(matched.id))) return res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
+    // Код пришёл на ящик владельца адреса, поэтому сброс заодно подтверждает почту:
+    // человек не обязан получать второй код при входе, а пароль, заданный кем-то
+    // до подтверждения, перестаёт действовать.
+    await updateUser(user.id, {
+      passwordHash: await hashPassword(data.newPassword),
+      emailVerified: true,
+      emailVerifyCodeHash: null,
+      emailVerifyExpires: null
+    });
+    // Остальные выданные коды сброса больше не годятся.
+    await closeActivePasswordResets(user.id);
     // Пароль меняли потому, что мог утечь: выданные раньше сессии больше не действуют.
     await bumpSessionVersion(user.id);
     return res.json({ ok: true });

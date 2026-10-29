@@ -1556,7 +1556,7 @@
       <p data-i18n-template="verify-desc">Wir haben einen Bestätigungscode an <strong id="verify-email-shown"></strong> gesendet.</p>
       <div class="form-group">
         <label data-i18n="form-code">Bestätigungscode</label>
-        <input id="verify-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"/>
+        <input id="verify-code" type="text" inputmode="numeric" maxlength="40" placeholder="000000" autocomplete="one-time-code"/>
       </div>
       <button class="btn-submit" id="verifyBtn" data-i18n="verify-submit-btn" onclick="submitVerifyEmail()">Bestätigen</button>
       <a href="#" class="forgot-password-link" data-i18n="verify-resend-link" onclick="resendVerification(); return false;">Code erneut senden</a>
@@ -1580,7 +1580,7 @@
       <p data-i18n="reset-desc">Geben Sie den Code aus der E-Mail und Ihr neues Passwort ein.</p>
       <div class="form-group">
         <label data-i18n="form-code">Bestätigungscode</label>
-        <input id="reset-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"/>
+        <input id="reset-code" type="text" inputmode="numeric" maxlength="40" placeholder="000000" autocomplete="one-time-code"/>
       </div>
       <div class="form-group">
         <label data-i18n="form-new-password">Neues Passwort (min. 8 Zeichen)</label>
@@ -1681,7 +1681,7 @@ const translations = {
     "err-invalid-input": "Ungültige Eingabe.", "err-network": "Netzwerkfehler. Ist der Server erreichbar?", "err-plan-required": "Bitte einen Tarif auswählen.",
     "err-lastname-required": "Bitte Nachname eingeben.", "err-firstname-required": "Bitte Vorname eingeben.", "err-patronymic-required": "Bitte Vatersname eingeben.",
     "err-address-required": "Bitte Adresse eingeben.", "err-email-required": "Bitte E-Mail eingeben.", "err-password-length": "Passwort muss mindestens 8 Zeichen haben.",
-    "err-email-exists": "Diese E-Mail ist bereits registriert.", "err-code-format": "Der Code besteht aus 6 Ziffern.", "err-code-invalid": "Ungültiger oder abgelaufener Code.",
+    "err-email-exists": "Diese E-Mail ist bereits registriert. Melden Sie sich an (ist die Bestätigung noch offen, senden wir den Code erneut) oder setzen Sie das Passwort zurück.", "err-code-format": "Der Code besteht aus 6 Ziffern.", "err-code-invalid": "Ungültiger oder abgelaufener Code.", "err-too-many": "Zu viele Versuche. Bitte warten Sie einige Minuten und versuchen Sie es erneut.", "err-server": "Der Server antwortet gerade nicht richtig. Bitte versuchen Sie es in einer Minute erneut.", "err-mail-failed": "Die E-Mail mit dem Code konnte nicht gesendet werden. Tippen Sie auf „Code erneut senden“.", "err-origin": "Bitte öffnen Sie die Seite über https://gamlb.org und versuchen Sie es erneut.", "err-cookies": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte erlauben Sie Cookies und laden Sie die Seite neu.", "verify-wait": "Bitte warten Sie kurz, bevor Sie den Code erneut anfordern.",
     "plan1-details": "100 Personen · Forum · Suche", "plan2-details": "500 Personen · Archiv · Export", "plan3-details": "Unbegrenzt · alle Funktionen",
     "profile-account": "Mein Konto", "profile-tree": "Stammbaum", "profile-stats": "Statistik", "profile-logout": "Abmelden",
     "dd-sec-tree": "Mein Stammbaum & Daten", "dd-i-tree": "Stammbaum", "dd-i-tree-desc": "Interaktives Familienschema",
@@ -1803,7 +1803,7 @@ const translations = {
     "err-invalid-input": "Некорректные данные.", "err-network": "Ошибка сети. Сервер доступен?", "err-plan-required": "Выберите тариф.",
     "err-lastname-required": "Введите фамилию.", "err-firstname-required": "Введите имя.", "err-patronymic-required": "Введите отчество.",
     "err-address-required": "Введите адрес проживания.", "err-email-required": "Введите email.", "err-password-length": "Пароль должен быть не короче 8 символов.",
-    "err-email-exists": "Этот email уже зарегистрирован.", "err-code-format": "Код состоит из 6 цифр.", "err-code-invalid": "Неверный или истёкший код.",
+    "err-email-exists": "Этот email уже зарегистрирован. Войдите (если почта не подтверждена, мы отправим код заново) или сбросьте пароль.", "err-code-format": "Код состоит из 6 цифр.", "err-code-invalid": "Неверный или истёкший код.", "err-too-many": "Слишком много попыток. Подождите несколько минут и повторите.", "err-server": "Сервер сейчас отвечает с ошибкой. Повторите через минуту.", "err-mail-failed": "Письмо с кодом не удалось отправить. Нажмите «Отправить код повторно».", "err-origin": "Откройте сайт по адресу https://gamlb.org и повторите.", "err-cookies": "Проверка безопасности не пройдена. Разрешите cookie и обновите страницу.", "verify-wait": "Подождите немного, прежде чем запрашивать код снова.",
     "plan1-details": "100 персон · Форум · Поиск", "plan2-details": "500 персон · Архив · Экспорт", "plan3-details": "Без ограничений · все функции",
     "profile-account": "Мой аккаунт", "profile-tree": "Родословное дерево", "profile-stats": "Статистика", "profile-logout": "Выйти",
     "dd-sec-tree": "Моё древо и данные", "dd-i-tree": "Древо", "dd-i-tree-desc": "Интерактивная схема рода",
@@ -1925,7 +1925,7 @@ const translations = {
     "err-invalid-input": "Invalid input.", "err-network": "Network error. Is the server reachable?", "err-plan-required": "Please choose a plan.",
     "err-lastname-required": "Please enter your last name.", "err-firstname-required": "Please enter your first name.", "err-patronymic-required": "Please enter your patronymic.",
     "err-address-required": "Please enter your address.", "err-email-required": "Please enter your email.", "err-password-length": "Password must be at least 8 characters.",
-    "err-email-exists": "This email is already registered.", "err-code-format": "The code is 6 digits.", "err-code-invalid": "Invalid or expired code.",
+    "err-email-exists": "This email is already registered. Sign in (if it is not confirmed yet, we will send the code again) or reset your password.", "err-code-format": "The code is 6 digits.", "err-code-invalid": "Invalid or expired code.", "err-too-many": "Too many attempts. Please wait a few minutes and try again.", "err-server": "The server is not responding correctly. Please try again in a minute.", "err-mail-failed": "The email with the code could not be sent. Tap \"Resend code\".", "err-origin": "Please open the site at https://gamlb.org and try again.", "err-cookies": "The security check failed. Please allow cookies and reload the page.", "verify-wait": "Please wait a moment before requesting the code again.",
     "plan1-details": "100 people · Forum · Search", "plan2-details": "500 people · Archive · Export", "plan3-details": "Unlimited · all features",
     "profile-account": "My Account", "profile-tree": "Family Tree", "profile-stats": "Statistics", "profile-logout": "Sign Out",
     "dd-sec-tree": "My Tree & Data", "dd-i-tree": "Tree", "dd-i-tree-desc": "Interactive family diagram",
@@ -2078,6 +2078,36 @@ function showError(panelId, msg) {
   el.style.display = msg ? 'block' : 'none';
 }
 
+// Понятный текст по ответу сервера вместо «Fehler: 429». known — тексты для
+// кодов конкретного действия (неверный пароль, неверный код и т. п.).
+function authErrorMessage(res, body, known) {
+  const t = key => translations[currentLang][key];
+  const code = body && body.error;
+  if (known && code && known[code]) return known[code];
+  if (res.status === 429 || code === 'TOO_MANY_REQUESTS' || code === 'TOO_MANY_EMAIL_REQUESTS' || code === 'TOO_MANY_ATTEMPTS') {
+    return t('err-too-many') || 'Zu viele Versuche. Bitte warten Sie einige Minuten und versuchen Sie es erneut.';
+  }
+  if (code === 'EMAIL_SEND_FAILED') {
+    return t('err-mail-failed') || 'Die E-Mail mit dem Code konnte nicht gesendet werden. Tippen Sie auf „Code erneut senden“.';
+  }
+  if (code === 'CSRF_ORIGIN_NOT_ALLOWED' || code === 'CSRF_REFERER_NOT_ALLOWED' || code === 'CSRF_CROSS_SITE_REQUEST') {
+    return t('err-origin') || 'Bitte öffnen Sie die Seite über https://gamlb.org und versuchen Sie es erneut.';
+  }
+  if (code && code.indexOf('CSRF_TOKEN') === 0) {
+    return t('err-cookies') || 'Die Sicherheitsprüfung ist fehlgeschlagen. Bitte erlauben Sie Cookies und laden Sie die Seite neu.';
+  }
+  if (res.status >= 500) {
+    return t('err-server') || 'Der Server antwortet gerade nicht richtig. Bitte versuchen Sie es in einer Minute erneut.';
+  }
+  return 'Fehler: ' + (code || res.status);
+}
+
+// Код из письма: оставляем только цифры (в поле могли вставить «123 456» или
+// строку с текстом из мессенджера) и берём первые шесть.
+function digitsOnlyCode(value) {
+  return String(value || '').replace(/\D/g, '').slice(0, 6);
+}
+
 // ── ВХОД ─────────────────────────────────────────────────────────────────────
 
 
@@ -2100,6 +2130,9 @@ async function submitLogin() {
     if (!res.ok) {
       if (body.error === 'EMAIL_NOT_VERIFIED') {
         openVerifyPanel(body.email || email);
+        // Пароль верный, а почта не подтверждена: код отправляется сразу, человеку не нужно искать
+        // кнопку. Тот же маршрут «повторить код», с теми же лимитами на адрес.
+        resendVerification();
         return;
       }
       const msgs = {
@@ -2107,7 +2140,7 @@ async function submitLogin() {
         ACCOUNT_BLOCKED:     translations[currentLang]['err-account-blocked'] || 'Ihr Konto wurde gesperrt.',
         INVALID_INPUT:       translations[currentLang]['err-invalid-input'] || 'Ungültige Eingabe.'
       };
-      showError('login', msgs[body.error] || ('Fehler: ' + (body.error || res.status)));
+      showError('login', authErrorMessage(res, body, msgs));
       return;
     }
     await goAfterLogin();
@@ -2177,11 +2210,13 @@ async function submitRegister() {
         EMAIL_ALREADY_EXISTS: t('err-email-exists') || 'Diese E-Mail ist bereits registriert.',
         INVALID_INPUT:        t('err-invalid-input') || 'Ungültige Eingabe. Bitte alle Felder prüfen.'
       };
-      showError('register', msgs[body.error] || ('Fehler: ' + (body.error || res.status)));
+      showError('register', authErrorMessage(res, body, msgs));
       return;
     }
     // Сессия не выдаётся сразу — сначала нужно подтвердить email кодом из письма.
     openVerifyPanel(body.email || email);
+    // Аккаунт создан, но письмо не ушло: говорим об этом сразу, а не после долгого ожидания.
+    if (body.emailSent === false) showVerifyMessage('error', authErrorMessage({ status: 502 }, { error: 'EMAIL_SEND_FAILED' }));
   } catch(e) {
     showError('register', t('err-network') || 'Netzwerkfehler. Ist der Server erreichbar?');
   } finally {
@@ -2222,7 +2257,7 @@ function showVerifyMessage(kind, msg) {
 }
 
 async function submitVerifyEmail() {
-  const code = document.getElementById('verify-code').value.trim();
+  const code = digitsOnlyCode(document.getElementById('verify-code').value);
   const t = key => translations[currentLang][key];
   showVerifyMessage('', '');
   if (!pendingVerifyEmail) return;
@@ -2239,7 +2274,7 @@ async function submitVerifyEmail() {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msgs = { INVALID_OR_EXPIRED_CODE: t('err-code-invalid') || 'Ungültiger oder abgelaufener Code.' };
-      showVerifyMessage('error', msgs[body.error] || ('Fehler: ' + (body.error || res.status)));
+      showVerifyMessage('error', authErrorMessage(res, body, msgs));
       return;
     }
     pendingVerifyEmail = null;
@@ -2251,16 +2286,27 @@ async function submitVerifyEmail() {
   }
 }
 
+let resendCooldownUntil = 0;
+
 async function resendVerification() {
   const t = key => translations[currentLang][key];
   if (!pendingVerifyEmail) return;
+  // Повторное нажатие подряд не шлёт новое письмо: прежний код при этом перестал бы действовать.
+  if (Date.now() < resendCooldownUntil) {
+    showVerifyMessage('error', t('verify-wait') || 'Bitte warten Sie kurz, bevor Sie den Code erneut anfordern.');
+    return;
+  }
   try {
-    await fetch('/api/auth/resend-verification', {
+    const res = await fetch('/api/auth/resend-verification', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: pendingVerifyEmail })
     });
+    const body = await res.json().catch(() => ({}));
+    // Раньше успех показывался при любом ответе, и человек ждал письма, которого не было.
+    if (!res.ok) { showVerifyMessage('error', authErrorMessage(res, body)); return; }
+    resendCooldownUntil = Date.now() + 30 * 1000;
     showVerifyMessage('success', t('verify-resent') || 'Code erneut gesendet.');
   } catch(e) {
     showVerifyMessage('error', t('err-network') || 'Netzwerkfehler. Ist der Server erreichbar?');
@@ -2278,12 +2324,17 @@ async function submitForgotPassword() {
 
   setLoading('forgotBtn', true);
   try {
-    await fetch('/api/auth/forgot-password', {
+    const res = await fetch('/api/auth/forgot-password', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email })
     });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      showError('forgot', authErrorMessage(res, body));
+      return;
+    }
     // Ответ сервера намеренно одинаков независимо от того, существует ли аккаунт.
     pendingResetEmail = email;
     document.getElementById('reset-code').value = '';
@@ -2297,7 +2348,7 @@ async function submitForgotPassword() {
 }
 
 async function submitResetPassword() {
-  const code        = document.getElementById('reset-code').value.trim();
+  const code        = digitsOnlyCode(document.getElementById('reset-code').value);
   const newPassword = document.getElementById('reset-password').value;
   const t = key => translations[currentLang][key];
   showError('reset', '');
@@ -2316,7 +2367,7 @@ async function submitResetPassword() {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msgs = { INVALID_OR_EXPIRED_CODE: t('err-code-invalid') || 'Ungültiger oder abgelaufener Code.' };
-      showError('reset', msgs[body.error] || ('Fehler: ' + (body.error || res.status)));
+      showError('reset', authErrorMessage(res, body, msgs));
       return;
     }
     pendingResetEmail = null;
