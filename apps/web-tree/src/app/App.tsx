@@ -34,6 +34,8 @@ interface Props {
   user?: SiteHeaderUser | null;
   /** Роль в дереве: владельцу доступна панель доступов. */
   role?: string;
+  /** Человек из ссылки `?person=` (раздел ДНК): дерево открывается на нём. */
+  focusPersonId?: string | null;
 }
 
 /**
@@ -41,7 +43,7 @@ interface Props {
  * холст, подвал. Отдельным приложением во весь экран он быть не должен —
  * человек переходит сюда из того же меню, что и в остальные разделы.
  */
-export function App({ treeId, treeName, rootPersonId = null, user = null, role = 'viewer' }: Props) {
+export function App({ treeId, treeName, rootPersonId = null, user = null, role = 'viewer', focusPersonId = null }: Props) {
   const {
     selectedPersonId,
     mode,
@@ -58,6 +60,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     dnaPersonId,
     openAncestors,
     selectPerson,
+    focusPerson,
     openAddPerson,
     openEditPerson,
     showFamily,
@@ -84,7 +87,10 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     const saved = pageWasReloaded() ? loadView(sessionViewStorage(), treeId) : null;
     restoredView.current = saved;
     if (saved) restoreView(saved);
-  }, [treeId, setTreeId, restoreView]);
+    // Ссылка из раздела ДНК: после установки дерева (она сбрасывает выбор) открыть его на нужном человеке;
+    // восстановленный вид после обновления страницы главнее ссылки.
+    else if (focusPersonId) focusPerson(focusPersonId);
+  }, [treeId, setTreeId, restoreView, focusPersonId, focusPerson]);
 
   // Каждое изменение вида записывается в память вкладки.
   useEffect(

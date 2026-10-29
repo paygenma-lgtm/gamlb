@@ -26,4 +26,14 @@
 .dna-chromosome-bg{fill:var(--border,#dce3ea)}
 .dna-chromosome-segment{fill:#bc984a}
 .dna-workspace .panel h4{margin-top:20px}
+.dna-group-title{margin:18px 0 8px;font-size:1rem;color:#f4e7d2;font-weight:500}
+.dna-group-title:first-child{margin-top:4px}
+.dna-compare-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center;margin:-4px 0 4px;padding:16px 18px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.05)}
+.dna-compare-side{display:grid;justify-items:center;gap:4px;text-align:center;min-width:0}
+.dna-compare-side strong,.dna-compare-side small{overflow-wrap:anywhere}
+.dna-compare-mid{display:grid;justify-items:center;gap:4px;text-align:center;min-width:0;padding:0 8px;border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.dna-compare-side .dna-match-photo{width:52px;height:52px;border-radius:50%;object-fit:cover}
+.dna-relation-summary{margin:8px 0 12px;display:grid;gap:4px}
+.dna-relation-summary p{margin:0}
+@media(max-width:700px){.dna-compare-card{grid-template-columns:1fr}.dna-compare-mid{border-left:0;border-right:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:10px 0}}
 @media(max-width:600px){.dna-section-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.dna-section-nav a{padding:9px;font-size:13px}.dna-workspace .form-grid{grid-template-columns:1fr}.dna-workspace .persons-table{font-size:12px}}

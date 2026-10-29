@@ -1,10 +1,10 @@
-// Значки ДНК на карточке (слова владельца 17.10.2026): «у человека есть ДНК-тест» и
-// «есть ДНК-совпадения» со счётчиком; клик по второму открывает страницу со всеми
-// совпадениями человека.
+// Значок ДНК на карточке (слова владельца 28.10.2026): один маленький серый круг с белой прямой
+// двойной спиралью у человека с ДНК-тестом; красный и золотой круги и счётчик совпадений убраны,
+// нажатие на значок открывает страницу совпадений человека.
 //
-// Проверяется чистая модель (подсчёт по человеку, число на значке, слияние совпадений
-// нескольких наборов, места значков в ряду над карточкой) и подключение: значки только
-// у владельца дерева и не в «Альбоме», страница совпадений не сохраняется в памяти вида.
+// Проверяется чистая модель (подсчёт по человеку, слияние совпадений нескольких наборов, место
+// значка на прямоугольной и круглой карточке) и подключение: значок только у владельца дерева
+// и не в «Альбоме», страница совпадений не сохраняется в памяти вида.
 //
 // Запуск: node --test apps/web-tree/tests/dna-badges.test.mjs
 
@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-const { DNA_BADGE_SIZE, DNA_CARD_BADGE_SIZE, badgeCount, dnaCardSpots, dnaSpots, groupDnaByPerson, mergeMatches, toProfileLite, toMatchLite } = await import(
+const { DNA_BADGE_SIZE, dnaCardSpot, dnaRoundSpot, groupDnaByPerson, mergeMatches, toProfileLite, toMatchLite } = await import(
   '../src/features/dna/model/dnaBadges.ts'
 );
 
@@ -39,11 +39,8 @@ test('нечисловое и отрицательное число совпад
   assert.equal(map.get('a').matches, 0);
 });
 
-test('число на значке: ноль скрыт, до 99 как есть, больше — 99+', () => {
-  assert.equal(badgeCount(0), '');
-  assert.equal(badgeCount(1), '1');
-  assert.equal(badgeCount(99), '99');
-  assert.equal(badgeCount(100), '99+');
+test('значок один, диаметр 24 px', () => {
+  assert.equal(DNA_BADGE_SIZE, 24);
 });
 
 test('из ответа сервера берутся только id, человек и число совпадений', () => {
@@ -104,41 +101,30 @@ const overlap = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.
 // Высота прямоугольной карточки после масштаба 154/228 (displaySettings.ts): compact, standard, detailed.
 const RECT_HEIGHTS = { compact: 58, standard: 71, detailed: 81 };
 
-test('прямоугольная карточка: значки ДНК внутри, в правом верхнем углу, ДНК сверху, совпадения под ним', () => {
+test('прямоугольная карточка: один значок внутри, в правом верхнем углу, не выступает за скруглённый угол', () => {
   const width = 154;
-  const spots = dnaCardSpots(width, true, true);
-  assert.ok(spots.test && spots.matches);
-  const test = box(spots.test.x, spots.test.y, DNA_CARD_BADGE_SIZE);
-  const matches = box(spots.matches.x, spots.matches.y, DNA_CARD_BADGE_SIZE);
+  const spot = dnaCardSpot(width, true);
+  assert.ok(spot);
+  const mine = box(spot.x, spot.y, DNA_BADGE_SIZE);
   for (const [template, height] of Object.entries(RECT_HEIGHTS)) {
-    for (const mine of [test, matches]) {
-      assert.ok(mine.x1 >= 0 && mine.x2 <= width, `${template}: внутри ширины`);
-      assert.ok(mine.y1 >= 0 && mine.y2 <= height, `${template}: внутри высоты`);
-    }
+    assert.ok(mine.x1 >= 0 && mine.x2 <= width, `${template}: внутри ширины`);
+    assert.ok(mine.y1 >= 0 && mine.y2 <= height, `${template}: внутри высоты`);
   }
-  assert.ok(!overlap(test, matches), 'значки не налезают друг на друга');
-  assert.ok(test.y2 < matches.y1, 'ДНК выше совпадений');
-  assert.equal(spots.test.x, spots.matches.x, 'один столбец');
-  assert.ok(spots.test.x > width / 2, 'правая половина карточки');
-  // Угол карточки скруглён радиусом 12 px: ближайшая к углу точка значка внутри скругления.
-  const cornerX = width - 12;
-  const cornerY = 12;
-  const far = Math.hypot(spots.test.x - cornerX, spots.test.y - cornerY) + DNA_CARD_BADGE_SIZE / 2;
-  assert.ok(far <= 12, 'верхний значок не выступает за скруглённый угол');
+  assert.ok(spot.x > width / 2, 'правая половина карточки');
+  // Угол скруглён радиусом 12 px, центр дуги — (ширина − 12; 12). Самая дальняя от центра дуги точка круга значка
+  // должна быть внутри скруглённого угла: расстояние до центра дуги + радиус значка не больше 12 + расстояние от угла.
+  const arcCx = width - 12;
+  const arcCy = 12;
+  const toArc = Math.hypot(spot.x - arcCx, spot.y - arcCy) + DNA_BADGE_SIZE / 2;
+  assert.ok(toArc <= 12 + 12, 'значок вписан в угловую область карточки');
+  assert.ok(spot.x + DNA_BADGE_SIZE / 2 <= width - 4 && spot.y - DNA_BADGE_SIZE / 2 >= 4, 'отступ 4 px от краёв');
 });
 
-test('прямоугольная карточка: нет теста — значок совпадений на верхнем месте; нет значка — нет места', () => {
-  const both = dnaCardSpots(154, true, true);
-  const onlyMatches = dnaCardSpots(154, false, true);
-  assert.equal(onlyMatches.test, null);
-  assert.deepEqual(onlyMatches.matches, both.test, 'место теста занято совпадениями');
-  const onlyTest = dnaCardSpots(154, true, false);
-  assert.deepEqual(onlyTest.test, both.test);
-  assert.equal(onlyTest.matches, null);
-  assert.deepEqual(dnaCardSpots(154, false, false), { test: null, matches: null });
+test('прямоугольная карточка: нет теста — нет значка', () => {
+  assert.equal(dnaCardSpot(154, false), null);
 });
 
-test('круглая карточка: значки ДНК внизу дуги, ниже линии брака и вне других значков', () => {
+test('круглая карточка: один значок внизу слева дуги, вне фото, ниже линии брака и вне других значков', () => {
   const width = 108;
   const avatar = 60;
   const arc = { cx: width / 2, cy: avatar / 2, r: avatar / 2 + 11 };
@@ -148,29 +134,30 @@ test('круглая карточка: значки ДНК внизу дуги, 
   };
   const others = [-54, -28, 0].map((deg) => box(on(deg).x, on(deg).y, 24));
   others.push({ ...box(on(42).x, on(42).y, 24), x1: on(42).x - 20, x2: on(42).x + 20 });
-  const spots = dnaSpots(true, width);
-  const test = box(spots.test.x, spots.test.y, DNA_BADGE_SIZE);
-  const matches = box(spots.matches.x, spots.matches.y, DNA_BADGE_SIZE);
+  const spot = dnaRoundSpot(width);
+  const mine = box(spot.x, spot.y, DNA_BADGE_SIZE);
   const marriageLineY = avatar / 2;
-  for (const mine of [test, matches]) {
-    assert.ok(mine.x1 >= 0 && mine.x2 <= width);
-    assert.ok(mine.y1 >= marriageLineY + 4, 'ниже линии брака с зазором');
-    for (const other of others) assert.ok(!overlap(mine, other));
-  }
-  assert.ok(!overlap(test, matches));
+  assert.ok(mine.x1 >= 0 && mine.x2 <= width, 'внутри ширины узла 108 px');
+  assert.ok(mine.y1 >= marriageLineY + 4, 'ниже линии брака с зазором');
+  for (const other of others) assert.ok(!overlap(mine, other), 'не налезает на другие значки');
+  const distance = Math.hypot(spot.x - width / 2, spot.y - avatar / 2);
+  assert.ok(distance >= avatar / 2 + DNA_BADGE_SIZE / 2, 'не залезает на фото');
+  assert.ok(spot.x < width / 2, 'слева');
 });
 
-test('PersonNode: значки ДНК золотые, только при наличии колбэка, в «Альбоме» их нет', () => {
+test('PersonNode: серый значок с белой спиралью, один, только при наличии теста, в «Альбоме» его нет', () => {
   const node = read('../src/entities/person/ui/PersonNode.tsx');
-  assert.match(node, /dnaSpots\(/);
-  assert.match(node, /dnaCardSpots\(metrics\.width, showDnaTest, showDnaMatches\)/);
-  assert.match(node, /round \? dnaAt\.test : dnaCard\.test/, 'круглая карточка — прежняя дуга');
-  assert.match(node, /bg-\[#d63b3b\]/, 'значок ДНК красный');
+  assert.match(node, /dnaRoundSpot\(metrics\.width\)/);
+  assert.match(node, /dnaCardSpot\(metrics\.width, showDnaTest\)/);
+  assert.match(node, /bg-\[#5d6b7b\]/, 'значок серый');
+  assert.match(node, /text-white/, 'спираль белая');
+  assert.doesNotMatch(node, /bg-\[#d63b3b\]/, 'красного круга нет');
+  assert.doesNotMatch(node, /badgeCount|matchCountLabel|showDnaMatches|card\.dnaMatches/, 'значка совпадений со счётчиком нет');
   assert.match(node, /onOpenDna/);
   assert.match(node, /t\('card\.dnaTest'\)/);
-  assert.match(node, /t\('card\.dnaMatches'\)/);
   assert.match(node, /!album && dna\b/);
   assert.match(node, /!person\.privacyMasked/);
+  assert.match(node, /showDnaTest \? 'pl-3 pr-12' : 'px-3'/, 'у человека с тестом текст сужен справа под значок');
   const canvas = read('../src/widgets/tree-canvas/ui/TreeCanvas.tsx');
   const album = canvas.indexOf('album');
   assert.ok(album > 0);

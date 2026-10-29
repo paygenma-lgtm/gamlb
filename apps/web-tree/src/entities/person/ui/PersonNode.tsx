@@ -7,7 +7,7 @@ import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import type { CardDisplaySettings, CardMetrics, CardTemplate } from '../model/displaySettings';
 import { DEFAULT_CARD_DISPLAY, metricsFor, RECT_CARD_DESIGN, RECT_CARD_SCALE, ROUND_AVATAR_SIZE } from '../model/displaySettings';
 import { useLang } from '@/shared/i18n/useLang';
-import { DNA_BADGE_SIZE, DNA_CARD_BADGE_SIZE, badgeCount, dnaCardSpots, dnaSpots } from '@/features/dna/model/dnaBadges';
+import { DNA_BADGE_SIZE, dnaCardSpot, dnaRoundSpot } from '@/features/dna/model/dnaBadges';
 import type { PersonDna } from '@/features/dna/model/dnaBadges';
 
 export type { CardDisplaySettings, CardMetrics, CardTemplate };
@@ -333,13 +333,13 @@ function Avatar({
   );
 }
 
-/** Двойная спираль ДНК — значок теста и совпадений (золото берётся из цвета текста). */
+/** Прямая вертикальная двойная спираль ДНК — значок теста (слова владельца 28.10.2026): белая на ссером круге. */
 function DnaIcon() {
   return (
-    <svg aria-hidden="true" width="12" height="16" viewBox="0 0 12 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-      <path d="M3 1C3 6 9 10 9 15" />
-      <path d="M9 1C9 6 3 10 3 15" />
-      <path d="M4.3 4h3.4M4.3 12h3.4" strokeWidth="1" />
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round">
+      <path d="M5.2 1C5.2 5 10.8 5 10.8 8C10.8 11 5.2 11 5.2 15" strokeWidth="1.5" />
+      <path d="M10.8 1C10.8 5 5.2 5 5.2 8C5.2 11 10.8 11 10.8 15" strokeWidth="1.5" />
+      <path d="M6.4 3h3.2M6.4 13h3.2" strokeWidth="1.2" />
     </svg>
   );
 }
@@ -471,15 +471,10 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
   const metrics: CardMetrics = metricsFor(template);
   const round = template === 'round';
   const spots = iconSpots(round, metrics.width);
-  const dnaAt = dnaSpots(round, metrics.width);
-  const matchCountLabel = dna ? badgeCount(dna.matches) : '';
   const showDnaTest = Boolean(!album && dna && !person.privacyMasked && dna.tests > 0);
-  const showDnaMatches = Boolean(!album && dna && !person.privacyMasked && matchCountLabel && onOpenDna);
-  // Прямоугольная карточка: значки внутри, в правом верхнем углу; круглая — по дуге у фото.
-  const dnaCard = dnaCardSpots(metrics.width, showDnaTest, showDnaMatches);
-  const dnaTestAt = round ? dnaAt.test : dnaCard.test;
-  const dnaMatchesAt = round ? dnaAt.matches : dnaCard.matches;
-  const dnaSize = round ? DNA_BADGE_SIZE : DNA_CARD_BADGE_SIZE;
+  // Один серый значок ДНК-теста: у прямоугольной карточки в правом верхнем углу внутри,
+  // у круглой — по дуге внизу слева у фото.
+  const dnaTestAt = round ? (showDnaTest ? dnaRoundSpot(metrics.width) : null) : dnaCardSpot(metrics.width, showDnaTest);
 
   // Точка входа линии от родителей в «Древе» поднята к «+», в «Альбоме» —
   // на краю карточки. React Flow замеряет точки только при смене размера
@@ -644,46 +639,35 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
           <span aria-hidden="true">{GEAR_GLYPH}</span>
         </button>
       ) : null}
-      {/* Значки ДНК (слова владельца 17.10): «есть тест» и «есть совпадения» со
-          счётчиком; второй открывает страницу со всеми совпадениями. Золотые,
-          как остальные значки; в «Альбоме» и у скрытого живого их нет. */}
+      {/* Значок ДНК-теста (слова владельца 28.10.2026): один маленький серый круг с белой спиралью,
+          только у людей с тестом; в «Альбоме» и у скрытого живого его нет. Нажатие открывает страницу
+          совпадений этого человека (прежний золотой значок со счётчиком убран). */}
       {showDnaTest && dnaTestAt ? (
-        <span
-          className={`absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center ${
-            round ? 'text-accent' : 'rounded-full bg-[#d63b3b] text-white'
-          }`}
-          style={{ left: dnaTestAt.x, top: dnaTestAt.y, width: dnaSize, height: dnaSize }}
-          role="img"
-          aria-label={`${t('card.dnaTest')}: ${name}`}
-          title={t('card.dnaTest')}
-        >
-          <DnaIcon />
-        </span>
-      ) : null}
-      {showDnaMatches && dnaMatchesAt && onOpenDna ? (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenDna(person.id);
-          }}
-          className={`nopan nodrag absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center ${
-            round ? 'text-accent hover:text-white' : 'rounded-full bg-accent text-ink hover:bg-white'
-          }`}
-          style={{ left: dnaMatchesAt.x, top: dnaMatchesAt.y, width: dnaSize, height: dnaSize }}
-          aria-label={`${t('card.dnaMatches')}: ${matchCountLabel} — ${name}`}
-          title={t('card.dnaMatches')}
-        >
-          <DnaIcon />
-          <span
-            aria-hidden="true"
-            className={`absolute min-w-[13px] rounded-full px-[3px] text-center text-[9px] font-bold leading-[13px] ${
-              round ? '-right-1.5 -top-1.5 bg-accent text-ink' : '-bottom-1 -left-1.5 bg-ink text-accent'
-            }`}
+        onOpenDna ? (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenDna(person.id);
+            }}
+            className="nopan nodrag absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#5d6b7b] text-white hover:bg-[#74839a]"
+            style={{ left: dnaTestAt.x, top: dnaTestAt.y, width: DNA_BADGE_SIZE, height: DNA_BADGE_SIZE }}
+            aria-label={`${t('card.dnaTest')}: ${name}`}
+            title={t('card.dnaTest')}
           >
-            {matchCountLabel}
+            <DnaIcon />
+          </button>
+        ) : (
+          <span
+            className="absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#5d6b7b] text-white"
+            style={{ left: dnaTestAt.x, top: dnaTestAt.y, width: DNA_BADGE_SIZE, height: DNA_BADGE_SIZE }}
+            role="img"
+            aria-label={`${t('card.dnaTest')}: ${name}`}
+            title={t('card.dnaTest')}
+          >
+            <DnaIcon />
           </span>
-        </button>
+        )
       ) : null}
       {/* Стрелки «Альбома»: ⌃ над фото — раскрыть предков, ⌄ под подписью —
           детей и внуков; повторное нажатие возвращает прежний вид. */}
@@ -806,7 +790,9 @@ function PersonNodeComponent({ id, data }: { id: string; data: PersonNodeData })
         <div
           // Отступ сверху и снизу 4 px, а не 8: с двумя рядами дат имя в две
           // строки и место рождения в две иначе не помещаются в 105 px.
-          className="pointer-events-none absolute left-0 top-0 flex flex-col justify-center px-3 py-1"
+          className={`pointer-events-none absolute left-0 top-0 flex flex-col justify-center py-1 ${
+            showDnaTest ? 'pl-3 pr-12' : 'px-3'
+          }`}
           style={{
             width: RECT_CARD_DESIGN[template].width,
             height: RECT_CARD_DESIGN[template].height,

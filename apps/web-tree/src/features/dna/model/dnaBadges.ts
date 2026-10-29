@@ -34,8 +34,8 @@ export interface DnaMatchLite {
   readonly isNew: boolean;
 }
 
-/** Сторона квадратной кнопки значка ДНК: меньше остальных, чтобы ряд над карточкой не тесить. */
-export const DNA_BADGE_SIZE = 20;
+/** Диаметр серого круглого значка ДНК-теста на карточке (слова владельца 28.10.2026): один значок, маленький и аккуратный. */
+export const DNA_BADGE_SIZE = 24;
 
 const toCount = (value: unknown): number => {
   const n = typeof value === 'number' ? value : Number(value);
@@ -101,12 +101,6 @@ export function groupDnaByPerson(profiles: readonly DnaProfileLite[]): ReadonlyM
   return grouped;
 }
 
-/** Число на значке: ноль — без числа, больше 99 — «99+». */
-export function badgeCount(count: number): string {
-  if (!(count > 0)) return '';
-  return count > 99 ? '99+' : String(Math.floor(count));
-}
-
 /**
  * Совпадения нескольких наборов одного человека в один список: запись с одним
  * идентификатором — один раз, сначала самые крупные по сантиморганам, без
@@ -128,58 +122,32 @@ interface Spot {
   readonly y: number;
 }
 
-/** Угол на дуге вокруг фото круглого шаблона: низ круга, ниже линии брака (расчёт 17.10). */
-const DNA_ARC_DEGREES = 113;
+/** Угол на дуге вокруг фото круглого шаблона: низ круга слева, ниже линии брака (расчёт 28.10.2026). */
+const DNA_ARC_DEGREES = 115;
+
+/** Радиус дуги: центр значка 24 px не ближе 30 + 12 к центру фото 60 px и не выходит за узел шириной 108. */
+const DNA_ARC_RADIUS = 45;
 
 /**
- * Где стоят значки ДНК круглой карточки: по дуге вокруг фото, внизу с обеих сторон,
- * чтобы не лечь на линию брака и на другие значки. У прямоугольной карточки значки
- * стоят внутри (`dnaCardSpots`); ветка `round = false` — прежний ряд над верхним краем,
- * на карточке не используется.
+ * Где стоит значок ДНК круглой карточки: по дуге вокруг фото, внизу слева, чтобы не лечь
+ * на линию брака, карандаш, шестерёнку и пилюлю. Центр в px карточки.
  */
-export function dnaSpots(round: boolean, width: number): { test: Spot; matches: Spot } {
-  if (round) {
-    const cx = width / 2;
-    const cy = ROUND_AVATAR_SIZE / 2;
-    const r = ROUND_AVATAR_SIZE / 2 + 11;
-    const rad = (DNA_ARC_DEGREES * Math.PI) / 180;
-    return {
-      test: { x: cx - r * Math.sin(rad), y: cy - r * Math.cos(rad) },
-      matches: { x: cx + r * Math.sin(rad), y: cy - r * Math.cos(rad) }
-    };
-  }
-  const y = -13;
-  const inset = DNA_BADGE_SIZE / 2 + 1;
-  return { test: { x: inset, y }, matches: { x: width - inset, y } };
+export function dnaRoundSpot(width: number): Spot {
+  const cx = width / 2;
+  const cy = ROUND_AVATAR_SIZE / 2;
+  const rad = (DNA_ARC_DEGREES * Math.PI) / 180;
+  return { x: cx - DNA_ARC_RADIUS * Math.sin(rad), y: cy - DNA_ARC_RADIUS * Math.cos(rad) };
 }
 
-/** Сторона круглого значка ДНК внутри прямоугольной карточки. */
-export const DNA_CARD_BADGE_SIZE = 18;
-
-/** Отступ значка от правого и верхнего краёв карточки; радиус скругления угла — 12 px. */
+/** Отступ значка от правого и верхнего краёв прямоугольной карточки; радиус скругления угла — 12 px. */
 const DNA_CARD_INSET = 4;
 
-/** Просвет между двумя значками в правом верхнем углу карточки. */
-const DNA_CARD_GAP = 2;
-
 /**
- * Места значков ДНК внутри прямоугольной карточки (слова владельца 25.10.2026): столбец
- * в правом верхнем углу, «ДНК» сверху, «совпадения» под ним. Нет теста — значок совпадений
- * занимает верхнее место. Центры в px карточки; нет значка — null.
+ * Место значка ДНК внутри прямоугольной карточки: правый верхний угол. Центр в px карточки;
+ * нет теста — null.
  */
-export function dnaCardSpots(
-  width: number,
-  showTest: boolean,
-  showMatches: boolean
-): { test: Spot | null; matches: Spot | null } {
-  const radius = DNA_CARD_BADGE_SIZE / 2;
-  const x = width - DNA_CARD_INSET - radius;
-  const at = (slot: number): Spot => ({
-    x,
-    y: DNA_CARD_INSET + radius + slot * (DNA_CARD_BADGE_SIZE + DNA_CARD_GAP)
-  });
-  return {
-    test: showTest ? at(0) : null,
-    matches: showMatches ? at(showTest ? 1 : 0) : null
-  };
+export function dnaCardSpot(width: number, show: boolean): Spot | null {
+  if (!show) return null;
+  const radius = DNA_BADGE_SIZE / 2;
+  return { x: width - DNA_CARD_INSET - radius, y: DNA_CARD_INSET + radius };
 }

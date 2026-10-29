@@ -4,6 +4,7 @@ import { App } from './app/App';
 import { QueryProvider } from './app/providers/QueryProvider';
 import { ErrorBoundary } from './shared/ui/ErrorBoundary';
 import { loadSession, goToLogin, goToCabinet } from './shared/api/session';
+import { readPersonIdFromLocation } from './shared/api/locationParams';
 import type { TreeSession } from './shared/api/session';
 import { readStoredLang, translate } from './shared/i18n';
 import './app/styles/index.css';
@@ -31,7 +32,7 @@ function renderNotice(text: string): void {
   );
 }
 
-function renderApp(session: TreeSession): void {
+function renderApp(session: TreeSession, focusPersonId: string | null): void {
   root.render(
     <StrictMode>
       <ErrorBoundary>
@@ -42,6 +43,7 @@ function renderApp(session: TreeSession): void {
             rootPersonId={session.rootPersonId}
             user={session.user}
             role={session.role}
+            focusPersonId={focusPersonId}
           />
         </QueryProvider>
       </ErrorBoundary>
@@ -69,7 +71,9 @@ async function bootstrap(): Promise<void> {
     return;
   }
 
-  renderApp(result.session);
+  // Ссылка из раздела ДНК: `/tree/<дерево>?person=<человек>` — дерево открывается на этом человеке;
+  // фокус задаёт App после установки дерева (иначе её сброс затирает выбор).
+  renderApp(result.session, readPersonIdFromLocation(window.location.search));
 }
 
 bootstrap().catch((error: unknown) => {
