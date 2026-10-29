@@ -1,12 +1,30 @@
 // Раздел «Главное»: лента активности дерева, участники и приглашения,
 // ближайшие дни рождения и годовщины.
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { getDb } from './db.js';
 import { sendMail } from './mailer.js';
 import { notLivingSql, privateDisplayName, PRIVACY_PRIVATE } from './privacy.js';
 
 const router = Router();
+
+// Приглашение отправляет письмо с домена проекта на любой адрес, а имя приглашающего и
+// название дерева задаёт сам пользователь. Без потолка это канал спама и фишинга, из-за
+// которого провайдер почты мог бы закрыть отправку всему сайту, в том числе кодам входа.
+// Решение владельца 29.10.2026: 20 приглашений в сутки на пользователя. Считаются ВСЕ
+// запросы, а не только успешные: с skipFailedRequests библиотека возвращает единицу, если
+// клиент оборвал соединение до ответа, а письмо к тому времени уже ушло, и лимит обходился
+// бы быстрым обрывом (находка Контролёра 29.10.2026).
+export const INVITATIONS_PER_DAY = 20;
+export const inviteLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: INVITATIONS_PER_DAY,
+  keyGenerator: (req) => req.user.id,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({ error: 'TOO_MANY_REQUESTS' })
+});
 
 function treeId(req) { return req.params.treeId; }
 
@@ -104,7 +122,7 @@ router.get('/trees/:treeId/members', async (req, res, next) => {
 
 // Приглашение по почте. Зарегистрированному сразу выдаём доступ,
 // незнакомому адресу — сохраняем приглашение до его регистрации.
-router.post('/trees/:treeId/invitations', async (req, res, next) => {
+router.post('/trees/:treeId/invitations', inviteLimiter, async (req, res, next) => {
   try {
     const tree = await assertOwner(req.user.id, treeId(req));
     const data = z.object({ email: z.string().trim().toLowerCase().email() }).parse(req.body);

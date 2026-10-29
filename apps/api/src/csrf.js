@@ -99,6 +99,21 @@ function originOf(value) {
 }
 
 /**
+ * Разбирает FRONTEND_ORIGIN: один адрес или несколько через запятую
+ * (например, "https://gamlb.org,https://www.gamlb.org"). Каждый приводится к
+ * виду "схема://хост[:порт]" без пути и завершающего слеша; то, что не
+ * разбирается как адрес, отбрасывается. Пустой результат заменяется запасным.
+ */
+export function parseAllowedOrigins(value, fallback) {
+  const origins = String(value || '')
+    .split(',')
+    .map(item => originOf(item.trim()))
+    // Строка без схемы разбирается как адрес с источником "null"; он не годится.
+    .filter(origin => origin && origin !== 'null');
+  return origins.length > 0 ? [...new Set(origins)] : [fallback];
+}
+
+/**
  * Проверка происхождения запроса. Возвращает null, если всё в порядке,
  * иначе — код ошибки.
  */
