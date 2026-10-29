@@ -17,9 +17,11 @@ test('кнопка «Добавить ДНК-тест» в шапке тольк
   assert.match(view, /action=\{\(mode \|\| tab\) === 'kits' \? <Button onClick=\{\(\) => setShowAdd\(true\)\}>/);
 });
 
-test('кнопки и форма ручного добавления совпадения убраны', async () => {
+test('кнопки и форма ручного добавления совпадения убраны, подпись пустого списка не зовёт добавлять', async () => {
   const view = await read('features/dna/DnaView.jsx');
   assert.doesNotMatch(view, /AddDnaMatchModal|addMatchFor|b-add-match/);
+  assert.doesNotMatch(view, /t\('et-match'\)/, 'старая подпись «Добавьте совпадение» не используется');
+  assert.match(view, /t\('dna-no-matches-text'\)/);
 });
 
 test('всплывающее окно совпадения убрано, вместо него карточка «вы и совпавший» под строкой', async () => {
@@ -68,7 +70,7 @@ test('новые ключи есть во всех языках (словарь 
   const texts = await read('features/dna/dnaTexts.js');
   for (const key of [
     'dna-group-parents-children', 'dna-group-siblings', 'dna-group-close', 'dna-group-cousin1', 'dna-group-cousin2', 'dna-group-distant', 'dna-group-other',
-    'dna-kits-title', 'dna-owner-unknown', 'dna-kit-sharing-on', 'dna-kit-sharing-off', 'dna-compare-you', 'dna-close-match',
+    'dna-no-matches-text', 'dna-kits-title', 'dna-owner-unknown', 'dna-kit-sharing-on', 'dna-kit-sharing-off', 'dna-compare-you', 'dna-close-match',
     'dna-request-access', 'dna-request-access-note', 'dna-request-sent', 'dna-by-tree', 'dna-by-dna',
     'dna-verdict-agree', 'dna-verdict-disagree', 'dna-verdict-unknown', 'dna-same-person', 'dna-full-genome', 'dna-tree-unlinked'
   ]) assert.equal(texts.split(`'${key}':`).length - 1, 1, `ключ ${key} должен быть в словаре один раз (три языка в массиве проверяет dna-workspace.test.mjs)`);

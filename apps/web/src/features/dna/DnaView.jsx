@@ -336,7 +336,7 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
         </section>
         <section className="panel">
           <h3 style={{ marginBottom: 10 }}>{t('dna-top-matches')}</h3>
-          {sortedMatches.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>{t('et-match')}</p> :
+          {sortedMatches.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>{t('dna-no-matches-text')}</p> :
            <table className="persons-table">
              <thead><tr><th>{t('f-match-name')}</th><th>{t('f-relation')}</th><th>{t('f-shared-cm')}</th><th>{t('dna-kit')}</th></tr></thead>
              <tbody>{sortedMatches.slice(0, 5).map(m => (
@@ -355,7 +355,7 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
         <div className="dna-panel-head">
           <h3>{t('dna-tab-matches')}</h3>
         </div>
-        {sortedMatches.length === 0 ? <EmptyState icon={Dna} title={t('e-matches')} text={t('et-match')}/> : <>
+        {sortedMatches.length === 0 ? <EmptyState icon={Dna} title={t('e-matches')} text={t('dna-no-matches-text')}/> : <>
           <div className="dna-match-tools">
             <input type="search" className="dna-match-search" placeholder={t('dna-search-match')}
               value={matchQuery} onChange={e => setMatchQuery(e.target.value)}/>
@@ -802,7 +802,7 @@ function DnaProfileView({ treeId, profile, onBack }) {
     </section>
     <section className="panel">
       {matches === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       matches.length === 0 ? <EmptyState icon={Dna} title={t('e-matches')} text={t('et-match')}/> :
+       matches.length === 0 ? <EmptyState icon={Dna} title={t('e-matches')} text={t('dna-no-matches-text')}/> :
        <table className="persons-table">
          <thead><tr><th>{t('f-firstname')}</th><th>{t('f-relation')}</th><th>{t('f-shared-cm')}</th><th></th></tr></thead>
          <tbody>{matches.map(m => (
