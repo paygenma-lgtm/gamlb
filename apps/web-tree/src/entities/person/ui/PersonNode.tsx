@@ -336,10 +336,10 @@ function Avatar({
 /** Прямая вертикальная двойная спираль ДНК — значок теста (слова владельца 28.10.2026): белая на ссером круге. */
 function DnaIcon() {
   return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round">
-      <path d="M5.2 1C5.2 5 10.8 5 10.8 8C10.8 11 5.2 11 5.2 15" strokeWidth="1.5" />
-      <path d="M10.8 1C10.8 5 5.2 5 5.2 8C5.2 11 10.8 11 10.8 15" strokeWidth="1.5" />
-      <path d="M6.4 3h3.2M6.4 13h3.2" strokeWidth="1.2" />
+    <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round">
+      <path d="M5.2 1C5.2 5 10.8 5 10.8 8C10.8 11 5.2 11 5.2 15" strokeWidth="1.3" />
+      <path d="M10.8 1C10.8 5 5.2 5 5.2 8C5.2 11 10.8 11 10.8 15" strokeWidth="1.3" />
+      <path d="M6.4 3h3.2M6.4 13h3.2" strokeWidth="1.1" />
     </svg>
   );
 }

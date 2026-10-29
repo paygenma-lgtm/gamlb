@@ -39,8 +39,13 @@ test('нечисловое и отрицательное число совпад
   assert.equal(map.get('a').matches, 0);
 });
 
-test('значок один, диаметр 24 px', () => {
-  assert.equal(DNA_BADGE_SIZE, 24);
+test('значок один, диаметр 20 px, спираль тоньше прежней (слова владельца 29.10.2026)', () => {
+  assert.equal(DNA_BADGE_SIZE, 20);
+  const node = read('../src/entities/person/ui/PersonNode.tsx');
+  const icon = node.slice(node.indexOf('function DnaIcon'), node.indexOf('function Silhouette'));
+  assert.match(icon, /width="13" height="13" viewBox="0 0 16 16"/);
+  assert.doesNotMatch(icon, /strokeWidth="1\.5"/, 'прежняя толщина 1,5 убрана');
+  for (const m of icon.matchAll(/strokeWidth="([\d.]+)"/g)) assert.ok(Number(m[1]) <= 1.3, 'линии не толще 1,3');
 });
 
 test('из ответа сервера берутся только id, человек и число совпадений', () => {
