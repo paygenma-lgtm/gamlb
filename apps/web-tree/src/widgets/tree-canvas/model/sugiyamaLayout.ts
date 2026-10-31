@@ -1138,11 +1138,96 @@ function shiftBranches(roots: readonly string[], delta: number, x: Map<string, n
 }
 
 /**
+ * Люди ветви: сам человек, его супруги по всем бракам и все потомки с их
+ * супругами. Родители супругов не входят: они в чужой ветви.
+ */
+function branchPeopleOf(index: Indexed, rootId: string): string[] {
+  const people: string[] = [];
+  const seen = new Set<string>();
+  const queue = [rootId];
+  while (queue.length > 0) {
+    const id = queue.pop();
+    if (id === undefined || seen.has(id)) continue;
+    seen.add(id);
+    const node = index.byId.get(id);
+    if (node?.kind === 'person') {
+      people.push(id);
+      (index.unionsOf.get(id) ?? []).forEach((unionId) => queue.push(unionId));
+    } else if (node?.kind === 'union') {
+      (index.partnersOf.get(id) ?? []).forEach((partnerId) => queue.push(partnerId));
+      (index.childrenOf.get(id) ?? []).forEach((childId) => queue.push(childId));
+    }
+  }
+  return people;
+}
+
+/**
+ * Блоки братьев и сестёр стоят каждый в своей полосе, как у образца
+ * MyHeritage (замер владельца 31.10.2026): левый край блока следующего
+ * брата — не ближе ширины карточки и просвета GAP к правому краю блока
+ * предыдущего. Блок брата — он сам, его супруги и все потомки. Без этого
+ * дети брата подползали под соседних братьев, ствол родителей стоял рядом
+ * с ним, и у ребёнка не было ни перекладины, ни дуги.
+ *
+ * Сдвиг — только вправо, как у остальных шагов выравнивания. Возвращает
+ * `true`, если что-то сдвинуто.
+ */
+function packSiblingBranches(
+  children: readonly string[],
+  x: Map<string, number>,
+  index: Indexed,
+  metrics: CardMetrics
+): boolean {
+  if (children.length < 2) return false;
+  const step = metrics.width + GAP;
+  const ordered = [...children].sort((a, b) => (x.get(a) ?? 0) - (x.get(b) ?? 0));
+  const branches = new Map(ordered.map((childId) => [childId, branchPeopleOf(index, childId)] as const));
+  // Браки между родственниками: один человек в ветвях двух братьев. Сдвиг
+  // одной ветви уводит его от другой, и шаги гонятся друг за другом сотни
+  // пикселей; такие семьи остаются по прежнему правилу.
+  const owner = new Map<string, string>();
+  for (const [childId, people] of branches) {
+    for (const personId of people) {
+      const other = owner.get(personId);
+      if (other !== undefined && other !== childId) return false;
+      owner.set(personId, childId);
+    }
+  }
+  // Ветвь, растянутая шире, чем нужно её людям (их кольца и ряды выше тянут
+  // в разные стороны), уже не блок: упаковка только раздувает ряд.
+  for (const people of branches.values()) {
+    const values = people.map((id) => x.get(id)).filter((value): value is number => value !== undefined);
+    if (values.length > 0 && Math.max(...values) - Math.min(...values) > people.length * step) return false;
+  }
+  let moved = false;
+  let rightEdge = Number.NEGATIVE_INFINITY;
+  ordered.forEach((childId, position) => {
+    let xs = (branches.get(childId) ?? [])
+      .map((id) => x.get(id))
+      .filter((value): value is number => value !== undefined);
+    if (xs.length === 0) return;
+    if (position > 0) {
+      const deficit = rightEdge + step - Math.min(...xs);
+      if (deficit > 0.5) {
+        shiftBranches([childId], deficit, x, index);
+        xs = xs.map((value) => value + deficit);
+        moved = true;
+      }
+    }
+    rightEdge = Math.max(rightEdge, ...xs);
+  });
+  return moved;
+}
+
+/**
  * Сколько раз повторять выравнивание: разведение наложений сдвигает соседей,
  * и их кольца тоже надо выровнять. Обычно хватает нескольких проходов;
  * предел — защита от бесконечного цикла на испорченных данных.
  */
 const ALIGN_PASSES = 40;
+
+/** Сколько раз за расчёт разводить блоки братьев одного союза (`packSiblingBranches`). */
+const PACK_LIMIT = 3;
 
 /**
  * Линия выбранного человека: его предки по всем линиям (`ancestors`, без
@@ -1215,6 +1300,9 @@ function blockMiddleOf(index: Indexed, unionId: string, x: ReadonlyMap<string, n
  *     (родители мужа — со стороны мужа), и четвёрка — над серединой пары
  *     детей (снимок 13); если только у него — пара прямо над ним (снимок 15).
  *     Одинокий родитель — прямо над ребёнком.
+ *   - у самого выбранного (он не в `ancestors`) правило обычное — над
+ *     серединой блока; ствол родителей выбранного уходит от него вбок за
+ *     счёт отдельных полос братьев (`packSiblingBranches`, D91).
  */
 function targetOfUnion(
   index: Indexed,
@@ -1283,6 +1371,7 @@ function alignChildrenUnderUnions(
   metrics: CardMetrics,
   centreLine: CentreLine
 ): void {
+  const packCount = new Map<string, number>();
   for (let pass = 0; pass < ALIGN_PASSES; pass += 1) {
     let moved = false;
     order.forEach((layer) => {
@@ -1292,10 +1381,19 @@ function alignChildrenUnderUnions(
         // Дети позднего брака стоят под своим вторым родителем, а не под
         // кольцом: кольцо этого брака — в просвете перед ним.
         const late = lateSpouseOf(index, id);
-        const unionX = x.get(late ?? id);
-        if (unionX === undefined) return;
         const children = (index.childrenOf.get(id) ?? []).filter((childId) => x.has(childId));
         if (children.length === 0) return;
+        // Блоки братьев не заходят друг под друга: сначала разводим их, потом
+        // считаем, где стоять паре над ними (D91).
+        // Каждый союз — не более PACK_LIMIT раз: сдвиг ветви тянет за собой кольца
+        // выше, те — соседние блоки, и без предела шаги гонятся друг за другом.
+        const packed = packCount.get(id) ?? 0;
+        if (packed < PACK_LIMIT && packSiblingBranches(children, x, index, metrics)) {
+          packCount.set(id, packed + 1);
+          moved = true;
+        }
+        const unionX = x.get(late ?? id);
+        if (unionX === undefined) return;
         const target = targetOfUnion(index, id, x, centreLine, metrics);
         if (target === null) return;
         const delta = unionX - target;

@@ -525,6 +525,95 @@ test('муж и жена над детьми: кольцо пары по цен�
   assert.ok(Math.abs(x('susanna') - x('heinrich')) <= CARD_METRICS.standard.width + 60, 'Susanna рядом с мужем');
 });
 
+test('D91: выбранный ребёнок со своей семьёй не стоит под стволом — пара над серединой блока, дуга у ребёнка', () => {
+  // Образец MyHeritage 31.10.2026: у Johann Peter и Alexandra три сына, младший
+  // Gennadi выбран, у него жена Elena и четверо детей. Ствол родителей стоит в
+  // середине блока потомков (от Peter до детей Gennadi), поэтому Gennadi
+  // оказывается под матерью, перекладина идёт вбок и у него появляется дуга.
+  // Прежнее исключение «пара прямо над предком выбранного» ставило кольцо
+  // ровно над Gennadi: линия шла прямой вертикалью, дуги не было.
+  const ids = ['jp', 'am', 'peter61', 'johann64', 'gennadi', 'elena', 'ilja', 'dennis', 'victoria', 'evelyn'];
+  const born = { jp: '1939', am: '1939', peter61: '1961', johann64: '1964', gennadi: '1966', elena: '1971', ilja: '1992', dennis: '1996', victoria: '1998', evelyn: '2000' };
+  const people = ids.map((id) => person(id, born[id]));
+  const relationships = [
+    link('s1', 'jp', 'am', 'spouse'),
+    link('s2', 'gennadi', 'elena', 'spouse'),
+    ...['peter61', 'johann64', 'gennadi'].flatMap((k, i) => [link(`jp-${i}`, 'jp', k, 'parent'), link(`am-${i}`, 'am', k, 'parent')]),
+    ...['ilja', 'dennis', 'victoria', 'evelyn'].flatMap((k, i) => [link(`g-${i}`, 'gennadi', k, 'parent'), link(`e-${i}`, 'elena', k, 'parent')])
+  ];
+  const { byId, graph } = layoutOf(people, relationships, undefined, 'gennadi');
+  const ring = (a, b) => byId.get([...graph.unions.values()].find((u) => [...u.partners].sort().join() === [a, b].sort().join()).id).position.x;
+  const x = (id) => byId.get(id).position.x;
+
+  const block = ['peter61', 'johann64', 'gennadi', 'elena', 'ilja', 'dennis', 'victoria', 'evelyn'].map(x);
+  const middle = (Math.min(...block) + Math.max(...block)) / 2;
+  assert.ok(Math.abs(ring('jp', 'am') - middle) < 1, `ствол родителей в середине блока потомков: ${ring('jp', 'am')} против ${middle}`);
+  // Допуск прямой вертикали у линий — 21 px (ALIGN_TOLERANCE): смещение больше
+  // него — перекладина идёт вбок с дугой.
+  const offset = Math.abs(ring('jp', 'am') - x('gennadi'));
+  assert.ok(offset > 21, `Gennadi стоит не под стволом: смещение ${offset} px`);
+  // Образец: ствол правее центра матери не уходит дальше её карточки.
+  assert.ok(x('gennadi') > ring('jp', 'am'), 'Gennadi правее ствола');
+  // Блоки братьев в своих полосах: дети Gennadi не заходят под Johann, левый
+  // край их блока — не ближе ширины карточки и просвета 40 к Johann.
+  const step = CARD_METRICS.standard.width + 40;
+  const kidsLeft = Math.min(...['ilja', 'dennis', 'victoria', 'evelyn'].map(x));
+  assert.ok(kidsLeft - x('johann64') >= step - 1, `дети Gennadi не под братом: ${kidsLeft - x('johann64')} против ${step}`);
+  assert.ok(x('johann64') - x('peter61') >= step - 1, 'Johann не ближе шага к Peter');
+});
+
+test('D91: брак двоюродных — один человек в ветвях двух братьев, упаковка не зацикливается и карточки не наезжают', () => {
+  // У братьев a и b общие потомки: дети a и b (двоюродные) поженились. Сдвиг
+  // ветви одного брата уводит общего человека от другого, поэтому для такого
+  // союза упаковка отключена; раскладка обязана закончиться, а карточки в ряду —
+  // не наезжать друг на друга.
+  const ids = ['f', 'm', 'a', 'aw', 'b', 'bw', 'ac', 'bc', 'g'];
+  const people = ids.map((id, i) => person(id, `19${10 + i}`));
+  const relationships = [
+    link('s1', 'f', 'm', 'spouse'),
+    link('s2', 'a', 'aw', 'spouse'),
+    link('s3', 'b', 'bw', 'spouse'),
+    link('s4', 'ac', 'bc', 'spouse'),
+    ...['a', 'b'].flatMap((k) => [link(`f-${k}`, 'f', k, 'parent'), link(`m-${k}`, 'm', k, 'parent')]),
+    link('a-ac', 'a', 'ac', 'parent'), link('aw-ac', 'aw', 'ac', 'parent'),
+    link('b-bc', 'b', 'bc', 'parent'), link('bw-bc', 'bw', 'bc', 'parent'),
+    link('ac-g', 'ac', 'g', 'parent'), link('bc-g', 'bc', 'g', 'parent')
+  ];
+  const { result } = layoutOf(people, relationships);
+  const persons = result.nodes.filter((entry) => ids.includes(entry.id));
+  assert.equal(persons.length, ids.length, 'все люди разложены');
+  persons.forEach((entry) => assert.ok(Number.isFinite(entry.position.x), `x конечен: ${entry.id}`));
+  const rows = new Map();
+  persons.forEach((entry) => rows.set(entry.position.y, [...(rows.get(entry.position.y) ?? []), entry.position.x]));
+  const width = CARD_METRICS.standard.width;
+  rows.forEach((xs, y) => {
+    const sorted = [...xs].sort((p, q) => p - q);
+    for (let i = 1; i < sorted.length; i += 1) assert.ok(sorted[i] - sorted[i - 1] >= width - 1, `карточки в ряду y=${y} наезжают`);
+  });
+  const span = Math.max(...persons.map((entry) => entry.position.x)) - Math.min(...persons.map((entry) => entry.position.x));
+  assert.ok(span < 20 * (width + 40), `ряд не раздулся: ширина ${span}`);
+});
+
+test('D91: у брата без семьи рядом с братом с семьёй полосы не пересекаются, ряды не перекрываются', () => {
+  // Без своих семей братья стоят вплотную; у среднего из трёх семья — его блок
+  // занимает свою полосу, соседние стоят по краям от неё.
+  const ids = ['f', 'm', 'a', 'b', 'c', 'bw', 'b1', 'b2', 'b3'];
+  const people = ids.map((id, i) => person(id, `19${10 + i}`));
+  const relationships = [
+    link('s1', 'f', 'm', 'spouse'),
+    link('s2', 'b', 'bw', 'spouse'),
+    ...['a', 'b', 'c'].flatMap((k) => [link(`f-${k}`, 'f', k, 'parent'), link(`m-${k}`, 'm', k, 'parent')]),
+    ...['b1', 'b2', 'b3'].flatMap((k, i) => [link(`b-${i}`, 'b', k, 'parent'), link(`w-${i}`, 'bw', k, 'parent')])
+  ];
+  const { byId } = layoutOf(people, relationships);
+  const x = (id) => byId.get(id).position.x;
+  const step = CARD_METRICS.standard.width + 40;
+  const kids = ['b1', 'b2', 'b3'].map(x);
+  assert.ok(x('b') - x('a') >= step - 1, 'a левее b не ближе шага');
+  assert.ok(Math.min(...kids) - x('a') >= step - 1, 'дети b не под a');
+  assert.ok(x('c') - Math.max(x('bw'), ...kids) >= step - 1, 'c правее блока b не ближе шага');
+});
+
 test('кольцо пары ровно над серединой блока потомков, даже когда семьи детей разной ширины', () => {
   // Замечание владельца 04.10: после разведения наложений пара стояла в
   // стороне на 16–30 px. С 10.10 (решение «2б», образец MyHeritage) цель —
