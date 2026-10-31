@@ -989,7 +989,31 @@
 
     /* ── ПОЛНОЭКРАННЫЙ ШЛЮЗ (стартовая страница до входа) ── */
     .modal-overlay.gate-mode {
-      background: linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
+      background-color: #0a1c2c;
+      background-image:
+        linear-gradient(180deg, rgba(15,36,54,.78) 0%, rgba(10,28,44,.84) 100%),
+        url('/assets/brand/gate-hero-1280.webp'),
+        linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
+      background-size: cover, cover, cover;
+      background-position: center, center 40%, center;
+      background-repeat: no-repeat;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 16px;
+    }
+    .modal-overlay.gate-mode .modal { margin: auto; }
+    @media (min-width: 1281px), (min-width: 601px) and (orientation: portrait) and (min-height: 721px) {
+      .modal-overlay.gate-mode {
+        background-image:
+          linear-gradient(180deg, rgba(15,36,54,.78) 0%, rgba(10,28,44,.84) 100%),
+          url('/assets/brand/gate-hero-1920.webp'),
+          linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
+      }
+    }
+    @media (forced-colors: active) {
+      .modal-overlay.gate-mode {
+        background-image: linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
+      }
     }
     .modal-overlay.gate-mode .modal-close { display: none; }
     .modal-overlay.gate-mode .modal {
