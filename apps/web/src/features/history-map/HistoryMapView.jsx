@@ -11,6 +11,7 @@ import { Map as MapIcon, Clock, Plus, AlertCircle, X, MapPin, Trash2 } from 'luc
 import { apiFetch } from '../../shared/api.js';
 import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
+import { safeHref } from '../../safeHref.js';
 import { displayName, yearOf } from '../../shared/people.js';
 import { EVENT_TYPE_KEYS, placePopupHtml } from './placePopup.js';
 
@@ -630,8 +631,8 @@ function PlaceDetails({ placeId, lang, onClose, onOpen }) {
           <ul className="hist-list">
             {sources.map(s => (
               <li key={s.id}>
-                {s.url
-                  ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.title}</a>
+                {safeHref(s.url)
+                  ? <a href={safeHref(s.url)} target="_blank" rel="noreferrer noopener">{s.title}</a>
                   : s.title}
                 {s.publication ? <span className="hist-dim"> · {s.publication}</span> : null}
                 {s.detail ? <span className="hist-dim"> · {s.detail}</span> : null}
@@ -838,8 +839,8 @@ export function MennoniteHistoryPage() {
                   <div className="hist-timeline-meta">
                     <ConfidenceBadge level={event.confidence_level} lang={lang} />
                     {(event.sources || []).map(source => (
-                      source.url
-                        ? <a key={source.id} className="hist-src-link" href={source.url} target="_blank" rel="noreferrer noopener">{source.title}</a>
+                      safeHref(source.url)
+                        ? <a key={source.id} className="hist-src-link" href={safeHref(source.url)} target="_blank" rel="noreferrer noopener">{source.title}</a>
                         : <span key={source.id} className="hist-dim">{source.title}</span>
                     ))}
                   </div>
@@ -995,8 +996,8 @@ export function MennoniteHistoryPage() {
           <ul className="hist-list">
             {sources.map(source => (
               <li key={source.id}>
-                {source.url
-                  ? <a href={source.url} target="_blank" rel="noreferrer noopener">{source.title}</a>
+                {safeHref(source.url)
+                  ? <a href={safeHref(source.url)} target="_blank" rel="noreferrer noopener">{source.title}</a>
                   : source.title}
                 {source.publication ? <span className="hist-dim"> · {source.publication}</span> : null}
                 {source.note ? <div className="hist-dim">{source.note}</div> : null}

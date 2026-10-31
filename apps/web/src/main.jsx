@@ -23,6 +23,7 @@ import PhotosView, { SourcesView } from "./features/sources-gallery/SourcesGalle
 import DnaWorkspace from "./features/dna/DnaWorkspace.jsx";
 import ForumView, { ColonyTopNav, ColonyTopNavCollapsed, SuggestSettlementModal } from "./features/forum/ForumView.jsx";
 import { apiFetch } from "./shared/api.js";
+import { safeHref } from "./safeHref.js";
 import { countUnread } from "./shared/unread.js";
 import { displayName, yearOf, initialsOf } from "./shared/people.js";
 import { PageTitle, Button, EmptyState } from "./shared/ui.jsx";
@@ -571,7 +572,7 @@ function EventsView({ user }) {
              <strong>{ev.title}</strong>
              <small>{ev.event_date ? new Date(ev.event_date).toLocaleDateString('ru-RU') + ' · ' : ''}{ev.location || t('o-online')}</small>
              {ev.description && <p style={{ margin: '4px 0 0', fontSize: '0.85rem' }}>{ev.description}</p>}
-             {ev.url && <a href={ev.url} target="_blank" rel="noreferrer" className="text-button-inline">{t('b-more')}</a>}
+             {safeHref(ev.url) && <a href={safeHref(ev.url)} target="_blank" rel="noreferrer" className="text-button-inline">{t('b-more')}</a>}
            </div>
            {(ev.created_by === (user && user.id) || (user && user.role === 'admin')) && <button className="member-action" onClick={() => handleDelete(ev.id)}>{t('b-delete')}</button>}
          </div>
@@ -660,7 +661,7 @@ function ExpertsView({ user }) {
              <h3>{ex.name}</h3>
              {ex.bio && <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '4px 0' }}>{ex.bio}</p>}
              {ex.contact_email && <a href={'mailto:' + ex.contact_email} className="text-button-inline">{ex.contact_email}</a>}
-             {ex.contact_url && <a href={ex.contact_url} target="_blank" rel="noreferrer" className="text-button-inline" style={{ display: 'block' }}>{t('b-link-arrow')}</a>}
+             {safeHref(ex.contact_url) && <a href={safeHref(ex.contact_url)} target="_blank" rel="noreferrer" className="text-button-inline" style={{ display: 'block' }}>{t('b-link-arrow')}</a>}
            </div>
            {(ex.created_by === (user && user.id) || (user && user.role === 'admin')) && <button className="text-button" onClick={() => handleDelete(ex.id)}><Trash2 size={14}/></button>}
          </article>
@@ -771,7 +772,7 @@ function ArchiveCatalogView({ user, initialQuery }) {
              <span className="source-type">{t(RECORD_TYPE_KEYS[r.record_type] || 'ev-other')}{r.year_from ? ' · ' + r.year_from + (r.year_to && r.year_to !== r.year_from ? '–' + r.year_to : '') : ''}</span>
              <h3>{r.title}</h3>
              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{[r.settlement, r.region].filter(Boolean).join(', ') || '—'}{r.repository ? ' · ' + r.repository : ''}</span>
-             {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="text-button-inline" style={{ display: 'block', marginTop: 6 }}>{t('b-open-source')}</a>}
+             {safeHref(r.url) && <a href={safeHref(r.url)} target="_blank" rel="noreferrer" className="text-button-inline" style={{ display: 'block', marginTop: 6 }}>{t('b-open-source')}</a>}
            </div>
            {(r.created_by === (user && user.id) || (user && user.role === 'admin')) && <button className="text-button" onClick={() => handleDelete(r.id)}><Trash2 size={14}/></button>}
          </article>

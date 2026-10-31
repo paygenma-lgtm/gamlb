@@ -14,6 +14,7 @@ import React, {
 } from 'react';
 import { Search, Calendar, MapPin, ArrowRight, Bookmark, LayoutGrid } from 'lucide-react';
 import { useLang } from './i18n.jsx';
+import { safeHref } from './safeHref.js';
 import { clearSearchHistory, readSearchHistory, saveSearchHistory } from './searchHistory.js';
 import './SearchPage.css';
 
@@ -234,8 +235,8 @@ function ResultCard({ result, query, t }) {
           {result.notes && <div className="sp__card__meta"><span className="sp__card__meta-item">{result.notes}</span></div>}
         </div>
         <div className="sp__card__actions">
-          {result.url
-            ? <a className="sp__card__btn sp__card__btn--primary" href={result.url} target="_blank" rel="noreferrer">{t('search-open')}</a>
+          {safeHref(result.url)
+            ? <a className="sp__card__btn sp__card__btn--primary" href={safeHref(result.url)} target="_blank" rel="noreferrer">{t('search-open')}</a>
             : <button className="sp__card__btn sp__card__btn--primary" disabled>{t('search-no-link')}</button>}
         </div>
       </article>

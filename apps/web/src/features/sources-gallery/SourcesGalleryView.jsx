@@ -4,6 +4,7 @@ import { apiFetch, apiUpload } from '../../shared/api.js';
 import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
 import { displayName } from '../../shared/people.js';
 import { useLang } from '../../i18n.jsx';
+import { safeHref } from '../../safeHref.js';
 
 const SOURCE_TYPES = ['Документ', 'Архив', 'Церковная книга', 'Метрическая книга', 'Перепись', 'Медиа', 'Публикация', 'Другое'];
 const SOURCE_TYPE_KEYS = { 'Документ': 'st-document', 'Архив': 'st-archive', 'Церковная книга': 'st-church', 'Метрическая книга': 'st-metric', 'Перепись': 'st-census', 'Медиа': 'st-media', 'Публикация': 'st-publication', 'Другое': 'ev-other' };
@@ -278,7 +279,7 @@ function SourceDetailModal({ treeId, sourceId, people, onClose, onChanged }) {
         <div className="detail-row"><span>{t('f-archive-c')}</span><strong>{data.source.repository || '—'}</strong></div>
         <div className="detail-row"><span>{t('f-author-c')}</span><strong>{data.source.author || '—'}</strong></div>
         <div className="detail-row"><span>{t('f-date-c')}</span><strong>{data.source.publication_date || '—'}</strong></div>
-        {data.source.url && <div className="detail-row"><span>{t('f-link-c')}</span><strong><a href={data.source.url} target="_blank" rel="noreferrer">{data.source.url}</a></strong></div>}
+        {data.source.url && <div className="detail-row"><span>{t('f-link-c')}</span><strong>{safeHref(data.source.url) ? <a href={safeHref(data.source.url)} target="_blank" rel="noreferrer">{data.source.url}</a> : data.source.url}</strong></div>}
 
         <h3 style={{ marginTop: 24 }}>Цитаты ({data.citations.length})</h3>
         {data.citations.length === 0

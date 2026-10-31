@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from './db.js';
+import { httpUrl } from './httpUrl.js';
 
 const router = Router();
 
@@ -17,7 +18,7 @@ const recordSchema = z.object({
   fondNumber: z.string().trim().max(100).optional(),
   confession: z.string().trim().max(100).optional(),
   digitalCopyAvailable: z.boolean().optional(),
-  url: z.string().trim().max(500).url().optional().or(z.literal('')),
+  url: httpUrl,
   notes: z.string().trim().max(1000).optional()
 });
 
