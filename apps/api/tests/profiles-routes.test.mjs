@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const read = (name) => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
+// \r\n → \n: в Windows-копии с core.autocrlf исходники читаются с CRLF, а разбор ищет '\n}\n'.
+const read = (name) => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 function routeBody(source, header) {
   const start = source.indexOf(header);

@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import express from 'express';
 
-const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+// \r\n → \n: в Windows-копии с core.autocrlf исходники читаются с CRLF, а разбор ищет '\n}\n'.
+const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const server = read('server.js');
 const store = read('store.js');
 const home = read('home.js');

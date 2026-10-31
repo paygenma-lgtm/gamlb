@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+// \r\n → \n: в Windows-копии с core.autocrlf index.html читается с CRLF, а разбор ищет '\n}\n'.
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 function extractFunction(name) {
   const start = html.indexOf(`function ${name}(`);
