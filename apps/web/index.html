@@ -1069,8 +1069,21 @@
       gap: 8px;
     }
     /* Кнопка Google справа от языков — только пока открыта панель «Войти» */
-    .gate-google { display: none; margin-left: auto; line-height: 0; }
-    .modal:has(#panel-login.active) .gate-google { display: block; }
+    .gate-google { display: none; position: relative; margin-left: auto; line-height: 0; }
+    /* Подпись появляется только после того, как Google отрисовал свою кнопку (is-ready) */
+    .modal:has(#panel-login.active) .gate-google.is-ready { display: block; }
+    .gate-google:focus-within .gate-google-label { outline: 2px solid #d9a441; outline-offset: 2px; }
+    /* Видимая подпись в стиле языковых кнопок; нажатие принимает прозрачная
+       официальная кнопка Google (значок 40×40), растянутая ровно на подпись. */
+    .gate-google .gate-google-label {
+      display: block; box-sizing: border-box; width: 86px; height: 24px;
+      line-height: 12px; text-align: center; pointer-events: none;
+    }
+    .gate-google .gate-google-hit {
+      position: absolute; left: 0; top: 0; width: 40px; height: 40px;
+      transform-origin: 0 0; transform: scale(2.15, 0.6);
+      opacity: .01; overflow: hidden; cursor: pointer;
+    }
     .gate-lang-switcher .lang-btn {
       background: rgba(255,255,255,.06);
       border: 1px solid rgba(255,255,255,.16);
@@ -1529,7 +1542,10 @@
         <button class="lang-btn active" onclick="setLang('de')">DE</button>
         <button class="lang-btn" onclick="setLang('en')">EN</button>
         <button class="lang-btn" onclick="setLang('ru')">RU</button>
-        <div class="gate-google" id="googleLoginBtnContainer"></div>
+        <div class="gate-google">
+          <span class="lang-btn gate-google-label" aria-hidden="true">Google</span>
+          <div class="gate-google-hit" id="googleLoginBtnContainer" role="group" aria-label="Google"></div>
+        </div>
       </div>
       <div class="gate-logo"><img src="/assets/brand/gamlb-mark.svg" alt="" onerror="this.style.display='none'">GAMLB</div>
       <div class="gate-subtitle" data-i18n="nav-tagline">Genealogische Gemeinschaft</div>
@@ -2446,9 +2462,9 @@ function renderGoogleButton(containerId) {
   if (loginContainer) {
     loginContainer.innerHTML = '';
     google.accounts.id.renderButton(loginContainer, {
-      type: 'standard', theme: 'filled_black', size: 'small',
-      text: 'signin', shape: 'pill'
+      type: 'icon', theme: 'outline', size: 'large', shape: 'square'
     });
+    loginContainer.parentElement.classList.add('is-ready');
   }
 }
 
