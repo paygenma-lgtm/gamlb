@@ -989,7 +989,31 @@
 
     /* ── ПОЛНОЭКРАННЫЙ ШЛЮЗ (стартовая страница до входа) ── */
     .modal-overlay.gate-mode {
-      background: linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
+      background-color: #0a1c2c;
+      background-image:
+        linear-gradient(180deg, rgba(15,36,54,.78) 0%, rgba(10,28,44,.84) 100%),
+        url('/assets/brand/gate-hero-1280.webp'),
+        linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
+      background-size: cover, cover, cover;
+      background-position: center, center 40%, center;
+      background-repeat: no-repeat;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 16px;
+    }
+    .modal-overlay.gate-mode .modal { margin: auto; }
+    @media (min-width: 1281px), (min-width: 601px) and (orientation: portrait) and (min-height: 721px) {
+      .modal-overlay.gate-mode {
+        background-image:
+          linear-gradient(180deg, rgba(15,36,54,.78) 0%, rgba(10,28,44,.84) 100%),
+          url('/assets/brand/gate-hero-1920.webp'),
+          linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
+      }
+    }
+    @media (forced-colors: active) {
+      .modal-overlay.gate-mode {
+        background-image: linear-gradient(160deg, #16324a 0%, #0f2436 60%, #0a1c2c 100%);
+      }
     }
     .modal-overlay.gate-mode .modal-close { display: none; }
     .modal-overlay.gate-mode .modal {
@@ -1039,8 +1063,26 @@
       position: absolute;
       top: 16px;
       left: 20px;
+      right: 20px;
       display: flex;
+      align-items: center;
       gap: 8px;
+    }
+    /* Кнопка Google справа от языков — только пока открыта панель «Войти» */
+    .gate-google { display: none; position: relative; margin-left: auto; line-height: 0; }
+    /* Подпись появляется только после того, как Google отрисовал свою кнопку (is-ready) */
+    .modal:has(#panel-login.active) .gate-google.is-ready { display: block; }
+    .gate-google:focus-within .gate-google-label { outline: 2px solid #d9a441; outline-offset: 2px; }
+    /* Видимая подпись в стиле языковых кнопок; нажатие принимает прозрачная
+       официальная кнопка Google (значок 40×40), растянутая ровно на подпись. */
+    .gate-google .gate-google-label {
+      display: block; box-sizing: border-box; width: 86px; height: 24px;
+      line-height: 12px; text-align: center; pointer-events: none;
+    }
+    .gate-google .gate-google-hit {
+      position: absolute; left: 0; top: 0; width: 40px; height: 40px;
+      transform-origin: 0 0; transform: scale(2.15, 0.6);
+      opacity: .01; overflow: hidden; cursor: pointer;
     }
     .gate-lang-switcher .lang-btn {
       background: rgba(255,255,255,.06);
@@ -1500,6 +1542,10 @@
         <button class="lang-btn active" onclick="setLang('de')">DE</button>
         <button class="lang-btn" onclick="setLang('en')">EN</button>
         <button class="lang-btn" onclick="setLang('ru')">RU</button>
+        <div class="gate-google">
+          <span class="lang-btn gate-google-label" aria-hidden="true">Google</span>
+          <div class="gate-google-hit" id="googleLoginBtnContainer" role="group" aria-label="Google"></div>
+        </div>
       </div>
       <div class="gate-logo"><img src="/assets/brand/gamlb-mark.svg" alt="" onerror="this.style.display='none'">GAMLB</div>
       <div class="gate-subtitle" data-i18n="nav-tagline">Genealogische Gemeinschaft</div>
@@ -1668,6 +1714,7 @@ const translations = {
     "form-email": "E-Mail", "form-password": "Passwort", "form-name": "Vor- und Nachname",
     "form-login-btn": "Anmelden", "form-register-btn": "Kostenlos registrieren",
     "oauth-google": "Mit Google registrieren", "oauth-or": "oder",
+    "err-google-not-registered": "Dieses Google-Konto ist noch nicht registriert. Bitte registrieren Sie sich zuerst.",
     "reg-subscription-title": "Abonnement", "reg-subscription-note": "Wählen Sie einen Tarif, um die Registrierung fortzusetzen.",
     "reg-choose-plan": "Kein Tarif gewählt — zum Auswählen klicken", "form-register-continue-with": "Weiter mit",
     "ph-lastname": "Mustermann", "ph-firstname": "Max",
@@ -1790,6 +1837,7 @@ const translations = {
     "form-email": "E-Mail", "form-password": "Пароль", "form-name": "Имя и фамилия",
     "form-login-btn": "Войти", "form-register-btn": "Зарегистрироваться бесплатно",
     "oauth-google": "Регистрация через Google", "oauth-or": "или",
+    "err-google-not-registered": "Этот Google-аккаунт ещё не зарегистрирован. Сначала зарегистрируйтесь.",
     "reg-subscription-title": "Подписка", "reg-subscription-note": "Выберите тариф, чтобы продолжить регистрацию.",
     "reg-choose-plan": "Тариф не выбран — нажмите, чтобы выбрать", "form-register-continue-with": "Продолжить с",
     "ph-lastname": "Иванов", "ph-firstname": "Иван",
@@ -1912,6 +1960,7 @@ const translations = {
     "form-email": "Email", "form-password": "Password", "form-name": "Full Name",
     "form-login-btn": "Sign In", "form-register-btn": "Register for Free",
     "oauth-google": "Continue with Google", "oauth-or": "or",
+    "err-google-not-registered": "This Google account isn't registered yet. Please sign up first.",
     "reg-subscription-title": "Subscription", "reg-subscription-note": "Choose a plan to continue registration.",
     "reg-choose-plan": "No plan selected — click to choose", "form-register-continue-with": "Continue with",
     "ph-lastname": "Smith", "ph-firstname": "John",
@@ -2408,22 +2457,44 @@ function renderGoogleButton(containerId) {
       width: Math.min(container.offsetWidth || 320, 400)
     });
   }
+  // Малая кнопка в строке языков: вход уже зарегистрированных (панель «Войти»).
+  const loginContainer = document.getElementById('googleLoginBtnContainer');
+  if (loginContainer) {
+    loginContainer.innerHTML = '';
+    google.accounts.id.renderButton(loginContainer, {
+      type: 'icon', theme: 'outline', size: 'large', shape: 'square'
+    });
+    loginContainer.parentElement.classList.add('is-ready');
+  }
 }
 
 async function handleGoogleCredential(response) {
-  showError('register', '');
+  // Малая кнопка видна только на панели «Войти», большая — только на «Регистрация»:
+  // активная панель однозначно говорит, откуда нажато.
+  const loginPanel = document.getElementById('panel-login');
+  const fromLogin = !!(loginPanel && loginPanel.classList.contains('active'));
+  const panelId = fromLogin ? 'login' : 'register';
+  showError(panelId, '');
   try {
     const res  = await fetch('/api/auth/google', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: response.credential })
+      body: JSON.stringify(fromLogin
+        ? { credential: response.credential, mode: 'login' }
+        : { credential: response.credential })
     });
     const body = await res.json().catch(() => ({}));
+    if (fromLogin && res.status === 404 && body.error === 'GOOGLE_NOT_REGISTERED') {
+      // Аккаунта нет: переводим на регистрацию и объясняем, почему.
+      switchTab('register');
+      showError('register', translations[currentLang]['err-google-not-registered']);
+      return;
+    }
     if (!res.ok) throw new Error(body.error || 'GOOGLE_LOGIN_FAILED');
     await goAfterLogin();
   } catch(err) {
-    showError('register', 'Google-Anmeldung fehlgeschlagen: ' + err.message);
+    showError(panelId, 'Google-Anmeldung fehlgeschlagen: ' + err.message);
   }
 }
 

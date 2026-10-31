@@ -171,7 +171,11 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(128)
 });
-const googleSchema = z.object({ credential: z.string().min(20) });
+// mode: 'login' — вход с панели «Войти»: неизвестной почте аккаунт не создаётся.
+const googleSchema = z.object({
+  credential: z.string().min(20),
+  mode: z.literal('login').optional()
+});
 const googleCodeSchema = z.object({ code: z.string().min(20) });
 const verifyEmailSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -525,6 +529,9 @@ app.post('/api/auth/google', async (req, res, next) => {
       if (!user.emailVerified) patch.passwordHash = null;
       user = await updateUser(user.id, patch);
     } else {
+      if (!user && data.mode === 'login') {
+        return res.status(404).json({ error: 'GOOGLE_NOT_REGISTERED' });
+      }
       user = await createUser({ ...googleUser, emailVerified: true });
       try {
         const freePlan = await getPlanByName('Free');
