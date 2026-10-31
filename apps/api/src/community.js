@@ -9,6 +9,7 @@ import {
   FORUM_SECTION_IDS, FORUM_CONFESSION_IDS, isForumSection, isForumConfession
 } from './forumSections.js';
 import { COLONY_HEADING_IDS, isColonyHeading } from './colonyHeadings.js';
+import { httpUrl } from './httpUrl.js';
 
 const router = Router();
 
@@ -606,7 +607,7 @@ const eventSchema = z.object({
   description: z.string().trim().max(2000).optional(),
   eventDate: z.string().trim().max(20).optional(),
   location: z.string().trim().max(300).optional(),
-  url: z.string().trim().max(500).url().optional().or(z.literal(''))
+  url: httpUrl
 });
 
 router.get('/events', async (req, res, next) => {
@@ -646,7 +647,7 @@ const expertSchema = z.object({
   region: z.string().trim().max(200).optional(),
   bio: z.string().trim().max(2000).optional(),
   contactEmail: z.string().trim().email().max(254).optional().or(z.literal('')),
-  contactUrl: z.string().trim().max(500).url().optional().or(z.literal(''))
+  contactUrl: httpUrl
 });
 
 router.get('/experts', async (req, res, next) => {

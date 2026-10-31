@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from './db.js';
 import { assertPersonsInTree, assertEventInTree } from './treeScope.js';
+import { httpUrl } from './httpUrl.js';
 
 const router = Router();
 
@@ -14,7 +15,7 @@ const sourceSchema = z.object({
   repository: z.string().trim().max(300).optional(),
   author: z.string().trim().max(200).optional(),
   publicationDate: z.string().trim().max(60).optional(),
-  url: z.string().trim().max(500).url().optional().or(z.literal(''))
+  url: httpUrl
 });
 
 const citationSchema = z.object({

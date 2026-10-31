@@ -16,6 +16,7 @@
 // проверки сразу во всём приложении.
 
 import { z } from 'zod';
+import { httpUrl } from '../httpUrl.js';
 
 /** @typedef {'exact'|'circa'|'before'|'after'|'range'|'unknown'} DatePrecision */
 export const DATE_PRECISIONS = Object.freeze(['exact', 'circa', 'before', 'after', 'range', 'unknown']);
@@ -326,7 +327,7 @@ export const sourceSchema = z.object({
   title: shortText,
   author: z.string().trim().max(300).optional(),
   publication: z.string().trim().max(300).optional(),
-  url: z.string().trim().max(500).url().optional().or(z.literal('')),
+  url: httpUrl,
   sourceType: enumOf(SOURCE_TYPES).optional(),
   accessedOn: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')),
   confidenceLevel: enumOf(CONFIDENCE_LEVELS).optional(),
