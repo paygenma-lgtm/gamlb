@@ -135,6 +135,15 @@ test('server.js: зона администратора закрыта прове
 });
 
 test('server.js: маршруты кода смонтированы за входом и с ограничением попыток', () => {
-  assert.match(server, /app\.use\('\/api\/auth\/totp', requireUser, adminMfaRouter\)/);
-  assert.match(server, /app\.use\('\/api\/auth\/totp'[^\n]*rateLimit\(/s, 'у /api/auth/totp нет отдельного ограничителя попыток');
+  // Ограничитель — после requireUser и с ключом по id пользователя: за прокси IP общий,
+  // и по IP десять неудач любого вошедшего пользователя блокировали ввод кода всем администраторам.
+  assert.match(server, /app\.use\('\/api\/auth\/totp', requireUser, totpFailLimiter, adminMfaRouter\)/);
+  assert.doesNotMatch(server, /app\.use\('\/api\/auth\/totp', rateLimit\(/, 'ограничитель кода снова стоит до requireUser');
+  const limiter = server.match(/const totpFailLimiter = rateLimit\(\{[\s\S]*?\n\}\);/);
+  assert.ok(limiter, 'totpFailLimiter не объявлен на уровне модуля');
+  assert.match(limiter[0], /windowMs: 15 \* 60 \* 1000/);
+  assert.match(limiter[0], /limit: 10\b/);
+  assert.match(limiter[0], /skipSuccessfulRequests: true/);
+  assert.match(limiter[0], /skip: req => req\.method === 'GET'/);
+  assert.match(limiter[0], /keyGenerator: \(req\) => req\.user\.id/, 'ключ ограничителя кода не id пользователя');
 });
