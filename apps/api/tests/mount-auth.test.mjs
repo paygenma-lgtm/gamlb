@@ -14,7 +14,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
+// \r\n → \n: в Windows-копии с core.autocrlf файл читается с CRLF, и построчный разбор не находит маршруты.
+const source = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 /**
  * Собирает все вызовы app.use, у которых первым аргументом идёт строковый

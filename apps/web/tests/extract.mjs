@@ -78,7 +78,8 @@ const STUBS = `
  * @returns {Record<string, unknown>} контекст с извлечёнными объявлениями
  */
 export function loadWidget(request) {
-  const source = readFileSync(INDEX_PATH, 'utf8');
+  // \r\n → \n: в Windows-копии с core.autocrlf index.html читается с CRLF, а поиск блоков идёт по '\n'.
+  const source = readFileSync(INDEX_PATH, 'utf8').replace(/\r\n/g, '\n');
   const parts = [STUBS];
 
   const names = [];
@@ -101,5 +102,5 @@ export function loadWidget(request) {
 }
 
 export function widgetSource() {
-  return readFileSync(INDEX_PATH, 'utf8');
+  return readFileSync(INDEX_PATH, 'utf8').replace(/\r\n/g, '\n');
 }

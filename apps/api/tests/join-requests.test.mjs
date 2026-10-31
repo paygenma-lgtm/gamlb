@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const read = (name) => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
+// \r\n → \n: в Windows-копии с core.autocrlf исходники читаются с CRLF.
+const read = (name) => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const migration = () => readFileSync(new URL('../data/migrations/034_join_requests.sql', import.meta.url), 'utf8');
 const code = (sql) => sql.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n').toLowerCase();
 const rules = () => import('../src/joinRules.js');
@@ -188,7 +189,7 @@ test('сообщение запросившему о решении: три яз
   }
   const yes = decisionMessage(true); const no = decisionMessage(false);
   // названия раздела совпадают с подписями интерфейса (cab-tab-shared) на трёх языках
-  const i18n = readFileSync(new URL('../../web/src/i18n.jsx', import.meta.url), 'utf8');
+  const i18n = readFileSync(new URL('../../web/src/i18n.jsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   for (const label of ['Freigegebene Stammbäume', 'Shared with me', 'Деревья с доступом']) {
     assert.ok(i18n.includes(`'cab-tab-shared': '${label}'`), 'нет подписи в интерфейсе: ' + label);
     assert.ok(yes.body.includes(label), 'в сообщении нет названия раздела: ' + label);
