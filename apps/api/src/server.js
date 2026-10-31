@@ -140,6 +140,16 @@ const emailChangeFailLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'TOO_MANY_ATTEMPTS' }
 });
+// Ввод кода второго фактора (adminMfaRouter): 10 неудач за 15 минут на пользователя, GET не считается.
+// Стоит после requireUser, ключ — id пользователя: за прокси IP общий (WORK_PLAN 1.7), и по IP
+// неудачи любого вошедшего пользователя расходовали бы лимит всех администраторов.
+const totpFailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  skip: req => req.method === 'GET',
+  keyGenerator: (req) => req.user.id
+});
 const nameField = z.string().trim().min(1).max(100);
 
 // Отчество из регистрации аккаунта убрано: у владельца учётной записи
@@ -633,9 +643,8 @@ app.use('/api', requireUser, searchRouter);
 
 // Двухэтапный вход администратора: маршруты настройки и ввода кода открыты
 // любому вошедшему администратору, сама зона закрыта замком requireAdminMfa.
-// Считаются только неудачные попытки (код 4xx): 10 неверных кодов за 15 минут.
-app.use('/api/auth/totp', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, skip: req => req.method === 'GET' }));
-app.use('/api/auth/totp', requireUser, adminMfaRouter);
+// Считаются только неудачные попытки (код 4xx): 10 неверных кодов за 15 минут на пользователя (totpFailLimiter).
+app.use('/api/auth/totp', requireUser, totpFailLimiter, adminMfaRouter);
 // Список разрешённых IP (D50) действует только на /api/admin.
 app.use('/api/admin', requireUser, requireAdmin, requireAllowedIp(), requireAdminMfa, adminRouter);
 app.use('/api/grandma-ref', requireUser, requireAdmin, requireAdminMfa, grandmaRefRouter);
