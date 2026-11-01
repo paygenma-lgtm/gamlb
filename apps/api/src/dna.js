@@ -10,6 +10,7 @@ import { DNA_CONSENT_VERSION, hasActiveConsent, sharingSql } from './dnaConsent.
 import { GRANT_KINDS, UPLOAD_KINDS, activeGrantKinds, applyDisclosure, decideDisclosure, decideUploadConsent, grantSql } from './dnaConsentGrants.js';
 import { writeEncryptedFile } from './dnaVault.js';
 import { assertDnaKeyProviderConfigured } from './dnaKeyProvider.js';
+import { DNA_MATCH_ALGORITHM_VERSION } from './dnaMatcher.js';
 import { removeDnaDerivedFiles } from './dnaFileCleanup.js';
 
 export async function cleanupProfileGenotype(genotypePath) { return removeDnaDerivedFiles(genotypePath); }
@@ -103,7 +104,7 @@ router.get('/trees/:treeId/dna/profiles', async (req, res, next) => {
               (select count(*)::int from dna_matches m
                  left join dna_profiles mp on mp.id = m.matched_profile_id
                 where m.profile_id = d.id
-                  and (m.is_auto is not true or (m.algorithm_version=2 and m.source_document_id is not distinct from d.raw_file_document_id and m.matched_source_document_id is not distinct from mp.raw_file_document_id and ${sharingSql('d')} and ${sharingSql('mp')}))) as match_count
+                  and (m.is_auto is not true or (m.algorithm_version=${DNA_MATCH_ALGORITHM_VERSION} and m.source_document_id is not distinct from d.raw_file_document_id and m.matched_source_document_id is not distinct from mp.raw_file_document_id and ${sharingSql('d')} and ${sharingSql('mp')}))) as match_count
        from dna_profiles d
        left join persons p on p.id = d.person_id and p.deleted_at is null
        left join person_names n on n.person_id = p.id and n.is_primary = true
@@ -409,7 +410,7 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
        left join events b on b.person_id = p2.id and b.event_type = 'birth'
        left join events d on d.person_id = p2.id and d.event_type = 'death'
        where m.profile_id = $1
-         and (m.is_auto is not true or (m.algorithm_version=2 and m.source_document_id is not distinct from own.raw_file_document_id and m.matched_source_document_id is not distinct from mp.raw_file_document_id and ${sharingSql('own')} and ${sharingSql('mp')}))
+         and (m.is_auto is not true or (m.algorithm_version=${DNA_MATCH_ALGORITHM_VERSION} and m.source_document_id is not distinct from own.raw_file_document_id and m.matched_source_document_id is not distinct from mp.raw_file_document_id and ${sharingSql('own')} and ${sharingSql('mp')}))
        order by m.shared_cm desc nulls last, m.created_at desc`,
       [req.params.profileId]
     );

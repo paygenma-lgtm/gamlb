@@ -21,6 +21,7 @@ import dnaRouter from '../src/dna.js';
 import ydnaRouter from '../src/ydna.js';
 import dnaToolsRouter from '../src/dnaTools.js';
 import { DNA_CONSENT_VERSION } from '../src/dnaConsent.js';
+import { DNA_MATCH_ALGORITHM_VERSION } from '../src/dnaMatcher.js';
 
 const target = new URL(process.env.DATABASE_URL || 'postgres://invalid/');
 if (!['localhost','127.0.0.1'].includes(target.hostname) || target.port !== '55439' ||
@@ -117,7 +118,7 @@ async function addProfile(treeId, personId, { consent = true } = {}) {
 async function addMatch(profileId, otherProfileId, name) {
   await getDb().query(
     `insert into dna_matches (profile_id, matched_profile_id, matched_name, shared_cm, is_auto, computed_at, algorithm_version)
-     values ($1, $2, $3, 120, true, now(), 2)`,
+     values ($1, $2, $3, 120, true, now(), ${DNA_MATCH_ALGORITHM_VERSION})`,
     [profileId, otherProfileId, name]
   );
 }
@@ -157,7 +158,7 @@ async function run() {
   await getDb().query('update dna_matches set algorithm_version=1 where profile_id=$1 and matched_profile_id=$2', [myProfile, deadProfile]);
   const stale = await request('GET', `/trees/${mine}/dna/profiles/${myProfile}/matches`);
   check('old algorithm version is hidden', !stale.body?.matches?.some(m => m.matched_profile_id === deadProfile), stale.body);
-  await getDb().query('update dna_matches set algorithm_version=2 where profile_id=$1 and matched_profile_id=$2', [myProfile, deadProfile]);
+  await getDb().query(`update dna_matches set algorithm_version=${DNA_MATCH_ALGORITHM_VERSION} where profile_id=$1 and matched_profile_id=$2`, [myProfile, deadProfile]);
   const byProfile = (id) => matches.find((m) => m.matched_profile_id === id) || {};
   const json = JSON.stringify(matches);
 

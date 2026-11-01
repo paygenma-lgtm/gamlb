@@ -7,7 +7,7 @@ import fsp from 'node:fs/promises';
 async function readCacheMetadata(file, context) { await fsp.access(file); const cache = await readProtectedGenotypeStore(file, context); try { return cache.metadata; } finally { cache.clear(); } }
 import { getDb, withTransaction } from './db.js';
 import { GENOTYPE_VERSION } from './dnaGenotypes.js';
-import { estimateRelationshipKey } from './dnaMatcher.js';
+import { DNA_MATCH_ALGORITHM_VERSION, estimateRelationshipKey } from './dnaMatcher.js';
 import { hasActiveConsent as defaultHasActiveConsent, sharingSql } from './dnaConsent.js';
 import { grantSql } from './dnaConsentGrants.js';
 import { runDnaTask } from './dnaJobs.js';
@@ -60,11 +60,11 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     await client.query(
       `insert into dna_matches (profile_id, matched_profile_id, matched_name, relationship_key, shared_cm,
        shared_segments, segment_count, largest_segment_cm, is_auto, computed_at, algorithm_version, source_document_id, matched_source_document_id)
-       values ($1,$2,$3,$4,$5,$6,$6,$7,true,now(),2,$8,$9)
+       values ($1,$2,$3,$4,$5,$6,$6,$7,true,now(),${DNA_MATCH_ALGORITHM_VERSION},$8,$9)
        on conflict (profile_id, matched_profile_id) where is_auto
        do update set matched_name=excluded.matched_name, relationship_key=excluded.relationship_key, shared_cm=excluded.shared_cm,
        shared_segments=excluded.shared_segments, segment_count=excluded.segment_count, largest_segment_cm=excluded.largest_segment_cm,
-       computed_at=now(), algorithm_version=2, source_document_id=excluded.source_document_id, matched_source_document_id=excluded.matched_source_document_id`,
+       computed_at=now(), algorithm_version=${DNA_MATCH_ALGORITHM_VERSION}, source_document_id=excluded.source_document_id, matched_source_document_id=excluded.matched_source_document_id`,
       [a.id, b.id, [b.given_name, b.surname].filter(Boolean).join(' ') || b.testing_company || 'GAMLB',
        estimateRelationshipKey(result.totalCm, result.coverage), result.totalCm, result.segmentCount, result.largestSegmentCm,
        a.raw_file_document_id, b.raw_file_document_id]);

@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 import express from 'express';
+import { DNA_MATCH_ALGORITHM_VERSION } from '../src/dnaMatcher.js';
 
 const target = new URL(process.env.DATABASE_URL || 'postgres://invalid/');
 if (!['localhost','127.0.0.1'].includes(target.hostname) || target.port !== '55439' || target.pathname !== '/gamlb_dna_audit_test' || target.username !== 'dna_audit') {
@@ -135,12 +136,12 @@ try {
   response=await req(compareRoute,'POST',pair);const compared=await response.json();
   assert.equal(response.status,200,JSON.stringify(compared));
   check('real worker comparison with PostgreSQL succeeds',true);
-  check('comparison reports declared build and candidate method',compared.genomeBuild==='37'&&compared.method==='HIR_CANDIDATES_V2');
+  check('comparison reports declared build and candidate method',compared.genomeBuild==='37'&&compared.method==='HIR_STITCH_V3');
   check('comparison returns synthetic candidate segment',compared.segments.length>0);
   check('comparison response contains no filesystem paths',!JSON.stringify(compared).includes(uploadDir));
   const { createDnaQueue } = await import('../src/dnaQueue.js');
   await createDnaQueue().processProfile(kit);
-  const auto=(await db.query('select profile_id,matched_profile_id from dna_matches where is_auto and algorithm_version=2 and ((profile_id=$1 and matched_profile_id=$2) or (profile_id=$2 and matched_profile_id=$1))',[kit,pairedKit])).rows;
+  const auto=(await db.query(`select profile_id,matched_profile_id from dna_matches where is_auto and algorithm_version=${DNA_MATCH_ALGORITHM_VERSION} and ((profile_id=$1 and matched_profile_id=$2) or (profile_id=$2 and matched_profile_id=$1))`,[kit,pairedKit])).rows;
   check('real PostgreSQL automatic queue publishes both directions',auto.length===2);
   const caches=(await db.query('select genotype_path from dna_profiles where id=any($1::uuid[])',[[kit,pairedKit]])).rows;
   for(const cache of caches) {
