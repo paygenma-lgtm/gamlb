@@ -31,7 +31,23 @@ export function parseGedcom(input) {
     else if (tag === 'CHIL' && current?.children) current.children.push(value.replaceAll('@',''));
     else if (tag === 'CONT' && lastTag === 'NAME' && current?.name !== undefined) current.name += ` ${value}`;
   }
+  for (const record of [...people, ...families]) record.events = dedupeEvents(record.events);
   return { people, families };
+}
+
+// Выгрузка «Древа Жизни» 6 повторяет одно и то же событие рождения или смерти до
+// 8 раз подряд (одинаковые дата и место). Точные повторы — тот же тип, дата и место,
+// без учёта регистра и лишних пробелов — склеиваются, остаётся первое. События с
+// другой датой или другим местом остаются: расхождение между источниками не теряется.
+function dedupeEvents(events) {
+  const normalize = (text) => (text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const seen = new Set();
+  return events.filter((event) => {
+    const key = `${event.type}|${normalize(event.date)}|${normalize(event.place)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 // Экспорт строится из семейной модели: муж и жена — партнёры семьи, дети —
