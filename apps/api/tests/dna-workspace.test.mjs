@@ -94,12 +94,12 @@ test('empty, missing-only and Y-only files have no autosomal records', async t =
     const r = await readDna(await fixture(t, text), { collect: true }); assert.equal(r.records.length, 0);
   }
 });
-test('matcher rejects truncated binary and 699 markers cannot pass', () => {
+test('matcher rejects truncated binary and 399 identical markers cannot pass', () => {
   assert.throws(() => compareGenotypeStores(Buffer.alloc(7), Buffer.alloc(6)), /INVALID_GENOTYPE_STORE/);
-  const b = recordsToBuffer(sequence(699)); assert.equal(compareGenotypeStores(b, b).segmentCount, 0);
+  const b = recordsToBuffer(sequence(399)); assert.equal(compareGenotypeStores(b, b).segmentCount, 0);
 });
-test('700 dense matching markers pass the count threshold and comparison is symmetric', () => {
-  const a = recordsToBuffer(sequence(700)), b = recordsToBuffer(sequence(710));
+test('400 dense matching markers pass the count threshold and comparison is symmetric', () => {
+  const a = recordsToBuffer(sequence(400)), b = recordsToBuffer(sequence(410));
   const ab = compareGenotypeStores(a, b), ba = compareGenotypeStores(b, a);
   assert.ok(ab.segmentCount > 0); assert.deepEqual(ab, ba);
   assert.ok(Math.abs(ab.totalCm - ab.segments.reduce((n, s) => n + s.cm, 0)) <= 0.01);
@@ -108,19 +108,25 @@ test('700 markers below 7 cM do not become a segment', () => {
   const b = recordsToBuffer(sequence(700, 10000000, 1)); assert.equal(compareGenotypeStores(b, b).segmentCount, 0);
 });
 test('a gap above 1 Mb cannot bridge two sparse islands', () => {
-  const b = recordsToBuffer([...sequence(350, 1000000, 100), ...sequence(350, 30000000, 100)]);
-  assert.equal(compareGenotypeStores(b, b).segmentCount, 0);
+  const second = 150000000;
+  const b = recordsToBuffer([...sequence(450, 1000000, 25000), ...sequence(450, second, 25000)]);
+  assert.equal(compareGenotypeStores(b, b).segmentCount, 2);
+  const c = recordsToBuffer([...sequence(300, 1000000, 25000), ...sequence(300, 150000000, 25000)]);
+  assert.equal(compareGenotypeStores(c, c).segmentCount, 0);
 });
 test('chromosome changes never join segments', () => {
-  const r = [...sequence(350), ...sequence(350).map(x => ({ ...x, chr: 2 }))];
-  const b = recordsToBuffer(r); assert.equal(compareGenotypeStores(b, b).segmentCount, 0);
+  const half = n => [...sequence(n), ...sequence(n).map(x => ({ ...x, chr: 2 }))];
+  const joined = recordsToBuffer(half(200)); assert.equal(compareGenotypeStores(joined, joined).segmentCount, 0);
+  const separate = recordsToBuffer(half(400)); assert.equal(compareGenotypeStores(separate, separate).segmentCount, 2);
 });
-test('two cumulative mismatches tolerated, third closes the run', () => {
+test('isolated mismatches separated by clean stretches of at least 50 identical markers do not close the segment, adjacent ones do', () => {
   const a = sequence(703), b = a.map(r => ({ ...r }));
-  b[300].code = 36; b[400].code = 36;
-  assert.equal(compareGenotypeStores(recordsToBuffer(a), recordsToBuffer(b)).segmentCount, 1);
-  b[500].code = 36;
-  assert.equal(compareGenotypeStores(recordsToBuffer(a), recordsToBuffer(b)).segmentCount, 0);
+  b[300].code = 36; b[400].code = 36; b[500].code = 36;
+  const isolated = compareGenotypeStores(recordsToBuffer(a), recordsToBuffer(b));
+  assert.equal(isolated.segmentCount, 1); assert.equal(isolated.segments[0].snps, 700);
+  const c = a.map(r => ({ ...r })); c[200].code = 36; c[201].code = 36;
+  const adjacent = compareGenotypeStores(recordsToBuffer(a), recordsToBuffer(c));
+  assert.equal(adjacent.segmentCount, 1); assert.equal(adjacent.segments[0].snps, 501);
 });
 test('worker refuses unknown, mismatched and unsupported builds', async t => {
   const kms = await startDnaTestKms(); t.after(() => kms.close());
@@ -140,6 +146,6 @@ test('worker performs a real comparison in a thread; concurrent request is contr
   const source = await protect(file);
   const job = runDnaJob([source.path, source.path], undefined, [source.context, source.context]);
   await assert.rejects(runDnaJob([source.path, source.path], undefined, [source.context, source.context]), /DNA_BUSY/);
-  const r = await job; assert.ok(r.segmentCount > 0); assert.equal(r.method, 'HIR_CANDIDATES_V2');
+  const r = await job; assert.ok(r.segmentCount > 0); assert.equal(r.method, 'HIR_STITCH_V3');
   assert.ok(r.chromosomeSpans[1] > 0); assert.equal(r.genomeBuild, '37');
 });

@@ -33,7 +33,7 @@ export async function calculateDnaPair(paths, contexts) {
     if (!aBuffer.length || !bBuffer.length) throw new Error('NO_AUTOSOMAL_DATA');
     const result = compareGenotypeStores(aBuffer, bBuffer);
     const quality = item => ({ genomeBuild: item.genomeBuild, totalSnps: item.totalSnps, noCalls: item.noCalls, duplicates: item.duplicates, conflicts: item.conflicts, malformed: item.malformed });
-    return { ...result, chromosomeSpans, genomeBuild: '37', method: 'HIR_CANDIDATES_V2', quality: [quality(a), quality(b)] };
+    return { ...result, chromosomeSpans, genomeBuild: '37', method: 'HIR_STITCH_V3', quality: [quality(a), quality(b)] };
   } finally { aBuffer.fill(0); bBuffer?.fill(0); }
 }
 if (parentPort) {
