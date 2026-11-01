@@ -170,3 +170,66 @@ test('genealogy.js: импорт записывает пол, выгрузка �
   assert.match(exportBody, /as death_date/, 'выгрузка не читает дату смерти');
   assert.match(exportBody, /as death_place/, 'выгрузка не читает место смерти');
 });
+
+// Выгрузка «Древа Жизни» 6 повторяет одно и то же событие рождения или смерти
+// до 8 раз подряд (одинаковые дата и место); разбор склеивает такие повторы,
+// чтобы импорт не писал в дерево десятки одинаковых событий.
+const repeat = (n, ...lines) => Array.from({ length: n }, () => lines).flat();
+const eventsOf = (person, type) => person.events.filter((event) => event.type === type);
+
+test('parseGedcom: одинаковые события рождения склеиваются в одно (восемь повторов)', () => {
+  const [p] = parseGedcom(wrap(['0 @I1@ INDI', '1 NAME Anna /Muster/', '1 SEX M',
+    ...repeat(8, '1 BIRT', '2 DATE 24 DEC 1846', '2 PLAC Russland, Volhynien, Karolswalde')])).people;
+  assert.deepEqual(eventsOf(p, 'birth'), [{ type: 'birth', date: '24 DEC 1846', place: 'Russland, Volhynien, Karolswalde' }]);
+});
+
+test('parseGedcom: регистр и лишние пробелы в дате и месте не мешают склейке, остаётся первое написание', () => {
+  const [p] = parseGedcom(wrap(['0 @I1@ INDI', '1 NAME A /B/',
+    '1 DEAT', '2 DATE 30 MAR 1906', '2 PLAC Pawnee Rock, Kansas',
+    '1 DEAT', '2 DATE 30  mar 1906 ', '2 PLAC pawnee  rock,  kansas'])).people;
+  assert.deepEqual(eventsOf(p, 'death'), [{ type: 'death', date: '30 MAR 1906', place: 'Pawnee Rock, Kansas' }]);
+});
+
+test('parseGedcom: разные даты одного типа остаются обе, порядок сохраняется', () => {
+  const [p] = parseGedcom(wrap(['0 @I1@ INDI', '1 NAME A /B/',
+    '1 BIRT', '2 DATE 1846', '1 BIRT', '2 DATE 1847', '1 BIRT', '2 DATE 1846'])).people;
+  assert.deepEqual(eventsOf(p, 'birth').map((e) => e.date), ['1846', '1847']);
+});
+
+test('parseGedcom: одна дата, разные места — остаются оба события, повторы каждого склеены', () => {
+  const [p] = parseGedcom(wrap(['0 @I1@ INDI', '1 NAME A /B/',
+    ...repeat(3, '1 DEAT', '2 DATE 30 MAR 1906', '2 PLAC Ks., Barton Co., Pawnee Rock'),
+    ...repeat(3, '1 DEAT', '2 DATE 30 MAR 1906', '2 PLAC USA, Kansas, Pawnee Rock')])).people;
+  assert.deepEqual(eventsOf(p, 'death').map((e) => e.place), ['Ks., Barton Co., Pawnee Rock', 'USA, Kansas, Pawnee Rock']);
+});
+
+test('parseGedcom: чередование двух вариантов места не плодит события', () => {
+  const lines = [];
+  for (let i = 0; i < 4; i++) {
+    lines.push('1 DEAT', '2 DATE 1906', '2 PLAC Ks., Pawnee Rock', '1 DEAT', '2 DATE 1906', '2 PLAC USA, Pawnee Rock');
+  }
+  const [p] = parseGedcom(wrap(['0 @I1@ INDI', '1 NAME A /B/', ...lines])).people;
+  assert.equal(eventsOf(p, 'death').length, 2);
+});
+
+test('parseGedcom: «DEAT Y» без даты и места, повторённый, остаётся одним событием', () => {
+  const [p] = parseGedcom(wrap(['0 @I1@ INDI', '1 NAME A /B/', '1 DEAT Y', '1 DEAT Y', '1 DEAT Y'])).people;
+  assert.deepEqual(eventsOf(p, 'death'), [{ type: 'death', date: null, place: null }]);
+});
+
+test('parseGedcom: рождение и смерть с одинаковыми датой и местом — разные события', () => {
+  const [p] = parseGedcom(wrap(['0 @I1@ INDI', '1 NAME A /B/',
+    '1 BIRT', '2 DATE 1900', '2 PLAC X', '1 DEAT', '2 DATE 1900', '2 PLAC X'])).people;
+  assert.deepEqual(p.events.map((e) => e.type), ['birth', 'death']);
+});
+
+test('parseGedcom: повторные браки семьи склеиваются, события разных людей не смешиваются', () => {
+  const parsed = parseGedcom(wrap(
+    ['0 @I1@ INDI', '1 NAME A /B/', ...repeat(2, '1 BIRT', '2 DATE 1900')],
+    ['0 @I2@ INDI', '1 NAME C /D/', ...repeat(2, '1 BIRT', '2 DATE 1900')],
+    ['0 @F1@ FAM', '1 HUSB @I1@', '1 WIFE @I2@', ...repeat(3, '1 MARR', '2 DATE 1925', '2 PLAC Y')]
+  ));
+  assert.equal(eventsOf(parsed.people[0], 'birth').length, 1);
+  assert.equal(eventsOf(parsed.people[1], 'birth').length, 1);
+  assert.deepEqual(parsed.families[0].events, [{ type: 'marriage', date: '1925', place: 'Y' }]);
+});
