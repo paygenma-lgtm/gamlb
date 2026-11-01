@@ -220,7 +220,7 @@ const server = http.createServer(async (req, res) => {
     if (chosen.some(k => !k.grants.matching || !k.grants.rights || !k.grants.storage)) return json(res, { error: 'CONSENT_REQUIRED' }, 409);
     const records = Array.from({ length: 710 }, (_, i) => ({ chr: 1, pos: 1000000 + i * 50000, code: 9 }));
     const result = compareGenotypeStores(recordsToBuffer(records), recordsToBuffer(records));
-    return json(res, { ...result, profileA: d.profileA, profileB: d.profileB, chromosomeSpans: { 1: records.at(-1).pos }, genomeBuild: '37', method: 'HIR_CANDIDATES_V2', quality: chosen.map(() => ({ totalSnps: 710, noCalls: 0, duplicates: 0, conflicts: 0 })) });
+    return json(res, { ...result, profileA: d.profileA, profileB: d.profileB, chromosomeSpans: { 1: records.at(-1).pos }, genomeBuild: '37', method: 'HIR_STITCH_V3', quality: chosen.map(() => ({ totalSnps: 710, noCalls: 0, duplicates: 0, conflicts: 0 })) });
   }
   if (p === `/api/trees/${TREE}/ydna`) {
     return json(res, {
