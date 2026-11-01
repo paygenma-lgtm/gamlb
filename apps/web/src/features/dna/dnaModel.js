@@ -4,7 +4,7 @@ export function kitLabel(p) {
   return [p.person || [p.given_name, p.surname].filter(Boolean).join(' '), p.testingCompany || p.testing_company, p.kitReference || p.kit_reference].filter(Boolean).join(' · ');
 }
 export function segmentCsv(result) {
-  const rows = [['chromosome', 'start_bp_GRCh37', 'end_bp_GRCh37', 'candidate_HIR_cM', 'shared_callable_positions']];
+  const rows = [['chromosome', 'start_bp_GRCh37', 'end_bp_GRCh37', 'candidate_HIR_cM', 'shared_identical_markers']];
   for (const s of result.segments) rows.push([s.chromosome, s.startPosition, s.endPosition, s.cm, s.snps]);
   return rows.map(row => row.join(',')).join('\r\n');
 }

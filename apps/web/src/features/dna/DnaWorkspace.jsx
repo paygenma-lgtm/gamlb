@@ -160,7 +160,7 @@ function DnaTools({ treeId, onNavigate }) {
             </svg></div>)}
           </div>
           <Button secondary onClick={download}>{t('dna-export-segments')}</Button>
-          <div className="dna-table-wrap"><table className="persons-table"><thead><tr><th>{t('dna-chromosome')}</th><th>{t('dna-start-bp')}</th><th>{t('dna-end-bp')}</th><th>{t('dna-cm')}</th><th>SNP</th></tr></thead>
+          <div className="dna-table-wrap"><table className="persons-table"><thead><tr><th>{t('dna-chromosome')}</th><th>{t('dna-start-bp')}</th><th>{t('dna-end-bp')}</th><th>{t('dna-cm')}</th><th>{t('dna-identical-snps')}</th></tr></thead>
             <tbody>{result.segments.map((s, i) => <tr key={i}><td>{s.chromosome}</td><td>{s.startPosition.toLocaleString()}</td><td>{s.endPosition.toLocaleString()}</td><td>{s.cm}</td><td>{s.snps}</td></tr>)}</tbody>
           </table></div>
         </>}

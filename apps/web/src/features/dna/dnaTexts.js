@@ -81,6 +81,7 @@ const entries = {
 'dna-chromosome': ['Chromosom','Chromosome','Хромосома'],
 'dna-start-bp': ['Anfang, bp','Start, bp','Начало, п. о.'],
 'dna-end-bp': ['Ende, bp','End, bp','Конец, п. о.'],
+'dna-identical-snps': ['Identische SNP','Identical SNPs','Идентичные SNP'],
 'dna-input-quality': ['Qualität der Eingabedaten','Input quality','Качество исходных данных'],
 'dna-no-calls': ['Nicht auswertbar (inkl. I/D)','Not callable (including I/D)','Не используются, включая I/D'],
 'dna-duplicates': ['Doppelte Positionen','Duplicate positions','Повторы позиций'],
