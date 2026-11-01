@@ -44,12 +44,64 @@ async function loadPeople(id) {
 const fullName = p => [p.given_name, p.patronymic, p.surname].filter(Boolean).join(' ').trim();
 
 
+// Слово родства по упорядоченному пути от `from` к `to` (чистая функция, без БД).
+// kinds — шаги: 'up' к родителю, 'down' к ребёнку, 'spouse' к супругу; sexes — пол каждого узла
+// пути ('male' | 'female' | иное), на единицу длиннее kinds: sexes[0] — `from`, последний — `to`.
+// Путь через супруга описывается только перечисленными ниже шаблонами; «родитель через супруга»
+// и «ребёнок через супруга» остаются кровными словами: дерево бывает заполнено не полностью
+// (ребёнок привязан к одному из родителей). Остальные пути через супруга — «Родственник».
+export function relationKeyFromPath(kinds, sexes) {
+  const steps = kinds.length;
+  if (!steps) return null;
+  const sexOf = i => (sexes[i] === 'male' || sexes[i] === 'female' ? sexes[i] : null);
+  const toSex = sexOf(steps);
+  const pick = (m, f, n) => (toSex === 'male' ? m : toSex === 'female' ? f : n);
+  const up = kinds.filter(k => k === 'up').length;
+  const down = kinds.filter(k => k === 'down').length;
+  const shape = kinds.join('>');
+
+  if (up + down === steps) {
+    if (up === 1 && down === 0) return pick('rel-father', 'rel-mother', 'rel-parent');
+    if (up === 0 && down === 1) return pick('rel-son', 'rel-daughter', 'rel-child');
+    if (up === 1 && down === 1) return pick('rel-brother', 'rel-sister', 'rel-sibling');
+    if (up === 2 && down === 0) return pick('rel-grandfather', 'rel-grandmother', 'rel-grandparent');
+    if (up === 0 && down === 2) return pick('rel-grandson', 'rel-granddaughter', 'rel-grandchild');
+    if (up === 1 && down === 2) return pick('rel-nephew', 'rel-niece', 'rel-nephew-niece');
+    if (up === 2 && down === 1) return pick('rel-uncle', 'rel-aunt', 'rel-uncle-aunt');
+    if (up === 2 && down === 2) return 'rel-cousin';
+    if (up === 3 && down === 3) return 'rel-second-cousin';
+    if (up >= 3 && down === 0) return 'rel-ancestor';
+    if (up === 0 && down >= 3) return 'rel-descendant';
+    return 'rel-relative';
+  }
+
+  if (shape === 'spouse') return pick('rel-husband', 'rel-wife', 'rel-spouse');
+  if (shape === 'up>spouse') return pick('rel-father', 'rel-mother', 'rel-parent');
+  if (shape === 'spouse>down') return pick('rel-son', 'rel-daughter', 'rel-child');
+  // Супруг ребёнка: муж дочери — зять, жена сына — сноха.
+  if (shape === 'down>spouse') return pick('rel-son-in-law', 'rel-daughter-in-law', 'rel-relative');
+  // Родители супруга: пол супруга выбирает тесть/тёща или свёкор/свекровь.
+  if (shape === 'spouse>up' || shape === 'spouse>up>down') {
+    const spouseSex = sexOf(1);
+    if (!spouseSex || !toSex) return 'rel-relative';
+    const wife = spouseSex === 'female';
+    if (shape === 'spouse>up') {
+      return toSex === 'male' ? (wife ? 'rel-wifes-father' : 'rel-husbands-father') : (wife ? 'rel-wifes-mother' : 'rel-husbands-mother');
+    }
+    // Брат и сестра супруга: шурин, свояченица, деверь, золовка.
+    return toSex === 'male' ? (wife ? 'rel-wifes-brother' : 'rel-husbands-brother') : (wife ? 'rel-wifes-sister' : 'rel-husbands-sister');
+  }
+  // Супруг брата или сестры: жена брата — невестка, муж сестры.
+  if (shape === 'up>down>spouse') return pick('rel-sisters-husband', 'rel-brothers-wife', 'rel-relative');
+  return 'rel-relative';
+}
+
 // Родство словами между двумя людьми одного древа. Используется и разделом
 // «Кто кому кем приходится», и карточкой ДНК-совпадения.
 // Возвращается ключ перевода: подпись зависит от языка и пола.
 export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
   if (!fromPersonId || !toPersonId || fromPersonId === toPersonId) return null;
-  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null', [tid]);
+  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null order by created_at, id', [tid]);
   const edges = new Map();
   const addEdge = (a, b, kind) => {
     if (!edges.has(a)) edges.set(a, []);
@@ -78,31 +130,18 @@ export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
   }
   if (!found) return null;
 
-  let up = 0, down = 0, spouse = 0, cur = toPersonId;
-  while (prev.get(cur)) {
+  // Путь от `from` к `to`: шаги и узлы по порядку (BFS собирает их от конца к началу).
+  const kinds = [], nodes = [toPersonId];
+  for (let cur = toPersonId; prev.get(cur);) {
     const step = prev.get(cur);
-    if (step.kind === 'up') up++; else if (step.kind === 'down') down++; else spouse++;
+    kinds.unshift(step.kind); nodes.unshift(step.from);
     cur = step.from;
   }
 
-  const sex = (await getDb().query('select sex from persons where id=$1', [toPersonId])).rows[0];
-  const male = sex && sex.sex === 'male';
-  const female = sex && sex.sex === 'female';
-  const pick = (m, f, n) => (male ? m : female ? f : n);
-
-  if (spouse === 1 && up === 0 && down === 0) return pick('rel-husband', 'rel-wife', 'rel-spouse');
-  if (up === 1 && down === 0) return pick('rel-father', 'rel-mother', 'rel-parent');
-  if (up === 0 && down === 1) return pick('rel-son', 'rel-daughter', 'rel-child');
-  if (up === 1 && down === 1) return pick('rel-brother', 'rel-sister', 'rel-sibling');
-  if (up === 2 && down === 0) return pick('rel-grandfather', 'rel-grandmother', 'rel-grandparent');
-  if (up === 0 && down === 2) return pick('rel-grandson', 'rel-granddaughter', 'rel-grandchild');
-  if (up === 1 && down === 2) return pick('rel-nephew', 'rel-niece', 'rel-nephew-niece');
-  if (up === 2 && down === 1) return pick('rel-uncle', 'rel-aunt', 'rel-uncle-aunt');
-  if (up === 2 && down === 2) return 'rel-cousin';
-  if (up === 3 && down === 3) return 'rel-second-cousin';
-  if (up >= 3 && down === 0) return 'rel-ancestor';
-  if (up === 0 && down >= 3) return 'rel-descendant';
-  return 'rel-relative';
+  // Пол всех людей пути одним запросом: число запросов на вызов не растёт.
+  const { rows: sexRows } = await getDb().query('select id, sex from persons where id = any($1::uuid[])', [nodes]);
+  const sexById = new Map(sexRows.map(r => [r.id, r.sex]));
+  return relationKeyFromPath(kinds, nodes.map(id => sexById.get(id) ?? null));
 }
 
 // ==================== Проверка согласованности ====================
