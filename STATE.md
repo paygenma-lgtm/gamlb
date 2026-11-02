@@ -1,18 +1,26 @@
 # GAMLB — состояние: оглавление
 
-Обновлено 01.11.2026 (выкладка `49ec7e6`: правило сегментов ДНК, PR #156 и #157; ранее переход на Mailjet — `docs/state/claude-mailjet-smtp.md`). Короткое оглавление; правила — `AGENTS.md`, решения — `DECISIONS.md`.
+Обновлено 02.11.2026 (триада на `98b74c7`: выложены PR #159, #160, #161; ранее выкладка `49ec7e6` — правило сегментов ДНК, PR #156 и #157; переход на Mailjet — `docs/state/claude-mailjet-smtp.md`). Короткое оглавление; правила — `AGENTS.md`, решения — `DECISIONS.md`.
 Карточки задач — `docs/state/<имя-ветки>.md`. Прежние редакции этого файла: `docs/history/STATE-until-2026-10-23.md`
 (22.10.2026) и `docs/history/STATE-until-2026-10-17.md`.
 
-## Триада версий (AGENTS §3а, D89) на 01.11.2026
+## Триада версий (AGENTS §3а, D89) на 02.11.2026
 
 | Точка | Коммит | Основание |
 |---|---|---|
-| Локальный `main` (C:\GAMLB-master) | `49ec7e6` | `git rev-parse HEAD origin/main` — оба `49ec7e6be8ad…` (01.11.2026, после `git fetch origin` и `git pull --ff-only`) |
-| GitHub `origin/main` | `49ec7e6` | PR #157 слит 01.11.2026 09:10:44 UTC, слил аккаунт `paygenma-lgtm` (`gh pr view 157`); CI на `49ec7e6` и на `aaf5698` (слияние PR #156) — completed success (`gh run list`, 01.11.2026) |
-| Боевой сервер | `49ec7e6be8ad46b1c22eb3df777716de959640c5` | вывод владельца `git pull --ff-only` 01.11.2026 (`Updating c9d2452..49ec7e6`, «стало: `49ec7e6be8ad46b1c22eb3df777716de959640c5`»); внутри контейнера `gamlb-api` `grep -c HIR_STITCH_V3 /app/src/dnaWorker.js` = 1 и `grep -c DNA_MATCH_ALGORITHM_VERSION /app/src/dna.js` = 3; главная и `/api/health` — 200 (вывод владельца, 01.11.2026) |
+| Локальный `main` (C:\GAMLB-master) | `98b74c7` | `git rev-parse HEAD origin/main` — оба `98b74c755fdb…` (02.11.2026); `git status` — рабочая копия чистая; `git fetch` в этой сессии не выполнялся (`Host key verification failed`), `origin/main` сверен через GitHub |
+| GitHub `origin/main` | `98b74c7` | PR #161 слит 01.11.2026 15:40:46 UTC, merge commit `98b74c755fdb6475458372bd7c42ce92c5a17377` (`gh pr list --state merged`, 02.11.2026); CI на `98b74c7`, `1c2ecf3` (#160) и `0d86486` (#158) — completed success (`gh run list`, 02.11.2026) |
+| Боевой сервер | `98b74c755fdb6475458372bd7c42ce92c5a17377` | вывод владельца 02.11.2026: `git rev-parse HEAD` на сервере — `98b74c755fdb…` (`98b74c7 … Merge pull request #161`); `docker compose ps`: `gamlb-api` создан 01.11.2026 15:46:07 UTC, `gamlb-web` — 01.11.2026 10:02:46 UTC, `gamlb-postgres`, `gamlb-vault`, `gamlb-vault-unseal` не пересоздавались; внутри `gamlb-api` `grep -c dedupeEvents /app/src/gedcom.js` = 2 (код #161), внутри `gamlb-web` `Schwiegersohn` найден в `/usr/share/nginx/html/assets/app-BmA-Mi-C.js` (код #160) |
 
 ## Сейчас
+
+- **Выкладка PR #159, #160, #161: слиты 01.11.2026, на боевом сервере по состоянию на 02.11.2026 (код и контейнеры; выполнил владелец).**
+  PR #159 (слит 09:10:30 UTC) — подписи числа идентичных маркеров в сравнении ДНК (`apps/web/src/features/dna`, `dnaTexts.js`); PR #160 (слит 09:47:51 UTC) — слова родства по браку: зять, сноха, тесть, тёща, свёкор, свекровь и др. (`apps/api/src/treeTools.js`, `apps/web/src/i18n.jsx`);
+  PR #161 (слит 15:40:46 UTC) — разбор GEDCOM склеивает точные повторы событий (`apps/api/src/gedcom.js`, функция `dedupeEvents`). Карточки: `docs/state/fix-dna-snps-labels.md`, `docs/state/fix-relation-in-laws.md`, `docs/state/fix-gedcom-dedupe-events.md`.
+  Миграций между `49ec7e6` и `98b74c7` нет (`git diff --name-only 49ec7e6 98b74c7 -- apps/api/data/migrations` — 0 файлов); коммитов в `apps/web` и `apps/web-tree` после создания `gamlb-web` (10:02:46 UTC) нет.
+  Признак #159 отдельной проверкой внутри `gamlb-web` не снимался: вывод основан на времени создания контейнера (после слияния #159) и отсутствии позднейших коммитов в `apps/web`.
+  Не показано в сессии: вывод шагов выкладки (бэкап `ИТОГ OK` перед ней, `git pull --ff-only`, команда сборки), ответы главной и `/api/health` после неё; проверка глазами на `gamlb.org` — за владельцем.
+  Статус: **синхронизировано на боевом сервере (код и контейнеры)**.
 
 - **Правило сегментов ДНК 50/1/400 (PR #156) и подпись порогов (PR #157): слиты 01.11.2026, выложены на боевой (выполнил владелец по шагам агента; команды перед выдачей проверял Страж владельца (отчёт подагента 01.11.2026): A, B, C, D «ПОДТВЕРЖДАЮ», E «ИСПРАВИТЬ», поправка внесена).**
   Правило — D92, карточки `docs/state/fix-dna-matcher-stitch.md` и `docs/state/fix-dna-threshold-note.md`: цепочки не менее 50 идентичных маркеров подряд, между цепочками не более одного несовпадения, не менее 400 идентичных и 7 сМ; разрыв более 1 Мб и смена хромосомы закрывают сегмент.
@@ -94,7 +102,7 @@
 - Старые команды восстановления в `ops` (в том числе `drop database` в `ops/README.md`) и `--force-baseline` не исполнять.
 - Файлы вне git (`backups/`, `test-accounts.local.txt`, `geoip/`, `photo-recovery/`,
   `import-cleanup-otchet-10.10.2026.txt`) не удалять, `git add .` не делать.
-- Новые функциональные задачи в коде — только при совпадении триады версий (AGENTS §3а); на 01.11.2026 триада совпадает (`49ec7e6`).
+- Новые функциональные задачи в коде — только при совпадении триады версий (AGENTS §3а); на 02.11.2026 триада совпадает (`98b74c7`).
 
 ## Реестры
 
