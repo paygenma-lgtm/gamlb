@@ -72,9 +72,10 @@ import { status as migrationStatus } from './migrator.js';
 import { csrfProtection, csrfTokenHandler, parseAllowedOrigins } from './csrf.js';
 import { mountAuthLimiters } from './authLimits.js';
 import { registerAccount, emailSendFailed, ensureDelivered } from './registration.js';
+import { TRUST_PROXY_HOPS } from './trustProxy.js';
 
 const app = express();
-app.set('trust proxy', 1);
+app.set('trust proxy', TRUST_PROXY_HOPS);
 const port = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 const cookieName = process.env.COOKIE_NAME || 'gamlb_session';
@@ -121,7 +122,7 @@ mountAuthLimiters(app);
 
 // Смена адреса почты (за вошедшим): письма — не больше 5 в час на пользователя (считаются только удавшиеся запросы),
 // ошибки (неверный пароль, неверный код) — не больше 10 за 15 минут на пользователя. Ограничители стоят после
-// requireUser, поэтому ключ — id пользователя, а не IP (за прокси IP общий, WORK_PLAN 1.7).
+// requireUser, поэтому ключ — id пользователя, а не IP (счётчик следует за человеком, а не за адресом).
 const emailChangeMailLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
@@ -141,8 +142,8 @@ const emailChangeFailLimiter = rateLimit({
   message: { error: 'TOO_MANY_ATTEMPTS' }
 });
 // Ввод кода второго фактора (adminMfaRouter): 10 неудач за 15 минут на пользователя, GET не считается.
-// Стоит после requireUser, ключ — id пользователя: за прокси IP общий (WORK_PLAN 1.7), и по IP
-// неудачи любого вошедшего пользователя расходовали бы лимит всех администраторов.
+// Стоит после requireUser, ключ — id пользователя: до исправления trust proxy (trustProxy.js) IP за прокси
+// был общим, и по IP неудачи любого вошедшего пользователя расходовали бы лимит всех администраторов.
 const totpFailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
