@@ -71,7 +71,7 @@ import { enqueueAllShared } from './dnaQueue.js';
 import { status as migrationStatus } from './migrator.js';
 import { csrfProtection, csrfTokenHandler, parseAllowedOrigins } from './csrf.js';
 import { mountAuthLimiters } from './authLimits.js';
-import { registerAccount, emailSendFailed, ensureDelivered } from './registration.js';
+import { registerAccount, issueVerificationCode } from './registration.js';
 import { TRUST_PROXY_HOPS } from './trustProxy.js';
 
 const app = express();
@@ -215,20 +215,17 @@ function clearSession(res) {
   res.clearCookie(cookieName, { httpOnly: true, secure: isProduction, sameSite: 'lax', path: '/' });
 }
 
-async function issueEmailVerification(user) {
-  const code = generateNumericCode(6);
-  const codeHash = await hashCode(code);
-  await updateUser(user.id, {
-    emailVerifyCodeHash: codeHash,
-    emailVerifyExpires: new Date(Date.now() + EMAIL_VERIFY_TTL_MS)
+// Порядок «письмо, затем запись хеша» — в issueVerificationCode (registration.js).
+function issueEmailVerification(user) {
+  return issueVerificationCode(user, {
+    generateCode: () => generateNumericCode(6),
+    hashCode,
+    sendEmail: sendVerificationEmail,
+    updateUser,
+    now: () => Date.now(),
+    logCodes: process.env.LOG_AUTH_CODES === 'true',
+    ttlMs: EMAIL_VERIFY_TTL_MS
   });
-  try {
-    ensureDelivered(await sendVerificationEmail(user.email, code), process.env.LOG_AUTH_CODES === 'true');
-  } catch (error) {
-    // Только код ошибки: в тексте ошибки почтового сервера может быть адрес получателя.
-    console.error('[auth] письмо с кодом подтверждения не отправлено:', (error && (error.code || error.name)) || 'ошибка');
-    throw emailSendFailed();
-  }
 }
 
 async function assignFreePlan(user) {

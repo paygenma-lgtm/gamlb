@@ -32,6 +32,27 @@ export function ensureDelivered(result, logCodes) {
   if (result && result.delivered === false && !logCodes) throw emailSendFailed();
 }
 
+// Выдача кода подтверждения почты. Порядок важен: сначала письмо, потом запись хеша.
+// Если письмо не ушло, прежний хеш и срок остаются в базе: код, который человек уже
+// получил, продолжает работать (раньше хеш недошедшего кода затирал рабочий).
+// Хеш считается до отправки (bcrypt не удлиняет промежуток между письмом и записью),
+// срок 30 минут отсчитывается от записи, а не от начала отправки.
+// В журнал уходит только код ошибки: в тексте ошибки почтового сервера может быть адрес.
+export async function issueVerificationCode(user, deps) {
+  const code = deps.generateCode();
+  const codeHash = await deps.hashCode(code);
+  try {
+    ensureDelivered(await deps.sendEmail(user.email, code), deps.logCodes);
+  } catch (error) {
+    console.error('[auth] письмо с кодом подтверждения не отправлено:', (error && (error.code || error.name)) || 'ошибка');
+    throw emailSendFailed();
+  }
+  await deps.updateUser(user.id, {
+    emailVerifyCodeHash: codeHash,
+    emailVerifyExpires: new Date(deps.now() + deps.ttlMs)
+  });
+}
+
 async function sendCode(deps, user) {
   try {
     await deps.issueEmailVerification(user);
