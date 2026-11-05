@@ -474,6 +474,8 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
     const d = personSchema.partial().parse(req.body);
     const birthPlace = d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace) : null;
     const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace) : null;
+    // Геокодер (ожидание 1,1 с и сеть) вызывается до транзакции: соединение пула не держится на внешнем сервисе.
+    const burialPlace = d.burialPlace ? await geocodeAndUpsertPlace(d.burialPlace) : null;
     // Снимки для журнала — вне транзакции и через safeSnapshot: сбой снимка не
     // должен прерывать транзакцию и отменять правку.
     const before = await safeSnapshot(getDb(), req.params.personId);
@@ -595,7 +597,6 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
       // Место захоронения — событие 'burial' (этап Б, 03.10). Пустое значение
       // очищает место, само событие остаётся: данные не удаляются.
       if (d.burialPlace !== undefined) {
-        const burialPlace = d.burialPlace ? await geocodeAndUpsertPlace(d.burialPlace) : null;
         const exists = (
           await c.query("select id from events where person_id=$1 and event_type='burial' order by id limit 1", [
             req.params.personId

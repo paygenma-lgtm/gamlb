@@ -227,6 +227,9 @@ export async function migrate({ dryRun = false, forceBaseline = false, dir, base
     const runner = await pool.connect();
     try {
       await runner.query('begin');
+      // Лимит запроса пула (db.js, 120 с) на миграции не распространяется: тяжёлый DDL не должен откатываться.
+      // set local действует только до конца этой транзакции и не остаётся у клиента в пуле.
+      await runner.query('set local statement_timeout = 0');
       if (file.isBaseline && baselinePresent) {
         // Схема уже развёрнута прежним способом: фиксируем факт, не выполняя.
         skipped.push(file.version);
