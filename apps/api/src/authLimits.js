@@ -45,12 +45,19 @@ export const AUTH_LIMITS = {
   resendByIp: { windowMs: HOUR, limit: 600 },
   resendByEmailHour: { windowMs: HOUR, limit: 3 },
   resendByEmailDay: { windowMs: DAY, limit: 10 },
+  // Ответ 502 (сбой отправки письма) не расходует счётчики выше, а считается отдельными потолками неудач
+  // (решение владельца 05.11.2026): письмо при 502 не уходит, но сбой возможен и после приёма письма
+  // почтовым сервером, поэтому без предела на неудачи адрес стал бы источником неограниченной рассылки.
+  resendFailByEmailHour: { windowMs: HOUR, limit: 5 },
+  resendFailByEmailDay: { windowMs: DAY, limit: 15 },
   forgotByIp: { windowMs: HOUR, limit: 600 },
   forgotByEmail: { windowMs: HOUR, limit: 3 }
 };
 
 const isRead = (req) => req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
 const isNotPost = (req) => req.method !== 'POST';
+// 502 — сбой отправки письма с кодом (registration.js, emailSendFailed): статус выставляется до записи ответа.
+const isNotMailFailure = (_req, res) => res.statusCode !== 502;
 
 // Адрес из тела запроса в нормальном виде; без адреса — ключ по IP, чтобы запрос
 // без поля email тоже оставался под ограничением.
@@ -107,10 +114,16 @@ export function mountAuthLimiters(app, limits = AUTH_LIMITS) {
     byEmail(limits.resetByEmailDay, { skipSuccessfulRequests: true }));
 
   // Письма с кодами. «Повторить код» и «забыли пароль» считаются раздельно.
+  // Потолок по IP считает всё, включая 502. Счётчики адреса пропускают 502 (skipFailedRequests с
+  // requestWasSuccessful: «неудачей» считается только 502, а 200, 400 и 429 считаются как раньше);
+  // отдельные счётчики неудач, наоборот, считают только 502.
   app.use('/api/auth/resend-verification',
     byIp(limits.resendByIp),
-    byEmail(limits.resendByEmailHour),
-    byEmail(limits.resendByEmailDay));
+    // Потолки неудач стоят первыми: запрос, отбитый ими (429), не тратит счётчики адреса 3 и 10.
+    byEmail(limits.resendFailByEmailHour, { skipSuccessfulRequests: true, requestWasSuccessful: isNotMailFailure }),
+    byEmail(limits.resendFailByEmailDay, { skipSuccessfulRequests: true, requestWasSuccessful: isNotMailFailure }),
+    byEmail(limits.resendByEmailHour, { skipFailedRequests: true, requestWasSuccessful: isNotMailFailure }),
+    byEmail(limits.resendByEmailDay, { skipFailedRequests: true, requestWasSuccessful: isNotMailFailure }));
   app.use('/api/auth/forgot-password',
     byIp(limits.forgotByIp),
     byEmail(limits.forgotByEmail));

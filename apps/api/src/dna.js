@@ -20,6 +20,7 @@ import { enqueueProfileMatching } from './dnaQueue.js';
 import { relationKeyBetween } from './treeTools.js';
 import { assertPersonsInTree } from './treeScope.js';
 import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
+import { heavy } from './heavyLimits.js';
 
 const router = Router();
 ownerOnlyProfileParams(router, getDb);
@@ -133,7 +134,7 @@ router.post('/trees/:treeId/dna/profiles', async (req, res, next) => {
 
 // Загрузка сырого файла теста (raw data) — переиспользует общую таблицу documents,
 // скачивание идёт через уже существующий общий эндпоинт /trees/:treeId/documents/:id/file.
-router.post('/trees/:treeId/dna/profiles/:profileId/file', reserveProtectedUpload, dnaUpload.single('file'), async (req, res, next) => {
+router.post('/trees/:treeId/dna/profiles/:profileId/file', ...heavy.dnaFile, reserveProtectedUpload, dnaUpload.single('file'), async (req, res, next) => {
   req.dnaUploadHandling = true;
   let sourceCommitted = false, encryptedPath, replacedGenotypePath;
   try {
@@ -184,7 +185,7 @@ router.post('/trees/:treeId/dna/profiles/:profileId/file', reserveProtectedUploa
 });
 
 // Re-analysis uses authenticated decryption inside the bounded worker.
-router.post('/trees/:treeId/dna/profiles/:profileId/analyze', async (req, res, next) => {
+router.post('/trees/:treeId/dna/profiles/:profileId/analyze', ...heavy.dnaAction, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const source = (await getDb().query(
@@ -250,7 +251,7 @@ router.patch('/trees/:treeId/dna/profiles/:profileId', async (req, res, next) =>
 });
 
 // Ручной перезапуск сравнения для набора.
-router.post('/trees/:treeId/dna/profiles/:profileId/rematch', async (req, res, next) => {
+router.post('/trees/:treeId/dna/profiles/:profileId/rematch', ...heavy.dnaAction, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const profile = (await getDb().query('select * from dna_profiles where id=$1 and tree_id=$2', [req.params.profileId, treeId(req)])).rows[0];
@@ -488,7 +489,7 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
   } catch (e) { next(e); }
 });
 
-router.post('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, next) => {
+router.post('/trees/:treeId/dna/profiles/:profileId/matches', ...heavy.dnaAction, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const owns = (await getDb().query('select id from dna_profiles where id=$1 and tree_id=$2', [req.params.profileId, treeId(req)])).rows[0];

@@ -32,6 +32,7 @@ import { z } from 'zod';
 import { getDb } from './db.js';
 import { PRIVACY_PRIVATE } from './privacy.js';
 import { requireAdmin } from './admin.js';
+import { heavy } from './heavyLimits.js';
 
 const router = Router();
 
@@ -160,7 +161,7 @@ export function relativeNamePredicate(field, nameParam, userParam, exact) {
 }
 
 // ── Route handler ─────────────────────────────────────────────────────────────
-router.get('/search', async (req, res, next) => {
+router.get('/search', ...heavy.search, async (req, res, next) => {
   try {
     const params = searchSchema.parse(req.query);
     const db     = getDb();
@@ -406,7 +407,7 @@ router.post('/search/refresh', requireAdmin, async (req, res, next) => {
 });
 
 // ── Реальные счётчики по категориям — вместо захардкоженных «8.4M» на фронтенде.
-router.get('/search/counts', async (req, res, next) => {
+router.get('/search/counts', ...heavy.searchCounts, async (req, res, next) => {
   try {
     const db = getDb();
     // Как и выше: сессия здесь есть всегда, ветка «только публичное» убрана.
