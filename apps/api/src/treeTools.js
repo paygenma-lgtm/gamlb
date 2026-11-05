@@ -51,6 +51,8 @@ const fullName = p => [p.given_name, p.patronymic, p.surname].filter(Boolean).jo
 // Путь через супруга описывается только перечисленными ниже шаблонами; «родитель через супруга»
 // и «ребёнок через супруга» остаются кровными словами: дерево бывает заполнено не полностью
 // (ребёнок привязан к одному из родителей). Остальные пути через супруга — «Родственник».
+// Предел родства по общему предку: десять колен в каждую сторону; дальше — просто «Родственник».
+export const RELATION_MAX_GENERATIONS = 10;
 export function relationKeyFromPath(kinds, sexes) {
   const steps = kinds.length;
   if (!steps) return null;
@@ -62,18 +64,45 @@ export function relationKeyFromPath(kinds, sexes) {
   const shape = kinds.join('>');
 
   if (up + down === steps) {
-    if (up === 1 && down === 0) return pick('rel-father', 'rel-mother', 'rel-parent');
-    if (up === 0 && down === 1) return pick('rel-son', 'rel-daughter', 'rel-child');
-    if (up === 1 && down === 1) return pick('rel-brother', 'rel-sister', 'rel-sibling');
-    if (up === 2 && down === 0) return pick('rel-grandfather', 'rel-grandmother', 'rel-grandparent');
-    if (up === 0 && down === 2) return pick('rel-grandson', 'rel-granddaughter', 'rel-grandchild');
-    if (up === 1 && down === 2) return pick('rel-nephew', 'rel-niece', 'rel-nephew-niece');
-    if (up === 2 && down === 1) return pick('rel-uncle', 'rel-aunt', 'rel-uncle-aunt');
-    if (up === 2 && down === 2) return 'rel-cousin';
-    if (up === 3 && down === 3) return 'rel-second-cousin';
-    if (up >= 3 && down === 0) return 'rel-ancestor';
-    if (up === 0 && down >= 3) return 'rel-descendant';
-    return 'rel-relative';
+    // Родство по общему предку: сначала все шаги вверх, затем все вниз. Иначе (например, вниз и вверх через
+    // общего ребёнка) это не кровное родство по предку, и счётчики шагов дали бы ложное «брат или сестра».
+    const ordered = kinds.every((k, i) => (i < up ? k === 'up' : k === 'down'));
+    if (!ordered || up > RELATION_MAX_GENERATIONS || down > RELATION_MAX_GENERATIONS) return 'rel-relative';
+    if (down === 0) {
+      if (up === 1) return pick('rel-father', 'rel-mother', 'rel-parent');
+      if (up === 2) return pick('rel-grandfather', 'rel-grandmother', 'rel-grandparent');
+      if (up === 3) return pick('rel-great-grandfather', 'rel-great-grandmother', 'rel-great-grandparent');
+      return 'rel-ancestor-' + up;
+    }
+    if (up === 0) {
+      if (down === 1) return pick('rel-son', 'rel-daughter', 'rel-child');
+      if (down === 2) return pick('rel-grandson', 'rel-granddaughter', 'rel-grandchild');
+      if (down === 3) return pick('rel-great-grandson', 'rel-great-granddaughter', 'rel-great-grandchild');
+      return 'rel-descendant-' + down;
+    }
+    const near = Math.min(up, down);
+    const gap = Math.abs(up - down);
+    if (near === 1) {
+      // Линия братьев и сестёр общего предка: брат, дядя, двоюродный дед, племянник, внучатый племянник.
+      if (gap === 0) return pick('rel-brother', 'rel-sister', 'rel-sibling');
+      if (up > down) {
+        if (gap === 1) return pick('rel-uncle', 'rel-aunt', 'rel-uncle-aunt');
+        if (gap === 2) return pick('rel-great-uncle', 'rel-great-aunt', 'rel-great-uncle-aunt');
+        return 'rel-uncle-gen-' + gap;
+      }
+      if (gap === 1) return pick('rel-nephew', 'rel-niece', 'rel-nephew-niece');
+      if (gap === 2) return pick('rel-great-nephew', 'rel-great-niece', 'rel-great-nephew-niece');
+      return 'rel-nephew-gen-' + gap;
+    }
+    // Двоюродные и дальше: степень n = меньшее число шагов минус один, k — на сколько поколений он старше или младше.
+    const degree = near - 1;
+    if (gap === 0) return degree === 1 ? 'rel-cousin' : degree === 2 ? 'rel-second-cousin' : 'rel-cousin-' + degree;
+    if (degree === 1 && gap === 1) {
+      return up > down
+        ? pick('rel-cousin-uncle', 'rel-cousin-aunt', 'rel-cousin-uncle-aunt')
+        : pick('rel-cousin-nephew', 'rel-cousin-niece', 'rel-cousin-nephew-niece');
+    }
+    return 'rel-cousin-' + degree + (up > down ? '-older-' : '-younger-') + gap;
   }
 
   if (shape === 'spouse') return pick('rel-husband', 'rel-wife', 'rel-spouse');
@@ -97,12 +126,8 @@ export function relationKeyFromPath(kinds, sexes) {
   return 'rel-relative';
 }
 
-// Родство словами между двумя людьми одного древа. Используется и разделом
-// «Кто кому кем приходится», и карточкой ДНК-совпадения.
-// Возвращается ключ перевода: подпись зависит от языка и пола.
-export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
-  if (!fromPersonId || !toPersonId || fromPersonId === toPersonId) return null;
-  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null order by created_at, id', [tid]);
+// Граф связей дерева: «родитель» — шаги вверх и вниз, «супруг» — в обе стороны. Чистая функция, без базы.
+export function buildRelationEdges(rels) {
   const edges = new Map();
   const addEdge = (a, b, kind) => {
     if (!edges.has(a)) edges.set(a, []);
@@ -117,32 +142,68 @@ export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
       addEdge(r.to_person_id, r.from_person_id, 'spouse');
     }
   }
+  return edges;
+}
+
+// Поиск в ширину от одного человека до всех достижимых. Порядок обхода тот же, что у прежнего поиска «до одной цели»:
+// кратчайший путь, при равных — по порядку связей. Очередь с индексом головы: shift() на массиве квадратичен.
+export function relationReach(edges, fromPersonId) {
   const prev = new Map([[fromPersonId, null]]);
   const queue = [fromPersonId];
-  let found = false;
-  while (queue.length) {
-    const cur = queue.shift();
-    if (cur === toPersonId) { found = true; break; }
-    for (const e of edges.get(cur) || []) {
+  for (let head = 0; head < queue.length; head++) {
+    for (const e of edges.get(queue[head]) || []) {
       if (prev.has(e.to)) continue;
-      prev.set(e.to, { from: cur, kind: e.kind });
+      prev.set(e.to, { from: queue[head], kind: e.kind });
       queue.push(e.to);
     }
   }
-  if (!found) return null;
+  return prev;
+}
 
-  // Путь от `from` к `to`: шаги и узлы по порядку (BFS собирает их от конца к началу).
+// Путь от fromPersonId к целевому человеку: шаги и узлы по порядку. null, если связи нет.
+export function relationPathTo(prev, toPersonId) {
+  if (!prev.has(toPersonId)) return null;
   const kinds = [], nodes = [toPersonId];
   for (let cur = toPersonId; prev.get(cur);) {
     const step = prev.get(cur);
     kinds.unshift(step.kind); nodes.unshift(step.from);
     cur = step.from;
   }
+  return { kinds, nodes };
+}
 
+// Родство словами между двумя людьми одного древа. Используется и разделом
+// «Кто кому кем приходится», и карточкой ДНК-совпадения.
+// Возвращается ключ перевода: подпись зависит от языка и пола.
+export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
+  if (!fromPersonId || !toPersonId || fromPersonId === toPersonId) return null;
+  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null order by created_at, id', [tid]);
+  const path = relationPathTo(relationReach(buildRelationEdges(rels), fromPersonId), toPersonId);
+  if (!path) return null;
   // Пол всех людей пути одним запросом: число запросов на вызов не растёт.
-  const { rows: sexRows } = await getDb().query('select id, sex from persons where id = any($1::uuid[])', [nodes]);
+  const { rows: sexRows } = await getDb().query('select id, sex from persons where id = any($1::uuid[])', [path.nodes]);
   const sexById = new Map(sexRows.map(r => [r.id, r.sex]));
-  return relationKeyFromPath(kinds, nodes.map(id => sexById.get(id) ?? null));
+  return relationKeyFromPath(path.kinds, path.nodes.map(id => sexById.get(id) ?? null));
+}
+
+// Родство от одного человека ко многим: два запроса на всё дерево, а не два на каждого. Нужна списку ДНК-совпадений.
+// Возвращает функцию keyFor(personId): ключ родства или null. Результат совпадает с relationKeyBetween.
+export async function loadRelationKeys(tid, fromPersonId) {
+  if (!fromPersonId) return () => null;
+  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null order by created_at, id', [tid]);
+  const prev = relationReach(buildRelationEdges(rels), fromPersonId);
+  if (prev.size < 2) return () => null;
+  const { rows: sexRows } = await getDb().query('select id, sex from persons where id = any($1::uuid[])', [[...prev.keys()]]);
+  const sexById = new Map(sexRows.map(r => [r.id, r.sex]));
+  const cache = new Map();
+  return toPersonId => {
+    if (!toPersonId || toPersonId === fromPersonId) return null;
+    if (cache.has(toPersonId)) return cache.get(toPersonId);
+    const path = relationPathTo(prev, toPersonId);
+    const key = path ? relationKeyFromPath(path.kinds, path.nodes.map(id => sexById.get(id) ?? null)) : null;
+    cache.set(toPersonId, key);
+    return key;
+  };
 }
 
 // ==================== Проверка согласованности ====================

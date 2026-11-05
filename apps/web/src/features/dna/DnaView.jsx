@@ -2,13 +2,13 @@
 // линия Y-ДНК (YDnaView), модалки профилей, совпадений и гаплогрупп.
 // Выделен из main.jsx.
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Plus, Upload, Users, X, Download, Dna, User, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Upload, Users, X, Download, Dna, Trash2, AlertCircle } from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
 import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
 import { displayName } from '../../shared/people.js';
 import { useLang } from '../../i18n.jsx';
 import { DNA_CONSENT_VERSION } from './consentVersion.js';
-import { groupMatches, matchGroup } from './dnaModel.js';
+import { DnaMatchesPanel, DnaOverviewPanel, DnaMatchComparePage, ProfileSelector } from './DnaMatchViews.jsx';
 import { JOIN_ERROR_KEYS } from '../cabinet/privacyModel.js';
 
 // ---------------------------------------------------------------------------
@@ -53,12 +53,6 @@ function relationLabel(match, t) {
   return '—';
 }
 
-// Родство в карточке совпадения: по дереву (если человек из своего дерева), иначе оценка по ДНК, иначе запись пользователя.
-function matchRelationText(m, t) {
-  if (m.in_my_tree && m.relation_word_key) return t(m.relation_word_key);
-  if (m.relationship_key) return t(m.relationship_key);
-  return relationLabel(m, t);
-}
 const ownerName = p => [p && p.given_name, p && p.surname].filter(Boolean).join(' ');
 
 // Ссылка на дерево совпавшего: для человека из своего дерева — открыть дерево на нём; для чужого дерева (адрес приходит
@@ -111,7 +105,6 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
   const [tab, setTab] = useState(mode || (DNA_TABS.includes(initialTab) ? initialTab : 'overview'));
   useEffect(() => { if (mode) setTab(mode); }, [mode]);
   const [profiles, setProfiles] = useState(null);
-  const [matches, setMatches] = useState([]);
   const [error, setError] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [openProfile, setOpenProfile] = useState(null);
@@ -120,40 +113,17 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
   const [rawPersonId, setRawPersonId] = useState('');
   const [rawUploading, setRawUploading] = useState(false);
   const [rawError, setRawError] = useState('');
-  const [matchQuery, setMatchQuery] = useState('');
-  const [matchSort, setMatchSort] = useState('cm');
-  const [matchRel, setMatchRel] = useState('all');
-  const [openMatchId, setOpenMatchId] = useState(null);
+  const [selectedId, setSelectedId] = useState('');
+  const [compareMatch, setCompareMatch] = useState(null);
   const [consentFor, setConsentFor] = useState(null);
   const [disclosureFor, setDisclosureFor] = useState(null);
   const [uploadGrants, setUploadGrants] = useState(NO_GRANTS);
 
-  // Профили + совпадения по каждому из них (наборов у пользователя единицы, не сотни).
+  // Наборы человека; совпадения выбранного набора страница берёт у сервера постранично.
   const load = useCallback(async () => {
     try {
       const body = await apiFetch('/trees/' + treeId + '/dna/profiles');
       setProfiles(body.profiles);
-      const lists = await Promise.all(body.profiles.map(async pr => {
-        try {
-          const r = await apiFetch('/trees/' + treeId + '/dna/profiles/' + pr.id + '/matches');
-          return r.matches.map(m => ({ ...m, profile: pr }));
-        } catch (error) { throw error; }
-      }));
-      // Рассчитанное совпадение записывается с обеих сторон, чтобы его видел и
-      // владелец второго теста. Когда оба набора в одном древе, обе записи попадают
-      // в один список — зеркальную строку убираем, запомнив её id для удаления пары.
-      // Имя Map занято иконкой из lucide-react, поэтому ключи держим в обычном объекте.
-      const flat = lists.flat();
-      const byKey = Object.create(null);
-      const kept = [];
-      for (const m of flat) {
-        if (!m.is_auto || !m.matched_profile_id) { kept.push(m); continue; }
-        const key = [m.profile.id, m.matched_profile_id].sort().join('|');
-        if (byKey[key]) { byKey[key].mirrorId = m.id; continue; }
-        byKey[key] = m;
-        kept.push(m);
-      }
-      setMatches(kept);
     } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
   }, [treeId]);
   useEffect(() => { load(); }, [load]);
@@ -183,36 +153,6 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
     await apiFetch('/trees/' + treeId + '/dna/profiles/' + id, { method: 'DELETE' });
     load();
   }
-  // Звёздочка и отметка «просмотрено» — как на карточке MyHeritage.
-  async function toggleFavorite(m) {
-    try {
-      await apiFetch('/trees/' + treeId + '/dna/matches/' + m.id, {
-        method: 'PATCH', body: JSON.stringify({ isFavorite: !m.is_favorite })
-      });
-      load();
-    } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
-  }
-
-  // Открытие совпадения раскрывает карточку «вы и совпавший» под строкой и снимает пометку «новое»; повторное нажатие сворачивает.
-  async function openMatch(m) {
-    if (openMatchId === m.id) { setOpenMatchId(null); return; }
-    setOpenMatchId(m.id);
-    if (!m.viewed_at) {
-      await apiFetch('/trees/' + treeId + '/dna/matches/' + m.id, {
-        method: 'PATCH', body: JSON.stringify({ viewed: true })
-      }).catch(() => {});
-      load();
-    }
-  }
-
-  async function handleDeleteMatch(id, mirrorId) {
-    if (!window.confirm(t('c-match'))) return;
-    await apiFetch('/trees/' + treeId + '/dna/matches/' + id, { method: 'DELETE' });
-    // Пару удаляем целиком, иначе скрытая зеркальная запись всплывёт в списке.
-    if (mirrorId) await apiFetch('/trees/' + treeId + '/dna/matches/' + mirrorId, { method: 'DELETE' }).catch(() => {});
-    load();
-  }
-
   // «Сохранить» на вкладке «Обзор»: создаёт новый набор, привязывает его к выбранному
   // человеку, загружает сырой файл (zip/rar/gz/txt/csv) и очищает форму под следующий тест.
   async function saveRaw() {
@@ -244,18 +184,12 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
 
   if (error && profiles === null) return <section className="panel"><p role="alert">{error}</p><Button onClick={load}>{t('dna-retry')}</Button></section>;
   if (openProfile) return <DnaProfileView treeId={treeId} profile={openProfile} onBack={() => { setOpenProfile(null); load(); }}/>;
+  if (compareMatch) return <DnaMatchComparePage treeId={treeId} profile={compareMatch.profile} match={compareMatch.match} onBack={() => setCompareMatch(null)}/>;
 
   const loading = profiles === null;
   const list = profiles || [];
-  const relationKeys = [...new Set(matches.filter(m => !m.is_auto || m.in_my_tree).map(m => m.relationship_key).filter(Boolean))];
-  const sortedMatches = matches
-    .filter(m => !matchQuery || (m.matched_name || '').toLowerCase().includes(matchQuery.toLowerCase()))
-    .filter(m => matchRel === 'all' || m.relationship_key === matchRel)
-    .sort((a, b) => {
-      if (matchSort === 'name') return (a.matched_name || '').localeCompare(b.matched_name || '');
-      if (matchSort === 'segments') return (Number(b.shared_segments) || 0) - (Number(a.shared_segments) || 0);
-      return (Number(b.shared_cm) || 0) - (Number(a.shared_cm) || 0);
-    });
+  const profile = list.find(p => p.id === selectedId) || list[0];
+  const renderJoin = m => <MatchTreeAction m={m} treeId={treeId}/>;
 
   return <>
     <PageTitle eyebrow={t('ph-dna')} title={t(mode ? 'dna-section-' + mode : 'h-dna')} description={t('d-dna')}
@@ -307,15 +241,12 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
            : <Button onClick={() => onNavigate('dna-kits')}>{t('dna-section-kits')}</Button>}/>
      </section> : <>
 
+      {(tab === 'overview' || tab === 'matches') && <ProfileSelector profiles={list} value={profile.id} onChange={setSelectedId}/>}
+
       {tab === 'overview' && <>
-        <div className="dna-stats">
-          <div className="dna-stat"><span>{t('dna-stat-kits')}</span><strong>{list.length}</strong></div>
-          <div className="dna-stat"><span>{t('dna-stat-matches')}</span><strong>{matches.length}</strong></div>
-          <div className="dna-stat"><span>{t('dna-stat-closest')}</span>
-            <strong>{sortedMatches[0] && sortedMatches[0].shared_cm != null ? sortedMatches[0].shared_cm + ' ' + t('dna-cm') : '—'}</strong></div>
-          <div className="dna-stat"><span>{t('dna-stat-haplo')}</span>
-            <strong>{list.filter(p => p.y_haplogroup || p.mt_haplogroup).length} / {list.length}</strong></div>
-        </div>
+        <DnaOverviewPanel key={'o' + profile.id} treeId={treeId} profile={profile}
+          onOpenMatches={() => (onNavigate ? onNavigate('dna-matches') : setTab('matches'))}
+          onOpenMatch={match => setCompareMatch({ profile, match })}/>
         {/* Все загруженные наборы с именем владельца (человек из дерева, выбранный в «Чей это тест»). */}
         <section className="panel">
           <h3 style={{ marginBottom: 10 }}>{t('dna-kits-title')}</h3>
@@ -334,109 +265,10 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
             </div>
           ))}</div>
         </section>
-        <section className="panel">
-          <h3 style={{ marginBottom: 10 }}>{t('dna-top-matches')}</h3>
-          {sortedMatches.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>{t('dna-no-matches-text')}</p> :
-           <table className="persons-table">
-             <thead><tr><th>{t('f-match-name')}</th><th>{t('f-relation')}</th><th>{t('f-shared-cm')}</th><th>{t('dna-kit')}</th></tr></thead>
-             <tbody>{sortedMatches.slice(0, 5).map(m => (
-               <tr key={m.id}>
-                 <td><strong>{m.matched_name}</strong></td>
-                 <td>{m.in_my_tree && m.relation_word_key ? t(m.relation_word_key) : m.is_auto ? t('dna-estimate-unverified') : relationLabel(m, t)}</td>
-                 <td>{m.shared_cm != null ? m.shared_cm + ' ' + t('dna-cm') : '—'}</td>
-                 <td>{m.profile.testing_company}</td>
-               </tr>
-             ))}</tbody>
-           </table>}
-        </section>
       </>}
 
-      {tab === 'matches' && <section className="panel">
-        <div className="dna-panel-head">
-          <h3>{t('dna-tab-matches')}</h3>
-        </div>
-        {sortedMatches.length === 0 ? <EmptyState icon={Dna} title={t('e-matches')} text={t('dna-no-matches-text')}/> : <>
-          <div className="dna-match-tools">
-            <input type="search" className="dna-match-search" placeholder={t('dna-search-match')}
-              value={matchQuery} onChange={e => setMatchQuery(e.target.value)}/>
-            <select value={matchRel} onChange={e => setMatchRel(e.target.value)}>
-              <option value="all">{t('dna-filter-all')}</option>
-              {relationKeys.map(k => <option key={k} value={k}>{t(k)}</option>)}
-            </select>
-            <select value={matchSort} onChange={e => setMatchSort(e.target.value)}>
-              <option value="cm">{t('dna-sort-cm')}</option>
-              <option value="segments">{t('dna-sort-segments')}</option>
-              <option value="name">{t('dna-sort-name')}</option>
-            </select>
-          </div>
-          <p className="dna-match-count">{t('dna-found-prefix')} {sortedMatches.length}</p>
-          <div className="dna-match-list">{groupMatches(sortedMatches).map(g => <React.Fragment key={g.group}>
-            <h4 className="dna-group-title">{t('dna-group-' + g.group)}</h4>
-            {g.items.map(m => (
-            <React.Fragment key={m.id}>
-            <article className={m.is_new ? 'dna-match-card is-new' : 'dna-match-card'}>
-              <div className="dna-match-side">
-                <button className={m.is_favorite ? 'dna-star on' : 'dna-star'} title={t('dna-favorite')}
-                  onClick={() => toggleFavorite(m)}>★</button>
-                {m.avatar_document_id
-                  ? <img className="dna-match-photo" alt=""
-                      src={'/api/trees/' + treeId + '/documents/' + m.avatar_document_id + '/file'}/>
-                  : <div className="dna-match-avatar"><User size={26}/></div>}
-              </div>
-              <div className="dna-match-main">
-                <strong>{m.matched_name}</strong>
-                <span className="dna-match-kit">{t(m.is_auto ? 'dna-entry-auto' : 'dna-entry-manual')}</span>
-                {m.is_new && <span className="dna-new-badge">{t('dna-new')}</span>}
-                {m.age_range && <span className="dna-match-kit">{t('dna-age-from')} {m.age_range.from} {t('dna-age-to')} {m.age_range.to}</span>}
-                <span className="dna-match-kit">{m.profile.testing_company}{m.profile.kit_reference ? ' · ' + m.profile.kit_reference : ''}</span>
-                {m.in_my_tree && <span className="dna-match-note">{t('dna-in-your-tree')}</span>}
-                {m.matched_tree_name && !m.in_my_tree &&
-                  <span className="dna-match-note">{t('tm-in-tree')} «{m.matched_tree_name}» ({m.matched_owner_name})</span>}
-                {m.shared_surnames && m.shared_surnames.length > 0 &&
-                  <span className="dna-match-note">{t('dna-shared-surnames')} {m.shared_surnames.join(', ')}</span>}
-                {m.notes && <span className="dna-match-note">{m.notes}</span>}
-              </div>
-              <div className="dna-match-rel">
-                <span className="dna-match-label">{t('dna-probable-rel')}</span>
-                <strong>{m.in_my_tree && m.relation_word_key ? t(m.relation_word_key) : m.is_auto ? t('dna-estimate-unverified') : relationLabel(m, t)}</strong>
-                {!m.is_auto && m.relation_word_key && <span className="dna-match-kit">{m.in_my_tree && m.relation_word_key ? t(m.relation_word_key) : m.is_auto ? t('dna-estimate-unverified') : relationLabel(m, t)}</span>}
-              </div>
-              <div className="dna-match-figures">
-                <span className="dna-match-label">{t('dna-quality')}</span>
-                <span>{t('f-shared-cm')}: <strong>{m.shared_cm != null ? m.shared_cm + ' ' + t('dna-cm') : '—'}</strong></span>
-                <span>{t('dna-shared-segments')}: <strong>{m.shared_segments != null ? m.shared_segments : '—'}</strong></span>
-                <span>{t('dna-largest-segment')}: <strong>{m.largest_segment_cm != null ? m.largest_segment_cm + ' ' + t('dna-cm') : '—'}</strong></span>
-              </div>
-              <div className="dna-match-actions">
-                <Button onClick={() => openMatch(m)}>{t(openMatchId === m.id ? 'dna-close-match' : 'dna-open-match')}</Button>
-                <MatchTreeAction m={m} treeId={treeId}/>
-              </div>
-              <button className="dna-match-delete" title={t('b-delete')} onClick={() => handleDeleteMatch(m.id, m.mirrorId)}><Trash2 size={15}/></button>
-            </article>
-            {openMatchId === m.id && <div className="dna-compare-card">
-              <div className="dna-compare-side">
-                <div className="dna-match-avatar"><User size={26}/></div>
-                <strong>{ownerName(m.profile) || t('dna-owner-unknown')}</strong>
-                <small>{t('dna-compare-you')} · {m.profile.testing_company}</small>
-              </div>
-              <div className="dna-compare-mid">
-                <span className="dna-match-label">{t('dna-probable-rel')}</span>
-                <strong>{matchRelationText(m, t)}</strong>
-                <small>{t('dna-group-' + matchGroup(m))}</small>
-              </div>
-              <div className="dna-compare-side">
-                {m.avatar_document_id
-                  ? <img className="dna-match-photo" alt=""
-                      src={'/api/trees/' + treeId + '/documents/' + m.avatar_document_id + '/file'}/>
-                  : <div className="dna-match-avatar"><User size={26}/></div>}
-                <strong>{m.matched_name}</strong>
-                {m.matched_tree_name && <small>{m.matched_tree_name}{m.in_my_tree ? '' : ' · ' + (m.matched_owner_name || '')}</small>}
-              </div>
-            </div>}
-            </React.Fragment>
-          ))}</React.Fragment>)}</div>
-        </>}
-      </section>}
+      {tab === 'matches' && <DnaMatchesPanel key={'m' + profile.id} treeId={treeId} profile={profile} renderJoin={renderJoin}
+        onOpenMatch={match => setCompareMatch({ profile, match })}/>}
 
       {tab === 'kits' && <section className="panel">
         <div className="members-list">{list.map(p => (

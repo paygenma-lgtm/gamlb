@@ -37,3 +37,36 @@
 .dna-relation-summary p{margin:0}
 @media(max-width:700px){.dna-compare-card{grid-template-columns:1fr}.dna-compare-mid{border-left:0;border-right:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:10px 0}}
 @media(max-width:600px){.dna-section-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.dna-section-nav a{padding:9px;font-size:13px}.dna-workspace .form-grid{grid-template-columns:1fr}.dna-workspace .persons-table{font-size:12px}}
+
+/* ── Страницы совпадений: выбор человека, широкая карточка, обзор, страницы списка ── */
+.dna-person-select{position:relative;display:inline-block;margin:0 0 14px}
+.dna-person-current{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#cfe0ec;border-radius:8px;padding:6px 12px;cursor:pointer}
+.dna-person-current strong{color:#f4e7d2;font-size:14px}
+.dna-person-list{position:absolute;z-index:20;top:calc(100% + 6px);left:0;min-width:300px;max-height:360px;overflow-y:auto;margin:0;padding:6px;list-style:none;background:#16293e;border:1px solid rgba(255,255,255,.14);border-radius:10px}
+.dna-person-option{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:9px 10px;color:#cfe0ec;cursor:pointer}
+.dna-person-option small{display:block;color:#8ba1b3;font-size:11px;margin-top:2px}
+.dna-person-option.on{background:rgba(217,164,65,.15)}
+.dna-match-card.dna-match-wide{grid-template-columns:70px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) 220px}
+.dna-match-tree-line{grid-column:1 / -1;margin:2px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);color:#8ba1b3;font-size:12px}
+.dna-overview-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:0 0 14px}
+.dna-overview-head h3{margin:0}
+.dna-overview-head p{margin:4px 0 0;color:#8ba1b3;font-size:13px}
+.dna-overview-groups{display:grid}
+.dna-overview-group{display:grid;grid-template-columns:90px minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:1px solid rgba(255,255,255,.1)}
+.dna-overview-group:first-child{border-top:0}
+.dna-overview-count{font:700 28px Georgia,serif;color:#f4e7d2}
+.dna-overview-title{display:block;font-weight:700;color:#cfe0ec;margin-bottom:8px}
+.dna-overview-people{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dna-person-photo{width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,.18)}
+.dna-overview-more{background:rgba(255,255,255,.08);color:#a9bdca;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}
+.dna-pager{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}
+.dna-pager-pages{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dna-page-btn{min-width:34px;height:34px;padding:0 10px;border-radius:7px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#cfe0ec;cursor:pointer}
+.dna-page-btn.on{background:rgba(217,164,65,.15);border-color:#d9a441;color:#e8c778}
+.dna-page-btn:disabled{opacity:.45;cursor:default}
+.dna-page-gap{color:#8ba1b3;padding:0 4px}
+.dna-page-size{display:flex;align-items:center;gap:8px;color:#8ba1b3;font-size:12px}
+.dna-page-size select{border:1px solid rgba(255,255,255,.16);border-radius:7px;padding:6px 9px;background:rgba(255,255,255,.06);color:#cfe0ec}
+.dna-compare-card.dna-compare-page{margin:0 0 10px}
+@media(max-width:1100px){.dna-match-card.dna-match-wide{grid-template-columns:56px minmax(0,1fr)}.dna-match-card.dna-match-wide .dna-match-rel,.dna-match-card.dna-match-wide .dna-match-figures,.dna-match-card.dna-match-wide .dna-match-actions{grid-column:2}}
+@media(max-width:600px){.dna-overview-group{grid-template-columns:1fr}.dna-person-list{min-width:0;width:calc(100vw - 48px)}}
