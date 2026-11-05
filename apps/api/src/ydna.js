@@ -9,6 +9,7 @@ import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
 import { sharingSql } from './dnaConsent.js';
 import { lineageConsentSql } from './dnaTools.js';
 import { decideDisclosure, grantSql } from './dnaConsentGrants.js';
+import { heavy } from './heavyLimits.js';
 
 const router = Router();
 const treeId = req => req.params.treeId;
@@ -66,7 +67,7 @@ function chainMatch(a, b) {
   return normalizeHaplogroup(a) && normalizeHaplogroup(a) === normalizeHaplogroup(b) ? 1 : 0;
 }
 
-router.get('/trees/:treeId/ydna', async (req, res, next) => {
+router.get('/trees/:treeId/ydna', ...heavy.ydna, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
 

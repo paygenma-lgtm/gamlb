@@ -29,6 +29,7 @@ import { parseDate } from './dateParse.js';
 import { markOcrFailed } from './ocrStatus.js';
 import { deleteTreeWithFiles } from './treeDelete.js';
 import { relationshipInputError, isDuplicateRelationshipError } from './relationshipGuard.js';
+import { heavy } from './heavyLimits.js';
 
 const router = Router();
 router.param('documentId', async (req, res, next, id) => {
@@ -1115,7 +1116,7 @@ router.delete('/trees/:treeId/relationships/:relationshipId', async (req, res, n
     next(e);
   }
 });
-router.post('/trees/:treeId/import/gedcom', gedcomUpload.single('file'), async (req, res, next) => {
+router.post('/trees/:treeId/import/gedcom', ...heavy.importGedcom, gedcomUpload.single('file'), async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     if (!req.file) return res.status(400).json({ error: 'FILE_REQUIRED' });
@@ -1210,7 +1211,7 @@ router.post('/trees/:treeId/import/gedcom', gedcomUpload.single('file'), async (
     next(e);
   }
 });
-router.get('/trees/:treeId/export/gedcom', async (req, res, next) => {
+router.get('/trees/:treeId/export/gedcom', ...heavy.exportGedcom, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const { people, families } = await loadGedcomData(getDb(), treeId(req));
@@ -1219,7 +1220,7 @@ router.get('/trees/:treeId/export/gedcom', async (req, res, next) => {
     next(e);
   }
 });
-router.post('/trees/:treeId/documents', upload.single('file'), async (req, res, next) => {
+router.post('/trees/:treeId/documents', ...heavy.documentUpload, upload.single('file'), async (req, res, next) => {
   let thumbnailPath = null;
   try {
     await assertTree(req.user.id, treeId(req));
@@ -1358,7 +1359,7 @@ router.delete('/trees/:treeId/documents/:documentId', async (req, res, next) => 
 });
 // OCR: бесплатное распознавание текста (Tesseract, без внешнего API-ключа).
 // Только для изображений — PDF потребовал бы предварительного рендеринга страниц в картинки.
-router.post('/trees/:treeId/documents/:documentId/ocr', async (req, res, next) => {
+router.post('/trees/:treeId/documents/:documentId/ocr', ...heavy.ocr, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const doc = (

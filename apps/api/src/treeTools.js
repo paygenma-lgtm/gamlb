@@ -6,6 +6,7 @@ import { getDb, withTransaction } from './db.js';
 import { logActivity } from './home.js';
 import { PRIVACY_PRIVATE } from './privacy.js';
 import { assertPersonsInTree } from './treeScope.js';
+import { heavy } from './heavyLimits.js';
 
 const router = Router();
 const treeId = req => req.params.treeId;
@@ -145,7 +146,7 @@ export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
 }
 
 // ==================== Проверка согласованности ====================
-router.get('/trees/:treeId/consistency', async (req, res, next) => {
+router.get('/trees/:treeId/consistency', ...heavy.consistency, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const people = await loadPeople(treeId(req));
@@ -201,7 +202,7 @@ router.get('/trees/:treeId/consistency', async (req, res, next) => {
 // ==================== Поиск дубликатов ====================
 const normalize = v => String(v || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я]/gi, '');
 
-router.get('/trees/:treeId/duplicates', async (req, res, next) => {
+router.get('/trees/:treeId/duplicates', ...heavy.duplicates, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const people = await loadPeople(treeId(req));
@@ -269,7 +270,7 @@ router.post('/trees/:treeId/duplicates/merge', async (req, res, next) => {
 // ==================== Кто кому кем приходится ====================
 // Путь ищется поиском в ширину по связям в обе стороны; каждый шаг помечен
 // как «вверх» (к родителю), «вниз» (к ребёнку) или «супруг».
-router.get('/trees/:treeId/kinship', async (req, res, next) => {
+router.get('/trees/:treeId/kinship', ...heavy.kinship, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const from = String(req.query.from || ''), to = String(req.query.to || '');
@@ -330,7 +331,7 @@ router.get('/trees/:treeId/kinship', async (req, res, next) => {
 });
 
 // ==================== Статистика древа ====================
-router.get('/trees/:treeId/stats', async (req, res, next) => {
+router.get('/trees/:treeId/stats', ...heavy.stats, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const people = await loadPeople(treeId(req));
@@ -400,7 +401,7 @@ router.get('/trees/:treeId/stats', async (req, res, next) => {
 // рождения — это и есть то, что чужим показывать нельзя (аудит 01.10.2026,
 // п. 2). Условие «умер» должно совпадать с privacy.js::isLiving: смерть
 // учитывается только при дате, а не по событию death без даты.
-router.get('/trees/:treeId/tree-matches', async (req, res, next) => {
+router.get('/trees/:treeId/tree-matches', ...heavy.treeMatches, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const mine = await loadPeople(treeId(req));

@@ -6,13 +6,14 @@ import { getDb } from './db.js';
 import { generalDocumentSql } from './dnaOwner.js';
 import { exportGedcom } from './gedcom.js';
 import { loadGedcomData } from './gedcomData.js';
+import { heavy } from './heavyLimits.js';
 
 const router = Router();
 
 function treeId(req) { return req.params.treeId; }
 async function assertTree(ownerId, id) { const { rows } = await getDb().query('select * from trees where id=$1 and owner_id=$2', [id, ownerId]); if (!rows[0]) { const e = new Error('TREE_NOT_FOUND'); e.status = 404; throw e; } return rows[0]; }
 
-router.get('/trees/:treeId/backup', async (req, res, next) => {
+router.get('/trees/:treeId/backup', ...heavy.backup, async (req, res, next) => {
   try {
     const tree = await assertTree(req.user.id, treeId(req));
     const db = getDb();

@@ -8,6 +8,7 @@ import { ownerOnlyProfileParams } from './dnaOwner.js';
 import { runDnaJob } from './dnaJobs.js';
 import { estimateRelationshipKey } from './dnaMatcher.js';
 import { relationKeyBetween } from './treeTools.js';
+import { heavy } from './heavyLimits.js';
 
 export const LINEAGE_CONSENT_VERSION = '2026-10-lineage-v1';
 export function lineageConsentSql(alias, kind) {
@@ -90,7 +91,7 @@ export function createDnaToolsRouter({ database = getDb, run = runDnaJob } = {})
     res.json({ enabled, version: LINEAGE_CONSENT_VERSION });
   }));
   // Explicit manual comparison is restricted to the owner's current tree.
-  router.post('/trees/:treeId/dna/compare', route(async (req, res) => {
+  router.post('/trees/:treeId/dna/compare', ...heavy.dnaAction, route(async (req, res) => {
     const { profileA, profileB } = z.object({ profileA: uuid, profileB: uuid }).strict().parse(req.body);
     if (profileA === profileB) return res.status(400).json({ error: 'DISTINCT_PROFILES_REQUIRED' });
     const load = async () => (await database().query(
