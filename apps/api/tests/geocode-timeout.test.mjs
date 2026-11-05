@@ -26,8 +26,15 @@ test('запрос получает AbortSignal и User-Agent; зависший 
     seen = init;
     init.signal.addEventListener('abort', () => reject(init.signal.reason));
   });
+  // Таймер AbortSignal.timeout не удерживает цикл событий (в бою его держит сетевой запрос). В тесте запроса нет:
+  // без своего таймера на CI (Node 22) цикл пустеет раньше срабатывания и тест падает с «event loop has already resolved».
+  const keepAlive = setTimeout(() => {}, 10000);
   const started = Date.now();
-  await assert.rejects(() => nominatimSearch('Berlin', { fetchImpl, timeoutMs: 20, throttleMs: 0 }));
+  try {
+    await assert.rejects(() => nominatimSearch('Berlin', { fetchImpl, timeoutMs: 20, throttleMs: 0 }));
+  } finally {
+    clearTimeout(keepAlive);
+  }
   assert.ok(Date.now() - started < 2000, 'таймаут должен сработать быстро в тесте');
   assert.ok(seen.signal instanceof AbortSignal);
   assert.match(seen.headers['User-Agent'], /GAMLB/);
