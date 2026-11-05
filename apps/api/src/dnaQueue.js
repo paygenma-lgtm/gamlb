@@ -12,11 +12,28 @@ import { hasActiveConsent as defaultHasActiveConsent, sharingSql } from './dnaCo
 import { grantSql } from './dnaConsentGrants.js';
 import { runDnaTask } from './dnaJobs.js';
 
+// Временные сбои (сеть, БД, KMS, таймаут воркера) не равны постоянным: набор не получает FAILED с первой
+// ошибки, а повторяется. Политика (решение владельца 05.11.2026): 5 попыток всего, паузы 30, 60, 120, 240 с,
+// после пятой неудачи — FAILED, как раньше. Новых значений match_status нет.
+export const TRANSIENT_RETRY_DELAYS_MS = [30000, 60000, 120000, 240000];
+const TRANSIENT_MESSAGES = new Set(['DNA_TIMEOUT', 'DNA_WORKER_FAILED', 'DNA_KMS_UNAVAILABLE',
+  'Connection terminated unexpectedly', 'timeout exceeded when trying to connect']);
+const TRANSIENT_CODES = new Set(['57014', '53300', '57P01', '57P03', '40001', '40P01',
+  'ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'EPIPE', 'ENOTFOUND', 'EAI_AGAIN']);
+export function isTransientError(error) {
+  if (!error) return false;
+  if (TRANSIENT_MESSAGES.has(error.message)) return true;
+  const code = String(error.code || '');
+  return TRANSIENT_CODES.has(code) || code.startsWith('08');
+}
+
 export function createDnaQueue({ database = getDb, transaction = withTransaction, task = runDnaTask, activeConsent = defaultHasActiveConsent, readCache = readCacheMetadata } = {}) {
   const hasActiveConsent = activeConsent;
   const pending = new Set();
   const failures = new Map();
-  let running = false, retryTimer = null;
+  const attempts = new Map();   // id -> число неудачных попыток подряд
+  const delayed = new Map();    // id -> момент, когда набор вернётся в очередь
+  let running = false, retryTimer = null, delayTimer = null;
   async function permitted(client, ids) {
     return (await client.query(`select d.id, d.raw_file_document_id from dna_profiles d where d.id=any($1::uuid[])
       and ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')}`, [ids])).rows;
@@ -45,7 +62,7 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     if (!meta || meta.version !== GENOTYPE_VERSION || meta.rawFileDocumentId !== profile.raw_file_document_id) {
       try { meta = await task({ task: 'build', rawPath: doc.storage_path, outPath: output, rawFileDocumentId: profile.raw_file_document_id, context }); }
       catch (error) {
-        if (error.message === 'DNA_BUSY') throw error;
+        if (error.message === 'DNA_BUSY' || isTransientError(error)) throw error;
         const errorCode = /^[A-Z][A-Z0-9_]+$/.test(error.message) ? error.message : 'DNA_SOURCE_UNREADABLE';
         if (failures.size >= 1000) failures.delete(failures.keys().next().value);
         failures.set(output, { errorCode, retryAfter: Date.now() + 600000 });
@@ -86,13 +103,18 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
       where d.id<>$1 and ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')} and d.raw_file_document_id is not null`, [profileId])).rows;
     let found = 0, skipped = 0;
     for (const other of others) {
-      let result;
+      let result, comparing = false;
       try {
         const theirs = await ensureGenotypeStore(other);
         if (!theirs) { skipped++; continue; }
+        comparing = true;
         result = await task({ task: 'compareStores', paths: [mine.path, theirs.path], contexts: [mine.context, theirs.context] });
       } catch (e) {
-        if (e.message === 'DNA_BUSY') throw e;
+        // Временный сбой не должен портить чужой профиль: набор повторится целиком.
+        // Исключение — превышение времени сравнения именно этой пары (DNA_TIMEOUT при compareStores): как и раньше,
+        // пара пропускается (INPUT_UNAVAILABLE у соседа), остальные сравнения продолжаются, а не повторяются все пять раз.
+        const pairTimeout = comparing && e.message === 'DNA_TIMEOUT';
+        if (e.message === 'DNA_BUSY' || (isTransientError(e) && !pairTimeout)) throw e;
         skipped++;
         // An invalid peer must not interrupt or hide unrelated comparisons.
         await database().query('update dna_profiles set match_status=$1 where id=$2', ['INPUT_UNAVAILABLE', other.id]);
@@ -110,26 +132,65 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     }
     await database().query('update dna_profiles set match_status=$1 where id=$2', ['DONE:' + found + (skipped ? ';SKIPPED:' + skipped : ''), profileId]);
   }
+  // Запись статуса не должна ронять цикл очереди (БД может быть недоступна как раз из-за сбоя).
+  async function markStatus(id, state) {
+    try { await database().query('update dna_profiles set match_status=$1 where id=$2', [state, id]); }
+    catch (e) { console.error('[dna] не удалось записать статус набора:', e.code || 'DB_ERROR'); }
+  }
+  // Один таймер на ближайший срок возврата; готовые наборы возвращаются в очередь, неготовые ждут.
+  function scheduleDelayed() {
+    if (delayTimer) { clearTimeout(delayTimer); delayTimer = null; }
+    if (!delayed.size) return;
+    const next = Math.min(...delayed.values());
+    delayTimer = setTimeout(() => {
+      delayTimer = null;
+      const now = Date.now();
+      for (const [id, readyAt] of [...delayed]) if (readyAt <= now) { delayed.delete(id); pending.add(id); }
+      scheduleDelayed();
+      if (pending.size && !retryTimer) void drain().catch(e => console.error('[dna] queue failure:', e.code || 'QUEUE_FAILED'));
+    }, Math.max(0, next - Date.now()));
+    delayTimer.unref?.();
+  }
   async function drain() {
     if (running) return;
     running = true;
     try {
       while (pending.size) {
         const id = pending.values().next().value; pending.delete(id);
-        try { await processProfile(id); }
+        try { await processProfile(id); attempts.delete(id); }
         catch (e) {
           if (e.message === 'DNA_BUSY') {
             pending.add(id);
             retryTimer = setTimeout(() => { retryTimer = null; drain(); }, 1000);
             retryTimer.unref?.(); break;
           }
+          if (isTransientError(e)) {
+            const failed = (attempts.get(id) || 0) + 1;
+            if (failed <= TRANSIENT_RETRY_DELAYS_MS.length) {
+              attempts.set(id, failed);
+              // Набор уже поставлен заново во время обработки: он и так будет обработан, второй возврат по таймеру не нужен.
+              if (pending.has(id)) continue;
+              delayed.set(id, Date.now() + TRANSIENT_RETRY_DELAYS_MS[failed - 1]);
+              scheduleDelayed();
+              continue;
+            }
+            attempts.delete(id);
+            await markStatus(id, 'FAILED');
+            continue;
+          }
+          attempts.delete(id);
           const state = ['UNKNOWN_BUILD','UNSUPPORTED_BUILD','DNA_LEGACY_REUPLOAD_REQUIRED'].includes(e.message) ? e.message : 'FAILED';
-          await database().query('update dna_profiles set match_status=$1 where id=$2', [state, id]);
+          await markStatus(id, state);
         }
       }
     } finally { running = false; }
   }
-  function enqueueProfileMatching(id) { pending.add(id); if (!retryTimer) void drain().catch(e => console.error('[dna] queue failure:', e.code || 'QUEUE_FAILED')); }
+  // Явная постановка (действие пользователя, перезапуск) отменяет отложенный возврат: набор обрабатывается сразу.
+  function enqueueProfileMatching(id) {
+    if (delayed.delete(id)) scheduleDelayed();
+    pending.add(id);
+    if (!retryTimer) void drain().catch(e => console.error('[dna] queue failure:', e.code || 'QUEUE_FAILED'));
+  }
   async function enqueueAllShared() {
     const { rows } = await database().query(`select d.id from dna_profiles d where ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')} and d.raw_file_document_id is not null`);
     rows.forEach(row => enqueueProfileMatching(row.id)); return rows.length;
