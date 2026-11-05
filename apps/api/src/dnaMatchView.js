@@ -79,7 +79,7 @@ const byNumberDesc = field => (a, b) => {
   return y - x;
 };
 // Тот же порядок, что в запросе: при равных значениях позже созданные выше, затем id по убыванию.
-const createdAt = m => { const t = Date.parse(String(m.created_at)); return Number.isNaN(t) ? 0 : t; };
+const createdAt = m => { const t = m.created_at instanceof Date ? m.created_at.getTime() : Date.parse(String(m.created_at)); return Number.isNaN(t) ? 0 : t; };
 const byId = (a, b) => (createdAt(b) - createdAt(a)) || (String(a.id) < String(b.id) ? 1 : String(a.id) > String(b.id) ? -1 : 0);
 
 // items — уже собранные и замаскированные совпадения. Возвращает страницу, число подходящих под поиск и группу (total),

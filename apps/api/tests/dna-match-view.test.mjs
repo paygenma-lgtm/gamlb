@@ -91,6 +91,9 @@ test('равные сМ: позже созданные выше, затем id �
   assert.deepEqual([...first, ...second], ['d', 'c', 'b', 'a']);
   const dated = [item('x', { shared_cm: 50, created_at: '2026-01-01' }), item('y', { shared_cm: 50, created_at: new Date('2026-03-01') }), item('z', { shared_cm: 50, created_at: '2026-02-01' })];
   assert.deepEqual(selectMatches(dated, { paged: false, limit: null, offset: 0, q: '', sort: 'cm', group: 'all' }).page.map(m => m.id), ['y', 'z', 'x']);
+  // драйвер БД отдаёт Date: миллисекунды в одну секунду не теряются
+  const ms = [item('p', { shared_cm: 50, created_at: new Date('2026-01-01T00:00:00.100Z') }), item('q', { shared_cm: 50, created_at: new Date('2026-01-01T00:00:00.900Z') })];
+  assert.deepEqual(selectMatches(ms, { paged: false, limit: null, offset: 0, q: '', sort: 'cm', group: 'all' }).page.map(m => m.id), ['q', 'p']);
 });
 
 test('поиск и сортировка по имени идут по уже подставленному имени, а не по настоящему', () => {
