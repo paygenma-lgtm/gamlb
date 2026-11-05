@@ -17,7 +17,8 @@ export async function cleanupProfileGenotype(genotypePath) { return removeDnaDer
 export async function finalizeDnaReplacement(genotypePath) { return cleanupProfileGenotype(genotypePath); }
 import { runDnaTask } from './dnaJobs.js';
 import { enqueueProfileMatching } from './dnaQueue.js';
-import { relationKeyBetween } from './treeTools.js';
+import { loadRelationKeys } from './treeTools.js';
+import { parseMatchesQuery, selectMatches } from './dnaMatchView.js';
 import { assertPersonsInTree } from './treeScope.js';
 import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
 import { heavy } from './heavyLimits.js';
@@ -381,11 +382,15 @@ function ageRange(birthDate, deathDate) {
 router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
+    // Параметры страницы: limit (1–100), offset, q, sort (cm | segments | name), group. Без limit страниц нет: ответ целиком, как раньше.
+    const parsed = parseMatchesQuery(req.query);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
     const owns = (await getDb().query('select id from dna_profiles where id=$1 and tree_id=$2', [req.params.profileId, treeId(req)])).rows[0];
     if (!owns) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
     // К каждому совпадению подтягиваем сведения о человеке с другой стороны:
     // имя, даты, фото и древо. Так карточка показывает возраст, отметку
     // «есть в вашем древе» и общие фамилии — как на карточке MyHeritage.
+    // Дата рождения и смерти берутся подзапросом на одно событие: несколько событий одного вида не размножают совпадение.
     const { rows } = await getDb().query(
       `select m.*,
               mp.tree_id     as matched_tree_id,
@@ -394,8 +399,8 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
               u.name         as matched_owner_name,
               n.given_name   as matched_given_name,
               n.surname      as matched_surname,
-              b.date_original as matched_birth_date,
-              d.date_original as matched_death_date,
+              (select e.date_original from events e where e.person_id = p2.id and e.event_type = 'birth' order by e.id limit 1) as matched_birth_date,
+              (select e.date_original from events e where e.person_id = p2.id and e.event_type = 'death' order by e.id limit 1) as matched_death_date,
               p2.avatar_document_id as matched_avatar_id,
               p2.living_status  as matched_living_status,
               p2.privacy_status as matched_privacy_status,
@@ -408,18 +413,18 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
        left join users u on u.id = t.owner_id
        left join persons p2 on p2.id = mp.person_id and p2.deleted_at is null
        left join person_names n on n.person_id = p2.id and n.is_primary = true
-       left join events b on b.person_id = p2.id and b.event_type = 'birth'
-       left join events d on d.person_id = p2.id and d.event_type = 'death'
        where m.profile_id = $1
          and (m.is_auto is not true or (m.algorithm_version=${DNA_MATCH_ALGORITHM_VERSION} and m.source_document_id is not distinct from own.raw_file_document_id and m.matched_source_document_id is not distinct from mp.raw_file_document_id and ${sharingSql('own')} and ${sharingSql('mp')}))
-       order by m.shared_cm desc nulls last, m.created_at desc`,
+       order by m.shared_cm desc nulls last, m.created_at desc, m.id desc`,
       [req.params.profileId]
     );
 
-    // Человек, к которому привязан наш собственный набор: от него считается родство.
+    // Человек, к которому привязан наш собственный набор: от него считается родство. Граф связей
+    // дерева читается один раз на запрос, а не заново для каждого совпадения.
     const ownerPersonId = (await getDb().query(
       'select person_id from dna_profiles where id=$1', [req.params.profileId]
     )).rows[0]?.person_id || null;
+    const relationKeyFor = await loadRelationKeys(treeId(req), ownerPersonId);
 
     // Фамилии своего древа — для пересечения с фамилиями чужого.
     const mySurnames = new Set(
@@ -430,12 +435,15 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
       )).rows.map(r => r.s)
     );
 
-    const enriched = [];
+    // Первый проход — дешёвый и для всех строк: подстановка имён чужих живых, родство, возраст.
+    // Поиск, сортировка и счётчики групп работают по его результату, то есть по уже замаскированным данным.
+    const items = [];
+    const disclosed = new Map();
     for (const m of rows) {
       const item = { ...m };
-    delete item.genotype_path;
-    delete item.source_document_id;
-    delete item.matched_source_document_id;
+      delete item.genotype_path;
+      delete item.source_document_id;
+      delete item.matched_source_document_id;
       item.in_my_tree = m.matched_tree_id === treeId(req);
       // Владелец, название дерева и общие фамилии чужого совпадения — только если раскрытие
       // дано у обеих сторон пары (отдельное согласие, миграция 031); свои люди — всегда.
@@ -464,28 +472,41 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
       }
       delete item.matched_living_status;
       delete item.matched_privacy_status;
+      delete item.matched_avatar_id;
 
       // Родство словами возможно, только когда оба человека в одном древе:
       // связи чужого древа нам недоступны.
-      if (item.in_my_tree && m.matched_person_id && ownerPersonId) {
-        item.relation_word_key = await relationKeyBetween(treeId(req), ownerPersonId, m.matched_person_id);
-      } else {
-        item.relation_word_key = null;
-      }
-
-      if (m.matched_tree_id && !item.in_my_tree && disclose) {
-        const { rows: theirs } = await getDb().query(
-          `select distinct lower(n.surname) as s from person_names n
-           join persons p on p.id = n.person_id where p.tree_id = $1 and p.deleted_at is null and n.surname <> ''`,
-          [m.matched_tree_id]
-        );
-        item.shared_surnames = theirs.map(r => r.s).filter(x => mySurnames.has(x)).slice(0, 8);
-      } else {
-        item.shared_surnames = [];
-      }
-      enriched.push(disclose ? item : applyDisclosure(item));
+      item.relation_word_key = item.in_my_tree && m.matched_person_id && ownerPersonId ? relationKeyFor(m.matched_person_id) : null;
+      item.shared_surnames = [];
+      disclosed.set(item, disclose);
+      items.push(item);
     }
-    res.json({ matches: enriched });
+
+    // Только для строк выбранной страницы: общие фамилии чужих деревьев одним запросом на все деревья страницы.
+    const picked = selectMatches(items, parsed.value);
+    const foreignTreeIds = [...new Set(picked.page
+      .filter(item => item.matched_tree_id && !item.in_my_tree && disclosed.get(item)).map(item => item.matched_tree_id))];
+    const surnamesByTree = new Map();
+    if (foreignTreeIds.length) {
+      const { rows: theirs } = await getDb().query(
+        `select p.tree_id, lower(n.surname) as s from person_names n
+         join persons p on p.id = n.person_id where p.tree_id = any($1::uuid[]) and p.deleted_at is null and n.surname <> ''
+         group by p.tree_id, lower(n.surname)`,
+        [foreignTreeIds]
+      );
+      for (const r of theirs) {
+        if (!surnamesByTree.has(r.tree_id)) surnamesByTree.set(r.tree_id, []);
+        surnamesByTree.get(r.tree_id).push(r.s);
+      }
+    }
+    const enriched = picked.page.map(item => {
+      const disclose = disclosed.get(item);
+      if (item.matched_tree_id && !item.in_my_tree && disclose) {
+        item.shared_surnames = (surnamesByTree.get(item.matched_tree_id) || []).filter(x => mySurnames.has(x)).slice(0, 8);
+      }
+      return disclose ? item : applyDisclosure(item);
+    });
+    res.json({ matches: enriched, total: picked.total, all: picked.all, groups: picked.groups, limit: parsed.value.limit, offset: parsed.value.offset });
   } catch (e) { next(e); }
 });
 

@@ -24,29 +24,38 @@ test('кнопки и форма ручного добавления совпа�
   assert.match(view, /t\('dna-no-matches-text'\)/);
 });
 
-test('всплывающее окно совпадения убрано, вместо него карточка «вы и совпавший» под строкой', async () => {
+test('сравнение открывается отдельной страницей совпадения, а не раскрытием под строкой (решение владельца 05.11.2026)', async () => {
   const view = await read('features/dna/DnaView.jsx');
-  assert.doesNotMatch(view, /DnaMatchDetail|matchDetail|setMatchDetail/);
-  assert.match(view, /openMatchId === m\.id && <div className="dna-compare-card">/);
-  assert.match(view, /dna-compare-you/);
-  assert.match(view, /dna-probable-rel/);
-  const card = view.slice(view.indexOf('dna-compare-card">'), view.indexOf('</React.Fragment>', view.indexOf('dna-compare-card">')));
-  assert.doesNotMatch(card, /shared_segments|largest_segment_cm|age_range|shared_cm/, 'в карточке нет сегментов, возраста и сантиморганов');
+  const pages = await read('features/dna/DnaMatchViews.jsx');
+  assert.doesNotMatch(view, /DnaMatchDetail|matchDetail|setMatchDetail|openMatchId/);
+  assert.doesNotMatch(view + pages, /openMatchId === m\.id && <div className="dna-compare-card">/);
+  assert.match(view, /<DnaMatchComparePage /);
+  assert.match(view, /compareMatch/);
+  assert.match(pages, /dna-compare-you/);
+  assert.match(pages, /dna-probable-rel/);
+  // сегменты и хромосомы показываются только для своего набора, у чужого — одна строка о том, что они закрыты
+  assert.match(pages, /const own = match\.in_my_tree && match\.matched_profile_id;/);
+  assert.match(pages, /\{own && state\.result && <CompareResult /);
+  assert.match(pages, /\{!own && <p className="dna-explanation">\{t\('dna-compare-foreign-note'\)\}<\/p>\}/);
 });
 
 test('«Обзор»: блок загруженных наборов с владельцем, компанией, совпадениями и гаплогруппами Y и mt', async () => {
   const view = await read('features/dna/DnaView.jsx');
   assert.match(view, /t\('dna-kits-title'\)/);
   assert.match(view, /ownerName\(p\) \|\| t\('dna-owner-unknown'\)/);
-  assert.match(view, /p\.y_haplogroup \|\| p\.mt_haplogroup/);
+  assert.match(view, /p\.y_haplogroup && 'Y ' \+ p\.y_haplogroup/);
+  assert.match(view, /p\.mt_haplogroup && 'mt ' \+ p\.mt_haplogroup/);
   assert.match(view, /dna-kit-sharing-on/);
+  assert.match(view, /<DnaOverviewPanel /);
 });
 
-test('совпадения сгруппированы по родству, пометка «новое» при открытии сохранена', async () => {
-  const view = await read('features/dna/DnaView.jsx');
-  assert.match(view, /groupMatches\(sortedMatches\)/);
-  assert.match(view, /dna-group-' \+ g\.group/);
-  assert.match(view, /viewed: true/);
+test('совпадения: фильтр по группам родства с числом, страницы с сервера, пометка «новое» при открытии сохранена', async () => {
+  const pages = await read('features/dna/DnaMatchViews.jsx');
+  assert.match(pages, /RELATION_GROUPS\.filter\(g => data\.groups\[g\] > 0\)/);
+  assert.match(pages, /'dna-group-' \+ g/);
+  assert.match(pages, /viewed: true/);
+  assert.match(pages, /matchesPath\(treeId, profileId, params\)/);
+  assert.match(pages, /<Pager total=\{data\.total\}/);
 });
 
 test('«Переход к дереву» открывает дерево на человеке, для чужого — запрос доступа; без раскрытия кнопки нет', async () => {
@@ -59,11 +68,13 @@ test('«Переход к дереву» открывает дерево на ч
 });
 
 test('сравнение: строки «По дереву» и «По ДНК», вердикт, один и тот же человек', async () => {
+  const result = await read('features/dna/DnaCompareResult.jsx');
+  assert.match(result, /t\('dna-by-tree'\)/);
+  assert.match(result, /t\('dna-by-dna'\)/);
+  assert.match(result, /compareVerdict\(result\)/);
+  assert.match(result, /result\.samePerson \? t\('dna-same-person'\)/);
   const tools = await read('features/dna/DnaWorkspace.jsx');
-  assert.match(tools, /t\('dna-by-tree'\)/);
-  assert.match(tools, /t\('dna-by-dna'\)/);
-  assert.match(tools, /compareVerdict\(result\)/);
-  assert.match(tools, /result\.samePerson \? t\('dna-same-person'\)/);
+  assert.match(tools, /<CompareResult result=\{result\}/);
 });
 
 test('новые ключи есть во всех языках (словарь dnaTexts) и стили заданы', async () => {
@@ -76,4 +87,16 @@ test('новые ключи есть во всех языках (словарь 
   ]) assert.equal(texts.split(`'${key}':`).length - 1, 1, `ключ ${key} должен быть в словаре один раз (три языка в массиве проверяет dna-workspace.test.mjs)`);
   const css = await read('features/dna/dna-workspace.css');
   for (const cls of ['.dna-group-title', '.dna-compare-card', '.dna-compare-side', '.dna-compare-mid', '.dna-relation-summary']) assert.ok(css.includes(cls), cls);
+});
+
+test('список совпадений: поиск не длиннее серверного предела, пустая страница после удаления возвращается назад, подписи для скринридера', async () => {
+  const pages = await read('features/dna/DnaMatchViews.jsx');
+  assert.match(pages, /type="search" className="dna-match-search" maxLength=\{100\}/);
+  assert.match(pages, /data\.total > 0 && offset >= data\.total\) setOffset\(Math\.max\(0, \(pageCount\(data\.total, limit\) - 1\) \* limit\)\)/);
+  assert.match(pages, /group !== 'all' && !\(data\.groups\[group\] > 0\)\) \{ setGroup\('all'\)/);
+  assert.match(pages, /aria-pressed=\{!!m\.is_favorite\}/);
+  assert.match(pages, /aria-label=\{t\('b-delete'\)\}/);
+  assert.match(pages, /filtering \? t\('dna-nothing-found'\) : t\('dna-no-matches-text'\)/);
+  assert.doesNotMatch(pages, /role="listbox"|role="option"/);
+  assert.match(pages, /if \(appliedQ\.current === next\) return;/);
 });

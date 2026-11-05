@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { relationWordEntries } from './relationWords.js';
 
 // Общий с гостевой страницей (index.html) ключ хранения языка,
 // поэтому выбор пользователя переносится между сайтом и кабинетом.
@@ -3148,6 +3149,9 @@ const dict = {
 };
 
 for (const lang of SUPPORTED_LANGS) Object.assign(dict[lang], dnaTexts[lang]);
+
+// Подписи родства до десятого колена собираются кодом (relationWords.js), а не перечисляются вручную.
+for (const code of SUPPORTED_LANGS) Object.assign(dict[code], relationWordEntries(code));
 
 const LangContext = createContext({ lang: 'de', setLang: () => {}, t: k => k });
 

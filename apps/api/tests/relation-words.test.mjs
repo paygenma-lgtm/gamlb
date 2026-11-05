@@ -28,8 +28,8 @@ test('кровное родство без шагов через супруга 
   assert.equal(key(['up', 'up', 'down'], 'mmmf'), 'rel-aunt');
   assert.equal(key(['up', 'up', 'down', 'down'], 'mmmmm'), 'rel-cousin');
   assert.equal(key(['up', 'up', 'up', 'down', 'down', 'down'], 'mmmmmmm'), 'rel-second-cousin');
-  assert.equal(key(['up', 'up', 'up'], 'mmmm'), 'rel-ancestor');
-  assert.equal(key(['down', 'down', 'down'], 'mmmm'), 'rel-descendant');
+  assert.equal(key(['up', 'up', 'up'], 'mmmm'), 'rel-great-grandfather');
+  assert.equal(key(['down', 'down', 'down'], 'mmmm'), 'rel-great-grandson');
 });
 
 test('родитель через супруга и ребёнок через супруга остаются кровными словами (дерево бывает неполным)', () => {
@@ -127,7 +127,15 @@ test('перебор 363 путей: без супруга всё как ран�
       const result = relationKeyFromPath(kinds, sexes);
       assert.ok(typeof result === 'string' && result.startsWith('rel-'), shape);
       if (!kinds.includes('spouse')) {
-        assert.equal(result, legacyKey(kinds, toSex), 'без супруга: ' + shape);
+        const ups = kinds.filter(k => k === 'up').length;
+        const ordered = kinds.every((k, i) => (i < ups ? k === 'up' : k === 'down'));
+        const old = legacyKey(kinds, toSex);
+        if (!ordered) {
+          // общий ребёнок и прочие пути не по предку: раньше счётчики давали ложное кровное слово
+          assert.equal(result, 'rel-relative', 'не по общему предку: ' + shape);
+        } else if (old !== 'rel-relative' && old !== 'rel-ancestor' && old !== 'rel-descendant') {
+          assert.equal(result, old, 'без супруга, как раньше: ' + shape);
+        }
       } else if (KEPT_WITH_SPOUSE.has(shape)) {
         assert.equal(result, legacyKey(kinds, toSex), 'оставлено как раньше: ' + shape);
       } else if (!NEW_WORD_SHAPES.has(shape)) {

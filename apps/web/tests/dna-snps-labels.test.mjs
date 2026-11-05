@@ -28,7 +28,7 @@ test('ключ заголовка таблицы сегментов есть н�
 });
 
 test('таблица сегментов не выводит голый заголовок SNP, а берёт его из словаря', async () => {
-  const jsx = await read('../src/features/dna/DnaWorkspace.jsx');
+  const jsx = await read('../src/features/dna/DnaCompareResult.jsx');
   assert.doesNotMatch(jsx, /<th>SNP<\/th>/);
   assert.match(jsx, /<th>\{t\('dna-identical-snps'\)\}<\/th>/);
 });
