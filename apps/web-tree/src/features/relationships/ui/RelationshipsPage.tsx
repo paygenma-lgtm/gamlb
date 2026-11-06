@@ -5,8 +5,8 @@ import { shownName } from '@/entities/person/model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import { useLang } from '@/shared/i18n/useLang';
 import { orderedPeople } from '@/features/person-list/model/ordering';
-import { analyzeRelation, buildRelationEdges, relationReach } from '../model/relationPath';
-import { fillTemplate, relationWordInline } from '../model/relationWords';
+import { analyzeRelation, buildRelationEdges, parentsByChild, relationReach, sharedSecondParent } from '../model/relationPath';
+import { fillTemplate, marriageWord, peersWord, relationWord, relationWordInline } from '../model/relationWords';
 import { layoutRelationDiagram } from '../model/diagramLayout';
 import { buildDiagramSvg, diagramSize } from '../model/diagramSvg';
 import type { CardView } from '../model/diagramSvg';
@@ -70,10 +70,12 @@ interface PickerProps {
   readonly people: readonly Person[];
   readonly nameOf: (person: Person) => string;
   readonly onPick: (personId: string) => void;
+  /** Строка под выбранным человеком: слово родства. */
+  readonly note?: string;
 }
 
 /** Выбор человека: кнопка с фото и именем, под ней список с поиском по имени. */
-function PersonPicker({ caption, person, people, nameOf, onPick }: PickerProps) {
+function PersonPicker({ caption, person, people, nameOf, onPick, note }: PickerProps) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -116,6 +118,12 @@ function PersonPicker({ caption, person, people, nameOf, onPick }: PickerProps) 
           ▾
         </span>
       </button>
+
+      {note ? (
+        <span className="mt-1 block truncate px-1 text-sm font-semibold text-[#e8c778]" aria-live="polite">
+          {note}
+        </span>
+      ) : null}
 
       {open ? (
         <>
@@ -174,6 +182,16 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
   const [fromId, setFromId] = useState<string | null>(() =>
     selectedPersonId && peopleById.has(selectedPersonId) ? selectedPersonId : rootId
   );
+  // Вид открывают из меню при загрузке страницы: люди ещё не пришли, и выбранного с главным лицом пока нет.
+  // Как только они появятся, «Человек 1» подставляется один раз; выбранного вручную не трогаем.
+  const autoFilled = useRef(fromId !== null);
+  useEffect(() => {
+    if (autoFilled.current) return;
+    const initial = selectedPersonId && peopleById.has(selectedPersonId) ? selectedPersonId : rootId && peopleById.has(rootId) ? rootId : null;
+    if (!initial) return;
+    autoFilled.current = true;
+    setFromId(initial);
+  }, [selectedPersonId, rootId, peopleById]);
   const [toId, setToId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail>('basic');
   const [busy, setBusy] = useState(false);
@@ -191,6 +209,7 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
     [from, peopleById, reach, relationships, to]
   );
 
+  const parentsMap = useMemo(() => parentsByChild(relationships), [relationships]);
   const layout = useMemo(
     () =>
       outcome && outcome.status === 'found'
@@ -199,10 +218,12 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
             kinds: outcome.kinds,
             blood: outcome.blood,
             otherParentId: outcome.otherParentId,
+            otherParentOf: (ancestorId, leftChildId, rightChildId) =>
+              sharedSecondParent(parentsMap, (id) => peopleById.has(id), ancestorId, leftChildId, rightChildId),
             sexOf: (id) => peopleById.get(id)?.sex ?? null
           })
         : null,
-    [outcome, peopleById]
+    [outcome, parentsMap, peopleById]
   );
 
   const cardOf = (id: string): CardView => {
@@ -220,19 +241,34 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
     };
   };
 
+  // Путь через брак без точного слова: «Родственник по браку: N шагов» (N — шагов в найденном пути).
+  const viaMarriage = outcome && outcome.status === 'found' && outcome.key === 'rel-relative' && outcome.kinds.includes('spouse');
+  const headlineWord =
+    outcome && outcome.status === 'found'
+      ? viaMarriage
+        ? marriageWord(lang, outcome.kinds.length).replace(': ', ', ').replace(/^./, (c) => (lang === 'de' ? c : c.toLowerCase()))
+        : relationWordInline(lang, outcome.key)
+      : '';
   const headline =
     from && to && outcome && outcome.status === 'found'
-      ? fillTemplate(t('rel.headline'), { a: nameOf(from), b: nameOf(to), word: relationWordInline(lang, outcome.key) }) +
+      ? fillTemplate(t('rel.headline'), { a: nameOf(from), b: nameOf(to), word: headlineWord }) +
         (outcome.side ? ` ${t(outcome.side === 'paternal' ? 'rel.side.paternal' : 'rel.side.maternal')}` : '')
       : null;
 
   const labelOf = (key: string): string => relationWordInline(lang, key);
+  const peersOf = (degree: number): string => peersWord(lang, degree);
+  const wordLine =
+    outcome && outcome.status === 'found'
+      ? (viaMarriage ? marriageWord(lang, outcome.kinds.length) : relationWord(lang, outcome.key)) +
+        (outcome.side ? ` ${t(outcome.side === 'paternal' ? 'rel.side.paternal' : 'rel.side.maternal')}` : '')
+      : undefined;
   const screenSvg = useMemo(
-    () => (layout ? buildDiagramSvg(layout, cardOf, labelOf) : ''),
+    () => (layout ? buildDiagramSvg(layout, cardOf, labelOf, { keepSize: layout.width > 1000 }, peersOf) : ''),
     [layout, lang, peopleById, t]
   );
 
   const swap = () => {
+    autoFilled.current = true;
     setFromId(toId);
     setToId(fromId);
     setNotice(null);
@@ -251,7 +287,7 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
       const { avatarHref, ...rest } = cardOf(id);
       return avatarHref && uris.has(avatarHref) ? { ...rest, avatarHref } : rest;
     };
-    const svg = buildDiagramSvg(layout, exportCard, labelOf, { title: headline, resolveHref: (href) => uris.get(href) ?? href });
+    const svg = buildDiagramSvg(layout, exportCard, labelOf, { title: headline, resolveHref: (href) => uris.get(href) ?? href }, peersOf);
     return { svg, ...diagramSize(layout, true) };
   };
 
@@ -321,7 +357,10 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
 
       <div className="min-h-0 flex-1 overflow-auto px-4 py-4">
         <div className="flex flex-wrap items-end gap-3">
-          <PersonPicker caption={t('rel.person1')} person={from} people={people} nameOf={nameOf} onPick={(id) => setFromId(id)} />
+          <PersonPicker caption={t('rel.person1')} person={from} people={people} nameOf={nameOf} onPick={(id) => {
+              autoFilled.current = true;
+              setFromId(id);
+            }} />
           <button
             type="button"
             onClick={swap}
@@ -332,13 +371,12 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
           >
             ⇄
           </button>
-          <PersonPicker caption={t('rel.person2')} person={to} people={people} nameOf={nameOf} onPick={(id) => setToId(id)} />
+          <PersonPicker caption={t('rel.person2')} person={to} people={people} nameOf={nameOf} onPick={(id) => setToId(id)} {...(wordLine ? { note: wordLine } : {})} />
         </div>
 
         {headline ? (
-          <h3 className="mt-6 text-xl font-semibold text-[#e8c778]" aria-live="polite">
-            {headline}
-          </h3>
+          // Слово родства стоит под вторым человеком; полная фраза — для чтения с экрана и для файла.
+          <h3 className="sr-only">{headline}</h3>
         ) : (
           <p className="mt-6 text-white/60" aria-live="polite">
             {message}
@@ -384,7 +422,7 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
                 {from && to ? (
                   <>
                     <dt className="text-white/60">{nameOf(to)}</dt>
-                    <dd className="text-right font-semibold">{relationWordInline(lang, found.key)}</dd>
+                    <dd className="text-right font-semibold">{viaMarriage ? marriageWord(lang, found.kinds.length) : relationWordInline(lang, found.key)}</dd>
                     <dt className="text-white/60">{nameOf(from)}</dt>
                     <dd className="text-right font-semibold">{relationWordInline(lang, found.reverseKey)}</dd>
                   </>

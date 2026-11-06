@@ -167,6 +167,8 @@ function readRoute() {
   try {
     const p = new URLSearchParams(window.location.search);
     const section = p.get('section');
+    // Прежний раздел «Родство» объединён с разделом «Отношения» в древе.
+    if (section === 'kinship') { window.location.replace('/tree/?view=relationships'); return { section: null, tab: null }; }
     // Прежний раздел «Колонии» заменён разделом «История меннонитов».
     // Сохранившиеся ссылки ?section=colonies продолжают работать.
     const resolved = section === 'colonies' ? 'history' : section === 'dna' && p.get('tab') === 'matches' ? 'dna-matches' : section === 'dna' && p.get('tab') === 'kits' ? 'dna-kits' : section;
@@ -423,7 +425,6 @@ function App({ user, plan, onLogout }) {
             setActive('persons');
           }}/>}
         {active === 'duplicates'    && <DuplicatesView treeId={currentTreeId} onChanged={() => loadTreeData(currentTreeId)}/>}
-        {active === 'kinship'       && <KinshipView treeId={currentTreeId} people={people}/>}
         {active === 'tree-stats'    && <TreeStatsView treeId={currentTreeId}/>}
         {active === 'tree-matches'  && <TreeMatchesView treeId={currentTreeId}/>}
 
@@ -1028,55 +1029,6 @@ function DuplicatesView({ treeId, onChanged }) {
            <button className="member-action" disabled={busy === 'b' + k} onClick={() => merge(d.b.id, d.a.id, 'b' + k)}>{t('dup-keep-second')}</button>
          </div>
        ))}</div>}
-    </section>
-  </>;
-}
-
-function KinshipView({ treeId, people }) {
-  const { t } = useLang();
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
-
-  async function compute() {
-    setError(''); setResult(null);
-    if (!from || !to) { setError(t('v-required')); return; }
-    try {
-      setResult(await apiFetch('/trees/' + treeId + '/kinship?from=' + from + '&to=' + to));
-    } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
-  }
-
-  const stepLabel = kind => t(kind === 'up' ? 'kin-up' : kind === 'down' ? 'kin-down' : 'kin-spouse');
-
-  return <>
-    <PageTitle eyebrow={t('nav-kinship')} title={t('h-kinship')} description={t('d-kinship')}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      <div className="dna-match-tools">
-        <select value={from} onChange={e => setFrom(e.target.value)}>
-          <option value="">{t('kin-person-a')}</option>
-          {people.map(p => <option key={p.id} value={p.id}>{displayName(p)}</option>)}
-        </select>
-        <select value={to} onChange={e => setTo(e.target.value)}>
-          <option value="">{t('kin-person-b')}</option>
-          {people.map(p => <option key={p.id} value={p.id}>{displayName(p)}</option>)}
-        </select>
-        <Button onClick={compute}>{t('kin-compute')}</Button>
-      </div>
-      {result && (result.path === null
-        ? <EmptyState icon={Link2} title={t('kin-none')} text={t('kin-none-t')}/>
-        : <div className="members-list" style={{ marginTop: 16 }}>
-            <p className="dna-match-count">
-              {t('kin-steps')} {result.path.length} · {t('kin-up-n')} {result.up} · {t('kin-down-n')} {result.down} · {t('kin-spouse-n')} {result.spouse}
-            </p>
-            <div className="member-row"><div><strong>{result.start.name}</strong><small>{t('kin-start')}</small></div></div>
-            {result.path.map((s, i) => (
-              <div className="member-row" key={i}>
-                <div><strong>{s.name}</strong><small>{stepLabel(s.kind)}</small></div>
-              </div>
-            ))}
-          </div>)}
     </section>
   </>;
 }

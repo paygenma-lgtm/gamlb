@@ -161,6 +161,33 @@ export function relationWordTable(lang: WordLang): WordTable {
 }
 
 /**
+ * Подпись между колонками схемы: как приходятся друг другу два человека на одной
+ * строке («Двоюродные родственники»). `degree` — степень двоюродности: 1 для
+ * двоюродных, 2 для троюродных и т. д. Отдельно от `relationWordTable`: это
+ * множественное число, в кабинете и генераторе такого слова нет.
+ */
+export function peersWord(lang: string, degree: number): string {
+  const n = Math.max(1, Math.min(Math.floor(degree), MAX - 1));
+  if (lang === 'ru') return `${(RU_COUSIN[n] ?? '').replace(/ый$/, 'ые')} родственники`;
+  if (lang === 'en') return n === 1 ? 'First cousins' : n === 2 ? 'Second cousins' : `${enOrdinal(n)} cousins`;
+  return n === 1 ? 'Cousins ersten Grades' : n === 2 ? 'Cousins zweiten Grades' : `Cousins ${n}. Grades`;
+}
+
+/**
+ * Слово для родства по браку, когда точного слова нет: «Родственник по браку: 14 шагов».
+ * `steps` — число шагов найденного пути. Отдельно от `relationWordTable`, как `peersWord`.
+ */
+export function marriageWord(lang: string, steps: number): string {
+  const n = Math.max(1, Math.floor(steps));
+  if (lang === 'ru') {
+    const noun = n % 10 === 1 && n % 100 !== 11 ? 'шаг' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'шага' : 'шагов';
+    return `Родственник по браку: ${n} ${noun}`;
+  }
+  if (lang === 'en') return `Relative by marriage: ${n} ${n === 1 ? 'step' : 'steps'}`;
+  return `Angeheirateter Verwandter: ${n} ${n === 1 ? 'Schritt' : 'Schritte'}`;
+}
+
+/**
  * Подстановка в строку-шаблон за один проход: `{a}`, `{b}`, `{word}`. Значения —
  * чужие имена: `String.replace` со строкой-заменой понимает `$&` и `$'`, а
  * последовательные замены подставляли бы `{b}` из имени первого человека.

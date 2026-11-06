@@ -5,8 +5,10 @@
  * `buildRelationEdges`, `relationReach`, `relationPathTo`): сервер считает
  * родство в карточке ДНК и в разделе «Кто кому кем приходится», экран древа
  * обязан называть то же самое. Совпадение проверяет тест
- * `apps/api/tests/tree-relationships-parity.test.mjs`. Здесь только чтение:
- * связи не создаются и не меняются (D37).
+ * `apps/api/tests/tree-relationships-parity.test.mjs`. Одно осознанное отличие:
+ * `analyzeRelation` предпочитает кровный путь (общий предок не дальше 10 поколений)
+ * кратчайшему пути через брак — по слову владельца; сервер берёт кратчайший.
+ * Здесь только чтение: связи не создаются и не меняются (D37).
  *
  * Модуль без React и без алиасов в рабочем коде: его импортирует тест на node.
  */
@@ -203,7 +205,7 @@ export function bloodShape(kinds: readonly StepKind[]): BloodShape | null {
 }
 
 /** Люди, перечисленные родителями у каждого ребёнка, в порядке связей. */
-function parentsByChild(relationships: readonly Relationship[]): Map<string, string[]> {
+export function parentsByChild(relationships: readonly Relationship[]): Map<string, string[]> {
   const map = new Map<string, string[]>();
   for (const link of sortedRelationships(relationships)) {
     if (link.type !== 'parent') continue;
@@ -212,6 +214,73 @@ function parentsByChild(relationships: readonly Relationship[]): Map<string, str
     else map.set(link.toPersonId, [link.fromPersonId]);
   }
   return map;
+}
+
+
+/** Предки человека по связям «родитель»: расстояние и шаг назад, в порядке обхода в ширину (ближние раньше). */
+function ancestorsOf(byChild: ReadonlyMap<string, readonly string[]>, id: string): Map<string, { dist: number; child: string | null }> {
+  const seen = new Map<string, { dist: number; child: string | null }>([[id, { dist: 0, child: null }]]);
+  const queue: string[] = [id];
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head] as string;
+    const dist = (seen.get(current) as { dist: number }).dist;
+    if (dist >= RELATION_MAX_GENERATIONS) continue;
+    for (const parent of byChild.get(current) ?? []) {
+      if (seen.has(parent)) continue;
+      seen.set(parent, { dist: dist + 1, child: current });
+      queue.push(parent);
+    }
+  }
+  return seen;
+}
+
+/**
+ * Кровный путь: ближайший общий предок по связям «родитель» (не дальше
+ * `RELATION_MAX_GENERATIONS` поколений в каждую сторону), сначала вверх, затем вниз.
+ * При равной сумме шагов берётся предок, найденный раньше при обходе от первого
+ * человека, то есть тот, чья связь внесена раньше. Нет общего предка — null.
+ */
+export function bloodPathBetween(
+  byChild: ReadonlyMap<string, readonly string[]>,
+  fromId: string,
+  toId: string
+): { nodes: string[]; kinds: StepKind[] } | null {
+  const fromSide = ancestorsOf(byChild, fromId);
+  const toSide = ancestorsOf(byChild, toId);
+  let best: { id: string; total: number } | null = null;
+  for (const [id, a] of fromSide) {
+    const b = toSide.get(id);
+    if (!b) continue;
+    const total = a.dist + b.dist;
+    if (!best || total < best.total) best = { id, total };
+  }
+  if (!best) return null;
+  // От предка назад по `child`: к первому человеку (потом разворачиваем) и ко второму.
+  const upNodes: string[] = [];
+  for (let current: string | null = best.id; current !== null; current = (fromSide.get(current) as { child: string | null }).child) {
+    upNodes.unshift(current);
+  }
+  const downNodes: string[] = [];
+  for (let current: string | null = best.id; current !== null; current = (toSide.get(current) as { child: string | null }).child) {
+    downNodes.push(current);
+  }
+  const nodes = [...upNodes, ...downNodes.slice(1)];
+  const upSteps = upNodes.length - 1;
+  const downSteps = downNodes.length - 1;
+  const kinds: StepKind[] = [...Array<StepKind>(upSteps).fill('up'), ...Array<StepKind>(downSteps).fill('down')];
+  return { nodes, kinds };
+}
+
+/** Второй родитель, общий для двух детей предка: тот, кто записан родителем обоим и сам внесён в дерево. */
+export function sharedSecondParent(
+  byChild: ReadonlyMap<string, readonly string[]>,
+  hasPerson: (id: string) => boolean,
+  ancestorId: string,
+  leftChildId: string,
+  rightChildId: string
+): string | null {
+  const rightParents = new Set(byChild.get(rightChildId) ?? []);
+  return (byChild.get(leftChildId) ?? []).find((id) => id !== ancestorId && rightParents.has(id) && hasPerson(id)) ?? null;
 }
 
 /**
@@ -227,8 +296,12 @@ export function analyzeRelation(
 ): RelationOutcome {
   if (!people.has(fromId) || !people.has(toId)) return { status: 'missing' };
   if (fromId === toId) return { status: 'same' };
-  const path = relationPathTo(reach, toId);
-  if (!path) return { status: 'none' };
+  const shortest = relationPathTo(reach, toId);
+  if (!shortest) return { status: 'none' };
+  // Кровное родство главнее свойства: если кратчайший путь идёт через брак, но общий предок
+  // есть (не дальше предела поколений), показываем кровный путь, пусть он и длиннее.
+  const byChild = parentsByChild(relationships);
+  const path = bloodShape(shortest.kinds) ? shortest : (bloodPathBetween(byChild, fromId, toId) ?? shortest);
 
   const sexOf = (id: string): string | null => people.get(id)?.sex ?? null;
   const sexes = path.nodes.map(sexOf);
@@ -249,10 +322,7 @@ export function analyzeRelation(
   let otherParentId: string | null = null;
   if (blood && blood.up >= 1 && blood.down >= 1) {
     const ancestorId = path.nodes[blood.up] as string;
-    const byChild = parentsByChild(relationships);
-    const leftParents = byChild.get(path.nodes[blood.up - 1] as string) ?? [];
-    const rightParents = new Set(byChild.get(path.nodes[blood.up + 1] as string) ?? []);
-    otherParentId = leftParents.find((id) => id !== ancestorId && rightParents.has(id) && people.has(id)) ?? null;
+    otherParentId = sharedSecondParent(byChild, (id) => people.has(id), ancestorId, path.nodes[blood.up - 1] as string, path.nodes[blood.up + 1] as string);
   }
 
   return { status: 'found', nodes: path.nodes, kinds: path.kinds, key, reverseKey, side, blood, otherParentId };
