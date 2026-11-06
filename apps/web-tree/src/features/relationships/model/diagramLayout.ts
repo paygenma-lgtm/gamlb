@@ -20,13 +20,14 @@ import { bloodShape, relationKeyFromPath } from './relationPath.ts';
 import type { BloodShape, StepKind } from './relationPath.ts';
 
 export const DIAGRAM = Object.freeze({
-  cardWidth: 210,
-  cardHeight: 72,
+  // Размеры и шаги — по замеру образца MyHeritage: карточка 142×134, шаг рядов 198, центры колонок на 262.
+  cardWidth: 142,
+  cardHeight: 134,
   /** Просвет между рядами: в нём стрелка и подпись. */
-  rowGap: 56,
+  rowGap: 64,
   margin: 24,
   /** Просвет между ветвями: в нём стрелка между братьями и подпись «Двоюродные родственники». */
-  branchGap: 150,
+  branchGap: 120,
   /** Просвет между общим предком и его супругом или вторым родителем. */
   pairGap: 36
 });

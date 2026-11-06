@@ -100,7 +100,7 @@ export function printSvg(svg: string, title: string): void {
   doc.open();
   doc.write(
     `<!doctype html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title>` +
-      '<style>@page{margin:10mm}html,body{margin:0;background:#10202e;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '<style>@page{margin:10mm}html,body{margin:0;background:#f1f1f1;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       'svg{display:block;width:100%;height:auto;max-height:277mm}</style></head><body>' +
       svg +
       '</body></html>'
