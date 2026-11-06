@@ -300,7 +300,7 @@ test('очень длинная цепочка: рисуется целиком,
   assert.equal(new Set(ys).size, n);
 });
 
-const card = (over = {}) => ({ name: 'Иван Петров', years: '1911 – 1971', initials: 'ИП', masked: false, crop: { offsetX: 50, offsetY: 50, scale: 100 }, ...over });
+const card = (over = {}) => ({ name: 'Иван Петров', years: '1911 – 1971', masked: false, crop: { offsetX: 50, offsetY: 50, scale: 100 }, ...over });
 
 test('SVG: имя с разметкой экранируется, чужой адрес не попадает в разметку неэкранированным', () => {
   const r = relate('me', 'dad');
@@ -318,9 +318,10 @@ test('SVG: имя с разметкой экранируется, чужой а�
 test('SVG: скрытый — силуэт без фото и инициалов; фото подменяется для файла; заголовок расширяет узкую цепочку', () => {
   const r = relate('me', 'dad');
   const layout = layoutRelationDiagram({ nodes: r.nodes, kinds: r.kinds, blood: r.blood, otherParentId: r.otherParentId, sexOf: (id) => SEX[id] });
-  const hidden = buildDiagramSvg(layout, () => card({ masked: true, name: '<Скрыто> Мюллер', avatarHref: '/secret.png', initials: 'ZZ' }), (k) => k);
+  const hidden = buildDiagramSvg(layout, () => card({ masked: true, name: '<Скрыто> Мюллер', avatarHref: '/secret.png' }), (k) => k);
   assert.ok(!hidden.includes('secret.png'), 'у скрытого фото не рисуется');
-  assert.ok(!hidden.includes('>ZZ<'), 'у скрытого инициалов нет');
+  assert.ok(!hidden.includes('<image'), 'у скрытого вместо фото силуэт');
+  assert.ok(hidden.includes('fill-opacity="0.45"'), 'силуэт человечка в кружке');
   const photo = buildDiagramSvg(layout, () => card({ avatarHref: '/p.png' }), (k) => k, { resolveHref: (h) => 'data:image/png;base64,AAA' + h.length });
   assert.ok(photo.includes('href="data:image/png;base64,AAA6"'));
   const plain = buildDiagramSvg(layout, () => card(), (k) => k);
@@ -438,7 +439,7 @@ test('SVG: стрелка вправо, подпись у линии разры�
   assert.match(svg, /<polygon points="277,\d+ 277,\d+ 286,\d+"/, 'острие стрелки у левого края правой карточки');
   assert.ok(svg.includes('>rel-father<'));
   assert.ok(svg.includes('text-anchor="middle"'));
-  assert.ok(svg.includes('fill="#f1f1f1"/><text'), 'под подписью на вертикали — прямоугольник цвета фона');
+  assert.ok(svg.includes('fill="#10202e"/><text'), 'под подписью на вертикали — прямоугольник цвета фона');
   assert.ok(svg.includes('>Двоюродные<') && svg.includes('>родственники1<'), 'подпись между колонками разбита по словам');
   // Без подписи между колонками (по умолчанию) текст не пишется.
   assert.ok(!buildDiagramSvg(layout, () => card(), (k) => k).includes('родственники'));
@@ -670,31 +671,131 @@ test('SVG: пары предков всех отрезков рисуются, �
   assert.equal((svg.match(/<path d="M[\d.]+ [\d.]+ H[\d.]+" stroke/g) ?? []).length, 2, "линия брака у каждой из двух пар");
 });
 
-test('SVG: карточка как на MyHeritage — фото по центру сверху, имя и годы по центру, оранжевая рамка у выбранных, поле серое', () => {
+test('SVG: карточка в нашем дизайне — кружок сверху по центру, имя и годы по центру, золотая рамка у выбранных, тёмное поле', () => {
   const layout = layoutOf(relate('me', 'cousin'));
   const first = layout.nodes[0];
   const cx = first.x + 71;
   const svg = buildDiagramSvg(layout, () => card(), (k) => k);
-  assert.ok(svg.includes(`<circle cx="${cx}" cy="${first.y + 37}" r="24"`), 'фото: центр по ширине карточки, 13 px сверху');
+  assert.ok(svg.includes(`<circle cx="${cx}" cy="${first.y + 37}" r="24"`), 'кружок: центр по ширине карточки, 13 px сверху');
   assert.ok(svg.includes(`<text x="${cx}" y="${first.y + 79}" text-anchor="middle"`), 'имя по центру, первая строка на 79');
   assert.ok(svg.includes(`<text x="${cx}" y="${first.y + 98}" text-anchor="middle"`), 'годы под одной строкой имени');
   assert.ok(
-    svg.includes(`<rect x="${first.x}" y="${first.y}" width="142" height="134" rx="6" fill="#ffffff" stroke="#dcdcdc" stroke-width="1"/>`),
-    'предок: белая карточка, тонкая серая рамка'
+    svg.includes(`<rect x="${first.x}" y="${first.y}" width="142" height="134" rx="8" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>`),
+    'предок: карточка как в нашем дереве (белый 5 %, рамка белый 12 %)'
   );
   const end = layout.nodes.find((n) => n.role === 'from');
   assert.ok(
-    svg.includes(`<rect x="${end.x}" y="${end.y}" width="142" height="134" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="2"/>`),
-    'выбранный человек: оранжевая рамка'
+    svg.includes(`<rect x="${end.x}" y="${end.y}" width="142" height="134" rx="8" fill="#ffffff" fill-opacity="0.05" stroke="#d9a441" stroke-opacity="1" stroke-width="2"/>`),
+    'выбранный человек: золотая рамка'
   );
-  assert.ok(svg.includes('<rect width="' + layout.width + '" height="' + layout.height + '" rx="12" fill="#f1f1f1"/>'), 'поле схемы светло-серое');
+  assert.ok(svg.includes('<rect width="' + layout.width + '" height="' + layout.height + '" rx="12" fill="#10202e"/>'), 'поле схемы тёмное');
   assert.ok(svg.includes('display:block;margin:0 auto"'), 'схема стоит по центру');
+  assert.ok(!svg.includes('#c2410c') && !svg.includes('#f1f1f1'), 'оранжевого и светло-серого нет');
   // Две строки имени: годы ниже на шаг строки.
   const long = buildDiagramSvg(layout, () => card({ name: 'Александр Константинович Рябов' }), (k) => k);
   assert.ok(long.includes(`<text x="${cx}" y="${first.y + 113}" text-anchor="middle"`), 'годы под двумя строками имени');
   // Без лет строки лет нет.
   const noYears = buildDiagramSvg(layout, () => card({ years: '' }), (k) => k);
   assert.ok(!noYears.includes(`y="${first.y + 98}"`));
+});
+
+test('SVG: с фото — фотография в кружке; без фото — кружок с человечком, инициалов нет; живой или умерший не важно', () => {
+  const layout = layoutOf(relate('me', 'cousin'));
+  const withPhoto = buildDiagramSvg(layout, () => card({ avatarHref: '/api/trees/t/documents/d/thumbnail' }), (k) => k);
+  assert.equal((withPhoto.match(/<image /g) ?? []).length, layout.nodes.length, 'у каждого с фото — картинка');
+  assert.ok(!withPhoto.includes('fill-opacity="0.45"'), 'при фото силуэта нет');
+  const none = buildDiagramSvg(layout, () => card(), (k) => k);
+  assert.equal((none.match(/<image /g) ?? []).length, 0);
+  assert.equal((none.match(/fill-opacity="0.45"/g) ?? []).length, layout.nodes.length, 'у каждого без фото — силуэт');
+  assert.equal((none.match(/<clipPath /g) ?? []).length, layout.nodes.length, 'свой clipPath у каждого кружка');
+  assert.ok(!none.includes('>ИП<') && !none.includes('>?<'), 'инициалов в кружке нет');
+  // Имя и годы остаются на каждой карточке без фото: по ним узнают человека.
+  assert.ok(none.includes('>Иван Петров<') && none.includes('>1911 – 1971<'));
+  // Скрытый сервером: фото не рисуется даже если адрес пришёл, вместо него силуэт.
+  const hidden = buildDiagramSvg(layout, () => card({ masked: true, avatarHref: '/secret.png' }), (k) => k);
+  assert.ok(!hidden.includes('<image') && !hidden.includes('secret.png'));
+});
+
+test('кружок «…» и меню — отдельный слой страницы: в строку схемы для файла и печати не входят', () => {
+  const layout = layoutOf(relate('me', 'cousin'));
+  const svg = buildDiagramSvg(layout, () => card(), (k) => k, { title: 'T', resolveHref: (h) => h });
+  assert.ok(!svg.includes('data-card-dots') && !svg.includes('role="menu"') && !svg.includes('rel.menu'));
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const view = read('../src/features/relationships/ui/DiagramView.tsx');
+  assert.match(view, /createPortal\(/, 'меню выводится порталом, а не внутри прокручиваемого контейнера');
+  assert.match(view, /if \(entry\.masked\) return null;/, 'у скрытого сервером кружка нет');
+  assert.match(view, /document\.addEventListener\('keydown', onKey, true\)/, 'Escape закрывает только меню');
+  assert.match(view, /event\.stopPropagation\(\)/);
+  assert.match(view, /\[@media\(hover:none\)\]:opacity-100/, 'на сенсорном экране кружок виден всегда');
+  assert.match(view, /aria-haspopup="menu"/);
+  assert.match(view, /target="_blank"/);
+  assert.match(view, /rel="noopener noreferrer"/);
+  const page = read('../src/features/relationships/ui/RelationshipsPage.tsx');
+  // Экспорт собирается отдельным вызовом и не знает про DiagramView.
+  assert.doesNotMatch(page.slice(page.indexOf('buildExportSvg'), page.indexOf('const onDownload')), /DiagramView|data-card-dots/);
+});
+
+test('меню карточки: три пункта, дерево и профиль — действия App, «Исследовать персону» — ссылка на поиск', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const app = read('../src/app/App.tsx');
+  assert.match(app, /onOpenTree=\{\(id\) => \{\s*setView\('canvas'\);\s*focusPerson\(id\);\s*\}\}/);
+  assert.match(app, /onOpenProfile=\{openDrawer\}/);
+  assert.match(app, /onOpenPerson=\{handleSelectFromList\}/, 'щелчок по карточке остаётся прежним');
+  const view = read('../src/features/relationships/ui/DiagramView.tsx');
+  assert.match(view, /rel\.menu\.tree/);
+  assert.match(view, /rel\.menu\.profile/);
+  assert.match(view, /rel\.menu\.research/);
+  assert.match(view, /menuEntry\.researchHref \? \[/, 'пункта нет, если искать нечего');
+});
+
+test('ссылка «Исследовать персону»: поля человека, родные, годы; скрытый сервером — без ссылки', async () => {
+  const link = await import('../src/features/relationships/model/researchLink.ts');
+  const mk = (id, over = {}) => ({ id, sex: 'male', givenName: '', surname: '', fullName: '', avatar: {}, ...over });
+  const me = mk('me', { givenName: 'Peter', surname: 'Martens', fullName: 'Peter Martens', birthDate: '27.08.1911', birthPlace: 'Chortitza', deathDate: 'ABT 1971', deathPlace: 'Canada' });
+  const people = new Map([
+    ['me', me],
+    ['f', mk('f', { fullName: 'Heinrich Martens' })],
+    ['m', mk('m', { sex: 'female', fullName: 'Anna Wiebe' })],
+    ['w', mk('w', { sex: 'female', fullName: 'Maria Klassen' })],
+    ['x', mk('x', { sex: 'female', fullName: 'Скрытая', privacyMasked: true })]
+  ]);
+  const rels = [parent('f', 'me'), parent('m', 'me'), spouse('me', 'x'), spouse('w', 'me')];
+  const href = link.researchHref(me, people, rels);
+  assert.ok(href.startsWith('/search?'));
+  const q = new URLSearchParams(href.slice('/search?'.length));
+  assert.equal(q.get('firstName'), 'Peter');
+  assert.equal(q.get('lastName'), 'Martens');
+  assert.equal(q.get('birthYear'), '1911');
+  assert.equal(q.get('birthPlace'), 'Chortitza');
+  assert.equal(q.get('deathYear'), '1971');
+  assert.equal(q.get('deathPlace'), 'Canada');
+  assert.equal(q.get('fatherName'), 'Heinrich Martens');
+  assert.equal(q.get('motherName'), 'Anna Wiebe');
+  assert.equal(q.get('spouseName'), 'Maria Klassen', 'скрытая супруга пропускается, берётся следующая');
+  assert.equal(q.get('gender'), null, 'пол в поиск не передаётся: в форме поиска такого поля нет');
+  // Скрытый сервером человек — без ссылки; у человека без полей ссылки нет.
+  assert.equal(link.researchHref({ ...me, privacyMasked: true }, people, rels), null);
+  assert.equal(link.researchHref(mk('empty'), people, []), null);
+  // Годы: только четыре цифры в пределах 1400–2100.
+  assert.equal(link.yearOf('27.08.1966'), '1966');
+  assert.equal(link.yearOf('1399'), '');
+  assert.equal(link.yearOf('12345'), '');
+  assert.equal(link.yearOf(undefined), '');
+  // Спецзнаки в именах кодируются в адресе, подмены поля нет.
+  const odd = mk('odd', { givenName: 'A&lastName=Evil', surname: 'B' });
+  const oddQ = new URLSearchParams(link.researchHref(odd, people, []).slice('/search?'.length));
+  assert.equal(oddQ.get('firstName'), 'A&lastName=Evil');
+  assert.equal(oddQ.get('lastName'), 'B');
+});
+
+test('слова интерфейса меню и шапки есть во всех трёх языках, без пустых значений', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  for (const lang of ['ru', 'en', 'de']) {
+    const dict = read('../src/shared/i18n/' + lang + '.ts');
+    for (const key of ['rel.detailsLabel', 'rel.kinship', 'rel.menu.open', 'rel.menu.tree', 'rel.menu.profile', 'rel.menu.research']) {
+      assert.ok(dict.includes("'" + key + "': '") && !dict.includes("'" + key + "': ''"), lang + ' ' + key);
+    }
+  }
 });
 
 test('на странице нет русских строк вне комментариев (всё через t())', () => {

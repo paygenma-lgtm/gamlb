@@ -16,6 +16,7 @@ import { Search, Calendar, MapPin, ArrowRight, Bookmark, LayoutGrid } from 'luci
 import { useLang } from './i18n.jsx';
 import { safeHref } from './safeHref.js';
 import { clearSearchHistory, readSearchHistory, saveSearchHistory } from './searchHistory.js';
+import { prefillFromSearch } from './searchPrefill.js';
 import './SearchPage.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -356,6 +357,17 @@ export default function SearchPage() {
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [collectionsExpanded, setCollectionsExpanded] = useState(false);
   const [openChips, setOpenChips] = useState({});
+
+  // Поля из адреса (пункт «Исследовать персону» на экране «Отношения»): форма заполняется, поиск идёт сразу.
+  // В историю запросов такой поиск не пишется: имя человека не должно оставаться в браузере.
+  useEffect(() => {
+    const prefill = prefillFromSearch(window.location.search);
+    if (!prefill) return;
+    const request = { ...INITIAL_FILTERS, ...prefill.filters, page: 1 };
+    dispatch({ type: 'LOAD', filters: request });
+    setOpenChips(prefill.openChips);
+    setSearchRequest(request);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -11,6 +11,9 @@ import { layoutRelationDiagram } from '../model/diagramLayout';
 import { buildDiagramSvg, diagramSize } from '../model/diagramSvg';
 import type { CardView } from '../model/diagramSvg';
 import { downloadPng, downloadSvg, inlineThumbnails, printSvg } from '../lib/exportDiagram';
+import { researchHref } from '../model/researchLink';
+import { DiagramView } from './DiagramView';
+import type { CardEntry } from './DiagramView';
 
 interface Props {
   readonly people: readonly Person[];
@@ -21,6 +24,10 @@ interface Props {
   readonly selectedPersonId: string | null;
   /** Щелчок по карточке на схеме: показать человека на дереве. */
   readonly onOpenPerson: (personId: string) => void;
+  /** Меню карточки «Посмотреть его дерево»: холст с человеком в центре. */
+  readonly onOpenTree: (personId: string) => void;
+  /** Меню карточки «Посмотреть профиль»: панель человека. */
+  readonly onOpenProfile: (personId: string) => void;
   readonly onClose: () => void;
 }
 
@@ -28,6 +35,9 @@ type Detail = 'basic' | 'extended';
 
 const BUTTON =
   'rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-1.5 text-sm disabled:opacity-45 disabled:cursor-default';
+
+const ICON_BUTTON =
+  'flex h-9 w-9 items-center justify-center rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] disabled:opacity-45 disabled:cursor-default';
 
 function lifeYears(person: Person): string {
   return [person.birthDate, person.deathDate].filter(Boolean).join(' – ');
@@ -70,12 +80,10 @@ interface PickerProps {
   readonly people: readonly Person[];
   readonly nameOf: (person: Person) => string;
   readonly onPick: (personId: string) => void;
-  /** Строка под выбранным человеком: слово родства. */
-  readonly note?: string;
 }
 
 /** Выбор человека: кнопка с фото и именем, под ней список с поиском по имени. */
-function PersonPicker({ caption, person, people, nameOf, onPick, note }: PickerProps) {
+function PersonPicker({ caption, person, people, nameOf, onPick }: PickerProps) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -118,12 +126,6 @@ function PersonPicker({ caption, person, people, nameOf, onPick, note }: PickerP
           ▾
         </span>
       </button>
-
-      {note ? (
-        <span className="mt-1 block truncate px-1 text-sm font-semibold text-[#e8c778]" aria-live="polite">
-          {note}
-        </span>
-      ) : null}
 
       {open ? (
         <>
@@ -173,7 +175,7 @@ function PersonPicker({ caption, person, people, nameOf, onPick, note }: PickerP
  * цепочки между ними. Считается по уже загруженным людям и связям, ничего не
  * пишет на сервер. Схему можно скачать (PNG) и напечатать.
  */
-export function RelationshipsPage({ people, relationships, rootId, selectedPersonId, onOpenPerson, onClose }: Props) {
+export function RelationshipsPage({ people, relationships, rootId, selectedPersonId, onOpenPerson, onOpenTree, onOpenProfile, onClose }: Props) {
   const { lang, t } = useLang();
   const titleId = useId();
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
@@ -228,16 +230,25 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
 
   const cardOf = (id: string): CardView => {
     const person = peopleById.get(id);
-    if (!person) return { name: '—', years: '', initials: '?', masked: false, crop: { offsetX: 50, offsetY: 50, scale: 100 } };
+    if (!person) return { name: '—', years: '', masked: false, crop: { offsetX: 50, offsetY: 50, scale: 100 } };
     const name = nameOf(person);
     const href = person.privacyMasked ? undefined : documentThumbnailUrl(person.treeId, person.avatarDocumentId);
     return {
       name,
       years: person.privacyMasked ? '' : lifeYears(person),
-      initials: initialsOf(name),
       masked: person.privacyMasked === true,
       crop: person.avatar,
       ...(href ? { avatarHref: href } : {})
+    };
+  };
+
+  const entryOf = (id: string): CardEntry => {
+    const person = peopleById.get(id);
+    if (!person) return { name: '—', masked: true, researchHref: null };
+    return {
+      name: nameOf(person),
+      masked: person.privacyMasked === true,
+      researchHref: researchHref(person, peopleById, relationships)
     };
   };
 
@@ -282,7 +293,7 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
       return href ? [href] : [];
     });
     const uris = await inlineThumbnails(hrefs);
-    // Фото, которое не прочиталось, в файле и печати не загрузить: вместо пустого кольца — инициалы.
+    // Фото, которое не прочиталось, в файле и печати не загрузить: вместо пустого кольца — кружок с человечком.
     const exportCard = (id: string): CardView => {
       const { avatarHref, ...rest } = cardOf(id);
       return avatarHref && uris.has(avatarHref) ? { ...rest, avatarHref } : rest;
@@ -371,50 +382,59 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
           >
             ⇄
           </button>
-          <PersonPicker caption={t('rel.person2')} person={to} people={people} nameOf={nameOf} onPick={(id) => setToId(id)} {...(wordLine ? { note: wordLine } : {})} />
+          <PersonPicker caption={t('rel.person2')} person={to} people={people} nameOf={nameOf} onPick={(id) => setToId(id)} />
         </div>
 
-        {headline ? (
-          // Слово родства стоит под вторым человеком; полная фраза — для чтения с экрана и для файла.
-          <h3 className="sr-only">{headline}</h3>
-        ) : (
+        {!found ? (
           <p className="mt-6 text-white/60" aria-live="polite">
             {message}
           </p>
-        )}
+        ) : null}
 
-        {found && layout ? (
+        {found && layout && from && to ? (
           <>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <div role="group" aria-label={t('rel.details')} className="inline-flex overflow-hidden rounded-lg border border-white/[.16]">
-                {(['basic', 'extended'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={detail === mode}
-                    onClick={() => setDetail(mode)}
-                    className={`px-3 py-1.5 text-sm ${detail === mode ? 'bg-[#d9a441]/20 text-[#e8c778]' : 'bg-white/[.06] text-[#cfe0ec]'}`}
+            <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+              {/* Как на образце: «Родство X и Y:» и ниже слово родства. Полная фраза для файла — в `headline`. */}
+              <h3 className="min-w-0" aria-live="polite">
+                <span className="block text-sm text-white/60">{fillTemplate(t('rel.kinship'), { a: nameOf(to), b: nameOf(from) })}</span>
+                <span className="block text-base font-semibold text-white">{wordLine}</span>
+              </h3>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 text-sm text-white/60">
+                  {t('rel.detailsLabel')}
+                  <select
+                    value={detail}
+                    onChange={(event) => setDetail(event.target.value === 'extended' ? 'extended' : 'basic')}
+                    aria-label={t('rel.details')}
+                    className="rounded-md border border-white/[.16] bg-[#16293e] px-2 py-1 text-sm font-semibold text-white"
                   >
-                    {t(mode === 'basic' ? 'rel.basic' : 'rel.extended')}
-                  </button>
-                ))}
+                    <option value="basic">{t('rel.basic')}</option>
+                    <option value="extended">{t('rel.extended')}</option>
+                  </select>
+                </label>
+                <span aria-hidden="true" className="h-6 w-px bg-white/15" />
+                <button type="button" onClick={() => void onDownload()} disabled={busy} aria-label={t('rel.download')} title={t('rel.download')} className={ICON_BUTTON}>
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+                  </svg>
+                </button>
+                <button type="button" onClick={() => void onPrint()} disabled={busy} aria-label={t('rel.print')} title={t('rel.print')} className={ICON_BUTTON}>
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 9V3h10v6M7 18H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z" />
+                  </svg>
+                </button>
               </div>
-              <span className="flex-1" />
-              <button type="button" onClick={() => void onDownload()} disabled={busy} className={BUTTON}>
-                {t('rel.download')}
-              </button>
-              <button type="button" onClick={() => void onPrint()} disabled={busy} className={BUTTON}>
-                {t('rel.print')}
-              </button>
             </div>
             {notice ? <p className="mt-2 text-sm text-[#e8c778]">{notice}</p> : null}
 
-            {/* Разметку собирает diagramSvg: всё, что пришло от людей, экранировано там. */}
-            <div
-              className="mt-4 overflow-x-auto"
-              onClick={onDiagramClick}
-              onKeyDown={onDiagramKey}
-              dangerouslySetInnerHTML={{ __html: screenSvg }}
+            <DiagramView
+              layout={layout}
+              svg={screenSvg}
+              entryOf={entryOf}
+              onClickCard={onDiagramClick}
+              onKeyCard={onDiagramKey}
+              onOpenTree={onOpenTree}
+              onOpenProfile={onOpenProfile}
             />
 
             {detail === 'extended' ? (
