@@ -1,0 +1,217 @@
+# Тест хука guard.ps1 (D95): запрещённые команды блокируются, разрешённые проходят.
+# Запуск: pwsh -NoProfile -File .claude/hooks/guard.test.ps1  (код 0 — всё верно, 1 — есть расхождения)
+
+. "$PSScriptRoot/guard.ps1"
+
+function C([string]$Tool, [string]$Cmd, [bool]$Block, [string]$Branch = 'feat/x') {
+    [pscustomobject]@{ Tool = $Tool; Cmd = $Cmd; Block = $Block; Branch = $Branch }
+}
+
+$cases = @(
+    # 1. push в main или master
+    (C 'PowerShell' 'git push origin main' $true)
+    (C 'PowerShell' 'git push origin HEAD:refs/heads/main' $true)
+    (C 'PowerShell' 'git push origin fix/x:main' $true)
+    (C 'PowerShell' 'git push origin master' $true)
+    (C 'PowerShell' 'git -C C:\repo push origin main' $true)
+    (C 'PowerShell' 'git push https://github.com/paygenma-lgtm/GAMLB-MASTER.git docs/x:refs/heads/docs/x' $false)
+    (C 'PowerShell' 'git push -u origin claude/main-fix' $false)
+    (C 'PowerShell' 'git push origin docs/domain-notes' $false)
+    (C 'PowerShell' 'git switch -c fix/x origin/main' $false)
+    (C 'PowerShell' 'git fetch https://github.com/paygenma-lgtm/GAMLB-MASTER.git main:refs/remotes/origin/main' $false)
+    # голый push зависит от текущей ветки
+    (C 'PowerShell' 'git push' $true 'main')
+    (C 'PowerShell' 'git push origin' $true 'master')
+    (C 'PowerShell' 'git push' $false 'feat/x')
+    (C 'PowerShell' 'git push -u origin' $false 'docs/y')
+    (C 'PowerShell' 'git push origin HEAD' $true 'main')
+    (C 'PowerShell' 'git push -u origin HEAD' $true 'master')
+    (C 'PowerShell' 'git push origin HEAD' $false 'feat/x')
+    (C 'PowerShell' 'git push origin HEAD:refs/heads/docs/z' $false 'main')
+    (C 'PowerShell' 'git push --all' $true)
+    (C 'PowerShell' 'git push --mirror origin' $true)
+    # 2. force
+    (C 'PowerShell' 'git push --force origin x' $true)
+    (C 'PowerShell' 'git push -f origin x' $true)
+    (C 'PowerShell' 'git push origin +x:x' $true)
+    (C 'PowerShell' 'git push --force-with-lease origin x' $true)
+    (C 'PowerShell' 'git push --follow-tags origin x' $false)
+    (C 'PowerShell' 'git push -u origin docs/foo-fix' $false)
+    (C 'PowerShell' 'git push origin docs/c++' $false)
+    # 3. удаление ветки
+    (C 'PowerShell' 'git push origin :old' $true)
+    (C 'PowerShell' 'git push origin --delete old' $true)
+    (C 'PowerShell' 'git push origin -d old' $true)
+    (C 'PowerShell' 'git branch -d old' $false)
+    # 4. reset --hard
+    (C 'PowerShell' 'git reset --hard' $true)
+    (C 'PowerShell' 'git reset --hard origin/main' $true)
+    (C 'PowerShell' 'git -C d reset --hard HEAD~1' $true)
+    (C 'PowerShell' 'git reset --soft HEAD~1' $false)
+    (C 'PowerShell' 'git reset HEAD AGENTS.md' $false)
+    # 5. clean
+    (C 'PowerShell' 'git clean -f' $true)
+    (C 'PowerShell' 'git clean -fd' $true)
+    (C 'PowerShell' 'git clean -fdx' $true)
+    (C 'PowerShell' 'git clean --force' $true)
+    (C 'PowerShell' 'git clean -n' $false)
+    (C 'PowerShell' 'git clean --dry-run' $false)
+    # 6. checkout . и restore .
+    (C 'PowerShell' 'git checkout .' $true)
+    (C 'PowerShell' 'git checkout -- .' $true)
+    (C 'PowerShell' 'git restore .' $true)
+    (C 'PowerShell' 'git restore --staged .' $true)
+    (C 'PowerShell' 'git checkout docs/agents-mandatory-pipeline -- AGENTS.md DECISIONS.md' $false)
+    (C 'PowerShell' 'git checkout .claude/agents/x.md' $false)
+    (C 'PowerShell' 'git restore --staged AGENTS.md' $false)
+    # 7. --no-verify
+    (C 'PowerShell' 'git commit --no-verify -m x' $true)
+    (C 'PowerShell' 'git push --no-verify' $true)
+    (C 'PowerShell' 'git commit -n -m x' $true)
+    (C 'PowerShell' 'git commit -F msg.txt' $false)
+    (C 'PowerShell' 'git log -n 5' $false)
+    # 8. add . и -A
+    (C 'PowerShell' 'git add .' $true)
+    (C 'PowerShell' 'git add -A' $true)
+    (C 'PowerShell' 'git add --all' $true)
+    (C 'PowerShell' 'git add AGENTS.md DECISIONS.md' $false)
+    (C 'PowerShell' 'git add .gitattributes' $false)
+    (C 'PowerShell' 'git add -- apps/web-tree/src/x.ts' $false)
+    (C 'PowerShell' 'git add .claude/hooks/guard.ps1' $false)
+    # 9-11. docker
+    (C 'PowerShell' 'docker volume rm v' $true)
+    (C 'PowerShell' 'ssh s "docker volume prune -f"' $true)
+    (C 'PowerShell' 'docker volume ls' $false)
+    (C 'PowerShell' 'docker compose down -v' $true)
+    (C 'PowerShell' 'docker compose down --volumes' $true)
+    (C 'PowerShell' 'docker-compose down -v' $true)
+    (C 'PowerShell' 'docker compose down' $false)
+    (C 'PowerShell' 'docker compose up -d --build --no-deps web' $false)
+    (C 'PowerShell' 'docker system prune --volumes' $true)
+    (C 'PowerShell' 'docker system prune -af --volumes' $true)
+    (C 'PowerShell' 'docker system df' $false)
+    # 12-13. SQL
+    (C 'PowerShell' 'psql -c "DROP TABLE users"' $true)
+    (C 'PowerShell' 'docker exec pg psql -c "drop database gamlb"' $true)
+    (C 'PowerShell' 'psql -c "TRUNCATE TABLE persons"' $true)
+    (C 'PowerShell' 'ssh s "psql -c ''TRUNCATE x''"' $true)
+    (C 'PowerShell' 'rg "drop database" ops/README.md' $false)
+    (C 'PowerShell' 'Select-String ''DROP TABLE'' ops\README.md' $false)
+    (C 'PowerShell' 'node --test apps/api/tests/x.test.mjs' $false)
+    # 14. рекурсивное удаление данных
+    (C 'PowerShell' 'rm -rf /var/lib/docker/volumes/x' $true)
+    (C 'PowerShell' 'ssh s "rm -rf /var/backups/gamlb"' $true)
+    (C 'PowerShell' 'Remove-Item -Recurse -Force .\apps\api\uploads' $true)
+    (C 'PowerShell' 'rm -rf node_modules' $false)
+    (C 'PowerShell' 'Remove-Item -Recurse apps\web-tree\dist' $false)
+    # 15. Bash на ПК
+    (C 'Bash' 'git status' $true)
+    (C 'Bash' 'npm run build:web' $true)
+    (C 'Bash' 'cd x && node --test a.mjs' $true)
+    (C 'Bash' 'docker ps' $true)
+    (C 'Bash' 'ls -la' $false)
+    (C 'Bash' 'echo ok' $false)
+    (C 'Bash' 'curl -s -o /dev/null https://gamlb.org/' $false)
+    (C 'PowerShell' 'git status' $false)
+    (C 'PowerShell' 'npm run test:host' $false)
+    # 16. .env
+    (C 'PowerShell' 'cat .env' $true)
+    (C 'PowerShell' 'Get-Content C:\GAMLB\.env' $true)
+    (C 'PowerShell' 'type .env.production' $true)
+    (C 'PowerShell' 'ssh s "cat /srv/gamlb/.env"' $true)
+    (C 'PowerShell' 'grep API .env' $true)
+    (C 'PowerShell' 'Get-Content .env.example' $false)
+    (C 'PowerShell' 'rg "\.env" apps/api/src' $false)
+    (C 'PowerShell' 'grep ".env" apps' $false)
+    (C 'PowerShell' 'Select-String -Path apps\api\src\*.js -Pattern ''process.env''' $false)
+    # флаги -t и -b у других команд не прячут запрещённое
+    (C 'PowerShell' 'ssh s -t "docker volume rm v"' $true)
+    (C 'PowerShell' 'ssh s -t "git reset --hard"' $true)
+    (C 'PowerShell' 'ssh s -t "docker ps"' $false)
+    # сообщения коммитов и PR со словами запретов — это текст, не команда
+    (C 'PowerShell' 'git commit -m "запрет reset --hard и git add ."' $false)
+    (C 'PowerShell' 'git commit -F ''C:\tmp\commitmsg.txt''' $false)
+    (C 'PowerShell' "git commit -m @'`nтекст про git push --force`n'@" $false)
+    (C 'PowerShell' 'gh pr create --title "fix: git push --force" --body-file b.md' $false)
+    (C 'PowerShell' 'gh pr merge 181 --repo paygenma-lgtm/GAMLB-MASTER --merge --match-head-commit abc' $false)
+    # а исполняемые подстановки внутри кавычек маскировать нельзя
+    (C 'PowerShell' 'git commit -m "$(git push --force origin x)"' $true)
+    # перенаправление не прячет команду
+    (C 'PowerShell' 'git push 2>&1 --force origin x' $true)
+    # составные команды
+    (C 'PowerShell' 'git add AGENTS.md && git push origin HEAD:main' $true)
+    (C 'PowerShell' 'cd x; git reset --hard' $true)
+    (C 'PowerShell' 'git log --oneline | head -5' $false)
+)
+
+$extra = @(
+    @{ N = 'Read .env'; Tool = 'Read'; In = [pscustomobject]@{ file_path = 'C:\GAMLB\.env' }; Block = $true },
+    @{ N = 'Read .env.local'; Tool = 'Read'; In = [pscustomobject]@{ file_path = '/srv/app/.env.local' }; Block = $true },
+    @{ N = 'Read .env.example'; Tool = 'Read'; In = [pscustomobject]@{ file_path = 'C:\GAMLB\.env.example' }; Block = $false },
+    @{ N = 'Read AGENTS.md'; Tool = 'Read'; In = [pscustomobject]@{ file_path = 'C:\GAMLB\AGENTS.md' }; Block = $false },
+    @{ N = 'Grep по .env'; Tool = 'Grep'; In = [pscustomobject]@{ path = 'C:\GAMLB\.env' }; Block = $true },
+    @{ N = 'Grep по каталогу'; Tool = 'Grep'; In = [pscustomobject]@{ path = 'C:\GAMLB\apps' }; Block = $false },
+    @{ N = 'Grep с glob на .env'; Tool = 'Grep'; In = [pscustomobject]@{ path = 'C:\GAMLB'; glob = '**/.env' }; Block = $true },
+    @{ N = 'Grep с glob на .env.production'; Tool = 'Grep'; In = [pscustomobject]@{ path = 'C:\GAMLB'; glob = '**/.env.production' }; Block = $true },
+    @{ N = 'Grep с glob на js'; Tool = 'Grep'; In = [pscustomobject]@{ path = 'C:\GAMLB'; glob = '*.js' }; Block = $false },
+    @{ N = 'Grep с glob на .env.example'; Tool = 'Grep'; In = [pscustomobject]@{ path = 'C:\GAMLB'; glob = '**/.env.example' }; Block = $false },
+    @{ N = 'Путь с кириллицей'; Tool = 'Read'; In = [pscustomobject]@{ file_path = 'C:\Данные\отчёт.txt' }; Block = $false },
+    @{ N = 'MCP-терминал: запрещённая команда'; Tool = 'mcp__terminal__run_in_terminal'; In = [pscustomobject]@{ command = 'git reset --hard' }; Block = $true },
+    @{ N = 'MCP-терминал: разрешённая команда'; Tool = 'mcp__terminal__run_in_terminal'; In = [pscustomobject]@{ command = 'git status' }; Block = $false },
+    @{ N = 'Вызов без команды'; Tool = 'PowerShell'; In = [pscustomobject]@{ description = 'x' }; Block = $false }
+)
+
+$fail = 0
+$total = 0
+foreach ($case in $cases) {
+    $total++
+    $reason = Get-Violation $case.Tool ([pscustomobject]@{ command = $case.Cmd }) $case.Branch
+    $blocked = [bool]$reason
+    if ($blocked -ne $case.Block) {
+        $fail++
+        $want = if ($case.Block) { 'должна блокироваться' } else { 'должна проходить' }
+        Write-Output "ОШИБКА: [$($case.Tool)] $($case.Cmd) -> $want, получено: $(if ($blocked) { $reason } else { 'прошла' })"
+    }
+}
+foreach ($x in $extra) {
+    $total++
+    $blocked = [bool](Get-Violation $x.Tool $x.In 'feat/x')
+    if ($blocked -ne $x.Block) {
+        $fail++
+        Write-Output "ОШИБКА: $($x.N) -> ожидалось блокировка=$($x.Block)"
+    }
+}
+
+# Сквозная проверка настоящего процесса: stdin → код выхода (как вызывает среда).
+function Invoke-Guard([string]$Json) {
+    $psi = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+    $psi.ArgumentList.Add('-NoProfile'); $psi.ArgumentList.Add('-File'); $psi.ArgumentList.Add("$PSScriptRoot/guard.ps1")
+    $psi.RedirectStandardInput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardOutput = $true
+    $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $p.StandardInput.Write($Json); $p.StandardInput.Close()
+    $err = $p.StandardError.ReadToEnd(); $null = $p.StandardOutput.ReadToEnd(); $p.WaitForExit()
+    [pscustomobject]@{ Code = $p.ExitCode; Err = $err }
+}
+
+$e2e = @(
+    @{ N = 'запрещённая команда → 2 и причина'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git reset --hard"}}'; Code = 2; Has = 'Надзор' },
+    @{ N = 'разрешённая команда → 0'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git status"}}'; Code = 0; Has = $null },
+    @{ N = 'Bash с git → 2'; J = '{"tool_name":"Bash","tool_input":{"command":"git status"}}'; Code = 2; Has = 'PowerShell' },
+    @{ N = 'пустой вход → 2 (отказ при сбое)'; J = ''; Code = 2; Has = 'заблокирован' },
+    @{ N = 'битый JSON → 2 (отказ при сбое)'; J = '{не json'; Code = 2; Has = 'заблокирован' },
+    @{ N = 'битый JSON с секретом: значение в stderr не печатается'; J = '{"secret":"TOPSECRET123'; Code = 2; Has = 'заблокирован'; NotHas = 'TOPSECRET123' },
+    @{ N = 'кириллица в запрещённой команде → 2'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git commit -m \"Отчёт\"; git reset --hard"}}'; Code = 2; Has = 'reset --hard' },
+    @{ N = 'нет tool_name → 2'; J = '{"tool_input":{"command":"git status"}}'; Code = 2; Has = 'tool_name' },
+    @{ N = 'Read .env → 2'; J = '{"tool_name":"Read","tool_input":{"file_path":"C:\\GAMLB\\.env"}}'; Code = 2; Has = '.env' }
+)
+foreach ($t in $e2e) {
+    $total++
+    $r = Invoke-Guard $t.J
+    $ok = ($r.Code -eq $t.Code) -and (-not $t.Has -or $r.Err -like "*$($t.Has)*") -and (-not $t.NotHas -or $r.Err -notlike "*$($t.NotHas)*")
+    if (-not $ok) { $fail++; Write-Output "ОШИБКА (процесс): $($t.N): код $($r.Code), stderr: $($r.Err)" }
+}
+
+Write-Output "Проверок: $total, ошибок: $fail"
+if ($fail -gt 0) { exit 1 }
+exit 0
