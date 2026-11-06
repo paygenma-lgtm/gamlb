@@ -18,6 +18,7 @@ export async function finalizeDnaReplacement(genotypePath) { return cleanupProfi
 import { runDnaTask } from './dnaJobs.js';
 import { enqueueProfileMatching } from './dnaQueue.js';
 import { loadRelationKeys } from './treeTools.js';
+import { relationCandidates } from './dnaRelationCandidates.js';
 import { parseMatchesQuery, selectMatches } from './dnaMatchView.js';
 import { assertPersonsInTree } from './treeScope.js';
 import { hiddenFromStrangers, privateDisplayName } from './privacy.js';
@@ -504,6 +505,8 @@ router.get('/trees/:treeId/dna/profiles/:profileId/matches', async (req, res, ne
       if (item.matched_tree_id && !item.in_my_tree && disclose) {
         item.shared_surnames = (surnamesByTree.get(item.matched_tree_id) || []).filter(x => mySurnames.has(x)).slice(0, 8);
       }
+      // Для людей вне своего дерева — до трёх вариантов родства по сМ с вероятностями (оценка модели, не факт).
+      item.dna_candidates = item.in_my_tree || !item.is_auto ? null : relationCandidates(item.shared_cm);
       return disclose ? item : applyDisclosure(item);
     });
     res.json({ matches: enriched, total: picked.total, all: picked.all, groups: picked.groups, limit: parsed.value.limit, offset: parsed.value.offset });

@@ -46,7 +46,7 @@
 .dna-person-option{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:9px 10px;color:#cfe0ec;cursor:pointer}
 .dna-person-option small{display:block;color:#8ba1b3;font-size:11px;margin-top:2px}
 .dna-person-option.on{background:rgba(217,164,65,.15)}
-.dna-match-card.dna-match-wide{grid-template-columns:70px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) 220px}
+.dna-match-card.dna-match-wide{grid-template-columns:70px minmax(0,1.1fr) minmax(0,1.6fr) minmax(0,1fr) 220px}
 .dna-match-tree-line{grid-column:1 / -1;margin:2px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);color:#8ba1b3;font-size:12px}
 .dna-overview-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:0 0 14px}
 .dna-overview-head h3{margin:0}
@@ -70,3 +70,12 @@
 .dna-compare-card.dna-compare-page{margin:0 0 10px}
 @media(max-width:1100px){.dna-match-card.dna-match-wide{grid-template-columns:56px minmax(0,1fr)}.dna-match-card.dna-match-wide .dna-match-rel,.dna-match-card.dna-match-wide .dna-match-figures,.dna-match-card.dna-match-wide .dna-match-actions{grid-column:2}}
 @media(max-width:600px){.dna-overview-group{grid-template-columns:1fr}.dna-person-list{min-width:0;width:calc(100vw - 48px)}}
+.dna-cand{display:grid;gap:6px;min-width:0}
+.dna-cand-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.dna-cand-list li{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:8px;row-gap:3px;align-items:baseline}
+.dna-cand-pct{font-weight:700;font-variant-numeric:tabular-nums}
+.dna-cand-name{min-width:0;overflow-wrap:anywhere}
+.dna-cand-bar{grid-column:2;height:4px;border-radius:2px;background:var(--border,#d7dee5);overflow:hidden}
+.dna-cand-bar i{display:block;height:100%;background:var(--accent,#31546c)}
+.dna-cand-rest{color:var(--text-muted,#657383)}
+.dna-cand-note{color:var(--text-muted,#657383);line-height:1.5;max-width:90ch}

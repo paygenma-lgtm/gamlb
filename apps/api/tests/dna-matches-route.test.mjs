@@ -33,9 +33,9 @@ function fixtureRows(foreignCount) {
   return rows;
 }
 
-async function serve(t, foreignCount) {
+async function serve(t, foreignCount, extraRows = []) {
   let queries = 0;
-  const rows = fixtureRows(foreignCount);
+  const rows = [...fixtureRows(foreignCount), ...extraRows];
   t.mock.method(getDb(), 'query', async (sql) => {
     queries++;
     if (sql.startsWith('select * from trees')) return { rows: [{ id: TREE }] };
@@ -144,6 +144,31 @@ test('приватность: владелец и дерево чужого — 
     assert.ok(!('own_disclosure' in m) && !('mp_disclosure' in m) && !('matched_living_status' in m) && !('genotype_path' in m) && !('matched_avatar_id' in m));
     assert.ok(!JSON.stringify(m).includes('secret-avatar'));
   }
+});
+
+test('варианты родства по сМ: у чужих до трёх вариантов с суммой 100 %, у людей своего дерева их нет', async t => {
+  const s = await serve(t, 6);
+  const { body } = await s.get('?limit=50');
+  const byId = Object.fromEntries(body.matches.map(m => [m.id, m]));
+  assert.equal(byId['m-son'].dna_candidates, null);
+  assert.equal(byId['m-father'].dna_candidates, null);
+  for (const m of body.matches.filter(x => x.id.startsWith('f'))) {
+    const c = m.dna_candidates;
+    assert.ok(c && c.items.length >= 1 && c.items.length <= 3, m.id);
+    assert.equal(c.items.reduce((sum, i) => sum + i.percent, 0) + c.other_percent, 100, m.id);
+    for (const i of c.items) { assert.ok(i.word_keys.length >= 1 && i.word_keys.every(k => k.startsWith('rel-'))); assert.equal(typeof i.half, 'boolean'); }
+  }
+  // без limit тоже
+  const all = await s.get();
+  assert.ok(all.body.matches.find(m => m.id === 'f001').dna_candidates);
+});
+
+test('варианты родства: у ручной записи (не автоматической) их нет, у автоматической с теми же сМ есть', async t => {
+  const common = { matched_name: 'Руками', shared_cm: 500, shared_segments: 9, largest_segment_cm: 40, relationship_key: 'dna-rel-distant', matched_tree_id: null, matched_person_id: null, own_disclosure: false, mp_disclosure: false, viewed_at: null, created_at: '2026-01-01' };
+  const s = await serve(t, 1, [{ ...common, id: 'z-manual', is_auto: false }, { ...common, id: 'z-auto', matched_name: 'Авто', is_auto: true }]);
+  const { body } = await s.get();
+  assert.equal(body.matches.find(m => m.id === 'z-manual').dna_candidates, null);
+  assert.ok(body.matches.find(m => m.id === 'z-auto').dna_candidates);
 });
 
 test('фильтр группы и поиск уменьшают total, счётчики групп остаются по всем совпадениям', async t => {

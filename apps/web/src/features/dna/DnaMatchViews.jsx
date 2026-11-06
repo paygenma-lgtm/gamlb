@@ -100,6 +100,23 @@ function Pager({ total, limit, offset, onOffset, onLimit }) {
   </nav>;
 }
 
+// До трёх вариантов родства по сМ с вероятностью каждого и общей долей остальных. Оценка модели, а не факт.
+export function CandidateList({ candidates, withNote }) {
+  const { t } = useLang();
+  if (!candidates || !candidates.items || !candidates.items.length) return null;
+  return <div className="dna-cand">
+    <ul className="dna-cand-list" aria-label={t('dna-cand-title')}>
+      {candidates.items.map(c => <li key={c.id}>
+        <span className="dna-cand-pct">{c.percent}%</span>
+        <span className="dna-cand-name">{c.word_keys.map(k => t(k)).join(' / ')}{c.half ? ' ' + t('dna-cand-half') : ''}</span>
+        <span className="dna-cand-bar" aria-hidden="true"><i style={{ width: c.percent + '%' }}/></span>
+      </li>)}
+      {candidates.other_percent > 0 && <li className="dna-cand-rest"><span className="dna-cand-pct">{candidates.other_percent}%</span><span className="dna-cand-name">{t('dna-cand-other')}</span></li>}
+    </ul>
+    {withNote && <small className="dna-cand-note">{t('dna-cand-note')}</small>}
+  </div>;
+}
+
 function MatchCard({ m, profile, treeId, joinAction, onOpen, onFavorite, onDelete }) {
   const { t, lang } = useLang();
   const sentenceKey = treeSentenceKey(m);
@@ -123,7 +140,9 @@ function MatchCard({ m, profile, treeId, joinAction, onOpen, onFavorite, onDelet
     </div>
     <div className="dna-match-rel">
       <span className="dna-match-label">{t('dna-probable-rel')}</span>
-      <strong>{matchRelationText(m, t)}</strong>
+      {m.dna_candidates && m.is_auto && !(m.in_my_tree && m.relation_word_key)
+        ? <CandidateList candidates={m.dna_candidates}/>
+        : <strong>{matchRelationText(m, t)}</strong>}
       {!(m.in_my_tree && m.relation_word_key) && m.is_auto && <span className="dna-match-kit">{t('dna-estimate-unverified')}</span>}
     </div>
     <div className="dna-match-figures">
@@ -313,6 +332,12 @@ export function DnaMatchComparePage({ treeId, profile, match, onBack }) {
         </div>
       </div>
       {sentenceKey && <p className="dna-match-tree-line">{fill(t(sentenceKey), { name: match.matched_name, rel: lang === 'de' ? rel : rel.toLowerCase() })}</p>}
+      {match.dna_candidates && match.is_auto && !(match.in_my_tree && match.relation_word_key) && (
+        <div className="dna-relation-summary">
+          <p><strong>{t('dna-cand-title')}</strong></p>
+          <CandidateList candidates={match.dna_candidates} withNote/>
+        </div>
+      )}
       {/* Для своего набора те же строки уже есть в результате сравнения ниже. */}
       {!(own && state.result) && (
         <div className="dna-relation-summary">
