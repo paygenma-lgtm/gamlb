@@ -100,3 +100,17 @@ test('список совпадений: поиск не длиннее серв
   assert.doesNotMatch(pages, /role="listbox"|role="option"/);
   assert.match(pages, /if \(appliedQ\.current === next\) return;/);
 });
+
+test('варианты родства по сМ: список с процентами в карточке и на странице совпадения, подпись, тексты на трёх языках', async () => {
+  const pages = await read('features/dna/DnaMatchViews.jsx');
+  assert.ok(pages.includes('export function CandidateList'));
+  assert.ok(pages.includes('m.dna_candidates && m.is_auto && !(m.in_my_tree && m.relation_word_key)'));
+  assert.ok(pages.includes('match.dna_candidates && match.is_auto && !(match.in_my_tree && match.relation_word_key)'));
+  assert.ok(pages.includes('<CandidateList candidates={match.dna_candidates} withNote/>'));
+  const texts = await read('features/dna/dnaTexts.js');
+  for (const k of ['dna-cand-title', 'dna-cand-half', 'dna-cand-other', 'dna-cand-note']) {
+    const line = texts.split('\n').find(l => l.startsWith("'" + k + "':"));
+    assert.ok(line, k);
+    assert.equal(line.split("','").length, 3, k + ': три языка');
+  }
+});
