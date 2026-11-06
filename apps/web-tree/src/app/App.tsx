@@ -66,6 +66,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     openRelationships,
     selectPerson,
     focusPerson,
+    openDrawer,
     openAddPerson,
     openEditPerson,
     showFamily,
@@ -254,6 +255,12 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
               rootId={anchorPersonId(people, rootPersonId)}
               selectedPersonId={selectedPersonId}
               onOpenPerson={handleSelectFromList}
+              // Меню карточки: холст с человеком в центре и панель человека (в схеме остаёмся).
+              onOpenTree={(id) => {
+                setView('canvas');
+                focusPerson(id);
+              }}
+              onOpenProfile={openDrawer}
               onClose={() => setView('canvas')}
             />
           ) : view === 'dna' && role === 'owner' ? (

@@ -2,7 +2,7 @@
  * SVG-разметка схемы «Отношения»: одна и та же строка идёт на экран, в печать
  * и в скачиваемую картинку, поэтому три места не расходятся.
  *
- * Всё, что приходит от людей (имена, инициалы, адреса фото), экранируется:
+ * Всё, что приходит от людей (имена, годы, адреса фото), экранируется:
  * разметка вставляется на страницу как HTML, и сырое имя с `<` стало бы дырой.
  * Фото — только адреса миниатюр дерева (проверенный uuid, `documentThumbnailUrl`);
  * для скачивания и печати вызывающий подменяет их на data-URI через `resolveHref`.
@@ -18,10 +18,9 @@ export interface CardView {
   readonly name: string;
   /** Годы жизни: «1911 – 1971»; пусто — строки нет. */
   readonly years: string;
-  readonly initials: string;
-  /** Адрес миниатюры; нет — инициалы. */
+  /** Адрес миниатюры; нет — в кружке силуэт человечка (живой или умерший, роли не играет). */
   readonly avatarHref?: string;
-  /** Скрытый живой человек: силуэт без пола, ни фото, ни инициалов. */
+  /** Скрытый сервером человек: фото не отдаётся, в кружке силуэт. */
   readonly masked: boolean;
   /** Кадрирование фото, проценты (как в базе). */
   readonly crop: { readonly offsetX: number; readonly offsetY: number; readonly scale: number };
@@ -37,13 +36,16 @@ export interface SvgOptions {
 }
 
 const FONT = "Inter, 'Segoe UI', Arial, sans-serif";
-/** Поле схемы и цвета — по образцу MyHeritage: светло-серое поле, оранжевые стрелки, тонкая серая скобка. */
-const BG = '#f1f1f1';
-const LINE = '#c2410c';
-const JOIN = '#8f8f8f';
-const LABEL = '#444444';
-const ORANGE = '#c2410c';
-const TITLE = '#10202e';
+/**
+ * Раскладка — по образцу MyHeritage, цвета — наши: тёмное поле, золотые стрелки пути и рамка выбранных,
+ * тонкая серая скобка, карточки как в нашем дереве (белый 5 %, внутренняя рамка белый 12 %).
+ */
+const BG = '#10202e';
+const LINE = '#d9a441';
+const JOIN = '#7d93a8';
+const LABEL = '#cfe0ec';
+const ACCENT = '#d9a441';
+const TITLE = '#e8c778';
 /** Наименьшая ширина картинки с заголовком: узкая цепочка иначе не вместит заголовок. */
 const MIN_TITLED_WIDTH = 640;
 const TITLE_HEIGHT = 56;
@@ -90,21 +92,23 @@ function avatarMarkup(node: DiagramNode, card: CardView, index: number, opts: Sv
   const r = PHOTO_RADIUS;
   const cx = node.x + cardWidth / 2;
   const cy = node.y + PHOTO_TOP + r;
-  const ring = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#e6edf4" stroke="#d0d7de" stroke-width="1"/>`;
-  if (card.masked) {
-    return `${ring}<g fill="#54687d" opacity="0.6"><circle cx="${cx}" cy="${cy - 7}" r="7"/><path d="M${cx - 14} ${cy + 20}c0-8 6-14 14-14s14 6 14 14z"/></g>`;
-  }
-  if (card.avatarHref) {
+  const clip = `<clipPath id="rc${index}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>`;
+  const ring = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" fill-opacity="0.1" stroke="${ACCENT}" stroke-opacity="0.4" stroke-width="1"/>`;
+  if (card.avatarHref && !card.masked) {
     const href = opts.resolveHref ? opts.resolveHref(card.avatarHref) : card.avatarHref;
     const size = (2 * r * Math.min(Math.max(card.crop.scale, 100), 400)) / 100;
     const left = cx - r - ((size - 2 * r) * card.crop.offsetX) / 100;
     const top = cy - r - ((size - 2 * r) * card.crop.offsetY) / 100;
     return (
-      `<clipPath id="rc${index}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>${ring}` +
+      `${clip}${ring}` +
       `<image href="${escapeXml(href)}" x="${left}" y="${top}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#rc${index})"/>`
     );
   }
-  return `${ring}<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="${FONT}" font-size="14" fill="#54687d">${escapeXml(card.initials || '?')}</text>`;
+  // Фото нет (или оно скрыто сервером): кружок с человечком, как на образце; плечи обрезаны по кругу.
+  return (
+    `${clip}${ring}` +
+    `<g clip-path="url(#rc${index})" fill="#ffffff" fill-opacity="0.45"><circle cx="${cx}" cy="${cy - 6}" r="8"/><path d="M${cx - 17} ${cy + 24}c0-10 7-16 17-16s17 6 17 16z"/></g>`
+  );
 }
 
 /** Карточка: фото по центру сверху, имя в одну-две строки и годы по центру (как на MyHeritage). */
@@ -117,16 +121,16 @@ function cardMarkup(node: DiagramNode, card: CardView, index: number, opts: SvgO
   const nameText = names
     .map(
       (line, i) =>
-        `<text x="${tx}" y="${first + i * NAME_LINE}" text-anchor="middle" font-family="${FONT}" font-size="12" font-weight="600" fill="#10202e">${escapeXml(line)}</text>`
+        `<text x="${tx}" y="${first + i * NAME_LINE}" text-anchor="middle" font-family="${FONT}" font-size="12" font-weight="600" fill="#ffffff">${escapeXml(line)}</text>`
     )
     .join('');
   const yearsText = card.years
-    ? `<text x="${tx}" y="${first + names.length * NAME_LINE + 4}" text-anchor="middle" font-family="${FONT}" font-size="11" fill="#3c4f62">${escapeXml(card.years)}</text>`
+    ? `<text x="${tx}" y="${first + names.length * NAME_LINE + 4}" text-anchor="middle" font-family="${FONT}" font-size="11" fill="#ffffff" fill-opacity="0.6">${escapeXml(card.years)}</text>`
     : '';
   const text = nameText + yearsText;
   return (
     `<g data-person-card="${index}" role="button" tabindex="0" aria-label="${escapeXml(card.name)}" style="cursor:pointer">` +
-    `<rect x="${node.x}" y="${node.y}" width="${cardWidth}" height="${cardHeight}" rx="6" fill="#ffffff" stroke="${endpoint ? ORANGE : '#dcdcdc'}" stroke-width="${endpoint ? 2 : 1}"/>` +
+    `<rect x="${node.x}" y="${node.y}" width="${cardWidth}" height="${cardHeight}" rx="8" fill="#ffffff" fill-opacity="0.05" stroke="${endpoint ? ACCENT : '#ffffff'}" stroke-opacity="${endpoint ? 1 : 0.12}" stroke-width="${endpoint ? 2 : 1}"/>` +
     avatarMarkup(node, card, index, opts) +
     text +
     `</g>`
