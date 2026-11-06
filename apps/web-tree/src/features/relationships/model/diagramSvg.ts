@@ -124,9 +124,36 @@ function cardMarkup(node: DiagramNode, card: CardView, index: number, opts: SvgO
   );
 }
 
-function arrowHead(x: number, y: number, dir: 'up' | 'down'): string {
+function arrowHead(x: number, y: number, dir: 'up' | 'down' | 'right'): string {
+  if (dir === 'right') return `<polygon points="${x - 9},${y - 6} ${x - 9},${y + 6} ${x},${y}" fill="${LINE}"/>`;
   const base = dir === 'down' ? y - 9 : y + 9;
   return `<polygon points="${x - 6},${base} ${x + 6},${base} ${x},${y}" fill="${LINE}"/>`;
+}
+
+/** Подпись на стрелке. По центру линии она ложится на фон схемы и разрывает линию, как на MyHeritage. */
+function linkLabel(link: DiagramLayout['links'][number], text: string): string {
+  const safe = escapeXml(text);
+  if (link.labelAnchor === 'start') {
+    return `<text x="${link.labelX}" y="${link.labelY}" font-family="${FONT}" font-size="12" fill="${LABEL}">${safe}</text>`;
+  }
+  const boxWidth = Math.ceil(text.length * 7.2) + 12;
+  const cover =
+    link.arrow.dir === 'right'
+      ? ''
+      : `<rect x="${link.labelX - boxWidth / 2}" y="${link.labelY - 13}" width="${boxWidth}" height="18" fill="${BG}"/>`;
+  return `${cover}<text x="${link.labelX}" y="${link.labelY}" text-anchor="middle" font-family="${FONT}" font-size="12" fill="${LABEL}">${safe}</text>`;
+}
+
+/** Подпись между колонками в одну-две строки по центру. */
+function peersLabel(x: number, y: number, text: string): string {
+  const lines = wrapName(text, 16);
+  const first = y - ((lines.length - 1) * 15) / 2 + 4;
+  return lines
+    .map(
+      (line, i) =>
+        `<text x="${x}" y="${first + i * 15}" text-anchor="middle" font-family="${FONT}" font-size="12" fill="${LABEL}" opacity="0.85">${escapeXml(line)}</text>`
+    )
+    .join('');
 }
 
 /** Разметка схемы целиком. `cardOf` вызывается для каждого узла раскладки. */
@@ -134,7 +161,8 @@ export function buildDiagramSvg(
   layout: DiagramLayout,
   cardOf: (personId: string) => CardView,
   labelOf: (key: string) => string,
-  opts: SvgOptions = {}
+  opts: SvgOptions = {},
+  peersOf: (degree: number) => string = () => ''
 ): string {
   const titled = opts.title !== undefined;
   const width = titled ? Math.max(layout.width, MIN_TITLED_WIDTH) : layout.width;
@@ -142,14 +170,20 @@ export function buildDiagramSvg(
   const dy = titled ? TITLE_HEIGHT : 0;
   const height = layout.height + dy;
 
-  const links = layout.links
+  const joins = layout.joins
+    .map((d) => `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`)
+    .join('');
+  const lines = layout.links
     .map(
       (link) =>
         `<path d="${link.d}" fill="none" stroke="${LINE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
-        arrowHead(link.arrow.x, link.arrow.y, link.arrow.dir) +
-        `<text x="${link.labelX}" y="${link.labelY}" font-family="${FONT}" font-size="12" fill="${LABEL}">${escapeXml(labelOf(link.labelKey))}</text>`
+        arrowHead(link.arrow.x, link.arrow.y, link.arrow.dir)
     )
     .join('');
+  // Подписи поверх всех линий: фон подписи не должен прятаться под соседней линией.
+  const labels = layout.links.map((link) => linkLabel(link, labelOf(link.labelKey))).join('');
+  const peers = layout.peers.map((peer) => peersLabel(peer.x, peer.y, peersOf(peer.degree))).join('');
+  const links = joins + lines + labels + peers;
   const couple = layout.couple
     ? `<path d="M${layout.couple.x1} ${layout.couple.y} H${layout.couple.x2}" stroke="${LINE}" stroke-width="2" stroke-linecap="round"/>`
     : '';

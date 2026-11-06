@@ -23,6 +23,7 @@ import { PersonListPage } from '@/features/person-list/ui/PersonListPage';
 import { AncestorChartPage } from '@/features/ancestor-chart/ui/AncestorChartPage';
 import { DnaMatchesPage } from '@/features/dna/ui/DnaMatchesPage';
 import { RelationshipsPage } from '@/features/relationships/ui/RelationshipsPage';
+import { searchWithoutView } from '@/shared/api/locationParams';
 import { anchorPersonId } from '@/widgets/tree-canvas/model/visibility';
 
 interface Props {
@@ -37,6 +38,8 @@ interface Props {
   role?: string;
   /** Человек из ссылки `?person=` (раздел ДНК): дерево открывается на нём. */
   focusPersonId?: string | null;
+  /** Вид из ссылки `?view=relationships` (пункт «Отношения» в меню): дерево открывается сразу на нём. */
+  startView?: 'relationships' | null;
 }
 
 /**
@@ -44,7 +47,7 @@ interface Props {
  * холст, подвал. Отдельным приложением во весь экран он быть не должен —
  * человек переходит сюда из того же меню, что и в остальные разделы.
  */
-export function App({ treeId, treeName, rootPersonId = null, user = null, role = 'viewer', focusPersonId = null }: Props) {
+export function App({ treeId, treeName, rootPersonId = null, user = null, role = 'viewer', focusPersonId = null, startView = null }: Props) {
   const {
     selectedPersonId,
     mode,
@@ -60,6 +63,7 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
     chartRootId,
     dnaPersonId,
     openAncestors,
+    openRelationships,
     selectPerson,
     focusPerson,
     openAddPerson,
@@ -85,13 +89,30 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
   const restoredView = useRef<SavedView | null>(null);
   useEffect(() => {
     setTreeId(treeId);
-    const saved = pageWasReloaded() ? loadView(sessionViewStorage(), treeId) : null;
+    // Ссылка из меню на «Отношения» главнее памяти вкладки: адрес сам называет вид.
+    const saved = !startView && pageWasReloaded() ? loadView(sessionViewStorage(), treeId) : null;
     restoredView.current = saved;
-    if (saved) restoreView(saved);
+    if (startView === 'relationships') openRelationships(null);
+    else if (saved) restoreView(saved);
     // Ссылка из раздела ДНК: после установки дерева (она сбрасывает выбор) открыть его на нужном человеке;
     // восстановленный вид после обновления страницы главнее ссылки.
     else if (focusPersonId) focusPerson(focusPersonId);
-  }, [treeId, setTreeId, restoreView, focusPersonId, focusPerson]);
+  }, [treeId, setTreeId, restoreView, focusPersonId, focusPerson, startView, openRelationships]);
+
+  // Из вида «Отношения» вышли — параметр `view` убирается из адреса, иначе обновление страницы вернуло бы в него.
+  const sawRelationships = useRef(false);
+  useEffect(() => {
+    if (view === 'relationships') {
+      sawRelationships.current = true;
+      return;
+    }
+    if (!sawRelationships.current) return;
+    sawRelationships.current = false;
+    const next = searchWithoutView(window.location.search);
+    if (next !== window.location.search) {
+      window.history.replaceState(null, '', `${window.location.pathname}${next}${window.location.hash}`);
+    }
+  }, [view]);
 
   // Каждое изменение вида записывается в память вкладки.
   useEffect(

@@ -125,35 +125,138 @@ test('двое полных братьев: путь через одного р�
   assert.equal(relate('x', 'z', half, ppl2).otherParentId, null);
 });
 
-test('раскладка: двоюродная — две ветви, предок с другим родителем сверху, точные координаты', () => {
-  const r = relate('me', 'cousin');
-  const layout = layoutRelationDiagram({ nodes: r.nodes, kinds: r.kinds, blood: r.blood, otherParentId: r.otherParentId, sexOf: (id) => SEX[id] });
+const layoutOf = (r, sexOf = (id) => SEX[id]) => layoutRelationDiagram({ nodes: r.nodes, kinds: r.kinds, blood: r.blood, otherParentId: r.otherParentId, sexOf });
+const noOverlap = (layout) => {
+  for (const a of layout.nodes) for (const b of layout.nodes) {
+    if (a === b) continue;
+    const overlap = a.x < b.x + 210 && b.x < a.x + 210 && a.y < b.y + 72 && b.y < a.y + 72;
+    assert.equal(overlap, false, a.id + ' и ' + b.id + ' пересекаются');
+  }
+};
+
+test('раскладка: двоюродная — две колонки, пара предков по центру, мужчина слева, точные координаты', () => {
+  const layout = layoutOf(relate('me', 'cousin'));
   assert.equal(layout.shape, 'branches');
   assert.equal(layout.nodes.length, 6);
-  assert.equal(layout.links.length, 4);
+  // Стрелка между детьми предка в ряду 1 и по одной стрелке в каждой колонке ниже.
+  assert.equal(layout.links.length, 3);
+  assert.equal(layout.joins.length, 3);
   assert.notEqual(layout.couple, null);
-  assert.equal(layout.width, 2 * 24 + 2 * 210 + 96);
+  assert.equal(layout.width, 2 * 24 + 2 * 210 + 150);
   assert.equal(layout.height, 2 * 24 + 3 * 72 + 2 * 56);
   const byRole = (role) => layout.nodes.filter((n) => n.role === role);
   assert.equal(byRole('from')[0].id, 'me');
   assert.equal(byRole('to')[0].id, 'cousin');
   assert.equal(byRole('from')[0].x, 24);
-  assert.equal(byRole('to')[0].x, 24 + 210 + 96);
+  assert.equal(byRole('to')[0].x, 24 + 210 + 150);
   assert.equal(byRole('from')[0].y, 24 + 2 * (72 + 56), 'человек 1 на нижнем ряду');
   assert.equal(byRole('ancestor')[0].y, 24);
-  assert.equal(byRole('ancestor')[0].x, 54);
-  assert.equal(byRole('other-parent')[0].x, 54 + 210 + 36);
-  // Подписи: слева вверх по полу родителя (me→dad→g), справа вниз по полу ребёнка (unc→cousin — дочь).
+  // Пара по центру между колонками: середина просвета между карточками пары = середина схемы.
+  const mid = 24 + (2 * 210 + 150) / 2;
+  const pair = [byRole('ancestor')[0], byRole('other-parent')[0]].sort((p, q) => p.x - q.x);
+  assert.equal(pair[0].x + 210 + 36 / 2, mid);
+  assert.equal(pair[1].x, mid + 36 / 2);
+  assert.equal(SEX[pair[0].id], 'male', 'мужчина слева');
+  assert.equal(SEX[pair[1].id], 'female', 'женщина справа');
+  assert.deepEqual(layout.couple, { x1: pair[0].x + 210, x2: pair[1].x, y: 24 + 36 });
+  // Скобка: вертикаль от середины линии пары, дальше два спуска с дугами к верху карточек ряда 1.
+  assert.equal(layout.joins[0], 'M' + mid + ' ' + (24 + 36) + ' V' + (24 + 128 - 28));
+  assert.match(layout.joins[1], /^M309 124 H\d+ Q\d+ 124 \d+ 136 V152$/);
+  assert.match(layout.joins[2], /^M309 124 H\d+ Q\d+ 124 \d+ 136 V152$/);
+  // Подписи: стрелка между детьми предка, дальше слова по колонкам; подписи у скобки нет.
   const keys = layout.links.map((l) => l.labelKey);
-  assert.deepEqual(keys.slice(0, 2), ['rel-father', layout.nodes.find((n) => n.role === 'ancestor').id === 'g1' ? 'rel-father' : 'rel-mother']);
-  assert.ok(keys.includes('rel-daughter'));
-  assert.ok(keys.includes('rel-son'));
-  // Ни один узел не наезжает на другой.
-  for (const a of layout.nodes) for (const b of layout.nodes) {
-    if (a === b) continue;
-    const overlap = a.x < b.x + 210 && b.x < a.x + 210 && a.y < b.y + 72 && b.y < a.y + 72;
-    assert.equal(overlap, false, `${a.id} и ${b.id} пересекаются`);
-  }
+  assert.ok(['rel-brother', 'rel-sister', 'rel-sibling'].includes(keys[0]), keys[0]);
+  assert.ok(keys.includes('rel-father') && keys.includes('rel-daughter'));
+  assert.equal(layout.links[0].arrow.dir, 'right');
+  assert.equal(layout.links[0].labelAnchor, 'middle');
+  assert.deepEqual(layout.peers, [{ degree: 1, x: mid, y: 24 + 2 * 128 + 36 }]);
+  noOverlap(layout);
+});
+
+test('раскладка: женщина всегда справа, даже если предок — женщина', () => {
+  const fam = [parent('m', 'x'), parent('m', 'y'), parent('f', 'x'), parent('f', 'y')];
+  const sexes = { m: 'female', f: 'male', x: 'male', y: 'female' };
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const r = relate('x', 'y', fam, ppl);
+  assert.equal(r.nodes[r.blood.up], 'm', 'предок — мать (её связь раньше)');
+  const layout = layoutOf(r, (id) => sexes[id]);
+  const top = layout.nodes.filter((n) => n.y === 24).sort((p, q) => p.x - q.x);
+  assert.deepEqual(top.map((n) => n.id), ['f', 'm'], 'отец слева, мать справа');
+  assert.equal(top.find((n) => n.id === 'm').role, 'ancestor');
+  // У отца пол неизвестен, предок — женщина: она справа.
+  const unknown = layoutOf(r, (id) => (id === 'f' ? null : sexes[id]));
+  assert.deepEqual(unknown.nodes.filter((n) => n.y === 24).sort((p, q) => p.x - q.x).map((n) => n.id), ['f', 'm']);
+  // У обоих пол неизвестен — предок слева.
+  const none = layoutOf(r, (id) => (id === 'm' || id === 'f' ? null : sexes[id]));
+  assert.deepEqual(none.nodes.filter((n) => n.y === 24).sort((p, q) => p.x - q.x).map((n) => n.id), ['m', 'f']);
+});
+
+test('раскладка: братья — родители сверху, скобка, стрелка «Брат», подписи у скобки нет', () => {
+  const fam = [parent('f', 'x'), parent('m', 'x'), parent('f', 'y'), parent('m', 'y')];
+  const sexes = { f: 'male', m: 'female', x: 'male', y: 'male' };
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const layout = layoutOf(relate('x', 'y', fam, ppl), (id) => sexes[id]);
+  assert.equal(layout.nodes.length, 4);
+  assert.equal(layout.links.length, 1);
+  assert.equal(layout.links[0].labelKey, 'rel-brother');
+  assert.equal(layout.links[0].arrow.dir, 'right');
+  assert.equal(layout.joins.length, 3);
+  assert.deepEqual(layout.peers, []);
+  assert.equal(layout.height, 2 * 24 + 2 * 72 + 56);
+  assert.equal(layout.links[0].d, 'M234 188 H384', 'стрелка идёт от левой карточки к правой по центру ряда');
+  noOverlap(layout);
+});
+
+test('раскладка: один общий родитель — одинокий предок по центру, скобка от низа его карточки', () => {
+  const half = [parent('f', 'x'), parent('m', 'x'), parent('f', 'z'), parent('n', 'z')];
+  const sexes = { f: 'male', m: 'female', n: 'female', x: 'male', z: 'female' };
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const layout = layoutOf(relate('x', 'z', half, ppl), (id) => sexes[id]);
+  assert.equal(layout.couple, null);
+  const top = layout.nodes.filter((n) => n.y === 24);
+  assert.equal(top.length, 1);
+  assert.equal(top[0].x, 309 - 105);
+  assert.equal(layout.joins[0], 'M309 96 V124');
+  assert.equal(layout.links[0].labelKey, 'rel-sister');
+});
+
+test('раскладка: подпись между колонками на каждой строке, где слева и справа люди одного колена', () => {
+  // Троюродные: по три шага вверх и вниз от общего предка A.
+  const rels = [];
+  const chainOf = (prefix) => { let up = 'A'; for (let i = 1; i <= 3; i++) { rels.push(parent(up, prefix + i)); up = prefix + i; } };
+  chainOf('l'); chainOf('r');
+  const sexes = { A: 'male' };
+  for (const id of ['l1', 'l2', 'l3', 'r1', 'r2', 'r3']) sexes[id] = 'male';
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const r = relate('l3', 'r3', rels, ppl);
+  assert.deepEqual([r.blood.up, r.blood.down], [3, 3]);
+  const layout = layoutOf(r, (id) => sexes[id]);
+  assert.deepEqual(layout.peers.map((p) => p.degree), [1, 2]);
+  assert.equal(layout.links.length, 1 + 2 + 2, 'стрелка между детьми и по две вертикальных в колонках');
+  assert.equal(layout.height, 2 * 24 + 4 * 72 + 3 * 56);
+  noOverlap(layout);
+  // Разная глубина веток: подписи между колонками только на строках, куда дошли обе колонки.
+  const uneven = layoutOf(relate('l3', 'r1', rels, ppl), (id) => sexes[id]);
+  assert.deepEqual(uneven.peers, []);
+  assert.equal(uneven.height, 2 * 24 + 4 * 72 + 3 * 56, 'высота по длинной ветви');
+  noOverlap(uneven);
+});
+
+test('раскладка: предельные ветви 10 и 10 — 11 рядов, ширина не растёт, наложений нет', () => {
+  const rels = [];
+  let l = 'A';
+  let r = 'A';
+  for (let i = 1; i <= 10; i++) { rels.push(parent(l, 'L' + i)); l = 'L' + i; rels.push(parent(r, 'R' + i)); r = 'R' + i; }
+  const entries = [['A', { id: 'A', sex: 'male' }]];
+  for (const p of ['L', 'R']) for (let i = 1; i <= 10; i++) entries.push([p + i, { id: p + i, sex: 'female' }]);
+  const ppl = new Map(entries);
+  const res = relate('L10', 'R10', rels, ppl);
+  const layout = layoutRelationDiagram({ nodes: res.nodes, kinds: res.kinds, blood: res.blood, otherParentId: res.otherParentId, sexOf: (id) => ppl.get(id).sex });
+  assert.equal(layout.width, 618);
+  assert.equal(layout.height, 2 * 24 + 11 * 72 + 10 * 56);
+  assert.equal(layout.peers.length, 9);
+  assert.equal(layout.nodes.length, 21);
+  noOverlap(layout);
 });
 
 test('раскладка: предок — цепочка перевёрнута (предок сверху, стрелки вверх); брак — цепочка сверху вниз', () => {
@@ -276,17 +379,114 @@ test('слова: три языка, скрытый регистр, нет кл�
   }
 });
 
-test('подключение: кнопка на панели, вид в хранилище, ветка в App, после обновления страницы — холст', () => {
+test('подключение: вид в хранилище, ветка в App, чтение ?view=, пункт меню, значка на панели больше нет', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   const store = read('../src/shared/model/treeStore.ts');
   assert.match(store, /'ancestors' \| 'dna' \| 'relationships'/);
   assert.match(store, /openRelationships:/);
   assert.match(store, /view: 'relationships'[\s\S]{0,120}drawerOpen: false/);
   const toolbar = read('../src/widgets/tree-toolbar/ui/TreeToolbar.tsx');
-  assert.match(toolbar, /label=\{t\('toolbar\.relationships'\)\}/);
-  assert.match(toolbar, /openRelationships\(selectedPersonId\)/);
+  assert.doesNotMatch(toolbar, /toolbar\.relationships|openRelationships/, 'кнопка перенесена в меню сайта');
   const app = read('../src/app/App.tsx');
   assert.match(app, /view === 'relationships' \? \(\s*<RelationshipsPage/);
+  assert.match(app, /startView === 'relationships'\) openRelationships\(null\)/);
+  assert.match(read('../src/main.tsx'), /readViewFromLocation\(window\.location\.search\)/);
+  const menu = read('../../web/menu.js');
+  assert.match(menu, /\{ id: 'relationships', href: '\/tree\/\?view=relationships', labels: \{ ru: 'Отношения', de: 'Beziehungen', en: 'Relationships' \} \}/);
+  assert.ok(menu.indexOf("id: 'my-tree'") < menu.indexOf("id: 'relationships'") && menu.indexOf("id: 'relationships'") < menu.indexOf("id: 'persons'"), 'между «Моё древо» и «Список персон»');
+  const main = read('../../web/src/main.jsx');
+  assert.doesNotMatch(main, /KinshipView/, 'старое «Родство» удалено');
+  assert.match(main, /section === 'kinship'\) \{ window\.location\.replace\('\/tree\/\?view=relationships'\)/);
+  // Ссылка на menu.js с новой меткой во всех трёх страницах: иначе у браузеров останется старое меню.
+  for (const page of ['../../web/index.html', '../../web/app.html', '../index.html']) assert.match(read(page), /\/menu\.js\?v=20261106a/, page);
+});
+
+test('адрес: ?view=relationships читается по белому списку; параметр убирается, остальные остаются', async () => {
+  const { readViewFromLocation, searchWithoutView, readPersonIdFromLocation } = await import('../src/shared/api/locationParams.ts');
+  assert.equal(readViewFromLocation('?view=relationships'), 'relationships');
+  assert.equal(readViewFromLocation('?person=x&view=relationships&a=1'), 'relationships');
+  assert.equal(readViewFromLocation('?view=relationshipsX'), null);
+  assert.equal(readViewFromLocation('?view=dna'), null);
+  assert.equal(readViewFromLocation(''), null);
+  assert.equal(searchWithoutView('?view=relationships'), '');
+  assert.equal(searchWithoutView('?person=abc&view=relationships&a=1'), '?person=abc&a=1');
+  assert.equal(searchWithoutView('?a=1'), '?a=1');
+  assert.equal(searchWithoutView(''), '');
+  assert.equal(readPersonIdFromLocation('?person=123e4567-e89b-12d3-a456-426614174000&view=relationships'), '123e4567-e89b-12d3-a456-426614174000');
+});
+
+test('подпись между колонками: степень двоюродности на трёх языках до предела', () => {
+  assert.equal(words.peersWord('ru', 1), 'Двоюродные родственники');
+  assert.equal(words.peersWord('ru', 2), 'Троюродные родственники');
+  assert.equal(words.peersWord('ru', 9), 'Десятиюродные родственники');
+  assert.equal(words.peersWord('en', 1), 'First cousins');
+  assert.equal(words.peersWord('en', 2), 'Second cousins');
+  assert.equal(words.peersWord('en', 3), '3rd cousins');
+  assert.equal(words.peersWord('de', 1), 'Cousins ersten Grades');
+  assert.equal(words.peersWord('de', 2), 'Cousins zweiten Grades');
+  assert.equal(words.peersWord('de', 5), 'Cousins 5. Grades');
+  assert.equal(words.peersWord('xx', 4), 'Cousins 4. Grades', 'неизвестный язык — немецкий');
+  assert.equal(words.peersWord('ru', 0), 'Двоюродные родственники', 'ниже границы — двоюродные');
+  assert.equal(words.peersWord('ru', 99), 'Десятиюродные родственники', 'выше границы — предел');
+  for (const lang of ['en', 'de']) for (let n = 1; n <= 9; n++) assert.doesNotMatch(words.peersWord(lang, n), /[А-Яа-яЁё]/);
+});
+
+test('SVG: стрелка вправо, подпись у линии разрывает её фоном, подпись между колонками в две строки', () => {
+  const layout = layoutOf(relate('me', 'cousin'));
+  const svg = buildDiagramSvg(layout, () => card(), (k) => k, {}, (n) => 'Двоюродные родственники' + n);
+  assert.match(svg, /<polygon points="375,\d+ 375,\d+ 384,\d+"/, 'острие стрелки у левого края правой карточки');
+  assert.ok(svg.includes('>rel-father<'));
+  assert.ok(svg.includes('text-anchor="middle"'));
+  assert.ok(svg.includes('fill="#10202e"/><text'), 'под подписью на вертикали — прямоугольник цвета фона');
+  assert.ok(svg.includes('>Двоюродные<') && svg.includes('>родственники1<'), 'подпись между колонками разбита по словам');
+  // Без подписи между колонками (по умолчанию) текст не пишется.
+  assert.ok(!buildDiagramSvg(layout, () => card(), (k) => k).includes('родственники'));
+  // Скобка — три линии без стрелок: путей с дугой ровно два.
+  assert.equal((svg.match(/ Q\d+ 124 /g) ?? []).length, 2);
+});
+
+test('раскладка: все сочетания глубины 1..10 с общим вторым родителем и без него — карточки уникальны, наложений нет, ширина 618', () => {
+  for (let up = 1; up <= 10; up++) {
+    for (let down = 1; down <= 10; down++) {
+      for (const withSpouse of [false, true]) {
+        const rels = [];
+        const sexes = { A: 'male', S: 'female' };
+        let l = 'A';
+        let r = 'A';
+        for (let i = 1; i <= up; i++) { rels.push(parent(l, 'L' + i)); sexes['L' + i] = i % 2 ? 'female' : 'male'; l = 'L' + i; }
+        for (let i = 1; i <= down; i++) { rels.push(parent(r, 'R' + i)); sexes['R' + i] = i % 2 ? 'male' : 'female'; r = 'R' + i; }
+        if (withSpouse) { rels.push(parent('S', 'L1'), parent('S', 'R1')); }
+        const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+        const res = relate('L' + up, 'R' + down, rels, ppl);
+        assert.equal(res.status, 'found');
+        assert.deepEqual([res.blood.up, res.blood.down], [up, down]);
+        const layout = layoutRelationDiagram({ nodes: res.nodes, kinds: res.kinds, blood: res.blood, otherParentId: res.otherParentId, sexOf: (id) => ppl.get(id).sex });
+        const where = 'up=' + up + ' down=' + down + ' spouse=' + withSpouse;
+        assert.equal(layout.shape, 'branches', where);
+        assert.equal(layout.width, 618, where);
+        assert.equal(layout.nodes.length, up + down + 1 + (withSpouse ? 1 : 0), where);
+        assert.equal(new Set(layout.nodes.map((n) => n.id)).size, layout.nodes.length, where + ': id уникальны');
+        assert.equal(layout.height, 2 * 24 + (Math.max(up, down) + 1) * 72 + Math.max(up, down) * 56, where);
+        assert.equal(layout.links.length, 1 + (up - 1) + (down - 1), where);
+        assert.deepEqual(layout.peers.map((p) => p.degree), Array.from({ length: Math.max(0, Math.min(up, down) - 1) }, (_, i) => i + 1), where);
+        for (const n of layout.nodes) assert.ok(n.x >= 24 && n.x + 210 <= layout.width - 24 && n.y >= 24 && n.y + 72 <= layout.height - 24, where + ': карточка в границах схемы');
+        if (withSpouse) {
+          const top = layout.nodes.filter((n) => n.y === 24).sort((p, q) => p.x - q.x);
+          assert.equal(top.length, 2, where);
+          assert.equal(ppl.get(top[0].id).sex, 'male', where + ': мужчина слева');
+        }
+        noOverlap(layout);
+      }
+    }
+  }
+});
+
+test('«Человек 1» подставляется, когда люди пришли позже открытия вида (меню, свежая загрузка), и один раз', () => {
+  const page = readFileSync(new URL('../src/features/relationships/ui/RelationshipsPage.tsx', import.meta.url), 'utf8');
+  assert.match(page, /const autoFilled = useRef\(fromId !== null\)/);
+  assert.match(page, /if \(autoFilled\.current\) return;[\s\S]{0,260}autoFilled\.current = true;\s*setFromId\(initial\);/);
+  assert.match(page, /\}, \[selectedPersonId, rootId, peopleById\]\);/);
+  assert.match(page, /onPick=\{\(id\) => \{\s*autoFilled\.current = true;\s*setFromId\(id\);/, 'ручной выбор отключает автозаполнение');
 });
 
 test('на странице нет русских строк вне комментариев (всё через t())', () => {

@@ -37,6 +37,8 @@ window.GAMLB_MENU = [
       // остаётся на главной странице по прямому адресу /, из меню не вызывается.
       // Остальные пункты строятся как /app?section=<id>.
       { id: 'my-tree', href: '/tree/', labels: { ru: 'Моё древо', de: 'Mein Stammbaum', en: 'My tree' } },
+      // «Отношения» — экран древа на виде «Отношения»: адрес с параметром, его читает apps/web-tree.
+      { id: 'relationships', href: '/tree/?view=relationships', labels: { ru: 'Отношения', de: 'Beziehungen', en: 'Relationships' } },
       { id: 'persons',      labels: { ru: 'Список персон',            de: 'Personenliste',        en: 'People' } },
       { id: 'photos',       labels: { ru: 'Мои фото',                 de: 'Meine Fotos',          en: 'My photos' } },
       { id: 'import',       labels: { ru: 'Экспорт и импорт',         de: 'Export/Import',        en: 'Export/Import' } },
