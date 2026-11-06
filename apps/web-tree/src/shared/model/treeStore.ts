@@ -15,8 +15,8 @@ import type { SavedView, SavedViewport } from './viewMemory';
 /** Что именно открыто в модальном окне добавления. */
 export type EditorMode = 'idle' | 'add-person' | 'edit-person';
 
-/** Страница экрана: холст с деревом, список персон, схема предков или совпадения ДНК. */
-export type TreeView = 'canvas' | 'persons' | 'ancestors' | 'dna';
+/** Страница экрана: холст с деревом, список персон, схема предков, совпадения ДНК или родство двух людей. */
+export type TreeView = 'canvas' | 'persons' | 'ancestors' | 'dna' | 'relationships';
 
 /** Вид до нажатия стрелки «Альбома» — его возвращает повторное нажатие. */
 export interface AlbumArrowUndo {
@@ -156,6 +156,8 @@ interface TreeState {
   openAncestors: (personId: string | null) => void;
   /** Открыть страницу со всеми ДНК-совпадениями человека. */
   openDna: (personId: string) => void;
+  /** Открыть «Отношения»; панель человека и меню родни закрываются, чтобы не лечь поверх страницы. */
+  openRelationships: (personId: string | null) => void;
   closeGhosts: () => void;
   /** Шестерёнка на карточке: показать панель человека и убрать меню родни. */
   openDrawer: (id: string) => void;
@@ -309,6 +311,13 @@ export const useTreeStore = create<TreeState>((set) => ({
     }),
   openAncestors: (personId) => set({ view: 'ancestors', chartRootId: personId }),
   openDna: (personId) => set({ view: 'dna', dnaPersonId: personId, selectedPersonId: personId, ghostsOpen: false, drawerOpen: false }),
+  openRelationships: (personId) =>
+    set((state) => ({
+      view: 'relationships',
+      selectedPersonId: personId ?? state.selectedPersonId,
+      ghostsOpen: false,
+      drawerOpen: false
+    })),
   requestZoom: (kind) => set((state) => ({ zoomRequest: { kind, seq: state.zoomRequest.seq + 1 } })),
   closeGhosts: () => set({ ghostsOpen: false }),
 

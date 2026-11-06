@@ -127,6 +127,7 @@ export function TreeToolbar({
   const setAlbum = useTreeStore((state) => state.setAlbum);
   const selectedPersonId = useTreeStore((state) => state.selectedPersonId);
   const openAncestors = useTreeStore((state) => state.openAncestors);
+  const openRelationships = useTreeStore((state) => state.openRelationships);
   const requestZoom = useTreeStore((state) => state.requestZoom);
   const display = useTreeStore((state) => state.display);
   const setDisplay = useTreeStore((state) => state.setDisplay);
@@ -227,6 +228,17 @@ export function TreeToolbar({
       >
         <Icon label={t('toolbar.ancestorChart')}>
           <path d="M3 12h5M8 12V6h5M8 12v6h5M13 6h3M13 18h3M13 6V3h4M13 6v3h4M13 18v-3h4M13 18v3h4" />
+        </Icon>
+      </ToolButton>
+
+      {/* Отношения: кто кому кем приходится, схема цепочки между двумя людьми. */}
+      <ToolButton
+        label={t('toolbar.relationships')}
+        active={view === 'relationships'}
+        onClick={() => (view === 'relationships' ? setView('canvas') : openRelationships(selectedPersonId))}
+      >
+        <Icon label={t('toolbar.relationships')}>
+          <path d="M5 4h6v5H5zM13 15h6v5h-6zM8 9v3h8v3" />
         </Icon>
       </ToolButton>
 

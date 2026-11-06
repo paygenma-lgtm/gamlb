@@ -1,0 +1,193 @@
+/**
+ * SVG-разметка схемы «Отношения»: одна и та же строка идёт на экран, в печать
+ * и в скачиваемую картинку, поэтому три места не расходятся.
+ *
+ * Всё, что приходит от людей (имена, инициалы, адреса фото), экранируется:
+ * разметка вставляется на страницу как HTML, и сырое имя с `<` стало бы дырой.
+ * Фото — только адреса миниатюр дерева (проверенный uuid, `documentThumbnailUrl`);
+ * для скачивания и печати вызывающий подменяет их на data-URI через `resolveHref`.
+ *
+ * Чистые вычисления, без React.
+ */
+
+import { DIAGRAM } from './diagramLayout.ts';
+import type { DiagramLayout, DiagramNode } from './diagramLayout.ts';
+
+/** Что показать на карточке человека. */
+export interface CardView {
+  readonly name: string;
+  /** Годы жизни: «1911 – 1971»; пусто — строки нет. */
+  readonly years: string;
+  readonly initials: string;
+  /** Адрес миниатюры; нет — инициалы. */
+  readonly avatarHref?: string;
+  /** Скрытый живой человек: силуэт без пола, ни фото, ни инициалов. */
+  readonly masked: boolean;
+  /** Кадрирование фото, проценты (как в базе). */
+  readonly crop: { readonly offsetX: number; readonly offsetY: number; readonly scale: number };
+}
+
+export interface SvgOptions {
+  /** Заголовок над схемой: для печати и файла; на экране заголовок — обычный текст страницы. */
+  readonly title?: string;
+  /** Подмена адреса фото (data-URI для скачивания и печати). */
+  readonly resolveHref?: (href: string) => string;
+}
+
+const FONT = "Inter, 'Segoe UI', Arial, sans-serif";
+const BG = '#10202e';
+const LINE = '#9fb2c4';
+const LABEL = '#cfe0ec';
+const GOLD = '#d9a441';
+/** Наименьшая ширина картинки с заголовком: узкая цепочка иначе не вместит заголовок. */
+const MIN_TITLED_WIDTH = 640;
+const TITLE_HEIGHT = 56;
+/** Знаков в строке имени: ширина карточки минус фото и поля, шрифт 13 px. */
+const NAME_CHARS = 15;
+
+/** Экранирование для текста и значений атрибутов. */
+export function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Имя в одну-две строки по границам слов; длинное — с многоточием. */
+export function wrapName(name: string, max: number = NAME_CHARS): string[] {
+  const words = name.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= max) {
+      current = candidate;
+      continue;
+    }
+    if (current) lines.push(current);
+    current = word;
+  }
+  if (current) lines.push(current);
+  const clip = (line: string): string => (line.length > max ? `${line.slice(0, max - 1)}…` : line);
+  if (lines.length <= 2) return lines.map(clip);
+  return [clip(lines[0] as string), clip(`${lines.slice(1).join(' ')}`)];
+}
+
+function cardFill(role: DiagramNode['role']): string {
+  return role === 'ancestor' || role === 'other-parent' ? '#e6edf4' : '#ffffff';
+}
+
+function avatarMarkup(node: DiagramNode, card: CardView, index: number, opts: SvgOptions): string {
+  const { cardHeight } = DIAGRAM;
+  const r = 24;
+  const cx = node.x + 14 + r;
+  const cy = node.y + cardHeight / 2;
+  const ring = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#e6edf4" stroke="#ffffff" stroke-width="1"/>`;
+  if (card.masked) {
+    return `${ring}<g fill="#54687d" opacity="0.6"><circle cx="${cx}" cy="${cy - 7}" r="7"/><path d="M${cx - 14} ${cy + 20}c0-8 6-14 14-14s14 6 14 14z"/></g>`;
+  }
+  if (card.avatarHref) {
+    const href = opts.resolveHref ? opts.resolveHref(card.avatarHref) : card.avatarHref;
+    const size = (2 * r * Math.min(Math.max(card.crop.scale, 100), 400)) / 100;
+    const left = cx - r - ((size - 2 * r) * card.crop.offsetX) / 100;
+    const top = cy - r - ((size - 2 * r) * card.crop.offsetY) / 100;
+    return (
+      `<clipPath id="rc${index}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>${ring}` +
+      `<image href="${escapeXml(href)}" x="${left}" y="${top}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#rc${index})"/>`
+    );
+  }
+  return `${ring}<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="${FONT}" font-size="14" fill="#54687d">${escapeXml(card.initials || '?')}</text>`;
+}
+
+function cardMarkup(node: DiagramNode, card: CardView, index: number, opts: SvgOptions): string {
+  const { cardWidth, cardHeight } = DIAGRAM;
+  const endpoint = node.role === 'from' || node.role === 'to';
+  const lines = wrapName(card.name);
+  if (card.years) lines.push(card.years);
+  const lineHeight = 16;
+  const first = node.y + (cardHeight - lines.length * lineHeight) / 2 + 12;
+  const tx = node.x + 74;
+  const text = lines
+    .map((line, i) => {
+      const isYears = i === lines.length - 1 && card.years !== '' && line === card.years;
+      return `<text x="${tx}" y="${first + i * lineHeight}" font-family="${FONT}" font-size="${isYears ? 11 : 13}" font-weight="${isYears ? 400 : 600}" fill="${isYears ? '#3c4f62' : '#10202e'}">${escapeXml(line)}</text>`;
+    })
+    .join('');
+  return (
+    `<g data-person-card="${index}" role="button" tabindex="0" aria-label="${escapeXml(card.name)}" style="cursor:pointer">` +
+    `<rect x="${node.x}" y="${node.y}" width="${cardWidth}" height="${cardHeight}" rx="14" fill="${cardFill(node.role)}" stroke="${endpoint ? GOLD : '#c8d4e0'}" stroke-width="${endpoint ? 3 : 1.5}"/>` +
+    avatarMarkup(node, card, index, opts) +
+    text +
+    `</g>`
+  );
+}
+
+function arrowHead(x: number, y: number, dir: 'up' | 'down'): string {
+  const base = dir === 'down' ? y - 9 : y + 9;
+  return `<polygon points="${x - 6},${base} ${x + 6},${base} ${x},${y}" fill="${LINE}"/>`;
+}
+
+/** Разметка схемы целиком. `cardOf` вызывается для каждого узла раскладки. */
+export function buildDiagramSvg(
+  layout: DiagramLayout,
+  cardOf: (personId: string) => CardView,
+  labelOf: (key: string) => string,
+  opts: SvgOptions = {}
+): string {
+  const titled = opts.title !== undefined;
+  const width = titled ? Math.max(layout.width, MIN_TITLED_WIDTH) : layout.width;
+  const dx = (width - layout.width) / 2;
+  const dy = titled ? TITLE_HEIGHT : 0;
+  const height = layout.height + dy;
+
+  const links = layout.links
+    .map(
+      (link) =>
+        `<path d="${link.d}" fill="none" stroke="${LINE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
+        arrowHead(link.arrow.x, link.arrow.y, link.arrow.dir) +
+        `<text x="${link.labelX}" y="${link.labelY}" font-family="${FONT}" font-size="12" fill="${LABEL}">${escapeXml(labelOf(link.labelKey))}</text>`
+    )
+    .join('');
+  const couple = layout.couple
+    ? `<path d="M${layout.couple.x1} ${layout.couple.y} H${layout.couple.x2}" stroke="${LINE}" stroke-width="2" stroke-linecap="round"/>`
+    : '';
+  const cards = layout.nodes.map((node, i) => cardMarkup(node, cardOf(node.id), i, opts)).join('');
+
+  const title = titled
+    ? `<text x="${width / 2}" y="34" text-anchor="middle" font-family="${FONT}" font-size="17" font-weight="700" fill="#e8c778">${escapeXml(clipTitle(opts.title as string))}</text>`
+    : '';
+  const label = escapeXml(opts.title ?? '');
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img"${label ? ` aria-label="${label}"` : ''} style="max-width:100%;height:auto;display:block">` +
+    `<rect width="${width}" height="${height}" rx="12" fill="${BG}"/>` +
+    title +
+    `<g transform="translate(${dx} ${dy})">${couple}${links}${cards}</g>` +
+    `</svg>`
+  );
+}
+
+function clipTitle(title: string): string {
+  return title.length > 78 ? `${title.slice(0, 77)}…` : title;
+}
+
+/** Размер картинки для скачивания: ширина и высота в пикселях схемы без масштаба. */
+export function diagramSize(layout: DiagramLayout, titled: boolean): { width: number; height: number } {
+  return {
+    width: titled ? Math.max(layout.width, MIN_TITLED_WIDTH) : layout.width,
+    height: layout.height + (titled ? TITLE_HEIGHT : 0)
+  };
+}
+
+/**
+ * Масштаб PNG: до 2×, но в пределах браузера — 16 384 пикселя по стороне и
+ * около 268 млн пикселей по площади (берётся 90 %). Ниже 0,5 картинку не
+ * делаем: нужен SVG. Возвращает null, если даже 0,5 не умещается.
+ */
+export function pngScale(width: number, height: number): number | null {
+  const bySide = 16384 / Math.max(width, height);
+  const byArea = Math.sqrt((0.9 * 268_435_456) / (width * height));
+  const scale = Math.min(2, bySide, byArea);
+  return scale >= 0.5 ? scale : null;
+}
