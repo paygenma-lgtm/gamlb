@@ -30,6 +30,8 @@ export interface CardView {
 export interface SvgOptions {
   /** Заголовок над схемой: для печати и файла; на экране заголовок — обычный текст страницы. */
   readonly title?: string;
+  /** На экране широкая схема не сжимается до ширины окна (подписи стали бы нечитаемыми): остаётся прокрутка. */
+  readonly keepSize?: boolean;
   /** Подмена адреса фото (data-URI для скачивания и печати). */
   readonly resolveHref?: (href: string) => string;
 }
@@ -184,9 +186,9 @@ export function buildDiagramSvg(
   const labels = layout.links.map((link) => linkLabel(link, labelOf(link.labelKey))).join('');
   const peers = layout.peers.map((peer) => peersLabel(peer.x, peer.y, peersOf(peer.degree))).join('');
   const links = joins + lines + labels + peers;
-  const couple = layout.couple
-    ? `<path d="M${layout.couple.x1} ${layout.couple.y} H${layout.couple.x2}" stroke="${LINE}" stroke-width="2" stroke-linecap="round"/>`
-    : '';
+  const couple = layout.couples
+    .map((c) => `<path d="M${c.x1} ${c.y} H${c.x2}" stroke="${LINE}" stroke-width="2" stroke-linecap="round"/>`)
+    .join('');
   const cards = layout.nodes.map((node, i) => cardMarkup(node, cardOf(node.id), i, opts)).join('');
 
   const title = titled
@@ -194,7 +196,7 @@ export function buildDiagramSvg(
     : '';
   const label = escapeXml(opts.title ?? '');
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img"${label ? ` aria-label="${label}"` : ''} style="max-width:100%;height:auto;display:block">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img"${label ? ` aria-label="${label}"` : ''} style="${opts.keepSize ? 'max-width:none' : 'max-width:100%'};height:auto;display:block">` +
     `<rect width="${width}" height="${height}" rx="12" fill="${BG}"/>` +
     title +
     `<g transform="translate(${dx} ${dy})">${couple}${links}${cards}</g>` +

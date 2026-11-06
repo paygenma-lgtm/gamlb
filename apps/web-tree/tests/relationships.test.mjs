@@ -270,12 +270,13 @@ test('раскладка: предок — цепочка перевёрнута
   assert.ok(up.links.every((l) => l.arrow.dir === 'up'));
   assert.deepEqual(up.links.map((l) => l.labelKey), ['rel-father', 'rel-father']);
 
+  // Путь с браком читается слева направо: жена на одном ряду с человеком 1, её отец над ней.
   const wf = relate('me', 'wf');
-  const chain = layoutRelationDiagram({ nodes: wf.nodes, kinds: wf.kinds, blood: wf.blood, otherParentId: wf.otherParentId, sexOf: (id) => SEX[id] });
-  assert.equal(chain.nodes[0].id, 'me');
-  assert.ok(chain.links.every((l) => l.arrow.dir === 'down'));
-  assert.deepEqual(chain.links.map((l) => l.labelKey), ['rel-wife', 'rel-father']);
-  assert.equal(chain.height, 2 * 24 + 3 * 72 + 2 * 56);
+  const seg = layoutRelationDiagram({ nodes: wf.nodes, kinds: wf.kinds, blood: wf.blood, otherParentId: wf.otherParentId, sexOf: (id) => SEX[id] });
+  assert.equal(seg.shape, 'segments');
+  assert.equal(seg.nodes.find((n) => n.id === 'me').x, 24);
+  assert.deepEqual(seg.links.map((l) => l.labelKey).sort(), ['rel-father', 'rel-wife']);
+  assert.equal(seg.height, 2 * 24 + 2 * 72 + 56);
 });
 
 test('скрытый человек на схеме: подписи нейтральные, пол не угадывается', () => {
@@ -487,6 +488,186 @@ test('«Человек 1» подставляется, когда люди пр�
   assert.match(page, /if \(autoFilled\.current\) return;[\s\S]{0,260}autoFilled\.current = true;\s*setFromId\(initial\);/);
   assert.match(page, /\}, \[selectedPersonId, rootId, peopleById\]\);/);
   assert.match(page, /onPick=\{\(id\) => \{\s*autoFilled\.current = true;\s*setFromId\(id\);/, 'ручной выбор отключает автозаполнение');
+});
+
+// ── Родство через брак и приоритет кровного родства ──────────────────────────
+const MSEX = { g1: 'male', g2: 'female', a: 'male', b: 'male', c: 'male', d: 'male', e: 'male', e2: 'female', hy: 'male', hel: 'female', ly: 'female', cor: 'male' };
+const mppl = new Map(Object.entries(MSEX).map(([id, sex]) => [id, { id, sex }]));
+const baseRels = [
+  spouse('g1', 'g2'),
+  parent('g1', 'a'), parent('g2', 'a'), parent('g1', 'd'), parent('g2', 'd'),
+  parent('a', 'b'), parent('b', 'c'), parent('d', 'e'), parent('d', 'e2'), parent('e', 'hy'),
+  spouse('hy', 'hel'), parent('ly', 'hel'), parent('ly', 'cor')
+];
+const parentsOfRels = (rels) => path.parentsByChild(rels);
+const layoutWithParents = (r, rels, ppl, sexMap) => {
+  const byChild = parentsOfRels(rels);
+  return layoutRelationDiagram({
+    nodes: r.nodes, kinds: r.kinds, blood: r.blood, otherParentId: r.otherParentId,
+    otherParentOf: (anc, l, rr) => path.sharedSecondParent(byChild, (id) => ppl.has(id), anc, l, rr),
+    sexOf: (id) => sexMap[id]
+  });
+};
+
+test('образец владельца: кровь, супруг, брат супруги — два отрезка, брак стрелкой, родители супруги над ними', () => {
+  const r = relate('c', 'cor', baseRels, mppl);
+  assert.deepEqual(r.kinds, ['up', 'up', 'up', 'down', 'down', 'down', 'spouse', 'up', 'down']);
+  assert.equal(r.blood, null);
+  const layout = layoutWithParents(r, baseRels, mppl, MSEX);
+  assert.equal(layout.shape, 'segments');
+  assert.equal(layout.width, 24 + 570 + 110 + 570 + 24);
+  assert.equal(layout.height, 2 * 24 + 4 * 72 + 3 * 56);
+  const at = (id) => layout.nodes.find((n) => n.id === id);
+  // Первый отрезок: Человек 1 внизу слева, Henry внизу справа, ряд 3 (счёт сверху с нуля).
+  assert.deepEqual([at('c').x, at('c').y], [24, 24 + 3 * 128]);
+  assert.deepEqual([at('hy').x, at('hy').y], [24 + 210 + 150, 24 + 3 * 128]);
+  // Второй отрезок: Helena на том же ряду, что Henry, правее на 110 px; Cornelius правее неё.
+  assert.deepEqual([at('hel').x, at('hel').y], [24 + 570 + 110, 24 + 3 * 128]);
+  assert.deepEqual([at('cor').x, at('cor').y], [24 + 570 + 110 + 210 + 150, 24 + 3 * 128]);
+  // Мать Helena и Cornelius — один родитель: одинокий предок над ними, на ряд выше.
+  assert.equal(at('ly').role, 'ancestor');
+  assert.equal(at('ly').y, 24 + 2 * 128);
+  assert.equal(at('c').role, 'from');
+  assert.equal(at('cor').role, 'to');
+  assert.equal(at('hy').role, 'between');
+  assert.equal(at('hel').role, 'between');
+  // Стрелка брака: от правого края Henry к левому краю Helena по центру ряда, подпись «Жена».
+  const marriage = layout.links.find((l) => l.labelKey === 'rel-wife');
+  assert.equal(marriage.d, 'M594 ' + (24 + 3 * 128 + 36) + ' H704');
+  assert.equal(marriage.arrow.dir, 'right');
+  // Брат Helena: стрелка между детьми её матери.
+  assert.ok(layout.links.some((l) => l.labelKey === 'rel-brother' && l.d === 'M' + (704 + 210) + ' ' + (24 + 3 * 128 + 36) + ' H' + (704 + 360)));
+  // Пара предков первого отрезка одна (g1 и g2); у второго отрезка второго родителя нет.
+  assert.equal(layout.couples.length, 1);
+  assert.deepEqual(layout.couple, layout.couples[0]);
+  assert.deepEqual(layout.peers.map((p) => p.degree), [1, 2]);
+  assert.equal(new Set(layout.nodes.map((n) => n.id)).size, layout.nodes.length);
+  noOverlap(layout);
+});
+
+test('жена и её отец: два отрезка, супруга на одном ряду с человеком 1, её отец над ней', () => {
+  const rels = [spouse('me', 'w'), parent('wf', 'w')];
+  const sexes = { me: 'male', w: 'female', wf: 'male' };
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const r = relate('me', 'wf', rels, ppl);
+  assert.equal(r.key, 'rel-wifes-father');
+  const layout = layoutWithParents(r, rels, ppl, sexes);
+  assert.equal(layout.shape, 'segments');
+  assert.equal(layout.width, 24 + 210 + 110 + 210 + 24);
+  assert.equal(layout.height, 2 * 24 + 2 * 72 + 56);
+  const at = (id) => layout.nodes.find((n) => n.id === id);
+  assert.deepEqual([at('me').x, at('me').y], [24, 24 + 128]);
+  assert.deepEqual([at('w').x, at('w').y], [24 + 210 + 110, 24 + 128]);
+  assert.deepEqual([at('wf').x, at('wf').y], [24 + 210 + 110, 24]);
+  assert.deepEqual(layout.links.map((l) => [l.labelKey, l.arrow.dir]), [['rel-father', 'up'], ['rel-wife', 'right']]);
+  noOverlap(layout);
+});
+
+test('супруга и до трёх браков в одной строке; четыре брака и больше — прежняя вертикальная цепочка', () => {
+  const sexes = { p0: 'male', p1: 'female', p2: 'male', p3: 'female', p4: 'male' };
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const kinds3 = ['spouse', 'spouse', 'spouse'];
+  const three = layoutRelationDiagram({ nodes: ['p0', 'p1', 'p2', 'p3'], kinds: kinds3, blood: null, otherParentId: null, sexOf: (id) => sexes[id] });
+  assert.equal(three.shape, 'segments');
+  assert.equal(three.width, 24 + 4 * 210 + 3 * 110 + 24);
+  assert.equal(three.height, 2 * 24 + 72);
+  assert.deepEqual(three.links.map((l) => l.labelKey), ['rel-wife', 'rel-husband', 'rel-wife']);
+  assert.equal(new Set(three.nodes.map((n) => n.y)).size, 1, 'все супруги на одном ряду');
+  const four = layoutRelationDiagram({ nodes: ['p0', 'p1', 'p2', 'p3', 'p4'], kinds: ['spouse', 'spouse', 'spouse', 'spouse'], blood: null, otherParentId: null, sexOf: (id) => sexes[id] });
+  assert.equal(four.shape, 'chain');
+  assert.equal(four.width, 2 * 24 + 210);
+});
+
+test('отрезок не «вверх, затем вниз» (двое родителей одного ребёнка без брака) — цепочка', () => {
+  const sexes = { x: 'male', k: 'male', y: 'female' };
+  const layout = layoutRelationDiagram({ nodes: ['x', 'k', 'y'], kinds: ['down', 'up'], blood: null, otherParentId: null, sexOf: (id) => sexes[id] });
+  assert.equal(layout.shape, 'chain');
+  assert.equal(layout.nodes.length, 3);
+});
+
+test('общий родитель отрезка, уже стоящий на схеме, не рисуется второй раз', () => {
+  const sexes = { a: 'male', m: 'female', b: 'male', anc: 'male' };
+  const nodes = ['a', 'anc', 'b'];
+  const layout = layoutRelationDiagram({ nodes, kinds: ['up', 'down'], blood: { up: 1, down: 1 }, otherParentId: 'a', sexOf: (id) => sexes[id] });
+  assert.equal(new Set(layout.nodes.map((n) => n.id)).size, layout.nodes.length);
+  assert.equal(layout.couples.length, 0);
+  assert.equal(layout.nodes.length, 3);
+});
+
+test('кровное родство главнее свойства: путь через брак короче, но общий предок есть — показываем кровного', () => {
+  const rels = [...baseRels, spouse('b', 'e2')];
+  const ppl = mppl;
+  // Кратчайший путь b → e идёт через жену-сестру (3 шага), кровный — через деда (4 шага).
+  const reach = relationReach(buildRelationEdges(rels), 'b');
+  assert.equal(relationPathTo(reach, 'e').kinds.length, 3);
+  const r = relate('b', 'e', rels, ppl);
+  assert.deepEqual(r.kinds, ['up', 'up', 'down', 'down']);
+  assert.deepEqual(r.blood, { up: 2, down: 2 });
+  assert.equal(r.key, 'rel-cousin');
+  // Без кровного пути остаётся кратчайший (через брак).
+  const none = relate('c', 'cor', rels, ppl);
+  assert.ok(none.kinds.includes('spouse'));
+  assert.equal(none.blood, null);
+});
+
+test('кровный путь не дальше десяти поколений: дальше остаётся кратчайший через брак', () => {
+  const rels = [];
+  const sexes = { F: 'male', T: 'female', M: 'female' };
+  // F ← 11 поколений предков, у самого дальнего ребёнок T; F женат на T.
+  let child = 'F';
+  for (let i = 1; i <= 11; i++) { rels.push(parent('P' + i, child)); sexes['P' + i] = 'male'; child = 'P' + i; }
+  rels.push(parent('P11', 'T'), spouse('F', 'T'));
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const byChild = path.parentsByChild(rels);
+  assert.equal(path.bloodPathBetween(byChild, 'F', 'T'), null, 'одиннадцать поколений вверх — за пределом');
+  const r = relate('F', 'T', rels, ppl);
+  assert.deepEqual(r.kinds, ['spouse']);
+  // Ровно десять поколений вверх — ещё кровное.
+  const ten = [];
+  let cur = 'F2';
+  for (let i = 1; i <= 10; i++) { ten.push(parent('Q' + i, cur)); cur = 'Q' + i; }
+  ten.push(parent('Q10', 'T2'));
+  const found = path.bloodPathBetween(path.parentsByChild(ten), 'F2', 'T2');
+  assert.equal(found.kinds.length, 11);
+  assert.deepEqual(found.kinds.filter((k) => k === 'up').length, 10);
+});
+
+test('кровной путь без повторов и без зависания на цикле в данных; равные предки — по порядку связей', () => {
+  const cyc = [parent('a', 'b'), parent('b', 'a'), parent('a', 'c')];
+  const found = path.bloodPathBetween(path.parentsByChild(cyc), 'b', 'c');
+  assert.ok(found);
+  assert.equal(new Set(found.nodes).size, found.nodes.length);
+  const fam = [parent('f', 'x'), parent('m', 'x'), parent('f', 'y'), parent('m', 'y')];
+  assert.deepEqual(path.bloodPathBetween(path.parentsByChild(fam), 'x', 'y').nodes, ['x', 'f', 'y'], 'при равных предках — тот, чья связь раньше');
+  assert.equal(path.bloodPathBetween(path.parentsByChild(fam), 'x', 'zzz'), null);
+});
+
+test('слово «Родственник по браку: N шагов» — склонение и три языка', () => {
+  const ru = (n) => words.marriageWord('ru', n);
+  assert.equal(ru(1), 'Родственник по браку: 1 шаг');
+  for (const n of [2, 3, 4, 22, 24, 102]) assert.equal(ru(n), `Родственник по браку: ${n} шага`, String(n));
+  for (const n of [5, 11, 12, 14, 20, 25, 30, 111, 112]) assert.equal(ru(n), `Родственник по браку: ${n} шагов`, String(n));
+  for (const n of [21, 31, 101]) assert.equal(ru(n), `Родственник по браку: ${n} шаг`, String(n));
+  assert.equal(words.marriageWord('en', 1), 'Relative by marriage: 1 step');
+  assert.equal(words.marriageWord('en', 9), 'Relative by marriage: 9 steps');
+  assert.equal(words.marriageWord('de', 1), 'Angeheirateter Verwandter: 1 Schritt');
+  assert.equal(words.marriageWord('de', 9), 'Angeheirateter Verwandter: 9 Schritte');
+  assert.equal(words.marriageWord('xx', 3), 'Angeheirateter Verwandter: 3 Schritte', 'неизвестный язык — немецкий');
+  assert.equal(words.marriageWord('ru', 0), 'Родственник по браку: 1 шаг', 'ниже границы — один шаг');
+  for (const lang of ['de', 'en']) assert.doesNotMatch(words.marriageWord(lang, 7), /[А-Яа-яЁё]/);
+});
+
+test('SVG: пары предков всех отрезков рисуются, широкая схема на экране не сжимается', () => {
+  const rels = [spouse('g1', 'g2'), parent('g1', 'x'), parent('g2', 'x'), parent('g1', 'y'), parent('g2', 'y'), spouse('y', 'z'), parent('p', 'z'), parent('q', 'z'), parent('p', 'u'), parent('q', 'u')];
+  const sexes = { g1: 'male', g2: 'female', x: 'male', y: 'male', z: 'female', p: 'male', q: 'female', u: 'male' };
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const r = relate('x', 'u', rels, ppl);
+  const layout = layoutWithParents(r, rels, ppl, sexes);
+  assert.equal(layout.couples.length, 2, 'две пары предков: g1+g2 и p+q');
+  const svg = buildDiagramSvg(layout, () => card(), (k) => k, { keepSize: true });
+  assert.match(svg, /style="max-width:none;height:auto/);
+  assert.ok(buildDiagramSvg(layout, () => card(), (k) => k).includes('style="max-width:100%;height:auto'));
+  assert.equal((svg.match(/<path d="M[\d.]+ [\d.]+ H[\d.]+" stroke/g) ?? []).length, 2, "линия брака у каждой из двух пар");
 });
 
 test('на странице нет русских строк вне комментариев (всё через t())', () => {
