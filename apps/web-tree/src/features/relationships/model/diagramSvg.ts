@@ -37,15 +37,23 @@ export interface SvgOptions {
 }
 
 const FONT = "Inter, 'Segoe UI', Arial, sans-serif";
-const BG = '#10202e';
-const LINE = '#9fb2c4';
-const LABEL = '#cfe0ec';
-const GOLD = '#d9a441';
+/** Поле схемы и цвета — по образцу MyHeritage: светло-серое поле, оранжевые стрелки, тонкая серая скобка. */
+const BG = '#f1f1f1';
+const LINE = '#c2410c';
+const JOIN = '#8f8f8f';
+const LABEL = '#444444';
+const ORANGE = '#c2410c';
+const TITLE = '#10202e';
 /** Наименьшая ширина картинки с заголовком: узкая цепочка иначе не вместит заголовок. */
 const MIN_TITLED_WIDTH = 640;
 const TITLE_HEIGHT = 56;
-/** Знаков в строке имени: ширина карточки минус фото и поля, шрифт 13 px. */
+/** Знаков в строке имени: ширина карточки 142 минус поля, шрифт 12 px жирный. */
 const NAME_CHARS = 15;
+/** Фото: радиус, отступ сверху; имя: первая базовая линия и шаг строк (внутри карточки 142×134). */
+const PHOTO_RADIUS = 24;
+const PHOTO_TOP = 13;
+const NAME_TOP = 79;
+const NAME_LINE = 15;
 
 /** Экранирование для текста и значений атрибутов. */
 export function escapeXml(value: string): string {
@@ -77,16 +85,12 @@ export function wrapName(name: string, max: number = NAME_CHARS): string[] {
   return [clip(lines[0] as string), clip(`${lines.slice(1).join(' ')}`)];
 }
 
-function cardFill(role: DiagramNode['role']): string {
-  return role === 'ancestor' || role === 'other-parent' ? '#e6edf4' : '#ffffff';
-}
-
 function avatarMarkup(node: DiagramNode, card: CardView, index: number, opts: SvgOptions): string {
-  const { cardHeight } = DIAGRAM;
-  const r = 24;
-  const cx = node.x + 14 + r;
-  const cy = node.y + cardHeight / 2;
-  const ring = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#e6edf4" stroke="#ffffff" stroke-width="1"/>`;
+  const { cardWidth } = DIAGRAM;
+  const r = PHOTO_RADIUS;
+  const cx = node.x + cardWidth / 2;
+  const cy = node.y + PHOTO_TOP + r;
+  const ring = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#e6edf4" stroke="#d0d7de" stroke-width="1"/>`;
   if (card.masked) {
     return `${ring}<g fill="#54687d" opacity="0.6"><circle cx="${cx}" cy="${cy - 7}" r="7"/><path d="M${cx - 14} ${cy + 20}c0-8 6-14 14-14s14 6 14 14z"/></g>`;
   }
@@ -103,23 +107,26 @@ function avatarMarkup(node: DiagramNode, card: CardView, index: number, opts: Sv
   return `${ring}<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="${FONT}" font-size="14" fill="#54687d">${escapeXml(card.initials || '?')}</text>`;
 }
 
+/** Карточка: фото по центру сверху, имя в одну-две строки и годы по центру (как на MyHeritage). */
 function cardMarkup(node: DiagramNode, card: CardView, index: number, opts: SvgOptions): string {
   const { cardWidth, cardHeight } = DIAGRAM;
   const endpoint = node.role === 'from' || node.role === 'to';
-  const lines = wrapName(card.name);
-  if (card.years) lines.push(card.years);
-  const lineHeight = 16;
-  const first = node.y + (cardHeight - lines.length * lineHeight) / 2 + 12;
-  const tx = node.x + 74;
-  const text = lines
-    .map((line, i) => {
-      const isYears = i === lines.length - 1 && card.years !== '' && line === card.years;
-      return `<text x="${tx}" y="${first + i * lineHeight}" font-family="${FONT}" font-size="${isYears ? 11 : 13}" font-weight="${isYears ? 400 : 600}" fill="${isYears ? '#3c4f62' : '#10202e'}">${escapeXml(line)}</text>`;
-    })
+  const names = wrapName(card.name);
+  const tx = node.x + cardWidth / 2;
+  const first = node.y + NAME_TOP;
+  const nameText = names
+    .map(
+      (line, i) =>
+        `<text x="${tx}" y="${first + i * NAME_LINE}" text-anchor="middle" font-family="${FONT}" font-size="12" font-weight="600" fill="#10202e">${escapeXml(line)}</text>`
+    )
     .join('');
+  const yearsText = card.years
+    ? `<text x="${tx}" y="${first + names.length * NAME_LINE + 4}" text-anchor="middle" font-family="${FONT}" font-size="11" fill="#3c4f62">${escapeXml(card.years)}</text>`
+    : '';
+  const text = nameText + yearsText;
   return (
     `<g data-person-card="${index}" role="button" tabindex="0" aria-label="${escapeXml(card.name)}" style="cursor:pointer">` +
-    `<rect x="${node.x}" y="${node.y}" width="${cardWidth}" height="${cardHeight}" rx="14" fill="${cardFill(node.role)}" stroke="${endpoint ? GOLD : '#c8d4e0'}" stroke-width="${endpoint ? 3 : 1.5}"/>` +
+    `<rect x="${node.x}" y="${node.y}" width="${cardWidth}" height="${cardHeight}" rx="6" fill="#ffffff" stroke="${endpoint ? ORANGE : '#dcdcdc'}" stroke-width="${endpoint ? 2 : 1}"/>` +
     avatarMarkup(node, card, index, opts) +
     text +
     `</g>`
@@ -153,7 +160,7 @@ function peersLabel(x: number, y: number, text: string): string {
   return lines
     .map(
       (line, i) =>
-        `<text x="${x}" y="${first + i * 15}" text-anchor="middle" font-family="${FONT}" font-size="12" fill="${LABEL}" opacity="0.85">${escapeXml(line)}</text>`
+        `<text x="${x}" y="${first + i * 15}" text-anchor="middle" font-family="${FONT}" font-size="12" fill="${LABEL}">${escapeXml(line)}</text>`
     )
     .join('');
 }
@@ -173,7 +180,7 @@ export function buildDiagramSvg(
   const height = layout.height + dy;
 
   const joins = layout.joins
-    .map((d) => `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`)
+    .map((d) => `<path d="${d}" fill="none" stroke="${JOIN}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`)
     .join('');
   const lines = layout.links
     .map(
@@ -187,16 +194,16 @@ export function buildDiagramSvg(
   const peers = layout.peers.map((peer) => peersLabel(peer.x, peer.y, peersOf(peer.degree))).join('');
   const links = joins + lines + labels + peers;
   const couple = layout.couples
-    .map((c) => `<path d="M${c.x1} ${c.y} H${c.x2}" stroke="${LINE}" stroke-width="2" stroke-linecap="round"/>`)
+    .map((c) => `<path d="M${c.x1} ${c.y} H${c.x2}" stroke="${JOIN}" stroke-width="1.5" stroke-linecap="round"/>`)
     .join('');
   const cards = layout.nodes.map((node, i) => cardMarkup(node, cardOf(node.id), i, opts)).join('');
 
   const title = titled
-    ? `<text x="${width / 2}" y="34" text-anchor="middle" font-family="${FONT}" font-size="17" font-weight="700" fill="#e8c778">${escapeXml(clipTitle(opts.title as string))}</text>`
+    ? `<text x="${width / 2}" y="34" text-anchor="middle" font-family="${FONT}" font-size="17" font-weight="700" fill="${TITLE}">${escapeXml(clipTitle(opts.title as string))}</text>`
     : '';
   const label = escapeXml(opts.title ?? '');
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img"${label ? ` aria-label="${label}"` : ''} style="${opts.keepSize ? 'max-width:none' : 'max-width:100%'};height:auto;display:block">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img"${label ? ` aria-label="${label}"` : ''} style="${opts.keepSize ? 'max-width:none' : 'max-width:100%'};height:auto;display:block;margin:0 auto">` +
     `<rect width="${width}" height="${height}" rx="12" fill="${BG}"/>` +
     title +
     `<g transform="translate(${dx} ${dy})">${couple}${links}${cards}</g>` +
