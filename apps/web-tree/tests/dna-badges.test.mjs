@@ -177,7 +177,7 @@ test('страница совпадений: вид dna в хранилище, �
   assert.match(store, /openDna:/);
   const app = read('../src/app/App.tsx');
   assert.match(app, /view === 'dna'/);
-  assert.match(app, /view: state\.view === 'dna' \? 'canvas' : state\.view/);
+  assert.match(app, /view: state\.view === 'dna' \? 'canvas' : state\.view === 'relationships' \? 'canvas' : state\.view/);
   const memory = read('../src/shared/model/viewMemory.ts');
   assert.doesNotMatch(memory, /'dna'/);
 });
