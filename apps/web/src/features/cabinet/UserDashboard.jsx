@@ -10,6 +10,8 @@ import { activityLabelKey } from './activityLabels.js';
 import { birthTip, buildTips, mergeTips, pickSummary } from './dashboardData.js';
 
 const FEED_LIMIT = 6;
+// Блок дат на главной показывает до 50 записей (слово владельца 07.11.2026); остальные — на экране «Дни рождения».
+const DATES_LIMIT = 50;
 
 // Независимая загрузка блока: сбой одного маршрута не гасит остальные.
 function useApi(path) {
@@ -63,7 +65,7 @@ export default function UserDashboard({ user, tree, treeId, ownsTree, onNavigate
         {dates.loading ? <div className="admin-loading small">{t('b-loading')}</div>
           : dates.error ? <div className="admin-error">{t('x-error')}{dates.error}</div>
           : dates.data && dates.data.anniversaries.length
-            ? <div className="adm-feed">{dates.data.anniversaries.slice(0, FEED_LIMIT).map((a, i) => <div className="adm-feed-item" key={`${a.type}-${a.personId || a.relationshipId || i}`}>
+            ? <div className="adm-feed">{dates.data.anniversaries.slice(0, DATES_LIMIT).map((a, i) => <div className="adm-feed-item" key={`${a.type}-${a.personId || a.relationshipId || i}`}>
                 <span className="adm-feed-icon purple"><CalendarDays size={14}/></span>
                 <div><strong>{a.name}</strong><small>{t(a.type === 'birthday' ? 'ann-birthday' : 'ann-wedding')} • {a.date} • {a.inDays === 0 ? t('ann-today') : `${t('ann-in')} ${a.inDays} ${t('ann-days')}`}</small></div>
               </div>)}</div>
