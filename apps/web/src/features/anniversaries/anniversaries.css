@@ -1,5 +1,7 @@
 /* Экран «Дни рождения». Размеры сняты с образца владельца (скриншот 950×62 px, масштаб 100%):
-   плашка даты 53×51, окно фото 45×45, значок 18, строка текста 17, ряд 51 (три строки 13/17).
+   окно фото 45×45, значок 18, строка текста 17, ряд 51. Плашка даты того же размера, что окно
+   фото, 45×45 (слово владельца 07.11.2026). Текст одним абзацем по центру: одна строка, а если
+   не помещается, две (13/17, 2 строки = 34 ≤ 51), высота карточки не растёт.
    Высота карточки одна у всех: 51 + по 4 padding + рамка 1 = 61. Классы с префиксом ann-:
    общие .member-row, .members-list и .ann-when другие экраны используют, их не трогаем. */
 .ann-panel { --ann-row: 51px; --ann-photo: 45px; --ann-icon: 18px; --ann-gold: #d9a441; }
@@ -18,12 +20,13 @@
 }
 
 .ann-date {
-  flex: none; box-sizing: border-box; width: 53px; height: var(--ann-row);
+  flex: none; box-sizing: border-box; width: var(--ann-photo); height: var(--ann-photo);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   border: 1px solid rgba(217, 164, 65, .4); border-radius: 8px; background: rgba(217, 164, 65, .1);
 }
-.ann-weekday, .ann-mon { height: 12px; font-size: 10.5px; line-height: 12px; letter-spacing: .03em; text-transform: uppercase; color: #8fa8bd; }
-.ann-day { font-size: 21px; font-weight: 700; line-height: 22px; color: var(--ann-gold); }
+/* Внутри рамки 43 px: 11 + 21 + 11 = 43. */
+.ann-weekday, .ann-mon { height: 11px; font-size: 9.5px; line-height: 11px; letter-spacing: .03em; text-transform: uppercase; color: #8fa8bd; }
+.ann-day { font-size: 19px; font-weight: 700; line-height: 21px; color: var(--ann-gold); }
 
 .ann-media { flex: none; display: flex; align-items: center; margin-left: 19px; }
 .ann-photo {
@@ -44,17 +47,23 @@
   flex: 1 1 0; min-width: 0; height: var(--ann-row); margin-left: 18px; overflow: hidden;
   display: flex; flex-direction: column; justify-content: center;
 }
-.ann-line { display: block; font-size: 13px; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Один абзац: одна строка, а если не помещается — две; третьей нет (многоточие ставит line-clamp).
+   Абзац лежит внутри flex-колонки .ann-text, поэтому центрируется и по вертикали, и по горизонтали. */
+.ann-p {
+  margin: 0; font-size: 13px; line-height: 17px; text-align: center; color: #8fa8bd;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
 .ann-name { font-weight: 600; color: #e8eef4; }
-.ann-kind-text { color: #8fa8bd; }
 
-/* Телефон: обёртка без рамки и полей (список во всю ширину), промежутки сжаты, у пары фото
-   смыкаются внахлёст на 12 px, значок на стыке — тексту остаётся около 176 px при ширине 375. */
+/* Телефон: обёртка без рамки и полей (список во всю ширину), отступы сжаты: поле карточки 6,
+   перед фото 8, перед текстом 8 (вместо 8/10/10); у пары фото смыкаются внахлёст на 12 px,
+   значок на стыке. */
 @media (max-width: 480px) {
   .panel.ann-panel { padding: 0; border: 0; background: none; }
-  .ann-card { padding: 4px 8px; }
-  .ann-media { margin-left: 10px; }
+  .ann-card { padding: 4px 6px; }
+  .ann-media { margin-left: 8px; }
   .ann-kind { margin-left: 4px; }
   .ann-media.pair .ann-kind { position: relative; z-index: 2; margin: 0 -15px; }
-  .ann-text { margin-left: 10px; }
+  .ann-text { margin-left: 8px; }
 }
