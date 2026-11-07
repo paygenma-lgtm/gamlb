@@ -5,28 +5,39 @@
 # ($b='main'; git push origin $b, base64, iex обходят его). Смысловые отклонения
 # проверяет подагент «Надзиратель». При сбое самого хука вызов блокируется.
 # D97: git commit, push, merge без --ff-only, pull без --ff-only, gh pr create и gh pr merge агенту запрещены полностью;
-# владелец выполняет их сам по командам агента. Снять защиту может только владелец правкой .claude/settings.json.
+# владелец выполняет их сам по командам агента; так же закрыты git update-ref и gh api с методом POST, PUT, PATCH, DELETE.
+# Снять защиту может только владелец правкой .claude/settings.json.
 # Тест: .claude/hooks/guard.test.ps1 (подключает этот файл и проверяет Get-Violation).
 
 $ErrorActionPreference = 'Stop'
 
 # Сегмент команды (до ;, &, |, перевода строки) и префикс git с опциями вида -C dir, -c k=v, --git-dir=x.
 $S = '[^;&|\r\n]*'
-$G = '\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+(?:"[^"]*"|''[^'']*''|\S+)|--[\w-]+(?:=\S+)?))*\s+'
+# Значение опции: в кавычках, с кавычками внутри (user.name="A B") или одно слово. Атомарная группа не даёт разбирать одно значение двумя путями.
+$VAL = '(?>\S*"[^"]*"\S*|\S*''[^'']*''\S*|\S+)'
+# Опции git с отдельным значением через пробел; остальные длинные (--no-pager, --paginate) и короткие без значения (-p, -P) значения не берут.
+$GOPT = 'git-dir|work-tree|namespace|super-prefix|config-env|attr-source'
+# Имя git может стоять в кавычках или быть путём к git.exe: после «git» допускается закрывающая кавычка.
+$G = '\bgit(?:\.exe)?["'']?(?>(?:\s+(?:-[Cc]\s+' + $VAL + '|--(?:' + $GOPT + ')(?:=\S+|\s+' + $VAL + ')|--(?!(?:' + $GOPT + ')\b)[\w-]+(?:=\S+)?|-(?![Cc]\s)[A-Za-z]+(?=\s)))*)\s+'
 
-# Значения -m/--message/--body/--title, которые ничего не исполняют: текст коммита и описания PR.
-$FREE = '(?<flag>(?:^|\s)(?:-m|--message|--body|-b|--title|-t))'
+# Значения -m/--message у git commit|tag|notes и --body/--title/-b/-t/-m у gh, которые ничего не исполняют: текст коммита и описания PR.
+# Маскируется только значение в том же сегменте (до ;, &, |, перевода строки), где стоит сама команда git или gh:
+# иначе «ssh host -t "git push"» рядом с gh спрятал бы команду.
+$FREE_GIT = '(?<=\bgit(?:\.exe)?\b[^;&|\r\n]*\b(?:commit|tag|notes)\b[^;&|\r\n]*)(?<flag>(?:^|\s)(?:-m|--message))'
+$FREE_GH = '(?<=\bgh(?:\.exe)?\b[^;&|\r\n]*)(?<flag>(?:^|\s)(?:--body|-b|--title|-t|-m|--message))'
 
 function Get-NormalizedCommand([string]$Text) {
     $t = $Text -replace '`\r?\n', ' '
     $t = $t -replace '\d*>&\d', ' '
-    # Текст не маскируется, если это не коммит, тег, заметка git или команда gh: иначе ssh host -t "…" спрятал бы команду.
+    # Быстрый выход: без commit, tag, notes у git и без gh маскировать нечего.
     if ($t -notmatch '(?i)\bgit(?:\.exe)?\b[^;&|\r\n]*\b(?:commit|tag|notes)\b|\bgh\b') { return $t }
-    $t = [regex]::Replace($t, '(?is)' + $FREE + '\s+@''.*?''@', '${flag} ""')
-    $t = [regex]::Replace($t, '(?is)' + $FREE + '\s+@".*?"@', '${flag} ""')
-    $t = [regex]::Replace($t, '(?i)' + $FREE + '\s+''[^'']*''', '${flag} ""')
-    # В двойных кавычках PowerShell исполняет $( ), `, $env: такие значения не маскируем.
-    $t = [regex]::Replace($t, '(?i)' + $FREE + '\s+"[^"`$]*"', '${flag} ""')
+    foreach ($free in @($FREE_GIT, $FREE_GH)) {
+        $t = [regex]::Replace($t, '(?is)' + $free + '\s+@''.*?''@', '${flag} ""')
+        $t = [regex]::Replace($t, '(?is)' + $free + '\s+@".*?"@', '${flag} ""')
+        $t = [regex]::Replace($t, '(?i)' + $free + '\s+''[^'']*''', '${flag} ""')
+        # В двойных кавычках PowerShell исполняет $( ), `, $env: такие значения не маскируем.
+        $t = [regex]::Replace($t, '(?i)' + $free + '\s+"[^"`$]*"', '${flag} ""')
+    }
     return $t
 }
 
@@ -61,7 +72,10 @@ $ShellRules = @(
     (New-Rule 'no-merge' '{G}merge(?=[\s"'';&|)]|$)(?!{S}--ff-only\b)' 'git merge без --ff-only создаёт коммит слияния: это делает владелец (D97, AGENTS §5 п. 7)'),
     (New-Rule 'no-pull-merge' '{G}pull(?=[\s"'';&|)]|$)(?!{S}--ff-only\b)' 'git pull без --ff-only создаёт коммит слияния или перебазирует: разрешён только git pull --ff-only (AGENTS §3, D97)'),
     (New-Rule 'no-push' '{G}push(?=[\s"'';&|)]|$)' 'git push выполняет владелец, агенту запрещено (D97, AGENTS §5 п. 7)'),
-    (New-Rule 'no-gh-pr' '\bgh(?:\.exe)?\b{S}\bpr\s+(?:create|merge)\b' 'gh pr create и gh pr merge выполняет владелец, агенту запрещено (D96, D97, AGENTS §4.4)')
+    (New-Rule 'no-gh-pr' '\bgh(?:\.exe)?\b{S}\bpr(?:\s+(?:-R|--repo)(?:\s+|=)\S+)*\s+(?:create|merge)\b' 'gh pr create и gh pr merge выполняет владелец, агенту запрещено (D96, D97, AGENTS §4.4)'),
+    # update-ref двигает ветку без коммита и обходит запрет commit-tree; gh api с мутирующим методом выполняет слияние и правку PR напрямую.
+    (New-Rule 'no-update-ref' '{G}update-ref(?=[\s"'';&|)]|$)' 'git update-ref двигает ветки в обход коммита: это делает владелец, агенту запрещено (D97, AGENTS §5 п. 7)'),
+    (New-Rule 'no-gh-api-write' '\bgh(?:\.exe)?\b{S}\bapi\b{S}(?:\s-X\s*["'']?(?:POST|PUT|PATCH|DELETE)\b|\s--method(?:\s+|=)["'']?(?:POST|PUT|PATCH|DELETE)\b)' 'gh api с методом POST, PUT, PATCH или DELETE запрещён: слияние и правку PR выполняет владелец (D97, AGENTS §4.4)')
 )
 
 $BashRule = New-Rule 'bash-on-pc' '(?:^|[\s;&|(])(?:git|npm|npx|node|gh|docker|docker-compose)(?:\.exe)?(?=\s|$)' 'на ПК git, npm, node, gh и docker выполняются только через PowerShell 7 (AGENTS §7.3, D86)'
