@@ -75,7 +75,13 @@ test('стили: фиксированная высота ряда, окно ф�
   assert.match(css, /--ann-icon:\s*18px/);
   assert.match(css, /height:\s*61px/);
   assert.match(css, /@media \(max-width:\s*480px\)/);
-  assert.match(css, /text-overflow:\s*ellipsis/);
+  // Текст одним абзацем: одна строка, а если не помещается — две (по слову владельца 07.11.2026;
+  // раньше здесь проверялся text-overflow: ellipsis у отдельных строк).
+  assert.match(css, /line-clamp:\s*2/);
+  assert.match(css, /overflow-wrap:\s*anywhere/);
+  assert.match(css, /\.ann-p\s*\{[^}]*text-align:\s*center/);
+  // Плашка даты того же размера, что окно фото (45×45).
+  assert.match(css, /\.ann-date\s*\{[^}]*width:\s*var\(--ann-photo\)[^}]*height:\s*var\(--ann-photo\)/);
   // Общие .panel и .panel h3 из styles.css подключаются позже: правила экрана должны быть сильнее.
   assert.match(css, /\.panel\.ann-panel\s*\{\s*padding:\s*0/);
   assert.match(css, /\.ann-panel \.ann-month-title/);
@@ -85,6 +91,9 @@ test('стили: фиксированная высота ряда, окно ф�
   assert.doesNotMatch(css, /\.today/);
   const view = read('../src/features/anniversaries/AnniversariesView.jsx');
   assert.doesNotMatch(view, /inDays|today/);
+  // Имя и подпись — один абзац, а не отдельные строки.
+  assert.match(view, /className="ann-p"/);
+  assert.doesNotMatch(view, /ann-line/);
 });
 
 test('блок на главной: подпись смерти не «свадьба», ключ ann-death есть во всех трёх словарях, срез 50', () => {

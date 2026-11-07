@@ -1,6 +1,7 @@
 // Экран «Дни рождения»: календарь напоминаний по месяцам. Карточка короткая и
-// одного размера: плашка даты, окно фото (у свадьбы два), значок вида события,
-// имя и «N-й день рождения» / «N-я годовщина свадьбы» / «N-я годовщина смерти».
+// одного размера: плашка даты и окно фото (у свадьбы два) одного размера 45×45, значок вида
+// события и один абзац «имя — N-й день рождения» / «имя — имя — N-я годовщина свадьбы» /
+// «имя — N-я годовщина смерти»: одна строка, а если не помещается — две.
 // Родство не подписывается: календарь только напоминает дату. Данные даёт
 // GET /trees/:id/anniversaries (до 200 записей, порядок и месяцы — по ближайшей дате).
 import React, { useEffect, useState } from 'react';
@@ -48,8 +49,9 @@ function Card({ item, treeId, lang }) {
         {pair && <Photo treeId={treeId} person={people[1]}/>}
       </div>
       <div className="ann-text">
-        {lines.map((line, index) => <span className="ann-line ann-name" key={index}>{line}</span>)}
-        <span className="ann-line ann-kind-text">{kind}</span>
+        <p className="ann-p">
+          <span className="ann-name">{lines.join(' — ')}</span>{' — '}{kind}
+        </p>
       </div>
     </li>
   );
