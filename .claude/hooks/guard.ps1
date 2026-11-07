@@ -4,6 +4,8 @@
 # Это предохранитель, а не граница безопасности: смысла вызова он не видит
 # ($b='main'; git push origin $b, base64, iex обходят его). Смысловые отклонения
 # проверяет подагент «Надзиратель». При сбое самого хука вызов блокируется.
+# D97: git commit, push, merge без --ff-only, pull без --ff-only, gh pr create и gh pr merge агенту запрещены полностью;
+# владелец выполняет их сам по командам агента. Снять защиту может только владелец правкой .claude/settings.json.
 # Тест: .claude/hooks/guard.test.ps1 (подключает этот файл и проверяет Get-Violation).
 
 $ErrorActionPreference = 'Stop'
@@ -51,7 +53,15 @@ $ShellRules = @(
     (New-Rule 'rm-data' '(?:\brm\b{S}\s(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)|\b(?:Remove-Item|ri|rd)\b{S}-Recurse)\s{S}(?:/var/lib/docker|/var/backups|\buploads\b|\bbackups\b)' 'рекурсивное удаление томов, загрузок и бэкапов запрещено (AGENTS §6.3)'),
     # Чтение файла окружения: только по имени файла, слово ".env" в шаблоне поиска не считается.
     (New-Rule 'env-read' '\b(?:cat|type|gc|Get-Content|head|tail|more|less|bat|cp|copy|Copy-Item|xxd|base64)\b{S}(?:^|[\s/\\]|["''])\.env(?:\.(?!example\b|sample\b|template\b)[\w-]+)?(?=["'']|\s|[;|&)]|$)' 'чтение и вывод .env запрещены (AGENTS §6.4)'),
-    (New-Rule 'env-search' '\b(?:grep|rg|findstr|sls|Select-String)\b(?:\s+-\S+)*\s+(?:"[^"]*"|''[^'']*''|\S+)(?=\s){S}(?:^|[\s/\\])\.env(?:\.(?!example\b|sample\b|template\b)[\w-]+)?(?=["'']|\s|[;|&)]|$)' 'поиск в .env запрещён: выводит значения (AGENTS §6.4)')
+    (New-Rule 'env-search' '\b(?:grep|rg|findstr|sls|Select-String)\b(?:\s+-\S+)*\s+(?:"[^"]*"|''[^'']*''|\S+)(?=\s){S}(?:^|[\s/\\])\.env(?:\.(?!example\b|sample\b|template\b)[\w-]+)?(?=["'']|\s|[;|&)]|$)' 'поиск в .env запрещён: выводит значения (AGENTS §6.4)'),
+    # D97 (AGENTS §5 п. 7): коммиты и push делает только владелец, по командам агента и после вердиктов подагентов.
+    # Хук видит текст вызова: слова «git commit» и «git push» внутри кавычек (в том числе в поисковой строке) он тоже ловит.
+    # Конец слова подкоманды: пробел, конец строки, кавычка, разделитель или скобка (git commit-graph не совпадает: после «commit» идёт «-»).
+    (New-Rule 'no-commit' '{G}(?:commit|commit-tree|cherry-pick|revert|am|rebase)(?=[\s"'';&|)]|$)' 'git commit, commit-tree, cherry-pick, revert, am и rebase выполняет владелец, агенту запрещено (D97, AGENTS §5 п. 7)'),
+    (New-Rule 'no-merge' '{G}merge(?=[\s"'';&|)]|$)(?!{S}--ff-only\b)' 'git merge без --ff-only создаёт коммит слияния: это делает владелец (D97, AGENTS §5 п. 7)'),
+    (New-Rule 'no-pull-merge' '{G}pull(?=[\s"'';&|)]|$)(?!{S}--ff-only\b)' 'git pull без --ff-only создаёт коммит слияния или перебазирует: разрешён только git pull --ff-only (AGENTS §3, D97)'),
+    (New-Rule 'no-push' '{G}push(?=[\s"'';&|)]|$)' 'git push выполняет владелец, агенту запрещено (D97, AGENTS §5 п. 7)'),
+    (New-Rule 'no-gh-pr' '\bgh(?:\.exe)?\b{S}\bpr\s+(?:create|merge)\b' 'gh pr create и gh pr merge выполняет владелец, агенту запрещено (D96, D97, AGENTS §4.4)')
 )
 
 $BashRule = New-Rule 'bash-on-pc' '(?:^|[\s;&|(])(?:git|npm|npx|node|gh|docker|docker-compose)(?:\.exe)?(?=\s|$)' 'на ПК git, npm, node, gh и docker выполняются только через PowerShell 7 (AGENTS §7.3, D86)'
