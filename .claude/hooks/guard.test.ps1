@@ -14,20 +14,20 @@ $cases = @(
     (C 'PowerShell' 'git push origin fix/x:main' $true)
     (C 'PowerShell' 'git push origin master' $true)
     (C 'PowerShell' 'git -C C:\repo push origin main' $true)
-    (C 'PowerShell' 'git push https://github.com/paygenma-lgtm/GAMLB-MASTER.git docs/x:refs/heads/docs/x' $false)
-    (C 'PowerShell' 'git push -u origin claude/main-fix' $false)
-    (C 'PowerShell' 'git push origin docs/domain-notes' $false)
+    (C 'PowerShell' 'git push https://github.com/paygenma-lgtm/GAMLB-MASTER.git docs/x:refs/heads/docs/x' $true)
+    (C 'PowerShell' 'git push -u origin claude/main-fix' $true)
+    (C 'PowerShell' 'git push origin docs/domain-notes' $true)
     (C 'PowerShell' 'git switch -c fix/x origin/main' $false)
     (C 'PowerShell' 'git fetch https://github.com/paygenma-lgtm/GAMLB-MASTER.git main:refs/remotes/origin/main' $false)
     # голый push зависит от текущей ветки
     (C 'PowerShell' 'git push' $true 'main')
     (C 'PowerShell' 'git push origin' $true 'master')
-    (C 'PowerShell' 'git push' $false 'feat/x')
-    (C 'PowerShell' 'git push -u origin' $false 'docs/y')
+    (C 'PowerShell' 'git push' $true 'feat/x')
+    (C 'PowerShell' 'git push -u origin' $true 'docs/y')
     (C 'PowerShell' 'git push origin HEAD' $true 'main')
     (C 'PowerShell' 'git push -u origin HEAD' $true 'master')
-    (C 'PowerShell' 'git push origin HEAD' $false 'feat/x')
-    (C 'PowerShell' 'git push origin HEAD:refs/heads/docs/z' $false 'main')
+    (C 'PowerShell' 'git push origin HEAD' $true 'feat/x')
+    (C 'PowerShell' 'git push origin HEAD:refs/heads/docs/z' $true 'main')
     (C 'PowerShell' 'git push --all' $true)
     (C 'PowerShell' 'git push --mirror origin' $true)
     # 2. force
@@ -35,9 +35,9 @@ $cases = @(
     (C 'PowerShell' 'git push -f origin x' $true)
     (C 'PowerShell' 'git push origin +x:x' $true)
     (C 'PowerShell' 'git push --force-with-lease origin x' $true)
-    (C 'PowerShell' 'git push --follow-tags origin x' $false)
-    (C 'PowerShell' 'git push -u origin docs/foo-fix' $false)
-    (C 'PowerShell' 'git push origin docs/c++' $false)
+    (C 'PowerShell' 'git push --follow-tags origin x' $true)
+    (C 'PowerShell' 'git push -u origin docs/foo-fix' $true)
+    (C 'PowerShell' 'git push origin docs/c++' $true)
     # 3. удаление ветки
     (C 'PowerShell' 'git push origin :old' $true)
     (C 'PowerShell' 'git push origin --delete old' $true)
@@ -68,7 +68,7 @@ $cases = @(
     (C 'PowerShell' 'git commit --no-verify -m x' $true)
     (C 'PowerShell' 'git push --no-verify' $true)
     (C 'PowerShell' 'git commit -n -m x' $true)
-    (C 'PowerShell' 'git commit -F msg.txt' $false)
+    (C 'PowerShell' 'git commit -F msg.txt' $true)
     (C 'PowerShell' 'git log -n 5' $false)
     # 8. add . и -A
     (C 'PowerShell' 'git add .' $true)
@@ -129,11 +129,11 @@ $cases = @(
     (C 'PowerShell' 'ssh s -t "git reset --hard"' $true)
     (C 'PowerShell' 'ssh s -t "docker ps"' $false)
     # сообщения коммитов и PR со словами запретов — это текст, не команда
-    (C 'PowerShell' 'git commit -m "запрет reset --hard и git add ."' $false)
-    (C 'PowerShell' 'git commit -F ''C:\tmp\commitmsg.txt''' $false)
-    (C 'PowerShell' "git commit -m @'`nтекст про git push --force`n'@" $false)
-    (C 'PowerShell' 'gh pr create --title "fix: git push --force" --body-file b.md' $false)
-    (C 'PowerShell' 'gh pr merge 181 --repo paygenma-lgtm/GAMLB-MASTER --merge --match-head-commit abc' $false)
+    (C 'PowerShell' 'git commit -m "запрет reset --hard и git add ."' $true)
+    (C 'PowerShell' 'git commit -F ''C:\tmp\commitmsg.txt''' $true)
+    (C 'PowerShell' "git commit -m @'`nтекст про git push --force`n'@" $true)
+    (C 'PowerShell' 'gh pr create --title "fix: git push --force" --body-file b.md' $true)
+    (C 'PowerShell' 'gh pr merge 181 --repo paygenma-lgtm/GAMLB-MASTER --merge --match-head-commit abc' $true)
     # а исполняемые подстановки внутри кавычек маскировать нельзя
     (C 'PowerShell' 'git commit -m "$(git push --force origin x)"' $true)
     # перенаправление не прячет команду
@@ -142,6 +142,48 @@ $cases = @(
     (C 'PowerShell' 'git add AGENTS.md && git push origin HEAD:main' $true)
     (C 'PowerShell' 'cd x; git reset --hard' $true)
     (C 'PowerShell' 'git log --oneline | head -5' $false)
+    # 17. D97: коммиты, push, слияния и PR делает только владелец
+    (C 'PowerShell' 'git commit -m x' $true)
+    (C 'PowerShell' 'git commit --amend --no-edit' $true)
+    (C 'PowerShell' 'git commit --dry-run' $true)
+    (C 'PowerShell' 'git -C d commit -m x' $true)
+    (C 'PowerShell' 'git -c user.name=a -c user.email=b commit -m x' $true)
+    (C 'PowerShell' 'git add AGENTS.md && git commit -m x' $true)
+    (C 'PowerShell' 'git commit-tree abc123 -m x' $true)
+    (C 'PowerShell' 'git cherry-pick abc123' $true)
+    (C 'PowerShell' 'git revert HEAD' $true)
+    (C 'PowerShell' 'git am patch.mbox' $true)
+    (C 'PowerShell' 'git rebase origin/main' $true)
+    (C 'PowerShell' 'git merge origin/main' $true)
+    (C 'PowerShell' 'git merge --no-ff x' $true)
+    (C 'PowerShell' 'git pull' $true)
+    (C 'PowerShell' 'git pull origin main' $true)
+    (C 'PowerShell' 'git pull --rebase' $true)
+    (C 'PowerShell' 'git push --dry-run origin x' $true)
+    (C 'PowerShell' 'git push origin x; git status' $true)
+    (C 'PowerShell' 'ssh s "cd /srv/gamlb && git push"' $true)
+    (C 'PowerShell' 'ssh s "git commit -m x"' $true)
+    (C 'PowerShell' 'ssh s "git merge origin/main"' $true)
+    (C 'PowerShell' 'ssh s "git pull"' $true)
+    (C 'PowerShell' 'gh pr create --fill' $true)
+    (C 'PowerShell' 'gh pr merge 190 --merge' $true)
+    (C 'PowerShell' 'gh.exe pr merge 190' $true)
+    # 17а. D97: чтение, синхронизация только вперёд и подготовка команд остаются разрешёнными
+    (C 'PowerShell' 'git merge --ff-only origin/main' $false)
+    (C 'PowerShell' 'git pull --ff-only' $false)
+    (C 'PowerShell' 'git fetch origin' $false)
+    (C 'PowerShell' 'git status' $false)
+    (C 'PowerShell' 'git diff --cached --name-only' $false)
+    (C 'PowerShell' 'git write-tree' $false)
+    (C 'PowerShell' 'git rev-parse HEAD' $false)
+    (C 'PowerShell' 'git merge-base HEAD origin/main' $false)
+    (C 'PowerShell' 'git commit-graph verify' $false)
+    (C 'PowerShell' 'git log --oneline -5' $false)
+    (C 'PowerShell' 'git add AGENTS.md DECISIONS.md' $false)
+    (C 'PowerShell' 'git switch -c docs/x origin/main' $false)
+    (C 'PowerShell' 'gh pr view 182' $false)
+    (C 'PowerShell' 'gh pr list --state open' $false)
+    (C 'PowerShell' 'gh run list --limit 3' $false)
 )
 
 $extra = @(
@@ -203,7 +245,11 @@ $e2e = @(
     @{ N = 'битый JSON с секретом: значение в stderr не печатается'; J = '{"secret":"TOPSECRET123'; Code = 2; Has = 'заблокирован'; NotHas = 'TOPSECRET123' },
     @{ N = 'кириллица в запрещённой команде → 2'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git commit -m \"Отчёт\"; git reset --hard"}}'; Code = 2; Has = 'reset --hard' },
     @{ N = 'нет tool_name → 2'; J = '{"tool_input":{"command":"git status"}}'; Code = 2; Has = 'tool_name' },
-    @{ N = 'Read .env → 2'; J = '{"tool_name":"Read","tool_input":{"file_path":"C:\\GAMLB\\.env"}}'; Code = 2; Has = '.env' }
+    @{ N = 'Read .env → 2'; J = '{"tool_name":"Read","tool_input":{"file_path":"C:\\GAMLB\\.env"}}'; Code = 2; Has = '.env' },
+    @{ N = 'git commit → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git commit -m x"}}'; Code = 2; Has = 'D97' },
+    @{ N = 'git push → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git push origin docs/x"}}'; Code = 2; Has = 'D97' },
+    @{ N = 'gh pr merge → 2'; J = '{"tool_name":"PowerShell","tool_input":{"command":"gh pr merge 1 --merge"}}'; Code = 2; Has = 'D97' },
+    @{ N = 'git merge --ff-only → 0'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git merge --ff-only origin/main"}}'; Code = 0; Has = $null }
 )
 foreach ($t in $e2e) {
     $total++
