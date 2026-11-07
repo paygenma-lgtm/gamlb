@@ -184,6 +184,55 @@ $cases = @(
     (C 'PowerShell' 'gh pr view 182' $false)
     (C 'PowerShell' 'gh pr list --state open' $false)
     (C 'PowerShell' 'gh run list --limit 3' $false)
+    # 18. D97, замечания Аналитика и Контролёра: глобальные опции git между «git» и подкомандой
+    (C 'PowerShell' 'git -p commit -m x' $true)
+    (C 'PowerShell' 'git -P push origin x' $true)
+    (C 'PowerShell' 'git --git-dir .git commit -m x' $true)
+    (C 'PowerShell' 'git --git-dir=.git commit -m x' $true)
+    (C 'PowerShell' 'git --work-tree d push origin x' $true)
+    (C 'PowerShell' 'git --no-pager commit -m x' $true)
+    (C 'PowerShell' 'git -c user.name="A B" commit -m x' $true)
+    (C 'PowerShell' 'git -c user.name=''A B'' push origin x' $true)
+    # путь к git.exe и имя git в кавычках
+    (C 'PowerShell' '& "C:\Program Files\Git\cmd\git.exe" commit -m x' $true)
+    (C 'PowerShell' '& ''C:\Program Files\Git\cmd\git.exe'' push origin x' $true)
+    (C 'PowerShell' '"git" commit -m x' $true)
+    # -t у ssh не прячет git push, даже если в строке есть gh или git tag
+    (C 'PowerShell' 'gh pr view 1; ssh s -t "git push"' $true)
+    (C 'PowerShell' 'git tag -l; ssh s -t "git push"' $true)
+    # gh pr с флагом репозитория перед подкомандой
+    (C 'PowerShell' 'gh pr -R o/r merge 1' $true)
+    (C 'PowerShell' 'gh pr --repo o/r merge 1' $true)
+    (C 'PowerShell' 'gh pr --repo=o/r create --fill' $true)
+    # update-ref двигает ветку без коммита (в обход commit-tree)
+    (C 'PowerShell' 'git update-ref refs/heads/x abc123' $true)
+    (C 'PowerShell' 'git -C d update-ref -d refs/heads/x' $true)
+    # gh api с мутирующим методом (слияние и правка через API)
+    (C 'PowerShell' 'gh api -X POST repos/o/r/merges' $true)
+    (C 'PowerShell' 'gh api --method PUT repos/o/r/pulls/1/merge' $true)
+    (C 'PowerShell' 'gh api repos/o/r/pulls/1/merge -X PUT' $true)
+    (C 'PowerShell' 'gh api -XDELETE repos/o/r/git/refs/heads/x' $true)
+    (C 'PowerShell' 'gh api --method=PATCH repos/o/r/pulls/1' $true)
+    # 18а. те же формы без запрещённой подкоманды проходят
+    (C 'PowerShell' 'git -p status' $false)
+    (C 'PowerShell' 'git --no-pager log -3' $false)
+    (C 'PowerShell' 'git --no-pager show commit' $false)
+    (C 'PowerShell' 'git --git-dir .git status' $false)
+    (C 'PowerShell' 'git -C "C:\my path" diff --stat' $false)
+    (C 'PowerShell' 'git -C path status' $false)
+    (C 'PowerShell' 'git -c user.name="A B" status' $false)
+    (C 'PowerShell' '& "C:\Program Files\Git\cmd\git.exe" status' $false)
+    (C 'PowerShell' 'gh api repos/o/r/commits/main' $false)
+    (C 'PowerShell' 'gh api -X GET repos/o/r/pulls' $false)
+    (C 'PowerShell' 'gh pr view 1 --json state,closed' $false)
+    (C 'PowerShell' 'gh pr diff 1' $false)
+    (C 'PowerShell' 'gh pr view 1; ssh s -t "docker ps"' $false)
+    (C 'PowerShell' 'git update-index --refresh' $false)
+    (C 'PowerShell' 'git symbolic-ref HEAD' $false)
+    (C 'PowerShell' 'git for-each-ref refs/heads' $false)
+    (C 'PowerShell' 'git log --grep=stash' $false)
+    # много опций -C подряд не должны вешать проверку (перебор вариантов разбора)
+    (C 'PowerShell' ('git' + (' -C "a"' * 20) + ' status') $false)
 )
 
 $extra = @(
@@ -249,7 +298,10 @@ $e2e = @(
     @{ N = 'git commit → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git commit -m x"}}'; Code = 2; Has = 'D97' },
     @{ N = 'git push → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git push origin docs/x"}}'; Code = 2; Has = 'D97' },
     @{ N = 'gh pr merge → 2'; J = '{"tool_name":"PowerShell","tool_input":{"command":"gh pr merge 1 --merge"}}'; Code = 2; Has = 'D97' },
-    @{ N = 'git merge --ff-only → 0'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git merge --ff-only origin/main"}}'; Code = 0; Has = $null }
+    @{ N = 'git merge --ff-only → 0'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git merge --ff-only origin/main"}}'; Code = 0; Has = $null },
+    @{ N = 'git -p commit → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git -p commit -m x"}}'; Code = 2; Has = 'D97' },
+    @{ N = 'gh api -X POST → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"gh api -X POST repos/o/r/merges"}}'; Code = 2; Has = 'D97' },
+    @{ N = 'ssh -t со словом git push при gh в строке → 2'; J = '{"tool_name":"PowerShell","tool_input":{"command":"gh pr view 1; ssh s -t \"git push\""}}'; Code = 2; Has = 'D97' }
 )
 foreach ($t in $e2e) {
     $total++
