@@ -51,8 +51,8 @@ export function matchesPath(treeId, profileId, { limit, offset, q, sort, group }
   return '/trees/' + treeId + '/dna/profiles/' + profileId + '/matches' + (parts.length ? '?' + parts.join('&') : '');
 }
 
-const MALE = /^rel-(son|father|brother|grandfather|grandson|nephew|uncle|husband|great-(grandfather|grandson|uncle|nephew)|cousin-(uncle|nephew))$/;
-const FEMALE = /^rel-(daughter|mother|sister|grandmother|granddaughter|niece|aunt|wife|great-(grandmother|granddaughter|aunt|niece)|cousin-(aunt|niece))$/;
+const MALE = /^rel-(son|father|brother|grandfather|grandson|nephew|uncle|husband|half-brother-(paternal|maternal)|great-(grandfather|grandson|uncle|nephew)|cousin-(uncle|nephew))$/;
+const FEMALE = /^rel-(daughter|mother|sister|grandmother|granddaughter|niece|aunt|wife|half-sister-(paternal|maternal)|great-(grandmother|granddaughter|aunt|niece)|cousin-(aunt|niece))$/;
 
 // Пол слова родства по самому ключу: «сын» — мужской, «дочь» — женский; «родитель», «двоюродный родственник» — не определён.
 export function relationGender(key) {

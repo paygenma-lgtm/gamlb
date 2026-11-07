@@ -17,7 +17,7 @@
  */
 
 import { bloodShape, relationKeyFromPath } from './relationPath.ts';
-import type { BloodShape, StepKind } from './relationPath.ts';
+import type { BloodShape, RelationSide, StepKind } from './relationPath.ts';
 
 export const DIAGRAM = Object.freeze({
   // Размеры и шаги — по замеру образца MyHeritage: карточка 142×134, шаг рядов 198, центры колонок на 262.
@@ -88,6 +88,11 @@ export interface DiagramInput {
    * Нет — только у единственного отрезка берётся `otherParentId`.
    */
   readonly otherParentOf?: (ancestorId: string, leftChildId: string, rightChildId: string) => string | null;
+  /**
+   * Сторона половинного родства двух детей предка (`halfSiblingSide`): `paternal` — единокровные,
+   * `maternal` — единоутробные, null — обычные. Нет — подпись между детьми обычная.
+   */
+  readonly halfSideOf?: (ancestorId: string, leftChildId: string, rightChildId: string) => RelationSide | null;
   /** Пол человека по id: 'male', 'female' или другое (скрыт, неизвестен). */
   readonly sexOf: (id: string) => string | null;
 }
@@ -304,7 +309,12 @@ function layoutSegments(input: DiagramInput, segments: readonly Segment[]): Diag
       links.push({
         d: `M${leftX + W} ${siblingY} H${rightX}`,
         arrow: { x: rightX, y: siblingY, dir: 'right' },
-        labelKey: relationKeyFromPath(['up', 'down'], [sexOf(leftChild), sexOf(ancestorId), sexOf(rightChild)]) ?? 'rel-sibling',
+        labelKey:
+          relationKeyFromPath(
+            ['up', 'down'],
+            [sexOf(leftChild), sexOf(ancestorId), sexOf(rightChild)],
+            input.halfSideOf ? input.halfSideOf(ancestorId, leftChild, rightChild) : null
+          ) ?? 'rel-sibling',
         labelX: mid,
         labelY: siblingY - 10,
         labelAnchor: 'middle'

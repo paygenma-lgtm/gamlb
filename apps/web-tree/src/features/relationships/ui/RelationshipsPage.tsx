@@ -5,7 +5,7 @@ import { shownName } from '@/entities/person/model/mappers';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import { useLang } from '@/shared/i18n/useLang';
 import { orderedPeople } from '@/features/person-list/model/ordering';
-import { analyzeRelation, buildRelationEdges, parentsByChild, relationReach, sharedSecondParent } from '../model/relationPath';
+import { analyzeRelation, buildRelationEdges, halfSiblingSide, parentsByChild, relationReach, sharedSecondParent } from '../model/relationPath';
 import { fillTemplate, marriageWord, peersWord, relationWord, relationWordInline } from '../model/relationWords';
 import { layoutRelationDiagram } from '../model/diagramLayout';
 import { buildDiagramSvg, diagramSize } from '../model/diagramSvg';
@@ -222,6 +222,8 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
             otherParentId: outcome.otherParentId,
             otherParentOf: (ancestorId, leftChildId, rightChildId) =>
               sharedSecondParent(parentsMap, (id) => peopleById.has(id), ancestorId, leftChildId, rightChildId),
+            halfSideOf: (ancestorId, leftChildId, rightChildId) =>
+              halfSiblingSide(parentsMap, leftChildId, rightChildId, ancestorId, peopleById.get(ancestorId)?.sex ?? null),
             sexOf: (id) => peopleById.get(id)?.sex ?? null
           })
         : null,

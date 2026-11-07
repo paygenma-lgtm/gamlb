@@ -51,6 +51,18 @@ test('пол слова родства по ключу: мужской, женс
   }
 });
 
+test('пол слова родства у единокровных и единоутробных: брат — мужской, сестра — женский, «брат или сестра» не определён', () => {
+  for (const side of ['paternal', 'maternal']) {
+    assert.equal(relationGender(`rel-half-brother-${side}`), 'm', side);
+    assert.equal(relationGender(`rel-half-sister-${side}`), 'f', side);
+    assert.equal(relationGender(`rel-half-sibling-${side}`), null, side);
+    assert.equal(treeSentenceKey({ in_my_tree: true, relation_word_key: `rel-half-brother-${side}` }), 'dna-tree-sentence-m');
+    assert.equal(treeSentenceKey({ in_my_tree: true, relation_word_key: `rel-half-sister-${side}` }), 'dna-tree-sentence-f');
+    assert.equal(treeSentenceKey({ in_my_tree: true, relation_word_key: `rel-half-sibling-${side}` }), 'dna-tree-sentence-n');
+  }
+  for (const k of ['rel-half-brother', 'rel-half-uncle-paternal']) assert.equal(relationGender(k), null, k);
+});
+
 test('строка «есть в Вашем дереве»: по полу слова родства, иначе нейтральная; чужие и без ключа — без строки', () => {
   assert.equal(treeSentenceKey({ in_my_tree: true, relation_word_key: 'rel-son' }), 'dna-tree-sentence-m');
   assert.equal(treeSentenceKey({ in_my_tree: true, relation_word_key: 'rel-daughter' }), 'dna-tree-sentence-f');

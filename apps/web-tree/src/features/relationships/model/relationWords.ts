@@ -81,7 +81,9 @@ const FIXED: Record<WordLang, WordTable> = {
     'rel-cousin-uncle': 'Cousin ersten Grades eines Elternteils', 'rel-cousin-aunt': 'Cousin ersten Grades eines Elternteils',
     'rel-cousin-uncle-aunt': 'Cousin ersten Grades eines Elternteils',
     'rel-cousin-nephew': 'Kind eines Cousins ersten Grades', 'rel-cousin-niece': 'Kind eines Cousins ersten Grades',
-    'rel-cousin-nephew-niece': 'Kind eines Cousins ersten Grades'
+    'rel-cousin-nephew-niece': 'Kind eines Cousins ersten Grades',
+    'rel-half-brother-paternal': 'Halbbruder', 'rel-half-sister-paternal': 'Halbschwester', 'rel-half-sibling-paternal': 'Halbgeschwister',
+    'rel-half-brother-maternal': 'Halbbruder', 'rel-half-sister-maternal': 'Halbschwester', 'rel-half-sibling-maternal': 'Halbgeschwister'
   },
   en: {
     'rel-great-grandfather': 'Great-grandfather', 'rel-great-grandmother': 'Great-grandmother', 'rel-great-grandparent': 'Great-grandparent',
@@ -89,7 +91,9 @@ const FIXED: Record<WordLang, WordTable> = {
     'rel-great-uncle': 'Great-uncle', 'rel-great-aunt': 'Great-aunt', 'rel-great-uncle-aunt': 'Great-uncle/aunt',
     'rel-great-nephew': 'Great-nephew', 'rel-great-niece': 'Great-niece', 'rel-great-nephew-niece': 'Great-nephew/niece',
     'rel-cousin-uncle': "Parent's first cousin", 'rel-cousin-aunt': "Parent's first cousin", 'rel-cousin-uncle-aunt': "Parent's first cousin",
-    'rel-cousin-nephew': "First cousin's child", 'rel-cousin-niece': "First cousin's child", 'rel-cousin-nephew-niece': "First cousin's child"
+    'rel-cousin-nephew': "First cousin's child", 'rel-cousin-niece': "First cousin's child", 'rel-cousin-nephew-niece': "First cousin's child",
+    'rel-half-brother-paternal': 'Half-brother', 'rel-half-sister-paternal': 'Half-sister', 'rel-half-sibling-paternal': 'Half-sibling',
+    'rel-half-brother-maternal': 'Half-brother', 'rel-half-sister-maternal': 'Half-sister', 'rel-half-sibling-maternal': 'Half-sibling'
   },
   ru: {
     'rel-great-grandfather': 'Прадед', 'rel-great-grandmother': 'Прабабушка', 'rel-great-grandparent': 'Прадед или прабабушка',
@@ -97,7 +101,9 @@ const FIXED: Record<WordLang, WordTable> = {
     'rel-great-uncle': 'Двоюродный дед', 'rel-great-aunt': 'Двоюродная бабушка', 'rel-great-uncle-aunt': 'Двоюродный дед или бабушка',
     'rel-great-nephew': 'Внучатый племянник', 'rel-great-niece': 'Внучатая племянница', 'rel-great-nephew-niece': 'Внучатый племянник или племянница',
     'rel-cousin-uncle': 'Двоюродный дядя', 'rel-cousin-aunt': 'Двоюродная тётя', 'rel-cousin-uncle-aunt': 'Двоюродный дядя или тётя',
-    'rel-cousin-nephew': 'Двоюродный племянник', 'rel-cousin-niece': 'Двоюродная племянница', 'rel-cousin-nephew-niece': 'Двоюродный племянник или племянница'
+    'rel-cousin-nephew': 'Двоюродный племянник', 'rel-cousin-niece': 'Двоюродная племянница', 'rel-cousin-nephew-niece': 'Двоюродный племянник или племянница',
+    'rel-half-brother-paternal': 'Единокровный брат', 'rel-half-sister-paternal': 'Единокровная сестра', 'rel-half-sibling-paternal': 'Единокровный брат или сестра',
+    'rel-half-brother-maternal': 'Единоутробный брат', 'rel-half-sister-maternal': 'Единоутробная сестра', 'rel-half-sibling-maternal': 'Единоутробный брат или сестра'
   }
 };
 

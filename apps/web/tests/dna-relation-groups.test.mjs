@@ -47,6 +47,20 @@ test('группировка: порядок групп фиксирован, п
   assert.deepEqual(groupMatches([]), []);
 });
 
+test('единокровные и единоутробные: группа «братья и сёстры», вердикт согласуется с ДНК как у обычного брата', () => {
+  for (const side of ['paternal', 'maternal']) {
+    for (const word of ['brother', 'sister', 'sibling']) {
+      const key = `rel-half-${word}-${side}`;
+      assert.equal(relationGroupOfKey(key), 'siblings', key);
+      assert.equal(matchGroup({ in_my_tree: true, relation_word_key: key, relationship_key: 'dna-rel-close' }), 'siblings', key);
+      assert.equal(compareVerdict({ treeRelationKey: key, dnaRelationKey: 'dna-rel-sibling' }), 'agree', key);
+      assert.equal(compareVerdict({ treeRelationKey: key, dnaRelationKey: 'dna-rel-close' }), 'agree', key);
+      assert.equal(compareVerdict({ treeRelationKey: key, dnaRelationKey: 'dna-rel-distant' }), 'disagree', key);
+      assert.equal(compareVerdict({ treeRelationKey: key, dnaRelationKey: null }), 'unknown', key);
+    }
+  }
+});
+
 test('вердикт: один человек в двух наборах', () => {
   assert.equal(compareVerdict({ samePerson: true, treeRelationKey: null, dnaRelationKey: 'dna-rel-parent-child' }), 'same-person');
 });

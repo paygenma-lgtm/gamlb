@@ -52,8 +52,11 @@ const fullName = p => [p.given_name, p.patronymic, p.surname].filter(Boolean).jo
 // и «ребёнок через супруга» остаются кровными словами: дерево бывает заполнено не полностью
 // (ребёнок привязан к одному из родителей). Остальные пути через супруга — «Родственник».
 // Предел родства по общему предку: десять колен в каждую сторону; дальше — просто «Родственник».
+// Четвёртый параметр `half` ('paternal' | 'maternal' | null) задаёт только путь «вверх, вниз» (брат или сестра):
+// общий отец — единокровный брат или сестра, общая мать — единоутробный. На остальные пути он не действует.
+// Признак вычисляет halfSiblingSide по связям «родитель»; без него слово прежнее («брат», «сестра»).
 export const RELATION_MAX_GENERATIONS = 10;
-export function relationKeyFromPath(kinds, sexes) {
+export function relationKeyFromPath(kinds, sexes, half = null) {
   const steps = kinds.length;
   if (!steps) return null;
   const sexOf = i => (sexes[i] === 'male' || sexes[i] === 'female' ? sexes[i] : null);
@@ -84,7 +87,12 @@ export function relationKeyFromPath(kinds, sexes) {
     const gap = Math.abs(up - down);
     if (near === 1) {
       // Линия братьев и сестёр общего предка: брат, дядя, двоюродный дед, племянник, внучатый племянник.
-      if (gap === 0) return pick('rel-brother', 'rel-sister', 'rel-sibling');
+      if (gap === 0) {
+        if (up === 1 && (half === 'paternal' || half === 'maternal')) {
+          return pick('rel-half-brother-' + half, 'rel-half-sister-' + half, 'rel-half-sibling-' + half);
+        }
+        return pick('rel-brother', 'rel-sister', 'rel-sibling');
+      }
       if (up > down) {
         if (gap === 1) return pick('rel-uncle', 'rel-aunt', 'rel-uncle-aunt');
         if (gap === 2) return pick('rel-great-uncle', 'rel-great-aunt', 'rel-great-uncle-aunt');
@@ -124,6 +132,39 @@ export function relationKeyFromPath(kinds, sexes) {
   // Супруг брата или сестры: жена брата — невестка, муж сестры.
   if (shape === 'up>down>spouse') return pick('rel-sisters-husband', 'rel-brothers-wife', 'rel-relative');
   return 'rel-relative';
+}
+
+// Родители каждого ребёнка: Map(ребёнок → Set родителей). Повтор одинаковой связи множество не увеличивает.
+export function parentsByChildMap(rels) {
+  const map = new Map();
+  for (const r of rels) {
+    if (r.relation_type !== 'parent') continue;
+    const set = map.get(r.to_person_id);
+    if (set) set.add(r.from_person_id);
+    else map.set(r.to_person_id, new Set([r.from_person_id]));
+  }
+  return map;
+}
+
+// Сторона половинного родства двоих детей общего родителя: 'paternal' (общий отец), 'maternal' (общая мать)
+// или null. Слово ставится, только если общий родитель ровно один, у каждого из двоих записан ещё один
+// родитель и известен пол общего родителя; иначе дерево неполное или родство полное — остаётся обычное слово.
+// parentsOf — Map(ребёнок → набор или список родителей). Чистая функция, без базы.
+export function halfSiblingSide(parentsOf, fromId, toId, sharedParentId, sharedParentSex) {
+  const a = new Set(parentsOf.get(fromId) ?? []);
+  const b = new Set(parentsOf.get(toId) ?? []);
+  if (!a.has(sharedParentId) || !b.has(sharedParentId)) return null;
+  let common = 0;
+  for (const id of a) if (b.has(id)) common++;
+  if (common !== 1 || a.size < 2 || b.size < 2) return null;
+  return sharedParentSex === 'male' ? 'paternal' : sharedParentSex === 'female' ? 'maternal' : null;
+}
+
+// Признак половинности для найденного пути: только форма «вверх, вниз»; общий родитель — второй узел пути.
+function halfSideOfPath(path, parentsOf, sexById) {
+  if (path.kinds.length !== 2 || path.kinds[0] !== 'up' || path.kinds[1] !== 'down') return null;
+  const shared = path.nodes[1];
+  return halfSiblingSide(parentsOf, path.nodes[0], path.nodes[2], shared, sexById.get(shared) ?? null);
 }
 
 // Граф связей дерева: «родитель» — шаги вверх и вниз, «супруг» — в обе стороны. Чистая функция, без базы.
@@ -183,7 +224,7 @@ export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
   // Пол всех людей пути одним запросом: число запросов на вызов не растёт.
   const { rows: sexRows } = await getDb().query('select id, sex from persons where id = any($1::uuid[])', [path.nodes]);
   const sexById = new Map(sexRows.map(r => [r.id, r.sex]));
-  return relationKeyFromPath(path.kinds, path.nodes.map(id => sexById.get(id) ?? null));
+  return relationKeyFromPath(path.kinds, path.nodes.map(id => sexById.get(id) ?? null), halfSideOfPath(path, parentsByChildMap(rels), sexById));
 }
 
 // Родство от одного человека ко многим: два запроса на всё дерево, а не два на каждого. Нужна списку ДНК-совпадений.
@@ -195,12 +236,13 @@ export async function loadRelationKeys(tid, fromPersonId) {
   if (prev.size < 2) return () => null;
   const { rows: sexRows } = await getDb().query('select id, sex from persons where id = any($1::uuid[])', [[...prev.keys()]]);
   const sexById = new Map(sexRows.map(r => [r.id, r.sex]));
+  const parentsOf = parentsByChildMap(rels);
   const cache = new Map();
   return toPersonId => {
     if (!toPersonId || toPersonId === fromPersonId) return null;
     if (cache.has(toPersonId)) return cache.get(toPersonId);
     const path = relationPathTo(prev, toPersonId);
-    const key = path ? relationKeyFromPath(path.kinds, path.nodes.map(id => sexById.get(id) ?? null)) : null;
+    const key = path ? relationKeyFromPath(path.kinds, path.nodes.map(id => sexById.get(id) ?? null), halfSideOfPath(path, parentsOf, sexById)) : null;
     cache.set(toPersonId, key);
     return key;
   };

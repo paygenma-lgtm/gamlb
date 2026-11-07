@@ -39,6 +39,21 @@ test('группы новых степеней: прадеды, двоюродн
   assert.equal(relationGroupOfKey('rel-sister'), 'siblings');
 });
 
+test('единокровные и единоутробные ключи входят в группу «братья и сёстры» на сервере и у клиента', () => {
+  const keys = [];
+  for (const side of ['paternal', 'maternal']) for (const word of ['brother', 'sister', 'sibling']) keys.push(`rel-half-${word}-${side}`);
+  assert.equal(keys.length, 6);
+  for (const k of keys) {
+    assert.equal(relationGroupOfKey(k), 'siblings', k);
+    assert.equal(webGroupOfKey(k), 'siblings', k);
+  }
+  // Соседние неверные имена в «братьев» не попадают.
+  for (const k of ['rel-half-brother', 'rel-half-uncle-paternal', 'rel-half-brother-paternal-x']) {
+    assert.equal(relationGroupOfKey(k), webGroupOfKey(k), k);
+    assert.notEqual(relationGroupOfKey(k), 'siblings', k);
+  }
+});
+
 test('группа совпадения: свой человек — по дереву, чужой — только по оценке из ДНК', () => {
   assert.equal(matchGroupOf({ in_my_tree: true, relation_word_key: 'rel-son', relationship_key: 'dna-rel-parent-child' }), 'parents-children');
   assert.equal(matchGroupOf({ in_my_tree: false, relation_word_key: 'rel-son', relationship_key: 'dna-rel-distant' }), 'distant');
