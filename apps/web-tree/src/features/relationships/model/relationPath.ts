@@ -25,8 +25,14 @@ export const RELATION_MAX_GENERATIONS = 10;
 /**
  * Слово родства по пути от `from` к `to`: ключ вида `rel-*`, описывающий `to`.
  * `sexes` — пол каждого узла пути, на единицу длиннее `kinds`.
+ * `half` — сторона половинного родства (`halfSiblingSide`): действует только на путь «вверх, вниз»
+ * (общий отец — единокровный брат или сестра, общая мать — единоутробный); без него слово обычное.
  */
-export function relationKeyFromPath(kinds: readonly StepKind[], sexes: readonly (string | null | undefined)[]): string | null {
+export function relationKeyFromPath(
+  kinds: readonly StepKind[],
+  sexes: readonly (string | null | undefined)[],
+  half: RelationSide | null = null
+): string | null {
   const steps = kinds.length;
   if (!steps) return null;
   const sexOf = (i: number): 'male' | 'female' | null => {
@@ -57,7 +63,12 @@ export function relationKeyFromPath(kinds: readonly StepKind[], sexes: readonly 
     const near = Math.min(up, down);
     const gap = Math.abs(up - down);
     if (near === 1) {
-      if (gap === 0) return pick('rel-brother', 'rel-sister', 'rel-sibling');
+      if (gap === 0) {
+        if (up === 1 && (half === 'paternal' || half === 'maternal')) {
+          return pick('rel-half-brother-' + half, 'rel-half-sister-' + half, 'rel-half-sibling-' + half);
+        }
+        return pick('rel-brother', 'rel-sister', 'rel-sibling');
+      }
       if (up > down) {
         if (gap === 1) return pick('rel-uncle', 'rel-aunt', 'rel-uncle-aunt');
         if (gap === 2) return pick('rel-great-uncle', 'rel-great-aunt', 'rel-great-uncle-aunt');
@@ -217,6 +228,28 @@ export function parentsByChild(relationships: readonly Relationship[]): Map<stri
 }
 
 
+/**
+ * Сторона половинного родства двоих детей общего родителя: `paternal` (общий отец), `maternal` (общая мать)
+ * или null. Слово ставится, только если общий родитель ровно один, у каждого из двоих записан ещё один
+ * родитель и известен пол общего родителя; иначе дерево неполное или родство полное — слово обычное.
+ * Копия серверной `halfSiblingSide` (`apps/api/src/treeTools.js`).
+ */
+export function halfSiblingSide(
+  parentsOf: ReadonlyMap<string, Iterable<string>>,
+  fromId: string,
+  toId: string,
+  sharedParentId: string,
+  sharedParentSex: string | null | undefined
+): RelationSide | null {
+  const a = new Set(parentsOf.get(fromId) ?? []);
+  const b = new Set(parentsOf.get(toId) ?? []);
+  if (!a.has(sharedParentId) || !b.has(sharedParentId)) return null;
+  let common = 0;
+  for (const id of a) if (b.has(id)) common++;
+  if (common !== 1 || a.size < 2 || b.size < 2) return null;
+  return sharedParentSex === 'male' ? 'paternal' : sharedParentSex === 'female' ? 'maternal' : null;
+}
+
 /** Предки человека по связям «родитель»: расстояние и шаг назад, в порядке обхода в ширину (ближние раньше). */
 function ancestorsOf(byChild: ReadonlyMap<string, readonly string[]>, id: string): Map<string, { dist: number; child: string | null }> {
   const seen = new Map<string, { dist: number; child: string | null }>([[id, { dist: 0, child: null }]]);
@@ -305,11 +338,17 @@ export function analyzeRelation(
 
   const sexOf = (id: string): string | null => people.get(id)?.sex ?? null;
   const sexes = path.nodes.map(sexOf);
-  const key = relationKeyFromPath(path.kinds, sexes) ?? 'rel-relative';
+  // Половинное родство: только путь «вверх, вниз», общий родитель — второй узел; слово у обоих направлений одно.
+  const half: RelationSide | null =
+    path.kinds.length === 2 && path.kinds[0] === 'up' && path.kinds[1] === 'down'
+      ? halfSiblingSide(byChild, path.nodes[0] as string, path.nodes[2] as string, path.nodes[1] as string, sexes[1])
+      : null;
+  const key = relationKeyFromPath(path.kinds, sexes, half) ?? 'rel-relative';
   const reverseKey =
     relationKeyFromPath(
       [...path.kinds].reverse().map((kind) => FLIP[kind]),
-      [...sexes].reverse()
+      [...sexes].reverse(),
+      half
     ) ?? 'rel-relative';
 
   const blood = bloodShape(path.kinds);

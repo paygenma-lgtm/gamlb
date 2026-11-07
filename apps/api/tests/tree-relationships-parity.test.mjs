@@ -158,3 +158,93 @@ test('связь sibling и порядок связей: сервер и экр�
   assert.deepEqual(b, a);
   assert.equal(tree.relationPathTo(tree.relationReach(tree.buildRelationEdges(rels), 'kid'), 'p9'), null);
 });
+
+const HALF_KEYS = [];
+for (const side of ['paternal', 'maternal']) for (const word of ['brother', 'sister', 'sibling']) HALF_KEYS.push(`rel-half-${word}-${side}`);
+
+test('единокровные и единоутробные: слово с признаком половинности совпадает с сервером на всех путях и полах', () => {
+  const halves = [null, 'paternal', 'maternal'];
+  let checked = 0;
+  for (const kinds of sequences(4)) {
+    const n = kinds.length;
+    for (const second of SEXES) for (const last of SEXES) for (const half of halves) {
+      const sexes = Array.from({ length: n + 1 }, (_, i) => (i === 0 ? 'male' : i === 1 ? second : i === n ? last : 'female'));
+      if (n === 1) sexes[1] = last;
+      assert.equal(tree.relationKeyFromPath(kinds, sexes, half), api.relationKeyFromPath(kinds, sexes, half), `${kinds.join('>')} ${sexes.join(',')} ${half}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 1000, 'проверено: ' + checked);
+  const emitted = new Set();
+  for (const half of halves) for (const last of ['male', 'female', null]) emitted.add(api.relationKeyFromPath(['up', 'down'], ['male', 'male', last], half));
+  for (const key of HALF_KEYS) assert.ok(emitted.has(key), 'сервер не выдаёт ' + key);
+});
+
+test('единокровные и единоутробные: сторона (halfSiblingSide) совпадает у сервера и экрана на случайных деревьях', () => {
+  let half = 0, total = 0;
+  for (const seed of [3, 11, 99, 2026]) {
+    const rnd = mulberry(seed);
+    const count = 40;
+    const ids = Array.from({ length: count }, (_, i) => `p${String(i).padStart(3, '0')}`);
+    const rels = [];
+    let tick = 0;
+    const add = (a, b) => rels.push({ id: `r${String(++tick).padStart(4, '0')}`, treeId: 't', type: 'parent', fromPersonId: a, toPersonId: b, createdAt: `2026-01-01T00:00:${String(tick % 60).padStart(2, '0')}Z` });
+    for (let i = 1; i < count; i++) {
+      add(ids[Math.floor(rnd() * i)], ids[i]);
+      if (rnd() < 0.6) add(ids[Math.floor(rnd() * i)], ids[i]);
+      if (rnd() < 0.1) add(ids[Math.floor(rnd() * i)], ids[i]);
+    }
+    const apiMap = api.parentsByChildMap(rels.map((r) => ({ relation_type: r.type, from_person_id: r.fromPersonId, to_person_id: r.toPersonId })));
+    const treeMap = tree.parentsByChild(rels);
+    const sexOf = (id) => (Number(id.slice(1)) % 3 === 0 ? null : Number(id.slice(1)) % 3 === 1 ? 'male' : 'female');
+    for (const a of ids) for (const b of ids) {
+      if (a === b) continue;
+      for (const shared of treeMap.get(a) ?? []) {
+        const s = api.halfSiblingSide(apiMap, a, b, shared, sexOf(shared));
+        assert.equal(tree.halfSiblingSide(treeMap, a, b, shared, sexOf(shared)), s, `${seed} ${a} ${b} ${shared}`);
+        total++;
+        if (s) half++;
+      }
+    }
+  }
+  assert.ok(total > 500 && half > 10, `пар: ${total}, половинных: ${half}`);
+});
+
+test('единокровные и единоутробные: слова на трёх языках в таблице экрана совпадают со словами кабинета', () => {
+  const expected = {
+    ru: ['Единокровный брат', 'Единокровная сестра', 'Единокровный брат или сестра', 'Единоутробный брат', 'Единоутробная сестра', 'Единоутробный брат или сестра'],
+    de: ['Halbbruder', 'Halbschwester', 'Halbgeschwister', 'Halbbruder', 'Halbschwester', 'Halbgeschwister'],
+    en: ['Half-brother', 'Half-sister', 'Half-sibling', 'Half-brother', 'Half-sister', 'Half-sibling']
+  };
+  const order = ['rel-half-brother-paternal', 'rel-half-sister-paternal', 'rel-half-sibling-paternal', 'rel-half-brother-maternal', 'rel-half-sister-maternal', 'rel-half-sibling-maternal'];
+  assert.deepEqual([...HALF_KEYS].sort(), [...order].sort());
+  for (const lang of ['ru', 'de', 'en']) {
+    const table = treeWords.relationWordTable(lang);
+    const web = relationWordEntries(lang);
+    order.forEach((key, i) => {
+      assert.equal(table[key], expected[lang][i], `${key} (${lang}) экран`);
+      assert.equal(web[key], expected[lang][i], `${key} (${lang}) кабинет`);
+    });
+  }
+});
+
+test('единокровные и единоутробные: analyzeRelation и сервер дают одно слово по одним связям', () => {
+  const sexes = { F: 'male', M: 'female', N: 'female', O: 'male', X: 'male', Y: 'female', Z: 'male' };
+  const people = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  let tick = 0;
+  const rel = (p, c) => ({ id: `r${String(++tick).padStart(3, '0')}`, treeId: 't', type: 'parent', fromPersonId: p, toPersonId: c, createdAt: `2026-01-01T00:00:${String(tick).padStart(2, '0')}Z` });
+  const rels = [rel('F', 'X'), rel('M', 'X'), rel('F', 'Y'), rel('N', 'Y'), rel('M', 'Z'), rel('O', 'Z')];
+  const apiRows = rels.map((r) => ({ relation_type: r.type, from_person_id: r.fromPersonId, to_person_id: r.toPersonId }));
+  const apiEdges = api.buildRelationEdges(apiRows);
+  const byChild = api.parentsByChildMap(apiRows);
+  const edges = tree.buildRelationEdges(rels);
+  for (const [from, to] of [['X', 'Y'], ['Y', 'X'], ['X', 'Z'], ['Z', 'X'], ['Y', 'Z']]) {
+    const found = tree.analyzeRelation(people, rels, tree.relationReach(edges, from), from, to);
+    const path = api.relationPathTo(api.relationReach(apiEdges, from), to);
+    const nodeSexes = path.nodes.map((id) => sexes[id]);
+    const side = path.kinds.join('>') === 'up>down' ? api.halfSiblingSide(byChild, path.nodes[0], path.nodes[2], path.nodes[1], nodeSexes[1]) : null;
+    assert.equal(found.key, api.relationKeyFromPath(path.kinds, nodeSexes, side), `${from}→${to}`);
+  }
+  assert.equal(tree.analyzeRelation(people, rels, tree.relationReach(edges, 'X'), 'X', 'Y').key, 'rel-half-sister-paternal');
+  assert.equal(tree.analyzeRelation(people, rels, tree.relationReach(edges, 'X'), 'X', 'Z').key, 'rel-half-brother-maternal');
+});

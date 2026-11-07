@@ -33,6 +33,17 @@ test('все ключи кровного родства до десяти кол
   }
 });
 
+test('шесть ключей единокровных и единоутробных имеют подпись на трёх языках', () => {
+  const entries = { de: relationWordEntries('de'), en: relationWordEntries('en'), ru: relationWordEntries('ru') };
+  const seen = new Set();
+  for (const half of ['paternal', 'maternal']) for (const last of ['m', 'f', 'n']) seen.add(relationKeyFromPath(['up', 'down'], ['male', 'male', SEX[last]], half));
+  assert.equal(seen.size, 6);
+  for (const k of seen) {
+    assert.match(k, /^rel-half-(brother|sister|sibling)-(paternal|maternal)$/);
+    for (const lang of ['de', 'en', 'ru']) assert.ok(typeof entries[lang][k] === 'string' && entries[lang][k].length > 2, `нет подписи ${lang}: ${k}`);
+  }
+});
+
 test('подписи не повторяют сам ключ и не пустые; русские n-юродные названы правильно', () => {
   const ru = relationWordEntries('ru');
   const en = relationWordEntries('en');

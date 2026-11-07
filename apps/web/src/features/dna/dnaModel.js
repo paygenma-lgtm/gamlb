@@ -18,7 +18,7 @@ export function relationGroupOfKey(key) {
   if (k.startsWith('rel-')) {
     const n = k.slice(4);
     if (/^(father|mother|parent|son|daughter|child)$/.test(n)) return 'parents-children';
-    if (/^(brother|sister|sibling)$/.test(n)) return 'siblings';
+    if (/^(brother|sister|sibling|half-(brother|sister|sibling)-(paternal|maternal))$/.test(n)) return 'siblings';
     if (/^(grandfather|grandmother|grandparent|grandson|granddaughter|grandchild|nephew|niece|nephew-niece|uncle|aunt|uncle-aunt)$/.test(n)) return 'close';
     // Расширенная семья: двоюродные и вся линия «двоюродных» на одно поколение выше или ниже, прадеды, правнуки, двоюродные деды и внучатые племянники.
     if (n === 'cousin' || /^great-(grandfather|grandmother|grandparent|grandson|granddaughter|grandchild|uncle|aunt|uncle-aunt|nephew|niece|nephew-niece)$/.test(n)

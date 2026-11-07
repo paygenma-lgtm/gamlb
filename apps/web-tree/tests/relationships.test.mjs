@@ -242,6 +242,66 @@ test('раскладка: подпись между колонками на ка
   noOverlap(uneven);
 });
 
+test('единокровные и единоутробные: слово в заголовке, обратное слово и неполные данные', () => {
+  const sexes = { f: 'male', m: 'female', n: 'female', o: 'male', x: 'male', y: 'female', z: 'male', p: 'male' };
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  // x: отец f, мать m. y: отец f, мать n. z: мать m, отец o. p: отец f, второй родитель не записан.
+  const rels = [parent('f', 'x'), parent('m', 'x'), parent('f', 'y'), parent('n', 'y'), parent('m', 'z'), parent('o', 'z'), parent('f', 'p')];
+  const xy = relate('x', 'y', rels, ppl);
+  assert.equal(xy.key, 'rel-half-sister-paternal');
+  assert.equal(xy.reverseKey, 'rel-half-brother-paternal');
+  assert.equal(xy.otherParentId, null);
+  const xz = relate('x', 'z', rels, ppl);
+  assert.equal(xz.key, 'rel-half-brother-maternal');
+  assert.equal(xz.reverseKey, 'rel-half-brother-maternal');
+  assert.equal(relate('z', 'x', rels, ppl).key, 'rel-half-brother-maternal');
+  // Неполные данные: у p записан только отец — обычное слово, ничего не выдумываем.
+  assert.equal(relate('x', 'p', rels, ppl).key, 'rel-brother');
+  assert.equal(relate('p', 'x', rels, ppl).key, 'rel-brother');
+  // Полные: два общих родителя.
+  const fullRels = [parent('f', 'x'), parent('m', 'x'), parent('f', 'y'), parent('m', 'y')];
+  assert.equal(relate('x', 'y', fullRels, ppl).key, 'rel-sister');
+  // Пол общего родителя скрыт: слово обычное.
+  const hiddenPpl = new Map([...ppl, ['f', { id: 'f', sex: 'unknown' }]]);
+  assert.equal(relate('x', 'y', rels, hiddenPpl).key, 'rel-sister');
+  // Слова в таблице экрана на трёх языках.
+  assert.equal(words.relationWord('ru', xy.key), 'Единокровная сестра');
+  assert.equal(words.relationWord('ru', xz.key), 'Единоутробный брат');
+  assert.equal(words.relationWord('de', xy.key), 'Halbschwester');
+  assert.equal(words.relationWord('en', xz.key), 'Half-brother');
+});
+
+test('раскладка: подпись стрелки между детьми предка — единокровная, единоутробная; без признака — как раньше', () => {
+  const sexes = { f: 'male', m: 'female', n: 'female', x: 'male', y: 'female' };
+  const ppl = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const rels = [parent('f', 'x'), parent('m', 'x'), parent('f', 'y'), parent('n', 'y')];
+  const r = relate('x', 'y', rels, ppl);
+  const base = { nodes: r.nodes, kinds: r.kinds, blood: r.blood, otherParentId: r.otherParentId, sexOf: (id) => sexes[id] };
+  const byChild = path.parentsByChild(rels);
+  const halfSideOf = (ancestorId, left, right) => path.halfSiblingSide(byChild, left, right, ancestorId, sexes[ancestorId] ?? null);
+  const withHalf = layoutRelationDiagram({ ...base, halfSideOf });
+  assert.equal(withHalf.links[0].labelKey, 'rel-half-sister-paternal');
+  // Без halfSideOf (старые вызовы) подпись прежняя, геометрия та же.
+  const plain = layoutRelationDiagram(base);
+  assert.equal(plain.links[0].labelKey, 'rel-sister');
+  assert.equal(withHalf.links[0].d, plain.links[0].d);
+  assert.equal(withHalf.width, plain.width);
+  assert.equal(withHalf.height, plain.height);
+  // Общая мать: единоутробная.
+  const sexes2 = { f: 'male', m: 'female', o: 'male', x: 'male', z: 'male' };
+  const ppl2 = new Map(Object.entries(sexes2).map(([id, sex]) => [id, { id, sex }]));
+  const rels2 = [parent('f', 'x'), parent('m', 'x'), parent('m', 'z'), parent('o', 'z')];
+  const r2 = relate('x', 'z', rels2, ppl2);
+  const byChild2 = path.parentsByChild(rels2);
+  const l2 = layoutRelationDiagram({ nodes: r2.nodes, kinds: r2.kinds, blood: r2.blood, otherParentId: r2.otherParentId, sexOf: (id) => sexes2[id],
+    halfSideOf: (a, left, right) => path.halfSiblingSide(byChild2, left, right, a, sexes2[a] ?? null) });
+  assert.equal(l2.links[0].labelKey, 'rel-half-brother-maternal');
+  // Подпись двоюродных и вертикальных стрелок не меняется: признак действует только на стрелку между детьми предка.
+  const cousin = relate('me', 'cousin');
+  const lc = layoutRelationDiagram({ nodes: cousin.nodes, kinds: cousin.kinds, blood: cousin.blood, otherParentId: cousin.otherParentId, sexOf: (id) => SEX[id], halfSideOf: () => null });
+  assert.equal(lc.links[0].labelKey, 'rel-brother');
+});
+
 test('раскладка: предельные ветви 10 и 10 — 11 рядов, ширина не растёт, наложений нет', () => {
   const rels = [];
   let l = 'A';

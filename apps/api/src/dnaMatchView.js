@@ -18,7 +18,7 @@ export function relationGroupOfKey(key) {
   if (k.startsWith('rel-')) {
     const n = k.slice(4);
     if (/^(father|mother|parent|son|daughter|child)$/.test(n)) return 'parents-children';
-    if (/^(brother|sister|sibling)$/.test(n)) return 'siblings';
+    if (/^(brother|sister|sibling|half-(brother|sister|sibling)-(paternal|maternal))$/.test(n)) return 'siblings';
     if (/^(grandfather|grandmother|grandparent|grandson|granddaughter|grandchild|nephew|niece|nephew-niece|uncle|aunt|uncle-aunt)$/.test(n)) return 'close';
     if (n === 'cousin' || GREAT.test(n) || COUSIN_RELATIVE.test(n) || /^cousin-1-(older|younger)-\d+$/.test(n)) return 'cousin1';
     if (n === 'second-cousin' || /^cousin-2-(older|younger)-\d+$/.test(n)) return 'cousin2';
