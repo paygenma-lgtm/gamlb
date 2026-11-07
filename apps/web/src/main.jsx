@@ -21,6 +21,7 @@ import CabinetView, { ProfileView, PrivacyView, MessagesView, MembersView, Activ
 import { PersonsView, AddPersonModal } from "./features/tree/TreeView.jsx";
 import PhotosView, { SourcesView } from "./features/sources-gallery/SourcesGalleryView.jsx";
 import DnaWorkspace from "./features/dna/DnaWorkspace.jsx";
+import AnniversariesView from "./features/anniversaries/AnniversariesView.jsx";
 import ForumView, { ColonyTopNav, ColonyTopNavCollapsed, SuggestSettlementModal } from "./features/forum/ForumView.jsx";
 import { apiFetch } from "./shared/api.js";
 import { safeHref } from "./safeHref.js";
@@ -1103,36 +1104,6 @@ function TreeMatchesView({ treeId }) {
 }
 
 // ==================== Главное: лента, участники, даты, сообщения ====================
-
-function AnniversariesView({ treeId }) {
-  const { t } = useLang();
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!treeId) return;
-    apiFetch('/trees/' + treeId + '/anniversaries?days=90')
-      .then(b => setItems(b.anniversaries))
-      .catch(e => setError(t('x-error') + ((e.body && e.body.error) || e.message)));
-  }, [treeId]);
-
-  return <>
-    <PageTitle eyebrow={t('nav-anniversaries')} title={t('h-anniversaries')} description={t('d-anniversaries')}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      {items === null ? <p style={{ color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       items.length === 0 ? <EmptyState icon={CalendarDays} title={t('e-anniversaries')} text={t('et-anniversaries')}/> :
-       <div className="members-list">{items.map((a, i) => (
-         <div className="member-row" key={i}>
-           <div>
-             <strong>{a.name}</strong>
-             <small>{t(a.type === 'birthday' ? 'ann-birthday' : 'ann-wedding')} · {a.date}</small>
-           </div>
-           <span className="ann-when">{a.inDays === 0 ? t('ann-today') : t('ann-in') + ' ' + a.inDays + ' ' + t('ann-days')}</span>
-         </div>
-       ))}</div>}
-    </section>
-  </>;
-}
 
 function BackupView({ treeId, tree }) {
   const { t } = useLang();

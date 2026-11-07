@@ -10,6 +10,8 @@ import { activityLabelKey } from './activityLabels.js';
 import { birthTip, buildTips, mergeTips, pickSummary } from './dashboardData.js';
 
 const FEED_LIMIT = 6;
+// Подпись вида события в ленте дат; годовщина смерти — свой ключ, не «свадьба».
+const ANN_LABEL = { birthday: 'ann-birthday', anniversary: 'ann-wedding', death: 'ann-death' };
 // Блок дат на главной показывает до 50 записей (слово владельца 07.11.2026); остальные — на экране «Дни рождения».
 const DATES_LIMIT = 50;
 
@@ -67,7 +69,7 @@ export default function UserDashboard({ user, tree, treeId, ownsTree, onNavigate
           : dates.data && dates.data.anniversaries.length
             ? <div className="adm-feed">{dates.data.anniversaries.slice(0, DATES_LIMIT).map((a, i) => <div className="adm-feed-item" key={`${a.type}-${a.personId || a.relationshipId || i}`}>
                 <span className="adm-feed-icon purple"><CalendarDays size={14}/></span>
-                <div><strong>{a.name}</strong><small>{t(a.type === 'birthday' ? 'ann-birthday' : 'ann-wedding')} • {a.date} • {a.inDays === 0 ? t('ann-today') : `${t('ann-in')} ${a.inDays} ${t('ann-days')}`}</small></div>
+                <div><strong>{a.name}</strong><small>{t(ANN_LABEL[a.type] || 'ann-wedding')} • {a.date} • {a.inDays === 0 ? t('ann-today') : `${t('ann-in')} ${a.inDays} ${t('ann-days')}`}</small></div>
               </div>)}</div>
             : <EmptyState text={t('e-anniversaries')}/>}
       </section>

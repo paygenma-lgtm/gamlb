@@ -1,0 +1,60 @@
+/* Экран «Дни рождения». Размеры сняты с образца владельца (скриншот 950×62 px, масштаб 100%):
+   плашка даты 53×51, окно фото 45×45, значок 18, строка текста 17, ряд 51 (три строки 13/17).
+   Высота карточки одна у всех: 51 + по 4 padding + рамка 1 = 61. Классы с префиксом ann-:
+   общие .member-row, .members-list и .ann-when другие экраны используют, их не трогаем. */
+.ann-panel { --ann-row: 51px; --ann-photo: 45px; --ann-icon: 18px; --ann-gold: #d9a441; }
+
+/* Колонка карточек по центру страницы. */
+.ann-month { max-width: 640px; margin: 0 auto 18px; }
+.ann-month:last-child { margin-bottom: 0; }
+/* Общие правила `.panel h3` (styles.css) подключаются позже и бьют одиночный класс; поэтому два класса. */
+.ann-panel .ann-month-title { margin: 0 0 8px; font: 600 0.95rem Inter, Arial, sans-serif; color: #e8eef4; }
+.ann-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+
+.ann-card {
+  box-sizing: border-box; height: 61px; display: flex; align-items: center;
+  padding: 4px 12px 4px 8px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 10px;
+  background: rgba(255, 255, 255, .05); overflow: hidden;
+}
+
+.ann-date {
+  flex: none; box-sizing: border-box; width: 53px; height: var(--ann-row);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 1px solid rgba(217, 164, 65, .4); border-radius: 8px; background: rgba(217, 164, 65, .1);
+}
+.ann-weekday, .ann-mon { height: 12px; font-size: 10.5px; line-height: 12px; letter-spacing: .03em; text-transform: uppercase; color: #8fa8bd; }
+.ann-day { font-size: 21px; font-weight: 700; line-height: 22px; color: var(--ann-gold); }
+
+.ann-media { flex: none; display: flex; align-items: center; margin-left: 19px; }
+.ann-photo {
+  position: relative; flex: none; box-sizing: border-box; width: var(--ann-photo); height: var(--ann-photo);
+  display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 8px; background: #1b3248;
+}
+.ann-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.ann-photo.empty { background: linear-gradient(145deg, #c7d2d6, #8b9aa3); color: #fff; }
+/* Траурный уголок на фото у годовщины смерти. */
+.ann-photo.mourning::after {
+  content: ''; position: absolute; top: 0; left: 0; width: 22px; height: 22px; pointer-events: none;
+  background: linear-gradient(135deg, #0b0b0b 0 50%, transparent 50%);
+}
+.ann-kind { flex: none; display: flex; width: var(--ann-icon); height: var(--ann-icon); margin: 0 0 0 8px; color: var(--ann-gold); }
+.ann-media.pair .ann-kind { margin: 0 6px 0 8px; }
+
+.ann-text {
+  flex: 1 1 0; min-width: 0; height: var(--ann-row); margin-left: 18px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.ann-line { display: block; font-size: 13px; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ann-name { font-weight: 600; color: #e8eef4; }
+.ann-kind-text { color: #8fa8bd; }
+
+/* Телефон: обёртка без рамки и полей (список во всю ширину), промежутки сжаты, у пары фото
+   смыкаются внахлёст на 12 px, значок на стыке — тексту остаётся около 176 px при ширине 375. */
+@media (max-width: 480px) {
+  .panel.ann-panel { padding: 0; border: 0; background: none; }
+  .ann-card { padding: 4px 8px; }
+  .ann-media { margin-left: 10px; }
+  .ann-kind { margin-left: 4px; }
+  .ann-media.pair .ann-kind { position: relative; z-index: 2; margin: 0 -15px; }
+  .ann-text { margin-left: 10px; }
+}

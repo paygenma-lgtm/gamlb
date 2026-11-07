@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { getDb } from './db.js';
 import { sendMail } from './mailer.js';
 import { notLivingSql, privateDisplayName, PRIVACY_PRIVATE } from './privacy.js';
+import { buildAnniversaries } from './anniversaryDates.js';
 
 const router = Router();
 
@@ -171,38 +172,21 @@ router.delete('/trees/:treeId/invitations/:invitationId', async (req, res, next)
   } catch (e) { next(e); }
 });
 
-// Из даты в свободной форме берём месяц и день; год для годовщины не важен.
-function monthDay(value) {
-  const str = String(value || '');
-  let m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
-  m = str.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
-  if (m) return { year: Number(m[3]), month: Number(m[2]), day: Number(m[1]) };
-  return null;
-}
-
-// Сколько дней до ближайшего повторения этой даты, считая от сегодня.
-function daysUntil(month, day, today) {
-  const year = today.getFullYear();
-  let next = new Date(Date.UTC(year, month - 1, day));
-  const start = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
-  if (next < start) next = new Date(Date.UTC(year + 1, month - 1, day));
-  return Math.round((next - start) / 86400000);
-}
-
 router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
   try {
     const tree = await assertRead(req.user.id, treeId(req));
-    // Тому, кто не владеет деревом, — только годовщины свадеб умерших и не
+    // Тому, кто не владеет деревом, — только годовщины свадеб и смерти умерших и не
     // скрытых; дни рождения здесь выдаются лишь живым, поэтому их нет совсем
-    // (решение владельца 02.10: чужим живые не показываются нигде).
+    // (решение владельца 02.10: чужим живые не показываются нигде). Фото человека
+    // отдаётся только владельцу: чужому миниатюра всё равно закрыта (assertTree).
+    // Расчёт и правила — anniversaryDates.js; в ответе не больше 200 записей.
     const isOwner = tree.owner_id === req.user.id;
     const within = Math.min(Number(req.query.days) || 60, 366);
-    const today = new Date();
 
     const { rows: people } = await getDb().query(
-      `select p.id, n.given_name, n.surname,
-              b.date_original as birth_date, d.date_original as death_date
+      `select p.id, n.given_name, n.surname, p.avatar_document_id,
+              b.date_original as birth_date, d.date_original as death_date,
+              (${notLivingSql('p')} and p.privacy_status <> '${PRIVACY_PRIVATE}') as open_to_all
        from persons p
        left join person_names n on n.person_id = p.id and n.is_primary = true
        left join events b on b.person_id = p.id and b.event_type = 'birth'
@@ -211,29 +195,10 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
       [treeId(req)]
     );
 
-    const items = [];
-    for (const p of people) {
-      // День рождения умерших не показываем — это годовщина, а не праздник.
-      if (p.death_date) continue;
-      if (!isOwner) continue;
-      const md = monthDay(p.birth_date);
-      if (!md) continue;
-      const inDays = daysUntil(md.month, md.day, today);
-      if (inDays > within) continue;
-      items.push({
-        type: 'birthday',
-        personId: p.id,
-        name: [p.given_name, p.surname].filter(Boolean).join(' '),
-        date: p.birth_date,
-        turns: today.getFullYear() + (inDays > 0 && md.month < today.getMonth() + 1 ? 1 : 0) - md.year,
-        inDays
-      });
-    }
-
     const { rows: marriages } = await getDb().query(
       `select r.id, r.marriage_date,
-              na.given_name as a_given, na.surname as a_surname,
-              nb.given_name as b_given, nb.surname as b_surname,
+              pa.id as a_id, na.given_name as a_given, na.surname as a_surname, pa.avatar_document_id as a_avatar,
+              pb.id as b_id, nb.given_name as b_given, nb.surname as b_surname, pb.avatar_document_id as b_avatar,
               (${notLivingSql('pa')} and pa.privacy_status <> '${PRIVACY_PRIVATE}'
                 and ${notLivingSql('pb')} and pb.privacy_status <> '${PRIVACY_PRIVATE}') as both_open
        from relationships r
@@ -245,24 +210,11 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
          and r.deleted_at is null and pa.deleted_at is null and pb.deleted_at is null`,
       [treeId(req)]
     );
-    for (const r of marriages) {
-      if (!isOwner && !r.both_open) continue;
-      const md = monthDay(r.marriage_date);
-      if (!md) continue;
-      const inDays = daysUntil(md.month, md.day, today);
-      if (inDays > within) continue;
-      items.push({
-        type: 'anniversary',
-        relationshipId: r.id,
-        name: [r.a_given, r.a_surname].filter(Boolean).join(' ') + ' — ' + [r.b_given, r.b_surname].filter(Boolean).join(' '),
-        date: r.marriage_date,
-        turns: today.getFullYear() - md.year,
-        inDays
-      });
-    }
 
-    items.sort((a, b) => a.inDays - b.inDays);
-    res.json({ anniversaries: items });
+    const { items, total } = buildAnniversaries({
+      people, marriages, isOwner, within, today: new Date(), withTotal: true
+    });
+    res.json({ anniversaries: items, total });
   } catch (e) { next(e); }
 });
 
