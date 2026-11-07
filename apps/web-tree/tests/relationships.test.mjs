@@ -460,7 +460,7 @@ test('подключение: вид в хранилище, ветка в App, �
   assert.doesNotMatch(main, /KinshipView/, 'старое «Родство» удалено');
   assert.match(main, /section === 'kinship'\) \{ window\.location\.replace\('\/tree\/\?view=relationships'\)/);
   // Ссылка на menu.js с новой меткой во всех трёх страницах: иначе у браузеров останется старое меню.
-  for (const page of ['../../web/index.html', '../../web/app.html', '../index.html']) assert.match(read(page), /\/menu\.js\?v=20261106a/, page);
+  for (const page of ['../../web/index.html', '../../web/app.html', '../index.html']) assert.match(read(page), /\/menu\.js\?v=20261107a/, page);
 });
 
 test('адрес: ?view=relationships читается по белому списку; параметр убирается, остальные остаются', async () => {

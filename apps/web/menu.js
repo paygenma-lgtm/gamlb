@@ -20,7 +20,9 @@ window.GAMLB_MENU = [
       { id: 'forum',         labels: { ru: 'Форум сообщества', de: 'Forum',            en: 'Community forum' } },
       { id: 'history',       labels: { ru: 'История меннонитов', de: 'Geschichte der Mennoniten', en: 'Mennonite History' } },
       { id: 'blog',          labels: { ru: 'Блог',             de: 'Blog',             en: 'Blog' } },
-      { id: 'events',        labels: { ru: 'События',          de: 'Veranstaltungen',  en: 'Events' } }
+      { id: 'events',        labels: { ru: 'События',          de: 'Veranstaltungen',  en: 'Events' } },
+      // С 07.11.2026 «Дни рождения» здесь, а не в группе «Древо» (слово владельца).
+      { id: 'anniversaries', labels: { ru: 'Дни рождения',     de: 'Geburtstage',      en: 'Birthdays' } }
     ]
   },
   {
@@ -43,8 +45,7 @@ window.GAMLB_MENU = [
       { id: 'photos',       labels: { ru: 'Мои фото',                 de: 'Meine Fotos',          en: 'My photos' } },
       { id: 'import',       labels: { ru: 'Экспорт и импорт',         de: 'Export/Import',        en: 'Export/Import' } },
       { id: 'backup',       labels: { ru: 'Резервная копия',          de: 'Datensicherung',       en: 'Backup' } },
-      { id: 'manage',       labels: { ru: 'Управление деревом',       de: 'Verwaltung',           en: 'Management' } },
-      { id: 'anniversaries', labels: { ru: 'Дни рождения',            de: 'Geburtstage',          en: 'Birthdays' } }
+      { id: 'manage',       labels: { ru: 'Управление деревом',       de: 'Verwaltung',           en: 'Management' } }
       // «Сообщения», «Лента обновлений» и «Доступ к древу» здесь не значатся
       // намеренно: они личные, а не про содержимое дерева, и живут в меню
       // под аватаром (header.js, PROFILE_SECTIONS). Раньше дублировались.
