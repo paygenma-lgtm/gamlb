@@ -179,9 +179,12 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
     // скрытых; дни рождения здесь выдаются лишь живым, поэтому их нет совсем
     // (решение владельца 02.10: чужим живые не показываются нигде). Фото человека
     // отдаётся только владельцу: чужому миниатюра всё равно закрыта (assertTree).
-    // Расчёт и правила — anniversaryDates.js; в ответе не больше 200 записей.
+    // Расчёт и правила — anniversaryDates.js; в режиме days в ответе не больше 200 записей.
+    // ?months=2 — текущий месяц целиком и следующий, без лимита (экран «Дни рождения»);
+    // принимается только значение 2.
     const isOwner = tree.owner_id === req.user.id;
     const within = Math.min(Number(req.query.days) || 60, 366);
+    const months = req.query.months === '2' ? 2 : 0;
 
     const { rows: people } = await getDb().query(
       `select p.id, n.given_name, n.surname, p.avatar_document_id,
@@ -212,7 +215,7 @@ router.get('/trees/:treeId/anniversaries', async (req, res, next) => {
     );
 
     const { items, total } = buildAnniversaries({
-      people, marriages, isOwner, within, today: new Date(), withTotal: true
+      people, marriages, isOwner, within, today: new Date(), withTotal: true, months
     });
     res.json({ anniversaries: items, total });
   } catch (e) { next(e); }

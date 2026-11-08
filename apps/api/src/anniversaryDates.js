@@ -41,6 +41,32 @@ export function nextOccurrence(month, day, today) {
   };
 }
 
+// Окно «два месяца» (слово владельца 08.11.2026): с 1-го числа текущего месяца по последний день
+// следующего, включительно; прошедшие дни текущего месяца остаются. Вхождение даты ищется в годах
+// окна (при переходе через Новый год — в обоих). 29 февраля в невисокосный год — 1 марта, как в
+// nextOccurrence. Дни до даты у прошедших дней отрицательные.
+function twoMonthWindow(today) {
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const start = Date.UTC(year, month, 1);
+  const end = Date.UTC(year, month + 2, 0);
+  const todayUtc = Date.UTC(year, month, today.getDate());
+  return { start, end, todayUtc, years: [year, new Date(end).getUTCFullYear()] };
+}
+
+function windowOccurrence(month, day, window) {
+  for (const year of new Set(window.years)) {
+    const t = Date.UTC(year, month - 1, day);
+    if (t >= window.start && t <= window.end) {
+      return {
+        inDays: Math.round((t - window.todayUtc) / 86400000),
+        nextDate: new Date(t).toISOString().slice(0, 10)
+      };
+    }
+  }
+  return null;
+}
+
 const fullName = (given, surname) => [given, surname].filter(Boolean).join(' ');
 
 /**
@@ -50,12 +76,16 @@ const fullName = (given, surname) => [given, surname].filter(Boolean).join(' ');
  * Владельцу — всё; не владельцу — только годовщины смерти открытых умерших и
  * свадьбы, где оба открыты; фото не владельцу не отдаётся никогда.
  */
-export function buildAnniversaries({ people, marriages, isOwner, within, today, withTotal = false }) {
+export function buildAnniversaries({ people, marriages, isOwner, within, today, withTotal = false, months = 0 }) {
   const items = [];
+  // months = 2: окно «текущий месяц целиком + следующий», список не обрезается; иначе — ближайшие within дней.
+  const window = months === 2 ? twoMonthWindow(today) : null;
 
   function add(base, dateValue, eventYear, month, day, people) {
-    const { inDays, nextDate } = nextOccurrence(month, day, today);
-    if (inDays > within) return;
+    const occurrence = window ? windowOccurrence(month, day, window) : nextOccurrence(month, day, today);
+    if (!occurrence) return;
+    const { inDays, nextDate } = occurrence;
+    if (!window && inDays > within) return;
     const turns = Number(nextDate.slice(0, 4)) - eventYear;
     // Годовщина «0-я» (событие в этом же году или в будущем) не показывается.
     if (turns < 1) return;
@@ -95,6 +125,6 @@ export function buildAnniversaries({ people, marriages, isOwner, within, today, 
   }
 
   items.sort((x, y) => x.inDays - y.inDays || x.type.localeCompare(y.type) || x.name.localeCompare(y.name));
-  const limited = items.slice(0, ANNIVERSARY_LIMIT);
+  const limited = window ? items : items.slice(0, ANNIVERSARY_LIMIT);
   return withTotal ? { items: limited, total: items.length } : limited;
 }

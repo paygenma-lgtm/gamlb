@@ -65,20 +65,23 @@ test('компонент: ключ карточки тип+id, ленивые к
   assert.match(view, /thumbnailUrl\(/);
   assert.doesNotMatch(view, /member-row|members-list|ann-when/);
   assert.doesNotMatch(view, /key=\{i\}/);
-  assert.match(view, /anniversaries\?days=90/);
+  // Два месяца (слово владельца 08.11.2026): текущий целиком и следующий; без обрезки списка.
+  assert.match(view, /anniversaries\?months=2/);
+  assert.doesNotMatch(view, /days=90/);
 });
 
 // CSS без комментариев; блоки @media вырезаны отдельно (на телефоне единица равна 1 px).
 const cssFull = () => read('../src/features/anniversaries/anniversaries.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const MEDIA = /@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^{}]*\}/g;
 
-test('стили: размеры карточки заданы единицей --ann-u, окно фото 45, значок 18, ряд 51, высота 75, колонка 717', () => {
+test('стили: размеры карточки заданы единицей --ann-u, окно фото 45, значок 18, ряд 51, высота 72, колонка 838', () => {
   const css = cssFull();
   assert.match(css, /--ann-row:\s*calc\(51 \* var\(--ann-u\)\)/);
   assert.match(css, /--ann-photo:\s*calc\(45 \* var\(--ann-u\)\)/);
   assert.match(css, /--ann-icon:\s*calc\(18 \* var\(--ann-u\)\)/);
-  assert.match(css, /height:\s*calc\(75 \* var\(--ann-u\)\)/);
-  assert.match(css, /max-width:\s*calc\(717 \* var\(--ann-u\)\)/);
+  // Размер карточки 838×72 по слову владельца 08.11.2026 (замер на его скриншоте: x 307→1145, y 422→494).
+  assert.match(css, /height:\s*calc\(72 \* var\(--ann-u\)\)/);
+  assert.match(css, /max-width:\s*calc\(838 \* var\(--ann-u\)\)/);
   // Блок фото фиксированной ширины: колонка текста стоит на одном месте у одиночных и парных карточек
   // (по слову владельца 08.11.2026 «как на скриншоте»: текст начинается в 210 px от левого края ряда).
   assert.match(css, /\.ann-media\s*\{[^}]*width:\s*calc\(122 \* var\(--ann-u\)\)[^}]*justify-content:\s*flex-start/);
@@ -103,18 +106,18 @@ test('стили: размеры карточки заданы единицей 
   assert.doesNotMatch(view, /ann-line/);
 });
 
-test('масштаб: единица --ann-u не больше 1 px и уменьшается вместе с колонкой, запасной вариант без cqw', () => {
+test('масштаб: единица --ann-u не больше 1 px и уменьшается вместе с окном; container-type и cqw нет', () => {
   const css = cssFull();
-  // Панель — контейнер; единица: 1 px при колонке от 717 px, ниже — пропорционально, не меньше 0,95 px.
-  assert.match(css, /\.ann-panel\s*\{[^}]*container-type:\s*inline-size/);
-  assert.match(css, /@supports \(width:\s*1cqw\)/);
-  assert.match(css, /--ann-u:\s*min\(1px,\s*max\(0\.95px,\s*calc\(100cqw \/ 717\)\)\)/);
-  assert.doesNotMatch(css, /vw/, 'рост от ширины окна убран');
-  // Запасной вариант для браузеров без единиц контейнера: ровно 1 px.
-  assert.match(css, /\.ann-month\s*\{[^}]*--ann-u:\s*1px/);
-  // До 720 px (телефон) единица равна 1 px, ровно как было до масштабирования; блок идёт после @supports.
+  // container-type у панели обнулял её ширину по содержимому, и страница сжималась до ширины заголовка
+  // (на экране владельца карточка выходила 446 px вместо 838): ни container-type, ни cqw, ни @supports.
+  assert.doesNotMatch(css, /container-type|cqw|@supports/);
+  // Единица: 1 px при окне от 958 px, ниже — пропорционально (запас 120 px: поля страницы и полоса прокрутки), не меньше 0,95 px.
+  assert.match(css, /--ann-u:\s*min\(1px,\s*max\(0\.95px,\s*calc\(\(100vw - 120px\) \/ 838\)\)\)/);
+  // Фиксированная ширина только с окна 917 px: ниже карточка занимает колонку (иначе страница раздувается).
+  assert.match(css, /@media \(min-width:\s*917px\)\s*\{\s*\.ann-month\s*\{[^}]*width:\s*calc\(838 \* var\(--ann-u\)\)[^}]*max-width:\s*100%/);
+  // До 720 px (телефон) единица равна 1 px; блок идёт после объявления единицы.
   assert.match(css, /@media \(max-width:\s*720px\)\s*\{\s*\.ann-month\s*\{\s*--ann-u:\s*1px/);
-  assert.ok(css.indexOf('@media (max-width: 720px)') > css.indexOf('@supports'), 'правило телефона должно стоять после @supports');
+  assert.ok(css.indexOf('@media (max-width: 720px)') > css.indexOf('--ann-u: min('), 'правило телефона должно стоять после объявления единицы');
   // Сжатие отступов на узком экране сохранено.
   assert.match(css, /@media \(max-width:\s*480px\)/);
   // На телефоне блок фото по ширине содержимого (пара внахлёст), а не фиксированные 122.
