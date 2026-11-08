@@ -68,19 +68,23 @@ test('компонент: ключ карточки тип+id, ленивые к
   assert.match(view, /anniversaries\?days=90/);
 });
 
-test('стили: фиксированная высота ряда, окно фото 45, значок 18, сжатие на узком экране', () => {
-  const css = read('../src/features/anniversaries/anniversaries.css');
-  assert.match(css, /--ann-row:\s*51px/);
-  assert.match(css, /--ann-photo:\s*45px/);
-  assert.match(css, /--ann-icon:\s*18px/);
-  assert.match(css, /height:\s*61px/);
-  assert.match(css, /@media \(max-width:\s*480px\)/);
-  // Текст одним абзацем: одна строка, а если не помещается — две (по слову владельца 07.11.2026;
-  // раньше здесь проверялся text-overflow: ellipsis у отдельных строк).
+// CSS без комментариев; блоки @media вырезаны отдельно (на телефоне единица равна 1 px).
+const cssFull = () => read('../src/features/anniversaries/anniversaries.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const MEDIA = /@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^{}]*\}/g;
+
+test('стили: размеры карточки заданы единицей --ann-u, окно фото 45, значок 18, ряд 51, высота 61', () => {
+  const css = cssFull();
+  assert.match(css, /--ann-row:\s*calc\(51 \* var\(--ann-u\)\)/);
+  assert.match(css, /--ann-photo:\s*calc\(45 \* var\(--ann-u\)\)/);
+  assert.match(css, /--ann-icon:\s*calc\(18 \* var\(--ann-u\)\)/);
+  assert.match(css, /height:\s*calc\(61 \* var\(--ann-u\)\)/);
+  assert.match(css, /max-width:\s*calc\(640 \* var\(--ann-u\)\)/);
+  // Текст одним абзацем: одна строка, а если не помещается — две.
   assert.match(css, /line-clamp:\s*2/);
   assert.match(css, /overflow-wrap:\s*anywhere/);
   assert.match(css, /\.ann-p\s*\{[^}]*text-align:\s*center/);
-  // Плашка даты того же размера, что окно фото (45×45).
+  assert.match(css, /\.ann-p\s*\{[^}]*font-size:\s*calc\(13 \* var\(--ann-u\)\)[^}]*line-height:\s*calc\(17 \* var\(--ann-u\)\)/);
+  // Плашка даты того же размера, что окно фото.
   assert.match(css, /\.ann-date\s*\{[^}]*width:\s*var\(--ann-photo\)[^}]*height:\s*var\(--ann-photo\)/);
   // Общие .panel и .panel h3 из styles.css подключаются позже: правила экрана должны быть сильнее.
   assert.match(css, /\.panel\.ann-panel\s*\{\s*padding:\s*0/);
@@ -91,9 +95,30 @@ test('стили: фиксированная высота ряда, окно ф�
   assert.doesNotMatch(css, /\.today/);
   const view = read('../src/features/anniversaries/AnniversariesView.jsx');
   assert.doesNotMatch(view, /inDays|today/);
-  // Имя и подпись — один абзац, а не отдельные строки.
   assert.match(view, /className="ann-p"/);
   assert.doesNotMatch(view, /ann-line/);
+});
+
+test('масштаб: единица --ann-u растёт с шириной окна и ограничена шириной колонки, запасной вариант без cqw', () => {
+  const css = cssFull();
+  // Панель — контейнер; единица считается от ширины окна (vw) и ширины контейнера (cqw), потолок 2,5 px.
+  assert.match(css, /\.ann-panel\s*\{[^}]*container-type:\s*inline-size/);
+  assert.match(css, /@supports \(width:\s*1cqw\)/);
+  assert.match(css, /--ann-u:\s*min\(max\(0\.95px,\s*0\.078125vw\),\s*calc\(100cqw \/ 640\),\s*2\.5px\)/);
+  // Запасной вариант для браузеров без единиц контейнера: без cqw.
+  assert.match(css, /\.ann-month\s*\{[^}]*--ann-u:\s*min\(max\(0\.95px,\s*0\.078125vw\),\s*2\.5px\)/);
+  // До 720 px (телефон) единица равна 1 px, ровно как было до масштабирования; блок идёт после @supports.
+  assert.match(css, /@media \(max-width:\s*720px\)\s*\{\s*\.ann-month\s*\{\s*--ann-u:\s*1px/);
+  assert.ok(css.indexOf('@media (max-width: 720px)') > css.indexOf('@supports'), 'правило телефона должно стоять после @supports');
+  // Сжатие отступов на узком экране сохранено.
+  assert.match(css, /@media \(max-width:\s*480px\)/);
+});
+
+test('масштаб: вне блоков @media и определений --ann-u в стилях экрана нет «голых» пикселей', () => {
+  const css = cssFull().replace(MEDIA, '').replace(/--ann-u:[^;]*;/g, '');
+  const bare = css.match(/(?<![\w.])\d*\.?\d+px/g);
+  assert.equal(bare, null, 'найдены размеры в px: ' + (bare || []).join(', '));
+  assert.doesNotMatch(css, /\d\s*rem\b/, 'rem не масштабируется единицей');
 });
 
 test('блок на главной: подпись смерти не «свадьба», ключ ann-death есть во всех трёх словарях, срез 50', () => {
