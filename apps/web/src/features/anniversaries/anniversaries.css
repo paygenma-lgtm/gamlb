@@ -1,25 +1,26 @@
-/* Экран «Дни рождения». Размеры сняты с образца владельца (скриншот 950×62 px, масштаб 100%):
-   окно фото 45×45, значок 18, строка текста 17, ряд 51. Плашка даты того же размера, что окно
-   фото, 45×45 (слово владельца 07.11.2026). Текст одним абзацем по центру: одна строка, а если
-   не помещается, две (13/17, 2 строки = 34 ≤ 51), высота карточки не растёт.
-   Высота карточки одна у всех: 51 + по 4 padding + рамка 1 = 61.
-   Масштаб (слово владельца 08.11.2026: «как стандарт для всех размеров экрана, при уменьшении
-   браузера картинка уменьшается», на его экране при 100% карточка вдвое больше): все размеры
-   записаны как N × --ann-u. Единица --ann-u = 1 px при окне 1280 px, растёт с шириной окна
-   (0,078125vw), не больше ширины колонки/640 и не больше 2,5 px, не меньше 0,95 px;
-   на телефоне (до 720 px) ровно 1 px. Классы с префиксом ann-: общие .member-row, .members-list
-   и .ann-when другие экраны используют, их не трогаем. */
+/* Экран «Дни рождения». Размеры сняты с образца владельца (ряд MyHeritage в натуральную величину,
+   масштаб 100%, 08.11.2026): ряд 717×75 px, окно фото 45×45, значок 18, строка текста 17, ряд
+   текста 51. Плашка даты того же размера, что окно фото, 45×45 (слово владельца 07.11.2026).
+   Блок фото шириной 122 (ширина пары фото со значком), содержимое прижато влево: колонка текста
+   начинается в 210 от левого края ряда у всех карточек и оставляет место под длинную подпись.
+   Подпись одним абзацем по центру колонки: одна строка, а если не помещается, две или три
+   (13/17, 3 строки = 51 = ряд), высота карточки не растёт.
+   Масштаб (слово владельца 08.11.2026: «при уменьшении размера браузера должна уменьшаться и
+   картинка»): все размеры записаны как N × --ann-u. Единица --ann-u = 1 px, пока колонка не
+   уже 717 px, ниже уменьшается пропорционально ширине колонки, но не меньше 0,95 px; больше
+   1 px не растёт. На телефоне (до 720 px) ровно 1 px. Классы с префиксом ann-: общие
+   .member-row, .members-list и .ann-when другие экраны используют, их не трогаем. */
 /* Панель — контейнер: cqw в единице считается от её ширины. */
 .ann-panel { container-type: inline-size; --ann-gold: #d9a441; }
 
 /* Колонка карточек по центру страницы. Единица и размеры задаются здесь, чтобы cqw брался у панели. */
 .ann-month {
-  --ann-u: min(max(0.95px, 0.078125vw), 2.5px);
+  --ann-u: 1px;
   --ann-row: calc(51 * var(--ann-u)); --ann-photo: calc(45 * var(--ann-u)); --ann-icon: calc(18 * var(--ann-u));
-  max-width: calc(640 * var(--ann-u)); margin: 0 auto calc(18 * var(--ann-u));
+  max-width: calc(717 * var(--ann-u)); margin: 0 auto calc(18 * var(--ann-u));
 }
 @supports (width: 1cqw) {
-  .ann-month { --ann-u: min(max(0.95px, 0.078125vw), calc(100cqw / 640), 2.5px); }
+  .ann-month { --ann-u: min(1px, max(0.95px, calc(100cqw / 717))); }
 }
 .ann-month:last-child { margin-bottom: 0; }
 /* Общие правила `.panel h3` (styles.css) подключаются позже и бьют одиночный класс; поэтому два класса. */
@@ -27,7 +28,7 @@
 .ann-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(6 * var(--ann-u)); }
 
 .ann-card {
-  box-sizing: border-box; height: calc(61 * var(--ann-u)); display: flex; align-items: center;
+  box-sizing: border-box; height: calc(75 * var(--ann-u)); display: flex; align-items: center;
   padding: calc(4 * var(--ann-u)) calc(12 * var(--ann-u)) calc(4 * var(--ann-u)) calc(8 * var(--ann-u));
   border: calc(1 * var(--ann-u)) solid rgba(255, 255, 255, .1); border-radius: calc(10 * var(--ann-u));
   background: rgba(255, 255, 255, .05); overflow: hidden;
@@ -42,7 +43,8 @@
 .ann-weekday, .ann-mon { height: calc(11 * var(--ann-u)); font-size: calc(9.5 * var(--ann-u)); line-height: calc(11 * var(--ann-u)); letter-spacing: .03em; text-transform: uppercase; color: #8fa8bd; }
 .ann-day { font-size: calc(19 * var(--ann-u)); font-weight: 700; line-height: calc(21 * var(--ann-u)); color: var(--ann-gold); }
 
-.ann-media { flex: none; display: flex; align-items: center; margin-left: calc(19 * var(--ann-u)); }
+/* 122 = фото 45 + 8 + значок 18 + 6 + второе фото 45 (у одиночной карточки справа остаётся пусто). */
+.ann-media { flex: none; display: flex; align-items: center; width: calc(122 * var(--ann-u)); justify-content: flex-start; margin-left: calc(19 * var(--ann-u)); }
 .ann-photo {
   position: relative; flex: none; box-sizing: border-box; width: var(--ann-photo); height: var(--ann-photo);
   display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: calc(8 * var(--ann-u)); background: #1b3248;
@@ -60,14 +62,14 @@
 .ann-media.pair .ann-kind { margin: 0 calc(6 * var(--ann-u)) 0 calc(8 * var(--ann-u)); }
 
 .ann-text {
-  flex: 1 1 0; min-width: 0; height: var(--ann-row); margin-left: calc(18 * var(--ann-u)); overflow: hidden;
+  flex: 1 1 0; min-width: 0; height: var(--ann-row); margin-left: calc(15 * var(--ann-u)); overflow: hidden;
   display: flex; flex-direction: column; justify-content: center;
 }
-/* Один абзац: одна строка, а если не помещается — две; третьей нет (многоточие ставит line-clamp).
+/* Один абзац: одна строка, а если не помещается — две или три; четвёртой нет (многоточие ставит line-clamp).
    Абзац лежит внутри flex-колонки .ann-text, поэтому центрируется и по вертикали, и по горизонтали. */
 .ann-p {
   margin: 0; font-size: calc(13 * var(--ann-u)); line-height: calc(17 * var(--ann-u)); text-align: center; color: #8fa8bd;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
   overflow: hidden; overflow-wrap: anywhere;
 }
 .ann-name { font-weight: 600; color: #e8eef4; }
@@ -83,7 +85,7 @@
 @media (max-width: 480px) {
   .panel.ann-panel { padding: 0; border: 0; background: none; }
   .ann-card { padding: 4px 6px; }
-  .ann-media { margin-left: 8px; }
+  .ann-media { width: auto; margin-left: 8px; }
   .ann-kind { margin-left: 4px; }
   .ann-media.pair .ann-kind { position: relative; z-index: 2; margin: 0 -15px; }
   .ann-text { margin-left: 8px; }
