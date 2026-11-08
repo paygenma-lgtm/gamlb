@@ -3,7 +3,8 @@
 // события и один абзац «имя — N-й день рождения» / «имя — имя — N-я годовщина свадьбы» /
 // «имя — N-я годовщина смерти»: одна строка, а если не помещается — две.
 // Родство не подписывается: календарь только напоминает дату. Данные даёт
-// GET /trees/:id/anniversaries (до 200 записей, порядок и месяцы — по ближайшей дате).
+// GET /trees/:id/anniversaries?months=2: текущий месяц целиком и следующий, список не
+// обрезается; с 1-го числа старый месяц пропадает, следующий добавляется сам (при открытии).
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Cake, CalendarDays, Flower2, HeartHandshake, User } from 'lucide-react';
 import { apiFetch } from '../../shared/api.js';
@@ -65,7 +66,7 @@ export default function AnniversariesView({ treeId }) {
     if (!treeId) return;
     setItems(null);
     setError('');
-    apiFetch('/trees/' + treeId + '/anniversaries?days=90')
+    apiFetch('/trees/' + treeId + '/anniversaries?months=2')
       .then(body => setItems(body.anniversaries))
       .catch(e => setError(t('x-error') + ((e.body && e.body.error) || e.message)));
   }, [treeId]);
