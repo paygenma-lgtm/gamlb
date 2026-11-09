@@ -22,7 +22,8 @@ window.GAMLB_MENU = [
       { id: 'blog',          labels: { ru: 'Блог',             de: 'Blog',             en: 'Blog' } },
       { id: 'events',        labels: { ru: 'События',          de: 'Veranstaltungen',  en: 'Events' } },
       // С 07.11.2026 «Дни рождения» здесь, а не в группе «Древо» (слово владельца).
-      { id: 'anniversaries', labels: { ru: 'Дни рождения',     de: 'Geburtstage',      en: 'Birthdays' } }
+      { id: 'anniversaries', labels: { ru: 'Дни рождения',     de: 'Geburtstage',      en: 'Birthdays' } },
+      { id: 'faith-history', labels: { ru: 'История вероисповеданий', de: 'Glaubensgeschichte', en: 'History of Faiths' } }
     ]
   },
   {
