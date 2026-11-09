@@ -22,6 +22,7 @@ import { PersonsView, AddPersonModal } from "./features/tree/TreeView.jsx";
 import PhotosView, { SourcesView } from "./features/sources-gallery/SourcesGalleryView.jsx";
 import DnaWorkspace from "./features/dna/DnaWorkspace.jsx";
 import AnniversariesView from "./features/anniversaries/AnniversariesView.jsx";
+import FaithHistoryView from "./features/faith-history/FaithHistoryView.jsx";
 import ForumView, { ColonyTopNav, ColonyTopNavCollapsed, SuggestSettlementModal } from "./features/forum/ForumView.jsx";
 import { apiFetch } from "./shared/api.js";
 import { safeHref } from "./safeHref.js";
@@ -417,6 +418,7 @@ function App({ user, plan, onLogout }) {
         {active === 'events'    && <EventsView user={user}/>}
         {active === 'experts'   && <ExpertsView user={user}/>}
         {active === 'anniversaries' && <AnniversariesView treeId={currentTreeId}/>}
+        {active === 'faith-history' && <FaithHistoryView/>}
         {active === 'consistency'   && <ConsistencyView treeId={currentTreeId}
           onShowInList={(personId, name) => {
             // Переход показывает персону в списке — карточка в кабинете
