@@ -11,7 +11,7 @@ import { getDb } from '../src/db.js';
 import genealogyRouter from '../src/genealogy.js';
 
 // Тест удаляет свои деревья через API. Чтобы его нельзя было направить на
-// живую базу, имя базы обязано содержать "test" (как в test-forum.mjs).
+// живую базу, имя базы обязано содержать "test" (как в test-foreign-ids.mjs).
 const dbName = (process.env.DATABASE_URL || '').split('?')[0].split('/').pop();
 if (!dbName.includes('test')) {
   console.error(`Отказ: DATABASE_URL указывает на базу "${dbName}". Тест создаёт и удаляет деревья и запускается только на базе с "test" в имени.`);

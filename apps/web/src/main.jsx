@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, useNavigate, NavLink } from 'react-router-dom';
 import {
-  Archive, CalendarDays, FileText, GitBranch, LayoutDashboard, Plus, Search,
+  Archive, GitBranch, LayoutDashboard, Plus, Search,
   Users, X, Download, Settings2, CheckSquare, Link2,
   FileJson, User, FolderOpen, Layers, ChevronRight, Trash2, AlertCircle
 } from 'lucide-react';
@@ -14,16 +14,14 @@ import SearchPage from './SearchPage.jsx';
 import LandingPage from './LandingPage.jsx';
 import AdminApp from './admin.jsx';
 import { AdminAuthGate } from './google-auth.jsx';
-import MapView, { TimelineView, MennoniteHistoryPage } from "./features/history-map/HistoryMapView.jsx";
 import ImportGedcomView from "./features/gedcom/GedcomView.jsx";
 import MemberPage from "./features/members/MemberPage.jsx";
 import CabinetView, { ProfileView, PrivacyView, MessagesView, MembersView, ActivityView } from "./features/cabinet/CabinetView.jsx";
 import { PersonsView, AddPersonModal } from "./features/tree/TreeView.jsx";
-import PhotosView, { SourcesView } from "./features/sources-gallery/SourcesGalleryView.jsx";
+import PhotosView from "./features/sources-gallery/SourcesGalleryView.jsx";
 import DnaWorkspace from "./features/dna/DnaWorkspace.jsx";
 import AnniversariesView from "./features/anniversaries/AnniversariesView.jsx";
 import FaithHistoryView from "./features/faith-history/FaithHistoryView.jsx";
-import ForumView, { ColonyTopNav, ColonyTopNavCollapsed, SuggestSettlementModal } from "./features/forum/ForumView.jsx";
 import { apiFetch } from "./shared/api.js";
 import { safeHref } from "./safeHref.js";
 import { countUnread } from "./shared/unread.js";
@@ -31,7 +29,6 @@ import { displayName, yearOf, initialsOf } from "./shared/people.js";
 import { PageTitle, Button, EmptyState } from "./shared/ui.jsx";
 import { LangProvider, LangSwitcher, useLang } from './i18n.jsx';
 import './styles.css';
-import './history.css';
 
 
 // Горизонтальное подменю кабинета: только разделы, которых нет в верхнем меню сайта.
@@ -171,9 +168,7 @@ function readRoute() {
     const section = p.get('section');
     // Прежний раздел «Родство» объединён с разделом «Отношения» в древе.
     if (section === 'kinship') { window.location.replace('/tree/?view=relationships'); return { section: null, tab: null }; }
-    // Прежний раздел «Колонии» заменён разделом «История меннонитов».
-    // Сохранившиеся ссылки ?section=colonies продолжают работать.
-    const resolved = section === 'colonies' ? 'history' : section === 'dna' && p.get('tab') === 'matches' ? 'dna-matches' : section === 'dna' && p.get('tab') === 'kits' ? 'dna-kits' : section;
+    const resolved = section === 'dna' && p.get('tab') === 'matches' ? 'dna-matches' : section === 'dna' && p.get('tab') === 'kits' ? 'dna-kits' : section;
     return { section: resolved && ROUTABLE_SECTIONS.has(resolved) ? resolved : null, tab: p.get('tab') };
   } catch { return { section: null, tab: null }; }
 }
@@ -226,21 +221,6 @@ function App({ user, plan, onLogout }) {
   const route = useMemo(() => readRoute(), []);
   const [active, setActive] = useState(() => route.section || 'overview');
   const [mobileOpen, setMobileOpen] = useState(false);
-  // Единственный экземпляр меню колоний на весь кабинет: раньше один и тот же
-  // выбор дублировался в трёх местах (сайдбар форума, выпадающее меню над
-  // списком тем, и ещё раз в форме темы) — теперь состояние живёт здесь,
-  // в шапке между хлебными крошками и поиском, и форум только читает его.
-  const [colonyTree, setColonyTree] = useState(null);
-  const [colonyHeading, setColonyHeading] = useState('');
-  const [colonyMother, setColonyMother] = useState('');
-  const [colonySettlement, setColonySettlement] = useState('');
-  const [colonySuggestFor, setColonySuggestFor] = useState(null);
-
-  const loadColonyTree = useCallback(async () => {
-    try { setColonyTree((await apiFetch('/forum/colonies')).headings); }
-    catch { /* меню колоний просто не появится в шапке; форум работает и без него */ }
-  }, []);
-  useEffect(() => { loadColonyTree(); }, [loadColonyTree]);
   // Раскрытый раздел верхнего меню: его пункты показываются полосой под меню.
   const [showAdd, setShowAdd] = useState(false);
   const [query, setQuery] = useState('');
@@ -361,10 +341,8 @@ function App({ user, plan, onLogout }) {
   // (CabinetView получает эту же функцию как renderSection). Для остальных — null.
   function sectionContent(id) {
     switch (id) {
-      case 'timeline': return <TimelineView treeId={currentTreeId} people={people}/>;
       case 'persons': return <PersonsView people={filteredPeople} search={query} setSearch={setQuery} onAdd={() => setShowAdd(true)} treeId={currentTreeId} onChanged={() => loadTreeData(currentTreeId)}/>;
       case 'photos': return <PhotosView treeId={currentTreeId} people={people}/>;
-      case 'sources': return <SourcesView treeId={currentTreeId} people={people}/>;
       case 'archive': return <ArchiveCatalogView user={user} initialQuery={archiveQuery}/>;
       case 'messages': return <MessagesView user={user}/>;
       default: return null;
@@ -385,18 +363,6 @@ function App({ user, plan, onLogout }) {
     <main className="main">
       <header className="topbar">
         <div className="breadcrumbs"><span>{currentTree && currentTree.name}</span><b>/</b><strong>{breadcrumbLabel(active, t, lang)}</strong></div>
-        {active === 'forum' && <>
-          <ColonyTopNav tree={colonyTree} heading={colonyHeading} motherColony={colonyMother} settlement={colonySettlement}
-            onSelectHeading={id => { setColonyHeading(id); setColonyMother(''); setColonySettlement(''); }}
-            onSelectMother={(hId, mId) => { setColonyHeading(hId); setColonyMother(mId); setColonySettlement(''); }}
-            onSelectSettlement={(hId, mId, sId) => { setColonyHeading(hId); setColonyMother(mId); setColonySettlement(sId); }}
-            onSuggest={setColonySuggestFor}/>
-          <ColonyTopNavCollapsed tree={colonyTree} heading={colonyHeading} motherColony={colonyMother} settlement={colonySettlement}
-            onSelectHeading={id => { setColonyHeading(id); setColonyMother(''); setColonySettlement(''); }}
-            onSelectMother={(hId, mId) => { setColonyHeading(hId); setColonyMother(mId); setColonySettlement(''); }}
-            onSelectSettlement={(hId, mId, sId) => { setColonyHeading(hId); setColonyMother(mId); setColonySettlement(sId); }}
-            onSuggest={setColonySuggestFor}/>
-        </>}
         <div className="top-actions">
           <div className="global-search"><Search size={16}/><input aria-label={t('search-tree')} placeholder={t('search-tree')} value={query} onChange={e => setQuery(e.target.value)}/><kbd>⌘ K</kbd></div>
         </div>
@@ -405,17 +371,10 @@ function App({ user, plan, onLogout }) {
         {active === 'overview'  && <Overview people={people} relationships={relationships} user={user} onAdd={() => setShowAdd(true)} onNavigate={switchSection}/>}
         {/* «Моё древо» живёт на главной странице (виджет в index.html), в кабинете не дублируется. */}
         {sectionContent(active)}
-        {active === 'family-map' && <MapView treeId={currentTreeId}/>}
         {active === 'import'    && <ImportGedcomView treeId={currentTreeId} treeName={currentTree ? currentTree.name : ''} peopleCount={people.length} onImported={() => loadTreeData(currentTreeId)}/>}
         {active === 'backup'    && <BackupView treeId={currentTreeId} tree={currentTree} peopleCount={people.length} documentsHint={people.length === 0}/>}
         {active === 'manage'    && <ManageView tree={currentTree} onChanged={loadTrees} onDelete={() => deleteTree(currentTreeId)}/>}
-        {active === 'history'   && <MennoniteHistoryPage/>}
         {['dna', 'dna-matches', 'ydna', 'mtdna', 'dna-tools', 'dna-kits'].includes(active) && <DnaWorkspace key={currentTreeId} section={active} treeId={currentTreeId} people={people} onNavigate={(section, personId) => { setActive(section); if (personId) setSelectedPersonId(personId); }}/>}
-        {active === 'forum'     && <ForumView user={user}
-          colonyTree={colonyTree} heading={colonyHeading} motherColony={colonyMother} settlement={colonySettlement}
-          onColonyTreeChanged={loadColonyTree}/>}
-        {active === 'blog'      && <BlogView user={user}/>}
-        {active === 'events'    && <EventsView user={user}/>}
         {active === 'experts'   && <ExpertsView user={user}/>}
         {active === 'anniversaries' && <AnniversariesView treeId={currentTreeId}/>}
         {active === 'faith-history' && <FaithHistoryView/>}
@@ -441,8 +400,6 @@ function App({ user, plan, onLogout }) {
       <SiteFooter/>
     </main>
     {showAdd && <AddPersonModal treeId={currentTreeId} onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); loadTreeData(currentTreeId); }}/>}
-    {colonySuggestFor && <SuggestSettlementModal motherColonyId={colonySuggestFor.id} motherColonyName={colonySuggestFor.name}
-      onClose={() => setColonySuggestFor(null)}/>}
   </div>;
 }
 
@@ -469,168 +426,6 @@ function Overview({ people, relationships, user, onAdd, onNavigate }) {
 function Stat({ icon: Icon, value, label, tone }) { return <div className="stat-card"><span className={'stat-icon ' + tone}><Icon size={19}/></span><div><strong>{value}</strong><span>{label}</span></div></div>; }
 
 const RECORD_TYPE_KEYS = { church_book: 'st-church', family_list: 'st-family', household_list: 'st-household', census: 'st-census', other: 'ev-other' };
-
-// ==================== БЛОГ ====================
-function BlogView({ user }) {
-  const { t } = useLang();
-  const [posts, setPosts] = useState(null);
-  const [error, setError] = useState('');
-  const [showAdd, setShowAdd] = useState(false);
-  const [openPostId, setOpenPostId] = useState(null);
-  const isAdmin = user && user.role === 'admin';
-
-  const load = useCallback(async () => {
-    try { const body = await apiFetch('/blog'); setPosts(body.posts); }
-    catch (e) { setError(t('x-upload') + ((e.body && e.body.error) || e.message)); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
-
-  if (openPostId) {
-    const post = posts.find(p => p.id === openPostId);
-    return <>
-      <button className="text-button" onClick={() => setOpenPostId(null)} style={{ marginBottom: 16 }}>← Назад к блогу</button>
-      <PageTitle eyebrow={t('p-blog')} title={post.title} description={t('o-author-p') + (post.author_name || '—') + ' · ' + new Date(post.created_at).toLocaleDateString('ru-RU')}/>
-      <section className="panel"><p style={{ whiteSpace: 'pre-wrap' }}>{post.body}</p></section>
-    </>;
-  }
-
-  return <>
-    <PageTitle eyebrow={t('p-blog')} title={t('h-news')} description={t('d-blog')} action={isAdmin ? <Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-new-article')}</Button> : null}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      {posts === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       posts.length === 0 ? <EmptyState icon={FileText} title={t('e-posts')} text={isAdmin ? t('o-firstpost') : t('o-later')} action={isAdmin ? <Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-new-article')}</Button> : null}/> :
-       <div className="members-list">{posts.map(p => (
-         <div className="member-row" key={p.id} style={{ cursor: 'pointer' }} onClick={() => setOpenPostId(p.id)}>
-           <div><strong>{p.title}{!p.published && ' (черновик)'}</strong><small>{p.author_name || '—'} · {new Date(p.created_at).toLocaleDateString('ru-RU')}</small></div>
-         </div>
-       ))}</div>
-      }
-    </section>
-    {showAdd && <AddBlogPostModal onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); load(); }}/>}
-  </>;
-}
-
-function AddBlogPostModal({ onClose, onCreated }) {
-  const { t } = useLang();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    setError('');
-    if (!title.trim() || !body.trim()) { setError(t('v-title-text')); return; }
-    setBusy(true);
-    try {
-      await apiFetch('/blog', { method: 'POST', body: JSON.stringify({ title: title.trim(), body: body.trim() }) });
-      onCreated();
-    } catch (e) {
-      setError(t('x-error') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-    <div className="modal-card" role="dialog" aria-modal="true" style={{ maxWidth: 640 }}>
-      <button className="modal-close" onClick={onClose}><X/></button>
-      <span className="eyebrow">{t('nf-article')}</span>
-      <h2>{t('b-write-blog')}</h2>
-      {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-      <label>{t('f-heading')}<input autoFocus value={title} onChange={e => setTitle(e.target.value)}/></label>
-      <label>{t('f-text')}<textarea rows="10" value={body} onChange={e => setBody(e.target.value)}/></label>
-      <div className="modal-actions"><Button secondary onClick={onClose}>{t('b-cancel')}</Button><Button onClick={submit} disabled={busy}>{busy ? t('s-publishing') : t('s-publish')}</Button></div>
-    </div>
-  </div>;
-}
-
-// ==================== СОБЫТИЯ ====================
-function EventsView({ user }) {
-  const { t } = useLang();
-  const [events, setEvents] = useState(null);
-  const [error, setError] = useState('');
-  const [showAdd, setShowAdd] = useState(false);
-
-  const load = useCallback(async () => {
-    try { const body = await apiFetch('/events'); setEvents(body.events); }
-    catch (e) { setError(t('x-upload') + ((e.body && e.body.error) || e.message)); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
-
-  async function handleDelete(id) {
-    if (!window.confirm(t('c-event'))) return;
-    await apiFetch('/events/' + id, { method: 'DELETE' });
-    load();
-  }
-
-  return <>
-    <PageTitle eyebrow={t('p-community')} title={t('h-events')} description={t('d-events')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-event')}</Button>}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      {events === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       events.length === 0 ? <EmptyState icon={CalendarDays} title={t('e-events')} text={t('et-events2')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-event')}</Button>}/> :
-       <div className="members-list">{events.map(ev => (
-         <div className="member-row" key={ev.id}>
-           <div>
-             <strong>{ev.title}</strong>
-             <small>{ev.event_date ? new Date(ev.event_date).toLocaleDateString('ru-RU') + ' · ' : ''}{ev.location || t('o-online')}</small>
-             {ev.description && <p style={{ margin: '4px 0 0', fontSize: '0.85rem' }}>{ev.description}</p>}
-             {safeHref(ev.url) && <a href={safeHref(ev.url)} target="_blank" rel="noreferrer" className="text-button-inline">{t('b-more')}</a>}
-           </div>
-           {(ev.created_by === (user && user.id) || (user && user.role === 'admin')) && <button className="member-action" onClick={() => handleDelete(ev.id)}>{t('b-delete')}</button>}
-         </div>
-       ))}</div>
-      }
-    </section>
-    {showAdd && <AddEventCommunityModal onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); load(); }}/>}
-  </>;
-}
-
-function AddEventCommunityModal({ onClose, onCreated }) {
-  const { t } = useLang();
-  const [title, setTitle] = useState('');
-  const [eventDate, setEventDate] = useState('');
-  const [location, setLocation] = useState('');
-  const [url, setUrl] = useState('');
-  const [description, setDescription] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    setError('');
-    if (!title.trim()) { setError(t('v-event')); return; }
-    setBusy(true);
-    try {
-      await apiFetch('/events', {
-        method: 'POST',
-        body: JSON.stringify({ title: title.trim(), eventDate: eventDate || undefined, location: location.trim() || undefined, url: url.trim() || undefined, description: description.trim() || undefined })
-      });
-      onCreated();
-    } catch (e) {
-      setError(t('x-error') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-    <div className="modal-card" role="dialog" aria-modal="true">
-      <button className="modal-close" onClick={onClose}><X/></button>
-      <span className="eyebrow">{t('nf-event')}</span>
-      <h2>{t('b-add-event')}</h2>
-      {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-      <label>{t('f-title')}<input autoFocus value={title} onChange={e => setTitle(e.target.value)}/></label>
-      <div className="form-grid">
-        <label>{t('f-date')}<input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)}/></label>
-        <label>{t('f-place')}<input value={location} onChange={e => setLocation(e.target.value)} placeholder={t('ph-online')}/></label>
-      </div>
-      <label>{t('f-link')}<input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…"/></label>
-      <label>{t('f-desc')}<textarea rows="3" value={description} onChange={e => setDescription(e.target.value)}/></label>
-      <div className="modal-actions"><Button secondary onClick={onClose}>{t('b-cancel')}</Button><Button onClick={submit} disabled={busy}>{busy ? t('s-adding') : t('s-add')}</Button></div>
-    </div>
-  </div>;
-}
 
 // ==================== ЭКСПЕРТЫ ====================
 function ExpertsView({ user }) {

@@ -10,10 +10,10 @@ const loadMenu = () => {
   return Array.from(context.window.GAMLB_MENU);
 };
 
-test('«Дни рождения» стоят в группе «Главное» перед «Историей вероисповеданий» и только там', () => {
+test('в группе «Главное» остались «Дни рождения» и «История вероисповеданий», «Дни рождения» только там', () => {
   const menu = loadMenu();
   const main = menu.find(group => group.id === 'main');
-  assert.deepEqual(Array.from(main.items, item => item.id), ['forum', 'history', 'blog', 'events', 'anniversaries', 'faith-history']);
+  assert.deepEqual(Array.from(main.items, item => item.id), ['anniversaries', 'faith-history']);
   const tree = menu.find(group => group.id === 'tree');
   assert.deepEqual(
     Array.from(tree.items, item => item.id),

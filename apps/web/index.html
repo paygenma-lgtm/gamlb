@@ -831,49 +831,6 @@
     .tech-visual h3 { color: var(--accent); font-size: 1.3rem; }
     .tech-visual p { color: #8aa0b4; font-size: 0.85rem; font-family: 'Arial', sans-serif; max-width: 200px; line-height: 1.6; }
 
-    /* ── FORUM PREVIEW ── */
-    .forum { background: var(--bg); }
-
-    .forum-list {
-      max-width: 900px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .forum-item {
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px 24px;
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      transition: all 0.2s;
-      cursor: pointer;
-    }
-
-    .forum-item:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
-
-    .forum-avatar {
-      width: 48px;
-      height: 48px;
-      background: linear-gradient(135deg, var(--primary), var(--accent2));
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      font-size: 1.2rem;
-      flex-shrink: 0;
-    }
-
-    .forum-meta { flex: 1; }
-    .forum-title { color: var(--primary); font-size: 1rem; margin-bottom: 4px; }
-    .forum-info { color: var(--text2); font-size: 0.8rem; font-family: 'Arial', sans-serif; }
-    .forum-replies { color: var(--accent); font-size: 0.85rem; font-family: 'Arial', sans-serif; text-align: right; flex-shrink: 0; }
-
     /* ── CTA ── */
     .cta {
       background: linear-gradient(135deg, var(--accent2), var(--primary));
@@ -1645,7 +1602,7 @@ const translations = {
     "nav-tagline": "Genealogische Gemeinschaft",
     "nav-features": "Funktionen", "nav-how": "Wie es funktioniert",
     "nav-tech": "Technologie", "nav-forum": "Hauptseite",
-      "dd-community-title": "Gemeinschaft", "dd-forum": "Forum", "dd-maps": "Geografische Karten", "dd-colonies": "Kolonien", "ht-dna-badge": "DNA-Test vorhanden", "ht-dna-short": "DNA", "ht-tip-print": "Stammbaum drucken", "ht-root-set": "Zur Hauptperson machen", "ht-collapse-tip": "Vorfahren ausblenden", "ht-expand-tip": "Vorfahren einblenden", "ht-root-current": "Hauptperson des Stammbaums", "ht-root-done": "Hauptperson geändert", "ht-root-failed": "Hauptperson konnte nicht geändert werden", "dd-blog": "Blog", "dd-events": "Veranstaltungen",
+      "ht-dna-badge": "DNA-Test vorhanden", "ht-dna-short": "DNA", "ht-tip-print": "Stammbaum drucken", "ht-root-set": "Zur Hauptperson machen", "ht-collapse-tip": "Vorfahren ausblenden", "ht-expand-tip": "Vorfahren einblenden", "ht-root-current": "Hauptperson des Stammbaums", "ht-root-done": "Hauptperson geändert", "ht-root-failed": "Hauptperson konnte nicht geändert werden",
       "dd-archive-title": "Archiv", "dd-archive-db": "Archivdatenbank", "dd-archive-church": "Kirchenscans", "dd-archive-family": "Familienlisten", "dd-archive-household": "Haushaltslisten", "dd-archive-photoarchive": "Fotoarchiv",
       "dd-dna-title": "DNA", "dd-dna-analysis": "DNA-Analyse", "dd-dna-overview": "DNA-Übersicht", "dd-dna-matches": "DNA-Übereinstimmungen", "dd-dna-ydna": "Y-DNA", "dd-dna-manage": "DNA-Kits verwalten",
       "dd-search-title": "Forschung", "dd-search-all": "Suche in allen Einträgen", "dd-search-vitals": "Geburts-, Heirats- und Sterberegister", "dd-search-census": "Volkszählungsaufzeichnungen", "dd-search-trees": "Stammbäume", "dd-search-news": "Zeitungen", "dd-search-immigration": "Einwanderungsaufzeichnungen", 
@@ -1677,8 +1634,8 @@ const translations = {
     "ht-noname": "Ohne Namen",
     "ht-private": "<Privat>",
     "tariffs-title": "Tarife",
-    "tariff1-name": "Free", "tariff1-desc": "100 Personen im Familienstammbaum · Forum · Suche",
-    "tariff2-name": "Pro", "tariff2-desc": "500 Personen im Familienstammbaum · Forum · Suche · Archivansicht",
+    "tariff1-name": "Free", "tariff1-desc": "100 Personen im Familienstammbaum · Suche",
+    "tariff2-name": "Pro", "tariff2-desc": "500 Personen im Familienstammbaum · Suche · Archivansicht",
     "tariff3-name": "Max", "tariff3-desc": "Unbegrenzt · alle Funktionen",
     "stat-members": "Mitglieder", "stat-docs": "Dokumente", "stat-ocr": "OCR-Genauigkeit", "stat-countries": "Länder",
     "feat-tag": "Funktionen", "feat-title": "Alles für Ihre Familienforschung",
@@ -1688,7 +1645,6 @@ const translations = {
     "f3-title": "KI-Assistent", "f3-desc": "Lassen Sie unsere KI Zusammenhänge finden, Dokumente analysieren und Forschungsstrategien vorschlagen.",
     "f4-title": "DNA-Analyse", "f4-desc": "Laden Sie Ihre DNA-Rohdaten hoch und finden Sie genetische Verwandte. Ethnizitätsschätzungen und Haplogruppen-Analyse.",
     "f5-title": "Archiv-Datenbank", "f5-desc": "Zugriff auf Millionen digitalisierter Kirchenbücher, Standesamtsakten und historischer Dokumente.",
-    "f6-title": "Community-Forum", "f6-desc": "Tauschen Sie sich mit Tausenden von Genealogen aus, stellen Sie Fragen und helfen Sie anderen.",
     "f7-title": "Intelligente Suche", "f7-desc": "Durchsuchen Sie die gesamte Datenbank nach Namen, Orten, Daten und Berufen — auch mit Namensvarianten.",
     "f8-title": "Geografische Karten", "f8-desc": "Verfolgen Sie die Migration Ihrer Familie auf interaktiven historischen Karten.",
     "how-tag": "Prozess", "how-title": "In 4 Schritten zur Familiengeschichte", "how-desc": "Einfach, schnell und ohne Vorkenntnisse loslegen.",
@@ -1700,7 +1656,6 @@ const translations = {
     "tech-p1": "Unsere KI-gestützte OCR/HTR-Engine erkennt historische Handschriften mit einer Genauigkeit von über 95%. Unterstützt werden Texte in mehr als 12 Sprachen.",
     "tech-p2": "Die DNA-Analyse vergleicht Ihre genetischen Daten mit einer weltweiten Datenbank.",
     "tech-dna-title": "DNA-Analyse", "tech-dna-desc": "Laden Sie Rohdaten von 23andMe, AncestryDNA oder MyHeritage hoch.",
-    "forum-tag": "Community", "forum-title": "Aktuelle Diskussionen", "forum-desc": "Werden Sie Teil einer aktiven Gemeinschaft.",
     "fi1-title": "Kirchenbücher aus Russland — wo finde ich Digitalisate?", "fi1-info": "von Maria K. · vor 2 Stunden · Kategorie: Archive",
     "fi2-title": "HTR-Ergebnisse verbessern: Tipps & Tricks", "fi2-info": "von Hans B. · vor 5 Stunden · Kategorie: OCR/HTR",
     "fi3-title": "DNA-Match gefunden — wie weiter vorgehen?", "fi3-info": "von Anna S. · vor 1 Tag · Kategorie: DNA",
@@ -1729,7 +1684,7 @@ const translations = {
     "err-lastname-required": "Bitte Nachname eingeben.", "err-firstname-required": "Bitte Vorname eingeben.", "err-patronymic-required": "Bitte Vatersname eingeben.",
     "err-address-required": "Bitte Adresse eingeben.", "err-email-required": "Bitte E-Mail eingeben.", "err-password-length": "Passwort muss mindestens 8 Zeichen haben.",
     "err-email-exists": "Diese E-Mail ist bereits registriert. Melden Sie sich an (ist die Bestätigung noch offen, senden wir den Code erneut) oder setzen Sie das Passwort zurück.", "err-code-format": "Der Code besteht aus 6 Ziffern.", "err-code-invalid": "Ungültiger oder abgelaufener Code.", "err-too-many": "Zu viele Versuche. Bitte warten Sie einige Minuten und versuchen Sie es erneut.", "err-server": "Der Server antwortet gerade nicht richtig. Bitte versuchen Sie es in einer Minute erneut.", "err-mail-failed": "Die E-Mail mit dem Code konnte nicht gesendet werden. Tippen Sie auf „Code erneut senden“.", "err-origin": "Bitte öffnen Sie die Seite über https://gamlb.org und versuchen Sie es erneut.", "err-cookies": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte erlauben Sie Cookies und laden Sie die Seite neu.", "verify-wait": "Bitte warten Sie kurz, bevor Sie den Code erneut anfordern.",
-    "plan1-details": "100 Personen · Forum · Suche", "plan2-details": "500 Personen · Archiv · Export", "plan3-details": "Unbegrenzt · alle Funktionen",
+    "plan1-details": "100 Personen · Suche", "plan2-details": "500 Personen · Archiv · Export", "plan3-details": "Unbegrenzt · alle Funktionen",
     "profile-account": "Mein Konto", "profile-tree": "Stammbaum", "profile-stats": "Statistik", "profile-logout": "Abmelden",
     "dd-sec-tree": "Mein Stammbaum & Daten", "dd-i-tree": "Stammbaum", "dd-i-tree-desc": "Interaktives Familienschema",
     "dd-i-persons": "Personenliste", "dd-i-persons-desc": "Alle hinzugefügten Verwandten",
@@ -1768,7 +1723,7 @@ const translations = {
     "nav-tagline": "Генеалогическое сообщество",
     "nav-features": "Функции", "nav-how": "Как это работает",
     "nav-tech": "Технологии", "nav-forum": "Главное",
-      "dd-community-title": "Сообщество", "dd-forum": "Форум сообщества", "dd-maps": "Географические карты", "dd-colonies": "Колонии", "ht-dna-badge": "Есть ДНК-тест", "ht-dna-short": "ДНК", "ht-tip-print": "Печать древа", "ht-root-set": "Сделать главным лицом", "ht-collapse-tip": "Свернуть предков", "ht-expand-tip": "Развернуть предков", "ht-root-current": "Главное лицо древа", "ht-root-done": "Главное лицо изменено", "ht-root-failed": "Не удалось изменить главное лицо", "dd-blog": "Блог", "dd-events": "События",
+      "ht-dna-badge": "Есть ДНК-тест", "ht-dna-short": "ДНК", "ht-tip-print": "Печать древа", "ht-root-set": "Сделать главным лицом", "ht-collapse-tip": "Свернуть предков", "ht-expand-tip": "Развернуть предков", "ht-root-current": "Главное лицо древа", "ht-root-done": "Главное лицо изменено", "ht-root-failed": "Не удалось изменить главное лицо",
       "dd-archive-title": "Архив", "dd-archive-db": "База данных архивов", "dd-archive-church": "Церковные сканы", "dd-archive-family": "Посемейные списки", "dd-archive-household": "Похозяйственные списки", "dd-archive-photoarchive": "Фото Архив",
       "dd-dna-title": "ДНК", "dd-dna-analysis": "Анализ ДНК", "dd-dna-overview": "Обзор ДНК", "dd-dna-matches": "Совпадения ДНК", "dd-dna-ydna": "Y-ДНК", "dd-dna-manage": "Управление наборами ДНК",
       "dd-search-title": "Поиск", "dd-search-all": "Поиск по всем записям", "dd-search-vitals": "Реестры рождения, браков и смерти", "dd-search-census": "Записи переписи населения", "dd-search-trees": "Генеалогические деревья", "dd-search-news": "Газеты", "dd-search-immigration": "Записи об иммиграции", 
@@ -1800,8 +1755,8 @@ const translations = {
     "ht-noname": "Без имени",
     "ht-private": "<Скрыто>",
     "tariffs-title": "Тарифы",
-    "tariff1-name": "Free", "tariff1-desc": "100 человек в семейном древе · форум · поиск",
-    "tariff2-name": "Pro", "tariff2-desc": "500 человек в семейном древе · форум · поиск · просмотр архива",
+    "tariff1-name": "Free", "tariff1-desc": "100 человек в семейном древе · поиск",
+    "tariff2-name": "Pro", "tariff2-desc": "500 человек в семейном древе · поиск · просмотр архива",
     "tariff3-name": "Max", "tariff3-desc": "Без ограничений · все функции",
     "stat-members": "Участников", "stat-docs": "Документов", "stat-ocr": "Точность OCR", "stat-countries": "Стран",
     "feat-tag": "Функции", "feat-title": "Всё для вашего генеалогического исследования",
@@ -1811,7 +1766,6 @@ const translations = {
     "f3-title": "ИИ-ассистент", "f3-desc": "Позвольте ИИ находить связи, анализировать документы и предлагать стратегии исследования вашей семейной истории.",
     "f4-title": "Анализ ДНК", "f4-desc": "Загрузите сырые данные ДНК и найдите генетических родственников. Оценка этнического происхождения и гаплогрупп.",
     "f5-title": "База данных архивов", "f5-desc": "Доступ к миллионам оцифрованных церковных книг, актов гражданского состояния и исторических документов.",
-    "f6-title": "Форум сообщества", "f6-desc": "Общайтесь с тысячами генеалогов, задавайте вопросы и помогайте другим в исследованиях.",
     "f7-title": "Умный поиск", "f7-desc": "Поиск по базе данных по именам, местам, датам и профессиям — с учётом вариантов написания.",
     "f8-title": "Географические карты", "f8-desc": "Отслеживайте миграцию вашей семьи на интерактивных исторических картах.",
     "how-tag": "Процесс", "how-title": "4 шага к истории вашей семьи", "how-desc": "Просто, быстро и без специальных знаний.",
@@ -1823,7 +1777,6 @@ const translations = {
     "tech-p1": "Наш OCR/HTR-движок на основе ИИ распознаёт исторические рукописи с точностью более 95%. Поддерживаются тексты на 12+ языках.",
     "tech-p2": "Анализ ДНК сравнивает ваши генетические данные с мировой базой данных для идентификации родственных семей.",
     "tech-dna-title": "Анализ ДНК", "tech-dna-desc": "Загрузите сырые данные с 23andMe, AncestryDNA или MyHeritage.",
-    "forum-tag": "Сообщество", "forum-title": "Актуальные обсуждения", "forum-desc": "Станьте частью активного сообщества генеалогов.",
     "fi1-title": "Церковные книги из России — где найти оцифровки?", "fi1-info": "от Марии К. · 2 часа назад · Категория: Архивы",
     "fi2-title": "Улучшение результатов HTR: советы и хитрости", "fi2-info": "от Ганса Б. · 5 часов назад · Категория: OCR/HTR",
     "fi3-title": "Найдено совпадение ДНК — что дальше?", "fi3-info": "от Анны С. · 1 день назад · Категория: ДНК",
@@ -1852,7 +1805,7 @@ const translations = {
     "err-lastname-required": "Введите фамилию.", "err-firstname-required": "Введите имя.", "err-patronymic-required": "Введите отчество.",
     "err-address-required": "Введите адрес проживания.", "err-email-required": "Введите email.", "err-password-length": "Пароль должен быть не короче 8 символов.",
     "err-email-exists": "Этот email уже зарегистрирован. Войдите (если почта не подтверждена, мы отправим код заново) или сбросьте пароль.", "err-code-format": "Код состоит из 6 цифр.", "err-code-invalid": "Неверный или истёкший код.", "err-too-many": "Слишком много попыток. Подождите несколько минут и повторите.", "err-server": "Сервер сейчас отвечает с ошибкой. Повторите через минуту.", "err-mail-failed": "Письмо с кодом не удалось отправить. Нажмите «Отправить код повторно».", "err-origin": "Откройте сайт по адресу https://gamlb.org и повторите.", "err-cookies": "Проверка безопасности не пройдена. Разрешите cookie и обновите страницу.", "verify-wait": "Подождите немного, прежде чем запрашивать код снова.",
-    "plan1-details": "100 персон · Форум · Поиск", "plan2-details": "500 персон · Архив · Экспорт", "plan3-details": "Без ограничений · все функции",
+    "plan1-details": "100 персон · Поиск", "plan2-details": "500 персон · Архив · Экспорт", "plan3-details": "Без ограничений · все функции",
     "profile-account": "Мой аккаунт", "profile-tree": "Родословное дерево", "profile-stats": "Статистика", "profile-logout": "Выйти",
     "dd-sec-tree": "Моё древо и данные", "dd-i-tree": "Древо", "dd-i-tree-desc": "Интерактивная схема рода",
     "dd-i-persons": "Список персон", "dd-i-persons-desc": "Все добавленные родственники",
@@ -1891,7 +1844,7 @@ const translations = {
     "nav-tagline": "Genealogical Community",
     "nav-features": "Features", "nav-how": "How It Works",
     "nav-tech": "Technology", "nav-forum": "Main",
-      "dd-community-title": "Community", "dd-forum": "Community Forum", "dd-maps": "Geographic Maps", "dd-colonies": "Colonies", "ht-dna-badge": "DNA test available", "ht-dna-short": "DNA", "ht-tip-print": "Print tree", "ht-root-set": "Make main person", "ht-collapse-tip": "Collapse ancestors", "ht-expand-tip": "Expand ancestors", "ht-root-current": "Main person of the tree", "ht-root-done": "Main person changed", "ht-root-failed": "Could not change the main person", "dd-blog": "Blog", "dd-events": "Events",
+      "ht-dna-badge": "DNA test available", "ht-dna-short": "DNA", "ht-tip-print": "Print tree", "ht-root-set": "Make main person", "ht-collapse-tip": "Collapse ancestors", "ht-expand-tip": "Expand ancestors", "ht-root-current": "Main person of the tree", "ht-root-done": "Main person changed", "ht-root-failed": "Could not change the main person",
       "dd-archive-title": "Archive", "dd-archive-db": "Archive Database", "dd-archive-church": "Church Scans", "dd-archive-family": "Family Lists", "dd-archive-household": "Household Lists", "dd-archive-photoarchive": "Photo Archive",
       "dd-dna-title": "DNA", "dd-dna-analysis": "DNA Analysis", "dd-dna-overview": "DNA Overview", "dd-dna-matches": "DNA Matches", "dd-dna-ydna": "Y-DNA", "dd-dna-manage": "Manage DNA kits",
       "dd-search-title": "Research", "dd-search-all": "Search All Records", "dd-search-vitals": "Birth, Marriage & Death Registers", "dd-search-census": "Census Records", "dd-search-trees": "Family Trees", "dd-search-news": "Newspapers", "dd-search-immigration": "Immigration Records", 
@@ -1923,8 +1876,8 @@ const translations = {
     "ht-noname": "Unnamed",
     "ht-private": "<Private>",
     "tariffs-title": "Plans",
-    "tariff1-name": "Free", "tariff1-desc": "100 people in the family tree · forum · search",
-    "tariff2-name": "Pro", "tariff2-desc": "500 people in the family tree · forum · search · archive view",
+    "tariff1-name": "Free", "tariff1-desc": "100 people in the family tree · search",
+    "tariff2-name": "Pro", "tariff2-desc": "500 people in the family tree · search · archive view",
     "tariff3-name": "Max", "tariff3-desc": "Unlimited · all features",
     "stat-members": "Members", "stat-docs": "Documents", "stat-ocr": "OCR Accuracy", "stat-countries": "Countries",
     "feat-tag": "Features", "feat-title": "Everything for Your Family Research",
@@ -1934,7 +1887,6 @@ const translations = {
     "f3-title": "AI Assistant", "f3-desc": "Let our AI find connections, analyse documents and suggest research strategies for your family history.",
     "f4-title": "DNA Analysis", "f4-desc": "Upload your raw DNA data and find genetic relatives. Ethnicity estimates and haplogroup analysis.",
     "f5-title": "Archive Database", "f5-desc": "Access millions of digitised parish records, civil registration records and historical documents.",
-    "f6-title": "Community Forum", "f6-desc": "Connect with thousands of genealogists, ask questions and help others with their research.",
     "f7-title": "Smart Search", "f7-desc": "Search the entire database by names, places, dates and professions — including name variants.",
     "f8-title": "Geographic Maps", "f8-desc": "Track your family's migration on interactive historical maps through the centuries.",
     "how-tag": "Process", "how-title": "4 Steps to Your Family History", "how-desc": "Simple, fast and no prior knowledge required.",
@@ -1946,7 +1898,6 @@ const translations = {
     "tech-p1": "Our AI-powered OCR/HTR engine recognises historical handwriting with an accuracy of over 95%. Supports texts in more than 12 languages.",
     "tech-p2": "DNA analysis compares your genetic data with a worldwide database to identify related families.",
     "tech-dna-title": "DNA Analysis", "tech-dna-desc": "Upload raw data from 23andMe, AncestryDNA or MyHeritage.",
-    "forum-tag": "Community", "forum-title": "Recent Discussions", "forum-desc": "Join an active community of genealogy enthusiasts.",
     "fi1-title": "Church Records from Russia — Where to Find Digitised Copies?", "fi1-info": "by Maria K. · 2 hours ago · Category: Archives",
     "fi2-title": "Improving HTR Results: Tips & Tricks", "fi2-info": "by Hans B. · 5 hours ago · Category: OCR/HTR",
     "fi3-title": "DNA Match Found — What to Do Next?", "fi3-info": "by Anna S. · 1 day ago · Category: DNA",
@@ -1975,7 +1926,7 @@ const translations = {
     "err-lastname-required": "Please enter your last name.", "err-firstname-required": "Please enter your first name.", "err-patronymic-required": "Please enter your patronymic.",
     "err-address-required": "Please enter your address.", "err-email-required": "Please enter your email.", "err-password-length": "Password must be at least 8 characters.",
     "err-email-exists": "This email is already registered. Sign in (if it is not confirmed yet, we will send the code again) or reset your password.", "err-code-format": "The code is 6 digits.", "err-code-invalid": "Invalid or expired code.", "err-too-many": "Too many attempts. Please wait a few minutes and try again.", "err-server": "The server is not responding correctly. Please try again in a minute.", "err-mail-failed": "The email with the code could not be sent. Tap \"Resend code\".", "err-origin": "Please open the site at https://gamlb.org and try again.", "err-cookies": "The security check failed. Please allow cookies and reload the page.", "verify-wait": "Please wait a moment before requesting the code again.",
-    "plan1-details": "100 people · Forum · Search", "plan2-details": "500 people · Archive · Export", "plan3-details": "Unlimited · all features",
+    "plan1-details": "100 people · Search", "plan2-details": "500 people · Archive · Export", "plan3-details": "Unlimited · all features",
     "profile-account": "My Account", "profile-tree": "Family Tree", "profile-stats": "Statistics", "profile-logout": "Sign Out",
     "dd-sec-tree": "My Tree & Data", "dd-i-tree": "Tree", "dd-i-tree-desc": "Interactive family diagram",
     "dd-i-persons": "Persons List", "dd-i-persons-desc": "All added relatives",

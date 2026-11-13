@@ -23,10 +23,6 @@ test('кабинет: тёмная схема, тёмные пункты, выб
   assert.match(styles, /\.app-shell select option:checked \{ background: #d9a441;/);
 });
 
-test('форум: пункты в тех же цветах', () => {
-  assert.match(styles, /\.modal-card select\.forum-select option\{background:#12293c;color:#fff\}/);
-});
-
 test('рабочая область админки светлая (D48, по картинке владельца): светлая схема и светлые пункты', () => {
   assert.match(styles, /\.app-shell \.admin-shell \{ color-scheme: light; \}/);
   assert.doesNotMatch(styles, /\.app-shell \.admin-shell \{ color-scheme: dark; \}/);
@@ -51,11 +47,6 @@ test('белой вспышки при загрузке кабинета нет:
 test('переключатель режимов: «Админ» золотом, «Пользователь» белым', () => {
   assert.match(styles, /\.cabinet-switch button\.mode-admin \{[^}]*color: #d9a441;/);
   assert.match(styles, /\.cabinet-switch button\.mode-user \{[^}]*color: #fff;/);
-});
-
-test('лента событий: пункты не тёмные по тёмному', () => {
-  assert.match(styles, /\.timeline-filter select option \{ background: #12293c; color: #fff; \}/);
-  assert.doesNotMatch(styles, /\.timeline-filter select option \{ color: #16324a; \}/);
 });
 
 test('фильтр архива и проверка данных — в оформлении кабинета', () => {

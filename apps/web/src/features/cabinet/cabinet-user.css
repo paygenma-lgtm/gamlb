@@ -53,18 +53,6 @@
 .cabinet-user .cu-legacy .person-row{border-bottom-color:var(--a-line-soft)}
 .cabinet-user .cu-legacy .table-head{color:var(--a-muted);border-bottom-color:var(--a-line)}
 .cabinet-user .cu-legacy .persons-table tr:hover td{background:var(--a-head)}
-.cabinet-user .cu-legacy .timeline-list{max-width:none}
-.cabinet-user .cu-legacy .timeline-list::before{background:var(--a-line)}
-.cabinet-user .cu-legacy .timeline-dot{background:var(--a-gold);border-color:#fff;box-shadow:0 0 0 3px rgba(217,164,65,.2)}
-.cabinet-user .cu-legacy .timeline-body{background:var(--a-card);border-color:var(--a-line)}
-.cabinet-user .cu-legacy .timeline-body:hover{background:var(--a-head)}
-.cabinet-user .cu-legacy .timeline-year{color:var(--a-gold-text)}
-.cabinet-user .cu-legacy .timeline-body strong{color:var(--a-text)}
-.cabinet-user .cu-legacy .timeline-person,
-.cabinet-user .cu-legacy .timeline-place,
-.cabinet-user .cu-legacy .timeline-body p{color:var(--a-muted)}
-.cabinet-user .cu-legacy .timeline-filter{max-width:none}
-.cabinet-user .cu-legacy .timeline-filter select,
 .cabinet-user .cu-legacy .chk-filter select{background:#fff;border:1px solid var(--a-field-line);border-radius:8px;color:var(--a-text)}
 .cabinet-user .cu-legacy .chk-filter{color:var(--a-muted)}
 .cabinet-user .cu-legacy .photo-tile-pdf{background:var(--a-head);border-color:var(--a-line);color:var(--a-muted)}

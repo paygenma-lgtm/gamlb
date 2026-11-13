@@ -51,9 +51,9 @@ test('лимит: null — «без ограничений», а 0 остаёт�
 });
 
 test('возможности: только известные, без повторов, не массив — пусто', () => {
-  assert.deepEqual(featureKeys(['export', 'forum', 'forum', 'unlimited', 'xyz']), ['forum', 'export']);
+  assert.deepEqual(featureKeys(['export', 'search', 'search', 'unlimited', 'xyz']), ['search', 'export']);
   assert.deepEqual(featureKeys(null), []);
-  assert.deepEqual(featureKeys('forum'), []);
+  assert.deepEqual(featureKeys('search'), []);
   assert.deepEqual(featureKeys([]), []);
 });
 
@@ -93,7 +93,7 @@ test('новые ключи есть во всех трёх словарях р�
   const keys = [
     'cab-plans-current', 'cab-plans-soon', 'cab-plans-active', 'cab-plans-free-status', 'cab-plans-people',
     'cab-plans-trees', 'cab-plans-unlimited', 'cab-plans-until', 'cab-plans-includes', 'cab-plans-empty',
-    'plan-feat-forum', 'plan-feat-search', 'plan-feat-archive', 'plan-feat-export', 'plan-feat-dna'
+    'plan-feat-search', 'plan-feat-archive', 'plan-feat-export', 'plan-feat-dna'
   ];
   for (const key of keys) {
     assert.equal(i18n.split(`'${key}':`).length - 1, 3, `ключ ${key} должен быть в DE, EN и RU`);

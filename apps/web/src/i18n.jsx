@@ -29,7 +29,7 @@ const dict = {
     // Оболочка
     'top-community': 'Hauptseite',
     'top-tree': 'Stammbaum',
-    'top-analysis': 'Analyse',
+
     'top-archive': 'Archiv',
     'top-dna': 'DNA',
     'top-search': 'Suche',
@@ -244,14 +244,14 @@ const dict = {
     // Навигация
     'nav-overview': 'Übersicht',
     'nav-my-tree': 'Mein Stammbaum',
-    'nav-timeline': 'Chronologie',
-    'nav-family-map': 'Familienkarte',
+
+
     'nav-persons': 'Personenliste',
     'nav-photos': 'Medienarchiv',
     'nav-import': 'Export/Import',
     'nav-backup': 'Datensicherung',
     'nav-manage': 'Verwaltung',
-    'nav-sources': 'Quellen',
+
     'nav-archive': 'Archivdatenbank',
     'nav-dna': 'DNA',
     'dna-tab-overview': 'Übersicht',
@@ -507,9 +507,6 @@ const dict = {
     'dna-haplo-hint': 'Die Haplogruppe wird aus dem Bericht Ihres Labors übernommen (MyHeritage, FamilyTreeDNA, 23andMe zeigen sie im Konto an) — zum Beispiel R1a-M458. GAMLB berechnet sie derzeit nicht aus der Rohdatei.',
     'nav-research': 'Forschung',
     'nav-messages': 'Nachrichten',
-    'nav-forum': 'Forum',
-    'nav-blog': 'Blog',
-    'nav-events': 'Veranstaltungen',
     'nav-experts': 'Experten',
     // Меню пользователя
     'um-sec-tree': 'Mein Stammbaum & Daten',
@@ -538,7 +535,7 @@ const dict = {
     'cab-dates-title': 'Gedenktage', 'cab-dates-desc': 'Die nächsten 90 Tage', 'cab-feed-title': 'Aktivitäten', 'cab-feed-desc': 'Letzte Änderungen im Stammbaum',
     'cab-start-title': 'Womit beginnen', 'cab-start-desc': 'Hinweise nach dem Stand Ihres Stammbaums', 'cab-start-done': 'Die Grunddaten sind ausgefüllt.',
     'cab-tip-people': 'Fügen Sie die erste Person hinzu.', 'cab-tip-docs': 'Laden Sie ein Foto oder ein Dokument hoch.',
-    'cab-tip-sources': 'Fügen Sie eine Quelle hinzu: Kirchenbuch, Archivakte oder Buch.', 'cab-tip-events': 'Tragen Sie Geburt, Heirat oder Tod einer Person ein.',
+    'cab-tip-events': 'Tragen Sie Geburt, Heirat oder Tod einer Person ein.',
     'cab-trees-title': 'Meine Stammbäume', 'cab-trees-desc': 'Stammbäume, die Ihnen gehören: Einstellungen und Sicherungskopie.',
     'cab-trees-empty': 'Sie haben noch keinen eigenen Stammbaum', 'cab-col-created': 'angelegt',
     'cab-open-settings': 'Einstellungen', 'cab-backup': 'Sicherungskopie',
@@ -554,7 +551,7 @@ const dict = {
     'cab-plan-title': 'Tarif und Nutzung', 'cab-plan-desc': 'Ihr aktueller Tarif.',
     'cab-plans-current': 'Ihr Tarif', 'cab-plans-soon': 'Bald verfügbar', 'cab-plans-active': 'Aktiv', 'cab-plans-free-status': 'Kostenloser Tarif · mit Einschränkungen',
     'cab-plans-people': 'Personen', 'cab-plans-trees': 'Stammbäume', 'cab-plans-unlimited': 'unbegrenzt', 'cab-plans-until': 'bis', 'cab-plans-includes': 'Enthalten', 'cab-plans-empty': 'Tarife sind noch nicht verfügbar.',
-    'plan-feat-forum': 'Forum', 'plan-feat-search': 'Suche', 'plan-feat-archive': 'Archiv', 'plan-feat-export': 'Export', 'plan-feat-dna': 'DNA',
+    'plan-feat-search': 'Suche', 'plan-feat-archive': 'Archiv', 'plan-feat-export': 'Export', 'plan-feat-dna': 'DNA',
     'um-privacy': 'Datenschutz', 'um-privacy-desc': 'Sichtbarkeit für Verwandte',
     'um-notifications': 'Benachrichtigungen', 'um-notifications-desc': 'Geburtstage und Übereinstimmungen',
     'um-import': 'Export/Import', 'um-import-desc': 'GEDCOM-Format',
@@ -584,15 +581,15 @@ const dict = {
     'p-mytree': 'MEIN STAMMBAUM',
     'p-persons': 'PERSONENLISTE',
     'p-photos': 'MEDIENARCHIV',
-    'p-timeline': 'CHRONOLOGIE',
-    'p-map': 'FAMILIENKARTE',
+
+
     'p-import': 'EXPORT / IMPORT',
     'p-backup': 'DATENSICHERUNG',
     'p-manage': 'VERWALTUNG',
-    'p-sources': 'BELEGE',
+
     'p-archive': 'ARCHIVDATENBANK',
     'p-community': 'GEMEINSCHAFT',
-    'p-blog': 'BLOG',
+
     'p-dna': 'DNA-PROFIL',
     'p-profile': 'PROFIL',
     'p-number': 'Nummer',
@@ -606,20 +603,20 @@ const dict = {
     'f-avatar-onlyme': 'Nur für mich sichtbar',
     'f-avatar-nobody': 'Nirgends anzeigen',
     'd-avatar-vis': 'Wird kein Foto angezeigt, erscheinen stattdessen Ihre Initialen.',
-    'p-topic': 'THEMA',
+
     'h-tree': 'Familienstammbaum',
     'h-all-rel': 'Alle Verwandten',
     'h-my-photos': 'Meine Fotos und Dokumente',
-    'h-events-feed': 'Ereignis-Feed',
-    'h-geo': 'Geografie der Familie',
+
+
     'h-gedcom': 'Arbeiten mit GEDCOM',
     'h-download': 'Herunterladen und speichern',
     'h-tree-params': 'Stammbaum-Einstellungen',
-    'h-sources': 'Quellen und Zitate',
+
     'h-catalog': 'Fundkatalog',
-    'h-forum': 'Forum',
-    'h-news': 'Nachrichten und Artikel',
-    'h-events': 'Veranstaltungen',
+
+
+
     'h-experts': 'Experten und Forscher',
     'h-dna': 'DNA-Tests und Übereinstimmungen',
     'h-personal': 'Persönliche Daten',
@@ -627,16 +624,16 @@ const dict = {
     'd-tree': 'Die Personen sind anhand der Eltern-Kind-Beziehungen nach Generationen gruppiert.',
     'd-persons': 'Alphabetische Liste aller hinzugefügten Personen.',
     'd-photos': 'Fotos, Scans von Dokumenten und Bescheinigungen.',
-    'd-timeline': 'Alle Ereignisse des Stammbaums in chronologischer Reihenfolge.',
-    'd-map': 'Geburts-, Sterbe- und andere Ereignisorte auf der Karte.',
+
+
     'd-import': 'Importieren oder exportieren Sie Ihren Stammbaum im internationalen Format.',
     'd-backup': 'Vollständige Kopie des Stammbaums — Personen, Beziehungen, Quellen, GEDCOM und alle hochgeladenen Fotos/Dokumente — in einem ZIP-Archiv.',
     'd-manage': 'Einstellungen zu Sichtbarkeit und Grunddaten.',
-    'd-sources': 'Dokumente, Archive und Links, die die Angaben im Stammbaum belegen.',
+
     'd-archive': 'Ein für alle Nutzer gemeinsames Verzeichnis von Kirchenbüchern, Familien- und Haushaltslisten.',
-    'd-forum': 'Diskussionen und Fragen von Familienforschern.',
-    'd-blog': 'Beiträge des GAMLB-Teams.',
-    'd-events': 'Treffen, Webinare und Veranstaltungen für Familienforscher.',
+
+
+
     'd-experts': 'Fachleute, die bei der Archivrecherche helfen.',
     'd-dna': 'Erfassung durchgeführter DNA-Tests und gefundener Übereinstimmungen. Rohdaten werden nicht ausgewertet — die Angaben werden manuell anhand der Ergebnisse von 23andMe, MyHeritage usw. eingetragen.',
     'd-profile': 'Verwalten Sie Ihr Konto und Ihr Abonnement.',
@@ -645,12 +642,12 @@ const dict = {
     'e-tree': 'Noch keine Personen im Stammbaum',
     'e-nobody': 'Niemand gefunden',
     'e-nothing': 'Noch nichts hochgeladen',
-    'e-events': 'Noch keine Ereignisse',
-    'e-map': 'Noch keine Orte auf der Karte',
-    'e-sources': 'Noch keine Quellen',
+
+
+
     'e-records': 'Keine Einträge gefunden',
-    'e-topics': 'Noch keine Themen',
-    'e-posts': 'Noch keine Beiträge',
+
+
     'e-list': 'Die Liste ist noch leer',
     'e-dna-tests': 'Noch keine DNA-Tests hinzugefügt',
     'e-matches': 'Noch keine Übereinstimmungen',
@@ -658,23 +655,23 @@ const dict = {
     'et-first': 'Fügen Sie die erste Person hinzu, um zu beginnen.',
     'et-persons': 'Fügen Sie Personen zum Stammbaum hinzu — sie erscheinen dann hier.',
     'et-photos': 'Fügen Sie die ersten Fotos oder Dokumentenscans hinzu.',
-    'et-events': 'Fügen Sie das erste Ereignis hinzu — Geburt, Heirat, Umzug.',
-    'et-map': 'Geben Sie bei Personen den Geburts- oder Sterbeort an oder fügen Sie in der Chronologie ein Ereignis mit Ort hinzu — der Ort wird automatisch anhand des Namens bestimmt und erscheint hier.',
-    'et-sources': 'Fügen Sie die erste Quelle hinzu — ein Dokument, eine Archivbescheinigung oder einen Link.',
+
+
+
     'et-catalog': 'Fügen Sie den ersten Katalogeintrag hinzu oder ändern Sie die Filter.',
-    'et-topics': 'Erstellen Sie das erste Diskussionsthema.',
-    'et-events2': 'Fügen Sie das erste Treffen oder Webinar hinzu.',
+
+
     'et-experts': 'Tragen Sie sich als Experte ein oder warten Sie, bis es jemand anderes tut.',
     'et-dna': 'Fügen Sie den ersten durchgeführten Test hinzu.',
     'et-match': 'Fügen Sie eine auf der Testwebsite gefundene Übereinstimmung hinzu.',
-    'et-citations': 'Es gibt noch kein Zitat, das mit einer Person im Stammbaum verknüpft ist.',
-    'et-replies': 'Noch keine Antworten — seien Sie der Erste.',
+
+
     'cs-research': 'Der Suchverlauf wird noch nicht gespeichert',
     'cs-research-t': 'Hier erscheint der Verlauf Ihrer Recherchen in den Archivdatenbanken.',
     'cs-matches': 'Übereinstimmungen werden noch nicht gesucht',
     'cs-matches-t': 'Die automatische Suche nach gemeinsamen Vorfahren in anderen Stammbäumen ist noch nicht umgesetzt.',
     'cs-messages': 'Private Nachrichten sind noch nicht verfügbar',
-    'cs-messages-t': 'Der Direktchat mit anderen Forschern folgt später — das Forum ist bereits verfügbar.',
+    'cs-messages-t': 'Der Direktchat mit anderen Forschern folgt später.',
     'cs-access': 'Gemeinsamer Zugriff ist noch nicht verfügbar',
     'cs-access-t': 'Das Einladen von Verwandten zur Bearbeitung des Stammbaums ist in Arbeit.',
     'cs-activity': 'Der Aktivitäts-Feed wird noch nicht geführt',
@@ -682,21 +679,21 @@ const dict = {
     'cs-notif': 'Benachrichtigungen sind noch nicht einstellbar',
     'cs-notif-t': 'Die Einstellung von Hinweisen zu Geburtstagen und Übereinstimmungen folgt später.',
     'b-add-person': 'Person hinzufügen',
-    'b-add-source': 'Quelle hinzufügen',
-    'b-add-event': 'Ereignis hinzufügen',
+
+
     'b-add-archive': 'Zur Archivdatenbank hinzufügen',
     'b-add-expert': 'Zur Expertenliste hinzufügen',
     'b-add-dna': 'DNA-Test hinzufügen',
     'b-add-match': 'DNA-Übereinstimmung hinzufügen',
-    'b-new-topic': 'Forumsthema erstellen',
-    'b-write-blog': 'Blogbeitrag schreiben',
+
+
     'b-import': 'GEDCOM importieren',
     'b-export': 'GEDCOM exportieren',
     'b-cancel': 'Abbrechen',
     'b-delete': 'Löschen',
     'b-saved': 'Gespeichert',
     'b-search': 'Suche',
-    'b-more': 'Mehr erfahren →',
+
     'b-open-source': 'Quelle öffnen →',
     'b-link-arrow': 'Link →',
     'b-home': 'Startseite',
@@ -704,7 +701,7 @@ const dict = {
     'b-search-all': 'Suche in allen Einträgen',
     'b-loading': 'Wird geladen…',
     'b-imported': 'Importiert',
-    'b-link-person': 'Quelle mit Person verknüpfen',
+
     'b-click-select': 'klicken, um auszuwählen',
     'b-or': 'oder ',
     'b-cheatsheet': 'Tastenkürzel',
@@ -802,21 +799,21 @@ const dict = {
     'f-title': 'Bezeichnung',
     'f-treename': 'Name des Stammbaums',
     'f-desc': 'Beschreibung',
-    'f-heading': 'Titel',
-    'f-text': 'Text',
-    'f-date': 'Datum',
-    'f-place': 'Ort',
+
+
+
+
     'f-type': 'Typ',
     'f-link': 'Link',
-    'f-url': 'Link (URL)',
+
     'f-link-digital': 'Link (falls eine digitale Kopie vorliegt)',
     'f-note': 'Anmerkung',
     'f-caption': 'Bildunterschrift',
-    'f-page': 'Seite',
+
     'f-region': 'Region',
     'f-settlement': 'Ortschaft',
     'f-confession': 'Konfession',
-    'f-recordno': 'Eintragsnummer',
+
     'f-repo': 'Archiv/Repositorium',
     'f-speciality': 'Spezialisierung',
     'f-about': 'Über mich',
@@ -837,19 +834,19 @@ const dict = {
     'f-yearfrom': 'Jahr von',
     'f-yearto': 'Jahr bis',
     'f-photodate': 'Aufnahmedatum',
-    'f-pubdate': 'Veröffentlichungsdatum',
-    'f-author': 'Autor',
-    'f-author-c': 'Autor:',
-    'f-date-c': 'Datum:',
-    'f-archive-c': 'Archiv:',
-    'f-link-c': 'Link:',
+
+
+
+
+
+
     'f-birth-c': 'Geburt:',
     'f-death-c': 'Tod:',
-    'f-citation': 'Zitat / Anmerkung',
-    'f-exact': 'Genauer Wortlaut aus dem Dokument',
-    'f-firstmsg': 'Erster Beitrag (optional)',
-    'f-optional': 'Optional',
-    'f-optional-det': 'Optionale Angaben',
+
+
+
+
+
     'f-main': 'Grundeinstellungen',
     'f-subscription': 'Abonnement',
     'f-visibility': 'Sichtbarkeit',
@@ -862,30 +859,34 @@ const dict = {
     'f-all-reg': 'Alle registrierten Nutzer',
     'f-danger': 'Gefahrenzone',
     'f-danger-t': 'Das Löschen des Stammbaums ist endgültig — alle Personen, Beziehungen und Ereignisse werden entfernt.',
-    'f-geo-note': 'Die Koordinaten werden beim Speichern automatisch anhand des Ortsnamens ermittelt (OpenStreetMap). Wird ein Ort nicht auf der Karte gefunden, konnte die genaue Schreibweise nicht erkannt werden.',
+
+
+
+
+
     'nf-record': 'NEUER EINTRAG',
     'nf-catalog': 'NEUER KATALOGEINTRAG',
-    'nf-article': 'NEUER ARTIKEL',
-    'nf-topic': 'NEUES THEMA',
-    'nf-citation': 'NEUES ZITAT',
-    'nf-event': 'NEUES EREIGNIS',
+
+
+
+
     'nf-match': 'NEUE ÜBEREINSTIMMUNG',
-    'nf-source': 'NEUE QUELLE',
+
     'nf-test': 'NEUER TEST',
     'ph-name': 'Nach Namen suchen…',
     'ph-title-note': 'Bezeichnung, Anmerkung…',
-    'ph-reply': 'Ihre Antwort…',
+
     'ph-city': 'Stadt, Land',
-    'ph-online': 'Online / Stadt',
+
     'ph-ivan': 'Zum Beispiel: Johann',
     'ph-odessa': 'Zum Beispiel: Odessa',
     'ph-volga': 'Zum Beispiel: Wolgagebiet',
     'ph-wedding': 'Zum Beispiel: Hochzeitsfoto, 1952',
-    'ph-metric': 'Zum Beispiel: Kirchenbuch der Gemeinde, 1880',
-    'ph-searching': 'Zum Beispiel: Ich suche Kirchenbücher aus dem Gebiet Odessa',
+
+
     'ph-stmary': 'Kirchenbuch der St.-Marien-Gemeinde',
-    'ph-odessa-full': 'Odessa, Russisches Reich',
-    'ph-gako': 'Staatsarchiv, Bestand 123',
+
+
     'ph-volga-germans': 'Wolgadeutsche',
     'ph-lutherans': 'Lutheraner',
     'ph-martens': 'Martens',
@@ -915,21 +916,21 @@ const dict = {
     's-upload': 'Hochladen',
     's-uploading': 'Wird hochgeladen…',
     's-importing': 'Wird importiert…',
-    's-publish': 'Veröffentlichen',
-    's-publishing': 'Wird veröffentlicht…',
-    's-reply': 'Antworten',
-    's-sending': 'Wird gesendet…',
+
+
+
+
     's-ocr': 'Text erkennen (OCR)',
     's-ocr-again': 'Erneut erkennen',
     's-ocr-running': 'Wird erkannt (kann bis zu einer Minute dauern)…',
     'v-name': 'Bitte einen Namen eingeben.',
     'v-title': 'Bitte eine Bezeichnung eingeben.',
-    'v-source': 'Bitte den Namen der Quelle eingeben.',
-    'v-event': 'Bitte den Namen des Ereignisses eingeben.',
-    'v-topic': 'Bitte einen Thementitel eingeben.',
+
+
+
     'v-match': 'Bitte den Namen der Übereinstimmung eingeben.',
-    'v-person': 'Bitte eine Person auswählen.',
-    'v-title-text': 'Bitte Titel und Text ausfüllen.',
+
+
     'v-company': 'Bitte den Anbieter des Tests angeben.',
     'v-filesize': 'Die Datei ist zu groß (max. 25 MB).',
     'v-filetype': 'Es werden nur Bilder (JPEG/PNG/WEBP/GIF/HEIC) und PDF unterstützt.',
@@ -940,126 +941,104 @@ const dict = {
     'x-import': 'Fehler beim Importieren: ',
     'x-ocr': 'Fehler bei der Texterkennung: ',
     'c-person': 'Diese Person aus dem Stammbaum löschen?',
-    'c-event': 'Dieses Ereignis löschen?',
+
     'c-file': 'Diese Datei löschen?',
-    'c-message': 'Diesen Beitrag löschen?',
+
     'c-record': 'Diesen Eintrag löschen?',
     'c-catalog': 'Diesen Eintrag aus dem Katalog löschen?',
-    'c-citation': 'Dieses Zitat löschen?',
+
     'c-match': 'Diese Übereinstimmung löschen?',
-    'c-source': 'Diese Quelle mitsamt allen Zitaten löschen?',
+
     'c-dna': 'Dieses DNA-Profil ausblenden und Einwilligungen widerrufen? Die Quelldateien bleiben gespeichert.',
     'c-tree': 'Diesen Stammbaum mitsamt allen Personen und Beziehungen löschen? Das lässt sich nicht rückgängig machen.',
     'o-noname': 'Ohne Namen',
-    'o-nocit': 'Keine Zitate',
-    'o-noperson': 'Keiner Person zugeordnet',
+
+
     'o-drop': 'Datei hierher ziehen',
-    'o-later': 'Schauen Sie später wieder vorbei.',
-    'o-firstpost': 'Schreiben Sie den ersten Artikel.',
+
+
     'o-wip': 'Dieser Bereich ist noch in Arbeit — er erscheint in einem der nächsten Updates.',
     'o-matches-found': 'Für diesen Test gefundene Übereinstimmungen',
-    'o-online': 'Online',
+
     'o-free': 'Kostenlos',
-    'o-author-p': 'Autor: ',
-    // Форум: разделы, конфессия, вложения
-    // Форум: названия и описания разделов, названия конфессий
-    'forum-sec-prussia': 'Preußen',
-    'forum-sec-prussia-desc': 'Urheimat: West- und Ostpreußen, Weichseldelta, von wo die Auswanderung nach Russland ausging',
-    'forum-sec-tsarist_russia': 'Zarenreich Russland',
-    'forum-sec-tsarist_russia-desc': 'Manifest Katharinas II., allgemeine Anfangsphase der Ansiedlung im Russischen Reich',
-    'forum-sec-volga': 'Wolgagebiet',
-    'forum-sec-volga-desc': 'Kolonien an beiden Ufern der Wolga',
-    'forum-sec-old_samara': 'Alt-Samara-Kolonien',
-    'forum-sec-old_samara-desc': 'Alt-Samara — Alexandertal und weitere Kolonien, gegründet ab 1853–1858',
-    'forum-sec-new_samara': 'Neu-Samara-Kolonien',
-    'forum-sec-new_samara-desc': 'Neu-Samara-Kolonien, gegründet 1890–1892 von Siedlern vom Fluss Molotschna (heute Gebiet Orenburg)',
-    'forum-sec-turkestan': 'Turkestan',
-    'forum-sec-turkestan-desc': 'Auswanderung ab den 1880er Jahren — Talas-Tal, Choresm, Tschuital',
-    'forum-sec-saratov': 'Saratow',
-    'forum-sec-saratov-desc': 'Verwaltungs- und Kulturzentrum der Wolgadeutschen',
-    'forum-conf-mennonites': 'Mennoniten',
-    'forum-conf-lutherans': 'Lutheraner',
-    'forum-conf-baptists': 'Baptisten',
-    'forum-conf-catholics': 'Katholiken',
-    'forum-conf-orthodox': 'Orthodoxe',
-    'forum-all-sections': 'Alle Bereiche',
-    // Меню колоний: 12 заголовков (ось отдельная от forum-sec-*)
-    'colony-heading-prussia': 'Preußen',
-    'colony-heading-saratov': 'Saratow',
-    'colony-heading-khortitsa': 'Chortitza',
-    'colony-heading-volhynia': 'Wolhynien',
-    'colony-heading-molochna': 'Molotschna',
-    'colony-heading-black_sea': 'Schwarzmeergebiet',
-    'colony-heading-am_trakt': 'Am Trakt',
-    'colony-heading-old_samara': 'Alt-Samara',
-    'colony-heading-kuban': 'Kuban',
-    'colony-heading-new_samara': 'Neu-Samara',
-    'colony-heading-turkestan': 'Turkestan',
-    'colony-heading-other': 'Andere',
-    'colony-menu-title': 'Mutterkolonien',
-    'colony-menu-any': 'Alle Kolonien',
-    'colony-pick-heading': 'Kopfzeile wählen',
-    'colony-pick-mother': 'Mutterkolonie',
-    'colony-pick-settlement': 'Ortschaft',
-    'colony-any-mother': 'Alle Kolonien dieser Kopfzeile',
-    'colony-any-settlement': 'Alle Orte dieser Kolonie',
-    'colony-needs-verification': 'Name wird noch geprüft',
-    'colony-suggest-settlement': 'Ort vorschlagen',
-    'colony-suggest-name-de': 'Deutscher Name',
-    'colony-suggest-name-ru': 'Russischer/sowjetischer Name',
-    'colony-suggest-year': 'Gründungsjahr',
-    'colony-suggest-note': 'Quelle / Kommentar',
-    'colony-suggest-sent': 'Vorschlag wurde zur Prüfung an den Administrator gesendet.',
-    'colony-suggest-need-name': 'Geben Sie mindestens einen Namen an.',
-    'colony-suggestions-pending': 'Ausstehende Vorschläge',
-    'colony-suggest-accept': 'Annehmen',
-    'colony-suggest-reject': 'Ablehnen',
-    'forum-col-topic': 'Thema',
-    'forum-col-answers': 'Antworten',
-    'forum-col-views': 'Zugriffe',
-    'forum-col-last': 'Letzter Beitrag',
-    'forum-topics-total': 'Themen',
-    'forum-section': 'Bereich',
-    'forum-section-pick': 'Bereich wählen',
-    'forum-confession': 'Konfession',
-    'forum-confession-any': 'Alle Konfessionen',
-    'forum-confession-none': 'Nicht angegeben',
-    'forum-replies': 'Antwort(en)',
-    'forum-back': '← Zurück zu den Themen',
-    'forum-attach': 'Dateien anhängen',
-    'forum-attach-hint': 'JPG, PNG, PDF, DOC, DOCX — bis 10 MB pro Datei',
-    'forum-download': 'Herunterladen',
-    'forum-file-type': 'Dateityp nicht erlaubt: ',
-    'forum-file-too-large': 'Datei größer als 10 MB: ',
-    'v-section': 'Bitte einen Bereich wählen.',
-    'c-attachment': 'Diesen Anhang löschen?',
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     'o-kit-p': 'Kit: ',
-    'o-page-p': 'S. ',
-    'b-add-citation': 'Zitat hinzufügen',
+
+
     's-upload2': 'Hochladen',
-    'b-new-article': 'Neuer Artikel',
-    'b-new-topic2': 'Neues Thema',
+
+
     'b-open-pdf': 'PDF öffnen',
     'b-dl-gedcom': 'GEDCOM herunterladen',
     'b-del-tree': 'Stammbaum löschen',
     'b-delete2': 'Löschen',
-    'ev-birth': 'Geburt',
-    'ev-death': 'Tod',
-    'ev-marriage': 'Heirat',
-    'ev-baptism': 'Taufe',
-    'ev-immigration': 'Umzug/Auswanderung',
-    'ev-residence': 'Wohnsitz',
-    'ev-occupation': 'Beruf',
-    'ev-military': 'Militärdienst',
-    'ev-education': 'Ausbildung',
+
+
+
+
+
+
+
+
+
     'ev-other': 'Sonstiges',
-    'st-document': 'Dokument',
-    'st-archive': 'Archiv',
+
+
     'st-church': 'Kirchenbuch',
-    'st-metric': 'Kirchenbuch (Matrikel)',
+
     'st-census': 'Volkszählung',
-    'st-media': 'Medien',
-    'st-publication': 'Veröffentlichung',
+
+
     'st-family': 'Familienliste',
     'st-household': 'Haushaltsliste',
     'st-genealogy': 'Genealogie',
@@ -1075,7 +1054,7 @@ const dict = {
     'foot-rights': 'All rights reserved',
     'top-community': 'Main',
     'top-tree': 'Tree',
-    'top-analysis': 'Analysis',
+
     'top-archive': 'Archive',
     'top-dna': 'DNA',
     'top-search': 'Search',
@@ -1289,14 +1268,14 @@ const dict = {
     'error': 'Error: ',
     'nav-overview': 'Overview',
     'nav-my-tree': 'My tree',
-    'nav-timeline': 'Timeline',
-    'nav-family-map': 'Family map',
+
+
     'nav-persons': 'Persons list',
     'nav-photos': 'Media archive',
     'nav-import': 'Export/Import',
     'nav-backup': 'Backup',
     'nav-manage': 'Management',
-    'nav-sources': 'Sources',
+
     'nav-archive': 'Archive database',
     'nav-dna': 'DNA',
     'dna-tab-overview': 'Overview',
@@ -1552,9 +1531,6 @@ const dict = {
     'dna-haplo-hint': 'Take the haplogroup from your testing lab report (MyHeritage, FamilyTreeDNA and 23andMe show it in your account) — for example R1a-M458. GAMLB does not currently compute it from the raw file.',
     'nav-research': 'Research',
     'nav-messages': 'Messages',
-    'nav-forum': 'Forum',
-    'nav-blog': 'Blog',
-    'nav-events': 'Events',
     'nav-experts': 'Experts',
     'um-sec-tree': 'My tree & data',
     'um-tree': 'Tree', 'um-tree-desc': 'Interactive family diagram',
@@ -1582,7 +1558,7 @@ const dict = {
     'cab-dates-title': 'Anniversaries', 'cab-dates-desc': 'The next 90 days', 'cab-feed-title': 'Activity', 'cab-feed-desc': 'Latest changes in the tree',
     'cab-start-title': 'Where to start', 'cab-start-desc': 'Hints based on the state of your tree', 'cab-start-done': 'The basics are filled in.',
     'cab-tip-people': 'Add the first person.', 'cab-tip-docs': 'Upload a photo or a document.',
-    'cab-tip-sources': 'Add a source: church book, archive file or book.', 'cab-tip-events': 'Enter a birth, marriage or death of a person.',
+    'cab-tip-events': 'Enter a birth, marriage or death of a person.',
     'cab-trees-title': 'My trees', 'cab-trees-desc': 'Trees you own: settings and backup.',
     'cab-trees-empty': 'You don\'t own a tree yet', 'cab-col-created': 'created',
     'cab-open-settings': 'Settings', 'cab-backup': 'Backup',
@@ -1598,7 +1574,7 @@ const dict = {
     'cab-plan-title': 'Plan and usage', 'cab-plan-desc': 'Your current plan.',
     'cab-plans-current': 'Your plan', 'cab-plans-soon': 'Coming soon', 'cab-plans-active': 'Active', 'cab-plans-free-status': 'Free plan · with limits',
     'cab-plans-people': 'People', 'cab-plans-trees': 'Family trees', 'cab-plans-unlimited': 'unlimited', 'cab-plans-until': 'until', 'cab-plans-includes': 'Included', 'cab-plans-empty': 'Plans are not available yet.',
-    'plan-feat-forum': 'Forum', 'plan-feat-search': 'Search', 'plan-feat-archive': 'Archive', 'plan-feat-export': 'Export', 'plan-feat-dna': 'DNA',
+    'plan-feat-search': 'Search', 'plan-feat-archive': 'Archive', 'plan-feat-export': 'Export', 'plan-feat-dna': 'DNA',
     'um-privacy': 'Privacy', 'um-privacy-desc': 'Visibility to relatives',
     'um-notifications': 'Notifications', 'um-notifications-desc': 'Birthdays and matches',
     'um-import': 'Export/Import', 'um-import-desc': 'GEDCOM format',
@@ -1626,15 +1602,15 @@ const dict = {
     'p-mytree': 'MY TREE',
     'p-persons': 'PERSONS LIST',
     'p-photos': 'MEDIA ARCHIVE',
-    'p-timeline': 'TIMELINE',
-    'p-map': 'FAMILY MAP',
+
+
     'p-import': 'EXPORT / IMPORT',
     'p-backup': 'BACKUP',
     'p-manage': 'MANAGEMENT',
-    'p-sources': 'EVIDENCE',
+
     'p-archive': 'ARCHIVE DATABASE',
     'p-community': 'COMMUNITY',
-    'p-blog': 'BLOG',
+
     'p-dna': 'DNA PROFILE',
     'p-profile': 'PROFILE',
     'p-number': 'Number',
@@ -1648,20 +1624,20 @@ const dict = {
     'f-avatar-onlyme': 'Visible to me only',
     'f-avatar-nobody': 'Do not show anywhere',
     'd-avatar-vis': 'When the photo is not shown, your initials appear instead.',
-    'p-topic': 'TOPIC',
+
     'h-tree': 'Family tree',
     'h-all-rel': 'All relatives',
     'h-my-photos': 'My photos and documents',
-    'h-events-feed': 'Events feed',
-    'h-geo': 'Family geography',
+
+
     'h-gedcom': 'Working with GEDCOM',
     'h-download': 'Download and save',
     'h-tree-params': 'Tree settings',
-    'h-sources': 'Sources and citations',
+
     'h-catalog': 'Findings catalogue',
-    'h-forum': 'Forum',
-    'h-news': 'News and articles',
-    'h-events': 'Events',
+
+
+
     'h-experts': 'Experts and researchers',
     'h-dna': 'DNA tests and matches',
     'h-personal': 'Personal data',
@@ -1669,16 +1645,16 @@ const dict = {
     'd-tree': 'People are grouped by generation based on parent relationships.',
     'd-persons': 'Alphabetical list of all added people.',
     'd-photos': 'Photos, scans of documents and certificates.',
-    'd-timeline': 'All tree events in chronological order.',
-    'd-map': 'Places of birth, death and other events on the map.',
+
+
     'd-import': 'Import or export your family tree in the international format.',
     'd-backup': 'A complete copy of the tree — people, relationships, sources, GEDCOM and all uploaded photos/documents — in a single zip archive.',
     'd-manage': 'Visibility and basic data settings.',
-    'd-sources': 'Documents, archives and links supporting the facts in the tree.',
+
     'd-archive': 'A shared index of church books, family and household lists available to all users.',
-    'd-forum': 'Discussions and questions from family researchers.',
-    'd-blog': 'Posts from the GAMLB team.',
-    'd-events': 'Meetings, webinars and events for family researchers.',
+
+
+
     'd-experts': 'Specialists ready to help with archive research.',
     'd-dna': 'A record of completed DNA tests and found matches. Raw genetic files are not parsed — data is entered manually from results on 23andMe, MyHeritage, etc.',
     'd-profile': 'Manage your account and subscription.',
@@ -1687,12 +1663,12 @@ const dict = {
     'e-tree': 'No people in the tree yet',
     'e-nobody': 'Nobody found',
     'e-nothing': 'Nothing uploaded yet',
-    'e-events': 'No events yet',
-    'e-map': 'No places on the map yet',
-    'e-sources': 'No sources yet',
+
+
+
     'e-records': 'No records found',
-    'e-topics': 'No topics yet',
-    'e-posts': 'No posts yet',
+
+
     'e-list': 'The list is still empty',
     'e-dna-tests': 'No DNA tests added yet',
     'e-matches': 'No matches yet',
@@ -1700,23 +1676,23 @@ const dict = {
     'et-first': 'Add the first person to get started.',
     'et-persons': 'Add people to the tree — they will appear here.',
     'et-photos': 'Add your first photos or document scans.',
-    'et-events': 'Add the first event — birth, marriage, relocation.',
-    'et-map': 'Set a birth or death place for people, or add an event with a place in the Timeline — it will be located automatically by name and appear here.',
-    'et-sources': 'Add your first source — a document, an archival record or a link.',
+
+
+
     'et-catalog': 'Add the first catalogue entry or change the filters.',
-    'et-topics': 'Create the first discussion topic.',
-    'et-events2': 'Add the first meeting or webinar.',
+
+
     'et-experts': 'Add yourself as an expert or wait for someone else to do so.',
     'et-dna': 'Add your first completed test.',
     'et-match': 'Add a match found on the testing site.',
-    'et-citations': 'There are no citations linked to a person in the tree yet.',
-    'et-replies': 'No replies yet — be the first.',
+
+
     'cs-research': 'Search history is not being kept yet',
     'cs-research-t': 'This will show your search history across archive databases.',
     'cs-matches': 'Matches are not being searched yet',
     'cs-matches-t': 'Automatic search for common ancestors across other trees is not implemented yet.',
     'cs-messages': 'Private messages are not available yet',
-    'cs-messages-t': 'Direct chat with other researchers will come later — the forum is already available.',
+    'cs-messages-t': 'Direct chat with other researchers will come later.',
     'cs-access': 'Shared access is not available yet',
     'cs-access-t': 'Inviting relatives to edit the tree is in development.',
     'cs-activity': 'The activity feed is not being kept yet',
@@ -1724,21 +1700,21 @@ const dict = {
     'cs-notif': 'Notifications cannot be configured yet',
     'cs-notif-t': 'Setting up alerts for birthdays and matches will come later.',
     'b-add-person': 'Add person',
-    'b-add-source': 'Add source',
-    'b-add-event': 'Add event',
+
+
     'b-add-archive': 'Add to archive database',
     'b-add-expert': 'Add to expert list',
     'b-add-dna': 'Add DNA test',
     'b-add-match': 'Add DNA match',
-    'b-new-topic': 'Create forum topic',
-    'b-write-blog': 'Write a blog post',
+
+
     'b-import': 'Import GEDCOM',
     'b-export': 'Export GEDCOM',
     'b-cancel': 'Cancel',
     'b-delete': 'Delete',
     'b-saved': 'Saved',
     'b-search': 'Search',
-    'b-more': 'Learn more →',
+
     'b-open-source': 'Open source →',
     'b-link-arrow': 'Link →',
     'b-home': 'Home',
@@ -1746,7 +1722,7 @@ const dict = {
     'b-search-all': 'Search all records',
     'b-loading': 'Loading…',
     'b-imported': 'Imported',
-    'b-link-person': 'Link source to a person',
+
     'b-click-select': 'click to select',
     'b-or': 'or ',
     'b-cheatsheet': 'Keyboard shortcuts',
@@ -1844,21 +1820,21 @@ const dict = {
     'f-title': 'Name',
     'f-treename': 'Tree name',
     'f-desc': 'Description',
-    'f-heading': 'Title',
-    'f-text': 'Text',
-    'f-date': 'Date',
-    'f-place': 'Place',
+
+
+
+
     'f-type': 'Type',
     'f-link': 'Link',
-    'f-url': 'Link (URL)',
+
     'f-link-digital': 'Link (if a digital copy exists)',
     'f-note': 'Note',
     'f-caption': 'Caption',
-    'f-page': 'Page',
+
     'f-region': 'Region',
     'f-settlement': 'Settlement',
     'f-confession': 'Denomination',
-    'f-recordno': 'Record number',
+
     'f-repo': 'Archive/repository',
     'f-speciality': 'Specialisation',
     'f-about': 'About me',
@@ -1879,19 +1855,19 @@ const dict = {
     'f-yearfrom': 'Year from',
     'f-yearto': 'Year to',
     'f-photodate': 'Date taken',
-    'f-pubdate': 'Publication date',
-    'f-author': 'Author',
-    'f-author-c': 'Author:',
-    'f-date-c': 'Date:',
-    'f-archive-c': 'Archive:',
-    'f-link-c': 'Link:',
+
+
+
+
+
+
     'f-birth-c': 'Birth:',
     'f-death-c': 'Death:',
-    'f-citation': 'Citation / note',
-    'f-exact': 'Exact wording from the document',
-    'f-firstmsg': 'First message (optional)',
-    'f-optional': 'Optional',
-    'f-optional-det': 'Optional details',
+
+
+
+
+
     'f-main': 'Main settings',
     'f-subscription': 'Subscription',
     'f-visibility': 'Visibility',
@@ -1904,30 +1880,34 @@ const dict = {
     'f-all-reg': 'All registered users',
     'f-danger': 'Danger zone',
     'f-danger-t': 'Deleting the tree is irreversible — all people, relationships and events will be removed.',
-    'f-geo-note': 'Coordinates are determined automatically from the place name (OpenStreetMap) when saving. If a place is not found on the map, the exact wording may not have been recognised.',
+
+
+
+
+
     'nf-record': 'NEW RECORD',
     'nf-catalog': 'NEW CATALOGUE ENTRY',
-    'nf-article': 'NEW ARTICLE',
-    'nf-topic': 'NEW TOPIC',
-    'nf-citation': 'NEW CITATION',
-    'nf-event': 'NEW EVENT',
+
+
+
+
     'nf-match': 'NEW MATCH',
-    'nf-source': 'NEW SOURCE',
+
     'nf-test': 'NEW TEST',
     'ph-name': 'Search by name…',
     'ph-title-note': 'Name, note…',
-    'ph-reply': 'Your reply…',
+
     'ph-city': 'City, country',
-    'ph-online': 'Online / city',
+
     'ph-ivan': 'For example: John',
     'ph-odessa': 'For example: Odessa',
     'ph-volga': 'For example: Volga region',
     'ph-wedding': 'For example: wedding photograph, 1952',
-    'ph-metric': 'For example: parish register, 1880',
-    'ph-searching': 'For example: Looking for parish registers from the Odessa region',
+
+
     'ph-stmary': 'Parish register of St Mary\'s',
-    'ph-odessa-full': 'Odessa, Russian Empire',
-    'ph-gako': 'State archive, fonds 123',
+
+
     'ph-volga-germans': 'Volga Germans',
     'ph-lutherans': 'Lutherans',
     'ph-martens': 'Martens',
@@ -1957,21 +1937,21 @@ const dict = {
     's-upload': 'Upload',
     's-uploading': 'Uploading…',
     's-importing': 'Importing…',
-    's-publish': 'Publish',
-    's-publishing': 'Publishing…',
-    's-reply': 'Reply',
-    's-sending': 'Sending…',
+
+
+
+
     's-ocr': 'Recognise text (OCR)',
     's-ocr-again': 'Recognise again',
     's-ocr-running': 'Recognising (may take up to a minute)…',
     'v-name': 'Please enter a name.',
     'v-title': 'Please enter a name.',
-    'v-source': 'Please enter a source name.',
-    'v-event': 'Please enter an event name.',
-    'v-topic': 'Please enter a topic title.',
+
+
+
     'v-match': 'Please enter a match name.',
-    'v-person': 'Please select a person.',
-    'v-title-text': 'Please fill in the title and the text.',
+
+
     'v-company': 'Please specify the testing company.',
     'v-filesize': 'The file is too large (max 25 MB).',
     'v-filetype': 'Only images (JPEG/PNG/WEBP/GIF/HEIC) and PDF are supported.',
@@ -1982,126 +1962,104 @@ const dict = {
     'x-import': 'Error importing: ',
     'x-ocr': 'Error during recognition: ',
     'c-person': 'Remove this person from the tree?',
-    'c-event': 'Delete this event?',
+
     'c-file': 'Delete this file?',
-    'c-message': 'Delete this message?',
+
     'c-record': 'Delete this record?',
     'c-catalog': 'Delete this entry from the catalogue?',
-    'c-citation': 'Delete this citation?',
+
     'c-match': 'Delete this match?',
-    'c-source': 'Delete this source together with all its citations?',
+
     'c-dna': 'Hide this DNA profile and revoke its consents? Source files remain stored.',
     'c-tree': 'Delete this tree together with all its people and relationships? This cannot be undone.',
     'o-noname': 'Unnamed',
-    'o-nocit': 'No citations',
-    'o-noperson': 'Not linked to a person',
+
+
     'o-drop': 'Drag the file here',
-    'o-later': 'Check back later.',
-    'o-firstpost': 'Write the first article.',
+
+
     'o-wip': 'This section is still in development — it will appear in a future update.',
     'o-matches-found': 'Matches found for this test',
-    'o-online': 'Online',
+
     'o-free': 'Free',
-    'o-author-p': 'Author: ',
-    // Форум: разделы, конфессия, вложения
-    // Форум: названия и описания разделов, названия конфессий
-    'forum-sec-prussia': 'Prussia',
-    'forum-sec-prussia-desc': 'Ancestral homeland: West and East Prussia, the Vistula delta, the starting point of emigration to Russia',
-    'forum-sec-tsarist_russia': 'Tsarist Russia',
-    'forum-sec-tsarist_russia-desc': 'Catherine II’s Manifesto, the general initial period of settlement in the Russian Empire',
-    'forum-sec-volga': 'Volga Region',
-    'forum-sec-volga-desc': 'Colonies on both banks of the Volga River',
-    'forum-sec-old_samara': 'Old Samara Colonies',
-    'forum-sec-old_samara-desc': 'Old Samara — Alexandertal and other colonies, founded from 1853–1858',
-    'forum-sec-new_samara': 'New Samara Colonies',
-    'forum-sec-new_samara-desc': 'New Samara colonies, founded in 1890–1892 by settlers from the Molochna River area (now Orenburg region)',
-    'forum-sec-turkestan': 'Turkestan',
-    'forum-sec-turkestan-desc': 'Migration from the 1880s onward — Talas Valley, Khorezm, Chuy Valley',
-    'forum-sec-saratov': 'Saratov',
-    'forum-sec-saratov-desc': 'Administrative and cultural center of the Volga Germans',
-    'forum-conf-mennonites': 'Mennonites',
-    'forum-conf-lutherans': 'Lutherans',
-    'forum-conf-baptists': 'Baptists',
-    'forum-conf-catholics': 'Catholics',
-    'forum-conf-orthodox': 'Orthodox',
-    'forum-all-sections': 'All sections',
-    // Меню колоний: 12 заголовков (ось отдельная от forum-sec-*)
-    'colony-heading-prussia': 'Prussia',
-    'colony-heading-saratov': 'Saratov',
-    'colony-heading-khortitsa': 'Chortitza',
-    'colony-heading-volhynia': 'Volhynia',
-    'colony-heading-molochna': 'Molotschna',
-    'colony-heading-black_sea': 'Black Sea Region',
-    'colony-heading-am_trakt': 'Am Trakt',
-    'colony-heading-old_samara': 'Old Samara',
-    'colony-heading-kuban': 'Kuban',
-    'colony-heading-new_samara': 'New Samara',
-    'colony-heading-turkestan': 'Turkestan',
-    'colony-heading-other': 'Other',
-    'colony-menu-title': 'Mother colonies',
-    'colony-menu-any': 'All colonies',
-    'colony-pick-heading': 'Choose a heading',
-    'colony-pick-mother': 'Mother colony',
-    'colony-pick-settlement': 'Settlement',
-    'colony-any-mother': 'All colonies in this heading',
-    'colony-any-settlement': 'All settlements in this colony',
-    'colony-needs-verification': 'name pending verification',
-    'colony-suggest-settlement': 'Suggest a settlement',
-    'colony-suggest-name-de': 'German name',
-    'colony-suggest-name-ru': 'Russian/Soviet name',
-    'colony-suggest-year': 'Founding year',
-    'colony-suggest-note': 'Source / comment',
-    'colony-suggest-sent': 'Suggestion sent to the administrator for review.',
-    'colony-suggest-need-name': 'Provide at least one name.',
-    'colony-suggestions-pending': 'Pending suggestions',
-    'colony-suggest-accept': 'Accept',
-    'colony-suggest-reject': 'Reject',
-    'forum-col-topic': 'Topic',
-    'forum-col-answers': 'Replies',
-    'forum-col-views': 'Views',
-    'forum-col-last': 'Last post',
-    'forum-topics-total': 'topics',
-    'forum-section': 'Section',
-    'forum-section-pick': 'Choose a section',
-    'forum-confession': 'Confession',
-    'forum-confession-any': 'All confessions',
-    'forum-confession-none': 'Not specified',
-    'forum-replies': 'reply(-ies)',
-    'forum-back': '← Back to topics',
-    'forum-attach': 'Attach files',
-    'forum-attach-hint': 'JPG, PNG, PDF, DOC, DOCX — up to 10 MB per file',
-    'forum-download': 'Download',
-    'forum-file-type': 'File type not allowed: ',
-    'forum-file-too-large': 'File larger than 10 MB: ',
-    'v-section': 'Please choose a section.',
-    'c-attachment': 'Delete this attachment?',
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     'o-kit-p': 'Kit: ',
-    'o-page-p': 'p. ',
-    'b-add-citation': 'Add citation',
+
+
     's-upload2': 'Upload',
-    'b-new-article': 'New article',
-    'b-new-topic2': 'New topic',
+
+
     'b-open-pdf': 'Open PDF',
     'b-dl-gedcom': 'Download GEDCOM',
     'b-del-tree': 'Delete tree',
     'b-delete2': 'Delete',
-    'ev-birth': 'Birth',
-    'ev-death': 'Death',
-    'ev-marriage': 'Marriage',
-    'ev-baptism': 'Baptism',
-    'ev-immigration': 'Relocation/emigration',
-    'ev-residence': 'Residence',
-    'ev-occupation': 'Occupation',
-    'ev-military': 'Military service',
-    'ev-education': 'Education',
+
+
+
+
+
+
+
+
+
     'ev-other': 'Other',
-    'st-document': 'Document',
-    'st-archive': 'Archive',
+
+
     'st-church': 'Church register',
-    'st-metric': 'Parish register',
+
     'st-census': 'Census',
-    'st-media': 'Media',
-    'st-publication': 'Publication',
+
+
     'st-family': 'Family list',
     'st-household': 'Household list',
     'st-genealogy': 'Genealogy',
@@ -2117,7 +2075,7 @@ const dict = {
     'foot-rights': 'Все права защищены',
     'top-community': 'Главное',
     'top-tree': 'Древо',
-    'top-analysis': 'Анализ',
+
     'top-archive': 'Архив',
     'top-dna': 'ДНК',
     'top-search': 'Поиск',
@@ -2331,14 +2289,14 @@ const dict = {
     'error': 'Ошибка: ',
     'nav-overview': 'Обзор',
     'nav-my-tree': 'Мое древо',
-    'nav-timeline': 'Хронология',
-    'nav-family-map': 'Семейная карта',
+
+
     'nav-persons': 'Список персон',
     'nav-photos': 'Медиаархив',
     'nav-import': 'Экспорт/Импорт',
     'nav-backup': 'Резервная копия',
     'nav-manage': 'Управление',
-    'nav-sources': 'Источники',
+
     'nav-archive': 'Архивная база',
     'nav-dna': 'ДНК',
     'dna-tab-overview': 'Обзор',
@@ -2594,9 +2552,6 @@ const dict = {
     'dna-haplo-hint': 'Гаплогруппа берётся из отчёта вашей лаборатории (MyHeritage, FamilyTreeDNA, 23andMe показывают её в личном кабинете) — например R1a-M458. Расчёт по сырому файлу GAMLB пока не выполняет.',
     'nav-research': 'Исследования',
     'nav-messages': 'Сообщения',
-    'nav-forum': 'Форум',
-    'nav-blog': 'Блог',
-    'nav-events': 'События',
     'nav-experts': 'Эксперты',
     'um-sec-tree': 'Моё древо и данные',
     'um-tree': 'Древо', 'um-tree-desc': 'Интерактивная схема рода',
@@ -2624,7 +2579,7 @@ const dict = {
     'cab-dates-title': 'Памятные даты', 'cab-dates-desc': 'Ближайшие 90 дней', 'cab-feed-title': 'Лента активности', 'cab-feed-desc': 'Последние изменения в древе',
     'cab-start-title': 'С чего начать', 'cab-start-desc': 'Подсказки по состоянию вашего древа', 'cab-start-done': 'Основное заполнено.',
     'cab-tip-people': 'Добавьте первого человека.', 'cab-tip-docs': 'Загрузите фото или документ.',
-    'cab-tip-sources': 'Добавьте источник: метрическую книгу, архивное дело или книгу.', 'cab-tip-events': 'Укажите рождение, брак или смерть человека.',
+    'cab-tip-events': 'Укажите рождение, брак или смерть человека.',
     'cab-trees-title': 'Мои деревья', 'cab-trees-desc': 'Деревья, которые принадлежат вам: настройки и резервная копия.',
     'cab-trees-empty': 'У вас пока нет своего дерева', 'cab-col-created': 'создано',
     'cab-open-settings': 'Настроить', 'cab-backup': 'Резервная копия',
@@ -2640,7 +2595,7 @@ const dict = {
     'cab-plan-title': 'Тариф и использование', 'cab-plan-desc': 'Ваш текущий тариф.',
     'cab-plans-current': 'Ваш тариф', 'cab-plans-soon': 'Скоро', 'cab-plans-active': 'Активен', 'cab-plans-free-status': 'Бесплатный план · с ограничениями',
     'cab-plans-people': 'Людей', 'cab-plans-trees': 'Деревьев', 'cab-plans-unlimited': 'без ограничений', 'cab-plans-until': 'до', 'cab-plans-includes': 'Включено', 'cab-plans-empty': 'Тарифы пока недоступны.',
-    'plan-feat-forum': 'Форум', 'plan-feat-search': 'Поиск', 'plan-feat-archive': 'Архив', 'plan-feat-export': 'Экспорт', 'plan-feat-dna': 'ДНК',
+    'plan-feat-search': 'Поиск', 'plan-feat-archive': 'Архив', 'plan-feat-export': 'Экспорт', 'plan-feat-dna': 'ДНК',
     'um-privacy': 'Приватность', 'um-privacy-desc': 'Видимость родственников',
     'um-notifications': 'Уведомления', 'um-notifications-desc': 'Дни рождения и совпадения',
     'um-import': 'Экспорт/Импорт', 'um-import-desc': 'Формат GEDCOM',
@@ -2668,15 +2623,15 @@ const dict = {
     'p-mytree': 'МОЕ ДРЕВО',
     'p-persons': 'СПИСОК ПЕРСОН',
     'p-photos': 'МЕДИААРХИВ',
-    'p-timeline': 'ХРОНОЛОГИЯ',
-    'p-map': 'СЕМЕЙНАЯ КАРТА',
+
+
     'p-import': 'ЭКСПОРТ / ИМПОРТ',
     'p-backup': 'РЕЗЕРВНАЯ КОПИЯ',
     'p-manage': 'УПРАВЛЕНИЕ',
-    'p-sources': 'ДОКАЗАТЕЛЬСТВА',
+
     'p-archive': 'АРХИВНАЯ БАЗА',
     'p-community': 'СООБЩЕСТВО',
-    'p-blog': 'БЛОГ',
+
     'p-dna': 'ДНК-ПРОФИЛЬ',
     'p-profile': 'ПРОФИЛЬ',
     'p-number': 'Номер',
@@ -2690,20 +2645,20 @@ const dict = {
     'f-avatar-onlyme': 'Видно только мне',
     'f-avatar-nobody': 'Не показывать нигде',
     'd-avatar-vis': 'Когда фотография не показывается, вместо неё выводятся ваши инициалы.',
-    'p-topic': 'ТЕМА',
+
     'h-tree': 'Семейное дерево',
     'h-all-rel': 'Все родственники',
     'h-my-photos': 'Мои фото и документы',
-    'h-events-feed': 'Лента событий',
-    'h-geo': 'География рода',
+
+
     'h-gedcom': 'Работа с GEDCOM',
     'h-download': 'Скачать и сохранить',
     'h-tree-params': 'Параметры дерева',
-    'h-sources': 'Источники и цитаты',
+
     'h-catalog': 'Каталог находок',
-    'h-forum': 'Форум',
-    'h-news': 'Новости и статьи',
-    'h-events': 'События',
+
+
+
     'h-experts': 'Эксперты и исследователи',
     'h-dna': 'ДНК-тесты и совпадения',
     'h-personal': 'Личные данные',
@@ -2711,16 +2666,16 @@ const dict = {
     'd-tree': 'Люди сгруппированы по поколениям на основе родительских связей.',
     'd-persons': 'Алфавитный перечень всех добавленных людей.',
     'd-photos': 'Фотографии, сканы документов и справок.',
-    'd-timeline': 'Все события дерева в хронологическом порядке.',
-    'd-map': 'Места рождений, смертей и других событий на карте.',
+
+
     'd-import': 'Импортируйте или экспортируйте родословную в международном формате.',
     'd-backup': 'Полная копия дерева — люди, связи, источники, GEDCOM и все загруженные фото/документы — в одном zip-архиве.',
     'd-manage': 'Настройки видимости и основных данных.',
-    'd-sources': 'Документы, архивы и ссылки, подтверждающие факты дерева.',
+
     'd-archive': 'Общий для всех пользователей указатель церковных книг, посемейных и похозяйственных списков.',
-    'd-forum': 'Обсуждения и вопросы исследователей рода.',
-    'd-blog': 'Публикации команды GAMLB.',
-    'd-events': 'Встречи, вебинары и мероприятия для исследователей рода.',
+
+
+
     'd-experts': 'Специалисты, готовые помочь с поиском в архивах.',
     'd-dna': 'Учёт пройденных ДНК-тестов и найденных совпадений. Разбор сырых генетических файлов не выполняется — данные вносятся вручную по результатам с 23andMe, MyHeritage и т.п.',
     'd-profile': 'Управляйте своим аккаунтом и подпиской.',
@@ -2729,12 +2684,12 @@ const dict = {
     'e-tree': 'В дереве пока никого нет',
     'e-nobody': 'Никого не найдено',
     'e-nothing': 'Пока ничего не загружено',
-    'e-events': 'Событий пока нет',
-    'e-map': 'На карте пока нет мест',
-    'e-sources': 'Источников пока нет',
+
+
+
     'e-records': 'Записей не найдено',
-    'e-topics': 'Тем пока нет',
-    'e-posts': 'Публикаций пока нет',
+
+
     'e-list': 'Список пока пуст',
     'e-dna-tests': 'ДНК-тестов пока не добавлено',
     'e-matches': 'Совпадений пока нет',
@@ -2742,23 +2697,23 @@ const dict = {
     'et-first': 'Добавьте первого человека, чтобы начать.',
     'et-persons': 'Добавьте людей в дерево — они появятся здесь.',
     'et-photos': 'Добавьте первые фотографии или сканы документов.',
-    'et-events': 'Добавьте первое событие — рождение, брак, переезд.',
-    'et-map': 'Укажите место рождения/смерти у людей или добавьте событие с местом в «Хронологии» — оно определится по названию автоматически и появится здесь.',
-    'et-sources': 'Добавьте первый источник — документ, архивную справку или ссылку.',
+
+
+
     'et-catalog': 'Добавьте первую запись каталога или измените фильтры.',
-    'et-topics': 'Создайте первую тему для обсуждения.',
-    'et-events2': 'Добавьте первую встречу или вебинар.',
+
+
     'et-experts': 'Добавьте себя как эксперта или дождитесь, пока кто-то другой это сделает.',
     'et-dna': 'Добавьте первый пройденный тест.',
     'et-match': 'Добавьте совпадение, найденное на сайте теста.',
-    'et-citations': 'Пока нет ни одной цитаты, связанной с человеком из дерева.',
-    'et-replies': 'Пока нет ответов — будьте первым.',
+
+
     'cs-research': 'История запросов ещё не ведётся',
     'cs-research-t': 'Здесь будет история поиска по архивным базам.',
     'cs-matches': 'Совпадения пока не ищутся',
     'cs-matches-t': 'Автоматический поиск общих предков среди других деревьев ещё не реализован.',
     'cs-messages': 'Личные сообщения ещё не реализованы',
-    'cs-messages-t': 'Прямой чат с другими исследователями появится позже — форум уже доступен.',
+    'cs-messages-t': 'Прямой чат с другими исследователями появится позже.',
     'cs-access': 'Совместный доступ ещё не реализован',
     'cs-access-t': 'Приглашение родственников к редактированию дерева — в разработке.',
     'cs-activity': 'Лента обновлений ещё не ведётся',
@@ -2766,21 +2721,21 @@ const dict = {
     'cs-notif': 'Уведомления ещё не настраиваются',
     'cs-notif-t': 'Настройка алертов о днях рождения и совпадениях появится позже.',
     'b-add-person': 'Добавить человека',
-    'b-add-source': 'Добавить источник',
-    'b-add-event': 'Добавить событие',
+
+
     'b-add-archive': 'Добавить в архивную базу',
     'b-add-expert': 'Добавить в список экспертов',
     'b-add-dna': 'Добавить ДНК-тест',
     'b-add-match': 'Добавить ДНК-совпадение',
-    'b-new-topic': 'Создать тему на форуме',
-    'b-write-blog': 'Написать в блог',
+
+
     'b-import': 'Импорт GEDCOM',
     'b-export': 'Экспорт GEDCOM',
     'b-cancel': 'Отмена',
     'b-delete': 'Удалить',
     'b-saved': 'Сохранено',
     'b-search': 'Поиск',
-    'b-more': 'Подробнее →',
+
     'b-open-source': 'Открыть источник →',
     'b-link-arrow': 'Ссылка →',
     'b-home': 'Главная',
@@ -2788,7 +2743,7 @@ const dict = {
     'b-search-all': 'Поиск по всем записям',
     'b-loading': 'Загрузка…',
     'b-imported': 'Импортировано',
-    'b-link-person': 'Связать источник с человеком',
+
     'b-click-select': 'нажмите, чтобы выбрать',
     'b-or': 'или ',
     'b-cheatsheet': 'Горячие клавиши',
@@ -2886,21 +2841,21 @@ const dict = {
     'f-title': 'Название',
     'f-treename': 'Название дерева',
     'f-desc': 'Описание',
-    'f-heading': 'Заголовок',
-    'f-text': 'Текст',
-    'f-date': 'Дата',
-    'f-place': 'Место',
+
+
+
+
     'f-type': 'Тип',
     'f-link': 'Ссылка',
-    'f-url': 'Ссылка (URL)',
+
     'f-link-digital': 'Ссылка (если есть цифровая копия)',
     'f-note': 'Примечание',
     'f-caption': 'Подпись',
-    'f-page': 'Страница',
+
     'f-region': 'Регион',
     'f-settlement': 'Населённый пункт',
     'f-confession': 'Конфессия',
-    'f-recordno': 'Номер записи',
+
     'f-repo': 'Архив/репозиторий',
     'f-speciality': 'Специализация',
     'f-about': 'О себе',
@@ -2921,19 +2876,19 @@ const dict = {
     'f-yearfrom': 'Год с',
     'f-yearto': 'Год по',
     'f-photodate': 'Дата съёмки',
-    'f-pubdate': 'Дата публикации',
-    'f-author': 'Автор',
-    'f-author-c': 'Автор:',
-    'f-date-c': 'Дата:',
-    'f-archive-c': 'Архив:',
-    'f-link-c': 'Ссылка:',
+
+
+
+
+
+
     'f-birth-c': 'Рождение:',
     'f-death-c': 'Смерть:',
-    'f-citation': 'Цитата / примечание',
-    'f-exact': 'Точная формулировка из документа',
-    'f-firstmsg': 'Первое сообщение (необязательно)',
-    'f-optional': 'Необязательно',
-    'f-optional-det': 'Необязательные подробности',
+
+
+
+
+
     'f-main': 'Основные параметры',
     'f-subscription': 'Подписка',
     'f-visibility': 'Видимость',
@@ -2946,30 +2901,34 @@ const dict = {
     'f-all-reg': 'Все зарегистрированные',
     'f-danger': 'Опасная зона',
     'f-danger-t': 'Удаление дерева необратимо — все люди, связи и события будут удалены.',
-    'f-geo-note': 'Координаты определяются автоматически по названию места (OpenStreetMap) при сохранении. Если место не найдено на карте — точная формулировка названия могла не распознаться.',
+
+
+
+
+
     'nf-record': 'НОВАЯ ЗАПИСЬ',
     'nf-catalog': 'НОВАЯ ЗАПИСЬ КАТАЛОГА',
-    'nf-article': 'НОВАЯ СТАТЬЯ',
-    'nf-topic': 'НОВАЯ ТЕМА',
-    'nf-citation': 'НОВАЯ ЦИТАТА',
-    'nf-event': 'НОВОЕ СОБЫТИЕ',
+
+
+
+
     'nf-match': 'НОВОЕ СОВПАДЕНИЕ',
-    'nf-source': 'НОВЫЙ ИСТОЧНИК',
+
     'nf-test': 'НОВЫЙ ТЕСТ',
     'ph-name': 'Поиск по имени…',
     'ph-title-note': 'Название, примечание…',
-    'ph-reply': 'Ваш ответ…',
+
     'ph-city': 'Город, страна',
-    'ph-online': 'Онлайн / город',
+
     'ph-ivan': 'Например: Иван',
     'ph-odessa': 'Например: Одесса',
     'ph-volga': 'Например: Поволжье',
     'ph-wedding': 'Например: свадебная фотография, 1952',
-    'ph-metric': 'Например: Метрическая книга прихода, 1880',
-    'ph-searching': 'Например: Ищу метрические книги Одесской области',
+
+
     'ph-stmary': 'Метрическая книга прихода св. Марии',
-    'ph-odessa-full': 'Одесса, Российская империя',
-    'ph-gako': 'ГАКО, фонд 123',
+
+
     'ph-volga-germans': 'Немцы Поволжья',
     'ph-lutherans': 'Лютеране',
     'ph-martens': 'Мартенс',
@@ -2999,21 +2958,21 @@ const dict = {
     's-upload': 'Загрузить',
     's-uploading': 'Загружаем…',
     's-importing': 'Импортируем…',
-    's-publish': 'Опубликовать',
-    's-publishing': 'Публикуем…',
-    's-reply': 'Ответить',
-    's-sending': 'Отправляем…',
+
+
+
+
     's-ocr': 'Распознать текст (OCR)',
     's-ocr-again': 'Распознать заново',
     's-ocr-running': 'Распознаём (может занять до минуты)…',
     'v-name': 'Введите имя.',
     'v-title': 'Введите название.',
-    'v-source': 'Введите название источника.',
-    'v-event': 'Введите название события.',
-    'v-topic': 'Введите заголовок темы.',
+
+
+
     'v-match': 'Введите имя совпадения.',
-    'v-person': 'Выберите человека.',
-    'v-title-text': 'Заполните заголовок и текст.',
+
+
     'v-company': 'Укажите компанию/сервис теста.',
     'v-filesize': 'Файл слишком большой (макс. 25 МБ).',
     'v-filetype': 'Поддерживаются только изображения (JPEG/PNG/WEBP/GIF/HEIC) и PDF.',
@@ -3024,126 +2983,104 @@ const dict = {
     'x-import': 'Ошибка импорта: ',
     'x-ocr': 'Ошибка распознавания: ',
     'c-person': 'Удалить этого человека из дерева?',
-    'c-event': 'Удалить это событие?',
+
     'c-file': 'Удалить этот файл?',
-    'c-message': 'Удалить это сообщение?',
+
     'c-record': 'Удалить эту запись?',
     'c-catalog': 'Удалить эту запись из каталога?',
-    'c-citation': 'Удалить эту цитату?',
+
     'c-match': 'Удалить это совпадение?',
-    'c-source': 'Удалить этот источник вместе со всеми цитатами?',
+
     'c-dna': 'Скрыть этот ДНК-профиль и отозвать согласия? Исходные файлы останутся в хранилище.',
     'c-tree': 'Удалить это дерево вместе со всеми людьми и связями? Это необратимо.',
     'o-noname': 'Без имени',
-    'o-nocit': 'Без цитат',
-    'o-noperson': 'Без привязки к человеку',
+
+
     'o-drop': 'Перетащите файл сюда',
-    'o-later': 'Загляните позже.',
-    'o-firstpost': 'Напишите первую статью.',
+
+
     'o-wip': 'Этот раздел ещё в разработке — он появится в одном из следующих обновлений.',
     'o-matches-found': 'Совпадения, найденные по этому тесту',
-    'o-online': 'Онлайн',
+
     'o-free': 'Бесплатно',
-    'o-author-p': 'Автор: ',
-    // Форум: разделы, конфессия, вложения
-    // Форум: названия и описания разделов, названия конфессий
-    'forum-sec-prussia': 'Пруссия',
-    'forum-sec-prussia-desc': 'Прародина: Западная/Восточная Пруссия, дельта Вислы, откуда шло переселение в Россию',
-    'forum-sec-tsarist_russia': 'Царская Россия',
-    'forum-sec-tsarist_russia-desc': 'Манифест Екатерины II, общий начальный период переселения в Российскую империю',
-    'forum-sec-volga': 'Поволжье',
-    'forum-sec-volga-desc': 'Колонии по обоим берегам Волги',
-    'forum-sec-old_samara': 'Колонии Старой Самары',
-    'forum-sec-old_samara-desc': 'Альт-Самара — Александрталь и другие колонии, основанные с 1853–1858 гг.',
-    'forum-sec-new_samara': 'Колонии Новой Самары',
-    'forum-sec-new_samara-desc': 'Ново-Самарские колонии, основанные в 1890–1892 гг. переселенцами с реки Молочной (ныне Оренбургская область)',
-    'forum-sec-turkestan': 'Туркестан',
-    'forum-sec-turkestan-desc': 'Переселение с 1880-х гг. — Таласская долина, Хорезм, Чуйская долина',
-    'forum-sec-saratov': 'Саратов',
-    'forum-sec-saratov-desc': 'Административный и культурный центр немецкого Поволжья',
-    'forum-conf-mennonites': 'Меннониты',
-    'forum-conf-lutherans': 'Лютеране',
-    'forum-conf-baptists': 'Баптисты',
-    'forum-conf-catholics': 'Католики',
-    'forum-conf-orthodox': 'Православные',
-    'forum-all-sections': 'Все разделы',
-    // Меню колоний: 12 заголовков (ось отдельная от forum-sec-*)
-    'colony-heading-prussia': 'Пруссия',
-    'colony-heading-saratov': 'Саратов',
-    'colony-heading-khortitsa': 'Хортица',
-    'colony-heading-volhynia': 'Волынь',
-    'colony-heading-molochna': 'Молочная',
-    'colony-heading-black_sea': 'Причерноморье',
-    'colony-heading-am_trakt': 'Ам Тракт',
-    'colony-heading-old_samara': 'Старая Самара',
-    'colony-heading-kuban': 'Кубань',
-    'colony-heading-new_samara': 'Новая Самара',
-    'colony-heading-turkestan': 'Туркестан',
-    'colony-heading-other': 'Другие',
-    'colony-menu-title': 'Материнские колонии',
-    'colony-menu-any': 'Все колонии',
-    'colony-pick-heading': 'Выберите заголовок',
-    'colony-pick-mother': 'Материнская колония',
-    'colony-pick-settlement': 'Населённый пункт',
-    'colony-any-mother': 'Все колонии заголовка',
-    'colony-any-settlement': 'Все сёла колонии',
-    'colony-needs-verification': 'название уточняется',
-    'colony-suggest-settlement': 'Предложить населённый пункт',
-    'colony-suggest-name-de': 'Немецкое название',
-    'colony-suggest-name-ru': 'Русское/советское название',
-    'colony-suggest-year': 'Год основания',
-    'colony-suggest-note': 'Источник / комментарий',
-    'colony-suggest-sent': 'Предложение отправлено на рассмотрение администратору.',
-    'colony-suggest-need-name': 'Укажите хотя бы одно название.',
-    'colony-suggestions-pending': 'Предложения на рассмотрении',
-    'colony-suggest-accept': 'Принять',
-    'colony-suggest-reject': 'Отклонить',
-    'forum-col-topic': 'Тема',
-    'forum-col-answers': 'Ответы',
-    'forum-col-views': 'Просмотры',
-    'forum-col-last': 'Последнее сообщение',
-    'forum-topics-total': 'тем',
-    'forum-section': 'Раздел',
-    'forum-section-pick': 'Выберите раздел',
-    'forum-confession': 'Конфессия',
-    'forum-confession-any': 'Все конфессии',
-    'forum-confession-none': 'Не указана',
-    'forum-replies': 'ответ(ов)',
-    'forum-back': '← Назад к темам',
-    'forum-attach': 'Прикрепить файлы',
-    'forum-attach-hint': 'JPG, PNG, PDF, DOC, DOCX — до 10 МБ на файл',
-    'forum-download': 'Скачать',
-    'forum-file-type': 'Недопустимый тип файла: ',
-    'forum-file-too-large': 'Файл больше 10 МБ: ',
-    'v-section': 'Выберите раздел.',
-    'c-attachment': 'Удалить это вложение?',
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     'o-kit-p': 'Кит: ',
-    'o-page-p': 'стр. ',
-    'b-add-citation': 'Добавить цитату',
+
+
     's-upload2': 'Загрузить',
-    'b-new-article': 'Новая статья',
-    'b-new-topic2': 'Новая тема',
+
+
     'b-open-pdf': 'Открыть PDF',
     'b-dl-gedcom': 'Скачать GEDCOM',
     'b-del-tree': 'Удалить дерево',
     'b-delete2': 'Удалить',
-    'ev-birth': 'Рождение',
-    'ev-death': 'Смерть',
-    'ev-marriage': 'Брак',
-    'ev-baptism': 'Крещение',
-    'ev-immigration': 'Переезд/эмиграция',
-    'ev-residence': 'Проживание',
-    'ev-occupation': 'Род занятий',
-    'ev-military': 'Военная служба',
-    'ev-education': 'Образование',
+
+
+
+
+
+
+
+
+
     'ev-other': 'Другое',
-    'st-document': 'Документ',
-    'st-archive': 'Архив',
+
+
     'st-church': 'Церковная книга',
-    'st-metric': 'Метрическая книга',
+
     'st-census': 'Перепись',
-    'st-media': 'Медиа',
-    'st-publication': 'Публикация',
+
+
     'st-family': 'Посемейный список',
     'st-household': 'Похозяйственный список',
     'st-genealogy': 'Генеалогия',

@@ -108,7 +108,7 @@ async function run() {
   check('B видит своё дерево и не видит дерево A', idsB.includes(treeB) && !idsB.includes(treeA));
 
   console.log('Маршруты кабинета: чужое дерево — 404 в обе стороны');
-  const routes = ['summary', 'stats', 'activity', 'people', 'relationships', 'anniversaries?days=90', 'documents', 'members', 'sources', 'events'];
+  const routes = ['summary', 'stats', 'activity', 'people', 'relationships', 'anniversaries?days=90', 'documents', 'members'];
   for (const [who, client, foreign] of [['A', A, treeB], ['B', B, treeA]]) {
     for (const route of routes) {
       r = await client.call('GET', `/api/trees/${foreign}/${route}`);

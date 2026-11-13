@@ -42,7 +42,7 @@ const trees = Array.from({ length: 7 }, (_, i) => ({
   visibility: ['private', 'tree_members', 'public'][i % 3], createdAt: minutesAgo(i * 900), personsCount: i * 3, owner: users[i]
 }));
 const reports = [
-  { id: 'r1', reason: 'Спам в теме форума', targetType: 'forum_topic', targetId: 'T-17', reporterName: 'Тест Мария 2', createdAt: minutesAgo(60), status: 'new' },
+  { id: 'r1', reason: 'Спам в описании персоны', targetType: 'person', targetId: 'P-17', reporterName: 'Тест Мария 2', createdAt: minutesAgo(60), status: 'new' },
   { id: 'r2', reason: 'Неверные даты', targetType: 'person', targetId: 'P-204', reporterName: 'Test Peter 4', createdAt: minutesAgo(300), status: 'reviewing' },
   { id: 'r3', reason: 'Дубль профиля', targetType: 'person', targetId: 'P-88', reporterName: 'Тест Ольга 5', createdAt: minutesAgo(2900), status: 'resolved' }
 ];
