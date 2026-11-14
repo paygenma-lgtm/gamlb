@@ -16,6 +16,8 @@
 #   1. проверяет свободное место — на переполненном диске не начинает;
 #   2. db      — дамп базы целиком, gzip, проверка целостности `gzip -t`;
 #   3. uploads — архив каталога загрузок из тома, проверка `tar tzf`;
+#      vault   — архив данных Vault (/vault/file) на ходу, проверка `tar tzf`;
+#                контейнер не запущен — шаг пропускается без сбоя;
 #   4. сравнение с прошлой ночью: тревога на убыль файлов или дампа;
 #   5. чистка  — оставляет KEEP_DAILY последних копий каждого вида;
 #   6. письмо при сбое и одно письмо при первом успехе после сбоя.
@@ -65,6 +67,11 @@ touch "$LOG_FILE"
 
 DB_FILE="${BACKUP_DIR}/db-${STAMP}.sql.gz"
 UPLOADS_FILE="${BACKUP_DIR}/uploads-${STAMP}.tar.gz"
+VAULT_FILE="${BACKUP_DIR}/vault-${STAMP}.tar.gz"
+# Имя контейнера Vault задано в docker-compose.yml (container_name). Обращаться
+# к нему по имени, а не через `docker compose`, нужно потому, что сервис живёт в
+# профиле dna-kms и без профиля compose его не видит.
+VAULT_CONTAINER="gamlb-vault"
 
 # ---------- чтение .env без source (чтобы кавычки и спецсимволы не ломали shell)
 get_env() {
@@ -108,6 +115,7 @@ prune() {
 if [ "${GAMLB_BACKUP_PRUNE_ONLY:-0}" = "1" ]; then
   prune 'db-*.sql.gz'
   prune 'uploads-*.tar.gz'
+  prune 'vault-*.tar.gz'
   exit 0
 fi
 
@@ -271,6 +279,47 @@ else
   fail "загрузки: не удалось прочитать /app/data/uploads в контейнере api"
 fi
 
+# ---------- 3б. том Vault (ключи шифрования ДНК)
+# Без этого тома зашифрованные ДНК-файлы из архива загрузок не прочитать: ключ
+# каждого файла зашифрован ключом Vault. Копия снимается на ходу: хранилище
+# файловое и пишется редко (при смене ключей, политик, токенов), а архив ниже
+# проверяется `tar tzf`. Если контейнер Vault не запущен (он включается
+# профилем dna-kms), шаг пропускается и сбоем не считается.
+#
+# В копию попадают только данные хранилища из /vault/file. Ключи
+# распечатывания, токен и сертификаты лежат вне репозитория и сюда не
+# копируются намеренно: рядом с копией они открыли бы ДНК любому, кто её взял.
+vault_ok=0
+vault_state="пропущено, контейнер ${VAULT_CONTAINER} не запущен"
+if [ "$(docker inspect -f '{{.State.Running}}' "$VAULT_CONTAINER" 2>/dev/null)" = "true" ]; then
+  if docker exec "$VAULT_CONTAINER" tar czf - -C /vault/file . 2>>"$LOG_FILE" > "${VAULT_FILE}.part"; then
+    if tar tzf "${VAULT_FILE}.part" >/dev/null 2>>"$LOG_FILE"; then
+      vault_files="$(tar tzf "${VAULT_FILE}.part" 2>/dev/null | grep -cv '/$' || true)"
+      if [ "${vault_files:-0}" -eq 0 ]; then
+        rm -f "${VAULT_FILE}.part"
+        fail "Vault: в томе нет ни одного файла, копия не сохранена"
+        vault_state="сбой"
+      else
+        mv -f "${VAULT_FILE}.part" "$VAULT_FILE"
+        vault_size="$(stat -c '%s' "$VAULT_FILE")"
+        vault_ok=1
+        vault_state="${VAULT_FILE} (${vault_size} байт, файлов: ${vault_files})"
+        log "OK Vault: ${vault_state}"
+      fi
+    else
+      rm -f "${VAULT_FILE}.part"
+      fail "Vault: архив не распаковывается (tar tzf)"
+      vault_state="сбой"
+    fi
+  else
+    rm -f "${VAULT_FILE}.part"
+    fail "Vault: не удалось прочитать /vault/file в контейнере ${VAULT_CONTAINER}"
+    vault_state="сбой"
+  fi
+else
+  log "SKIP Vault: контейнер ${VAULT_CONTAINER} не запущен"
+fi
+
 # ---------- 4. сравнение с прошлой ночью (функция определена выше)
 # Считается только по тому, что действительно снялось: иначе неудачная копия
 # запомнила бы ноль и заглушила настоящую тревогу следующей ночью.
@@ -281,26 +330,29 @@ fi
 # ---------- 5. чистка старых копий (функция определена выше)
 prune 'db-*.sql.gz'
 prune 'uploads-*.tar.gz'
+prune 'vault-*.tar.gz'
 
 db_kept="$(ls -1 "$BACKUP_DIR"/db-*.sql.gz 2>/dev/null | wc -l)"
 uploads_kept="$(ls -1 "$BACKUP_DIR"/uploads-*.tar.gz 2>/dev/null | wc -l)"
+vault_kept="$(ls -1 "$BACKUP_DIR"/vault-*.tar.gz 2>/dev/null | wc -l)"
 
 # ---------- 6. итог и письма
 state_file="${STATE_DIR}/failed"
 if [ -n "$problems" ]; then
-  log "ИТОГ FAIL (копий: база ${db_kept}, загрузки ${uploads_kept})"
+  log "ИТОГ FAIL (копий: база ${db_kept}, загрузки ${uploads_kept}, Vault ${vault_kept})"
   echo "$(date +%s)" > "$state_file"
   send_mail "[GAMLB] сбой ночной копии на ${HOST_LABEL}" \
 "Ночная копия gamlb.org прошла с ошибками (${now_text}):
 
 ${problems}
-Сделано за эту ночь: база ${db_ok}, загрузки ${uploads_ok} (1 — успешно, 0 — нет).
-Всего копий в ${BACKUP_DIR}: база ${db_kept}, загрузки ${uploads_kept}.
+Сделано за эту ночь: база ${db_ok}, загрузки ${uploads_ok}, Vault ${vault_ok} (1 — успешно, 0 — нет или пропущено).
+Vault: ${vault_state}
+Всего копий в ${BACKUP_DIR}: база ${db_kept}, загрузки ${uploads_kept}, Vault ${vault_kept}.
 Журнал: ${LOG_FILE} на сервере ${HOST_LABEL}."
   exit 1
 fi
 
-log "ИТОГ OK (копий: база ${db_kept}, загрузки ${uploads_kept})"
+log "ИТОГ OK (копий: база ${db_kept}, загрузки ${uploads_kept}, Vault ${vault_kept})"
 if [ -f "$state_file" ]; then
   rm -f "$state_file"
   send_mail "[GAMLB] копия снова делается на ${HOST_LABEL}" \
@@ -308,7 +360,8 @@ if [ -f "$state_file" ]; then
 
 База: ${DB_FILE}
 Загрузки: ${UPLOADS_FILE}
-Всего копий: база ${db_kept}, загрузки ${uploads_kept}, хранится последних ${KEEP_DAILY}.
+Vault: ${vault_state}
+Всего копий: база ${db_kept}, загрузки ${uploads_kept}, Vault ${vault_kept}, хранится последних ${KEEP_DAILY}.
 Журнал: ${LOG_FILE} на сервере ${HOST_LABEL}."
 fi
 exit 0

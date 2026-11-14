@@ -27,7 +27,6 @@ export function buildTips(summary, stats) {
   const tips = [];
   if (summary.people === 0) tips.push({ key: 'cab-tip-people', section: 'persons' });
   if (summary.people > 0 && stats && stats.documents === 0) tips.push({ key: 'cab-tip-docs', section: 'photos' });
-  if (summary.people > 0 && summary.sources === 0) tips.push({ key: 'cab-tip-sources', section: 'sources' });
   if (summary.people > 0 && summary.events === 0) tips.push({ key: 'cab-tip-events', section: 'persons' });
   return tips;
 }

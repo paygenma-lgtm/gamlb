@@ -24,7 +24,6 @@ import { readFileSync } from 'node:fs';
 import { getDb } from '../src/db.js';
 import genealogyRouter from '../src/genealogy.js';
 import searchRouter from '../src/search.js';
-import timelineRouter from '../src/timeline.js';
 
 // Тест удаляет свои деревья через API. Чтобы его нельзя было направить на
 // живую базу, имя базы обязано содержать "test" (как в test-genealogy.mjs).
@@ -61,7 +60,6 @@ app.use((req, _res, next) => { req.user = current; next(); });
 app.use('/api', refreshAfterChanges);
 app.use('/api', genealogyRouter);
 app.use('/api', searchRouter);
-app.use('/api', timelineRouter);
 app.use((err, _req, res, _next) => { res.status(err.status || 500).json({ error: err.message }); });
 
 const server = app.listen(0);
@@ -163,8 +161,14 @@ async function run() {
 
   console.log('Второе событие рождения');
   current = OWNER;
-  r = await request('POST', `/trees/${treeId}/events`, { personId: deadId, eventType: 'birth', dateOriginal: '1895' });
-  check('второе рождение добавлено', r.status === 201 || r.status === 200, r.body);
+  // API событий убран из проекта (13.11.2026): второе рождение добавляется прямой записью в events,
+  // как его создавал бы импорт GEDCOM.
+  const secondBirth = await getDb().query(
+    `insert into events (tree_id, person_id, event_type, date_original, date_from)
+     values ($1, $2, 'birth', '1895', '1895-01-01') returning id`,
+    [treeId, deadId]
+  );
+  check('второе рождение добавлено', secondBirth.rowCount === 1);
   try {
     await getDb().query('select refresh_search_index()');
     check('обновление не падает при двух рождениях', true);

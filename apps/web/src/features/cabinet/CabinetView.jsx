@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   ShieldCheck, X, AlertCircle, Activity, MessageCircle, Plus, Download, Settings, TreePine, Users,
-  LayoutDashboard, CalendarClock, Image as ImageIcon, BookOpen, Search, User, CreditCard
+  LayoutDashboard, Image as ImageIcon, Search, User, CreditCard
 } from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
 import { Button, PageTitle, EmptyState } from '../../shared/ui.jsx';
@@ -50,9 +50,7 @@ const WORK_ITEMS = [
   { id: 'dashboard', labelKey: 'cab-dashboard', icon: LayoutDashboard },
   { id: 'tree', labelKey: 'nav-my-tree', icon: TreePine, href: '/tree/' }, // к адресу добавляется id выбранного дерева
   { id: 'persons', labelKey: 'nav-persons', icon: Users, section: 'persons' },
-  { id: 'timeline', labelKey: 'nav-timeline', icon: CalendarClock, section: 'timeline' },
   { id: 'photos', labelKey: 'nav-photos', icon: ImageIcon, section: 'photos' },
-  { id: 'sources', labelKey: 'nav-sources', icon: BookOpen, section: 'sources' },
   { id: 'archive', labelKey: 'nav-archive', icon: Search, section: 'archive' },
   { id: 'messages', labelKey: 'nav-messages', icon: MessageCircle, section: 'messages' }
 ];

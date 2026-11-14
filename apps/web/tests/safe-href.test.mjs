@@ -32,9 +32,7 @@ test('safeHref: опасные схемы, относительные ссылк
 
 const OUTPUT_FILES = [
   'main.jsx',
-  'SearchPage.jsx',
-  'features/sources-gallery/SourcesGalleryView.jsx',
-  'features/history-map/HistoryMapView.jsx'
+  'SearchPage.jsx'
 ];
 
 test('места вывода пользовательских ссылок идут через safeHref, а не через голый href={….url}', () => {

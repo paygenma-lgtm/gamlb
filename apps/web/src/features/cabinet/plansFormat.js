@@ -5,7 +5,7 @@
 const NBSP = ' ';
 
 // Возможности, названия которых есть в словарях (ключ plan-feat-<имя>). Неизвестные значения из БД пропускаются.
-export const KNOWN_FEATURES = ['forum', 'search', 'archive', 'export', 'dna'];
+export const KNOWN_FEATURES = ['search', 'archive', 'export', 'dna'];
 
 function numberOrNull(value) {
   if (value === null || value === undefined) return null;

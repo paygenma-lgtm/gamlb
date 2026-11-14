@@ -1,8 +1,26 @@
+# Ротация журналов контейнеров (A3, 13.11.2026): без неё json-файл Docker растёт
+# без предела. До пяти файлов по 10 МБ на контейнер. Настройка применяется при
+# создании контейнера, уже работающие подхватывают её после пересоздания.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: gamlb-postgres
     restart: unless-stopped
+    logging: *default-logging
+    # Лимиты ресурсов (A3, 13.11.2026): сервер 23 ГиБ и 12 процессоров, в простое
+    # postgres занимает около 25 МиБ. Запас большой: лимит ловит неисправность,
+    # а не обычную работу. Уточнять по `docker stats` в рабочее время.
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+          cpus: "6"
     environment:
       POSTGRES_USER: gamlb
       POSTGRES_PASSWORD: gamlb
@@ -21,6 +39,13 @@ services:
       dockerfile: apps/api/Dockerfile
     container_name: gamlb-api
     restart: unless-stopped
+    logging: *default-logging
+    # В простое около 43 МиБ; запас под разбор ДНК-файлов, миниатюры и OCR.
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+          cpus: "6"
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -70,6 +95,13 @@ services:
     image: hashicorp/vault:1.17
     container_name: gamlb-vault
     restart: unless-stopped
+    logging: *default-logging
+    # В простое около 118 МиБ.
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1"
     # Профиль: обычный `docker compose up -d` без имён сервис не поднимает (нет сертификата — был бы цикл перезапусков);
     # `docker compose up -d vault` включает его по имени, после чего он стартует сам (restart: unless-stopped).
     profiles: ["dna-kms"]
@@ -88,6 +120,13 @@ services:
     image: hashicorp/vault:1.17
     container_name: gamlb-vault-unseal
     restart: unless-stopped
+    logging: *default-logging
+    # Короткий цикл проверки раз в 15 секунд, около 2 МиБ.
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+          cpus: "0.25"
     profiles: ["dna-kms"]
     depends_on:
       - vault
@@ -106,6 +145,13 @@ services:
       dockerfile: apps/web/Dockerfile
     container_name: gamlb-web
     restart: unless-stopped
+    logging: *default-logging
+    # nginx отдаёт статику и проксирует; в простое около 10 МиБ.
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "2"
     ports:
       - "127.0.0.1:8080:80"
     depends_on:

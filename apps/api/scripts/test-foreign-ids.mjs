@@ -16,7 +16,6 @@ import { getDb } from '../src/db.js';
 import genealogyRouter from '../src/genealogy.js';
 import treeToolsRouter from '../src/treeTools.js';
 import dnaRouter from '../src/dna.js';
-import sourcesRouter from '../src/sources.js';
 
 // Тест удаляет свои деревья через API. Чтобы его нельзя было направить на
 // живую базу, имя базы обязано содержать "test" (как в test-genealogy.mjs).
@@ -36,7 +35,6 @@ app.use((req, _res, next) => { req.user = current; next(); });
 app.use('/api', genealogyRouter);
 app.use('/api', treeToolsRouter);
 app.use('/api', dnaRouter);
-app.use('/api', sourcesRouter);
 app.use((err, _req, res, _next) => { res.status(err.status || 500).json({ error: err.message }); });
 
 const server = app.listen(0);
@@ -165,17 +163,6 @@ async function run() {
   check('перенос ДНК-профиля на чужого — 404', r.status === 404, r.body);
   r = await request('PATCH', `/trees/${myTree}/dna/profiles/${profileId}`, { notes: 'без смены человека' });
   check('правка ДНК-профиля без человека — 200', r.status === 200, r.body);
-
-  console.log('Цитаты');
-  r = await request('POST', `/trees/${myTree}/sources`, { title: 'Метрическая книга', sourceType: 'church' });
-  check('источник создан', r.status === 201, r.body);
-  const sourceId = r.body?.source?.id;
-  r = await request('POST', `/trees/${myTree}/sources/${sourceId}/citations`, { personId: foreignChild });
-  check('цитата с чужим человеком — 404', r.status === 404, r.body);
-  r = await request('POST', `/trees/${myTree}/sources/${sourceId}/citations`, { eventId: foreignEvent });
-  check('цитата с чужим событием — 404', r.status === 404, r.body);
-  r = await request('POST', `/trees/${myTree}/sources/${sourceId}/citations`, { personId: me, page: '12' });
-  check('цитата со своим человеком — 201', r.status === 201, r.body);
 
   console.log('Удаление своих деревьев');
   for (const [id, ownerId] of created.splice(0)) {

@@ -17,10 +17,9 @@ window.GAMLB_MENU = [
     id: 'main',
     labels: { ru: 'Главное', de: 'Hauptseite', en: 'Main' },
     items: [
-      { id: 'forum',         labels: { ru: 'Форум сообщества', de: 'Forum',            en: 'Community forum' } },
-      { id: 'history',       labels: { ru: 'История меннонитов', de: 'Geschichte der Mennoniten', en: 'Mennonite History' } },
-      { id: 'blog',          labels: { ru: 'Блог',             de: 'Blog',             en: 'Blog' } },
-      { id: 'events',        labels: { ru: 'События',          de: 'Veranstaltungen',  en: 'Events' } },
+      // Из меню убраны «Форум сообщества», «История меннонитов», «Блог» и «События»
+      // (слово владельца, 13.11.2026, D98). Сами разделы тоже удалены из проекта:
+      // экранов, маршрутов API и таблиц этих разделов больше нет.
       // С 07.11.2026 «Дни рождения» здесь, а не в группе «Древо» (слово владельца).
       { id: 'anniversaries', labels: { ru: 'Дни рождения',     de: 'Geburtstage',      en: 'Birthdays' } },
       { id: 'faith-history', labels: { ru: 'История вероисповеданий', de: 'Glaubensgeschichte', en: 'History of Faiths' } }
@@ -54,15 +53,6 @@ window.GAMLB_MENU = [
       // совпадения) убраны из меню 12.09.2026: их место — кнопки внутри экрана
       // древа, это отдельная задача. Разделы работают по прямому адресу
       // /app?section=consistency|duplicates|kinship|tree-stats|tree-matches.
-    ]
-  },
-  {
-    id: 'analysis',
-    labels: { ru: 'Анализ', de: 'Analyse', en: 'Analysis' },
-    items: [
-      { id: 'timeline',   labels: { ru: 'Хронология',     de: 'Chronologie',   en: 'Timeline' } },
-      { id: 'family-map', labels: { ru: 'Семейная карта', de: 'Familienkarte', en: 'Family map' } },
-      { id: 'sources',    labels: { ru: 'Источники',      de: 'Quellen',       en: 'Sources' } }
     ]
   },
   {

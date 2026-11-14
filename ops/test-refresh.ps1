@@ -57,6 +57,6 @@ Step 'Распаковываю загрузки в том копии'
 & docker @Compose exec -T api sh -c 'rm -rf /app/data/uploads/* && tar xzf /tmp/uploads.tar.gz -C /app/data/uploads && rm -f /tmp/uploads.tar.gz && ls /app/data/uploads | wc -l'
 
 Step 'Проверяю результат'
-& docker @Compose exec -T postgres psql -U gamlb -d gamlb_test -t -A -c "select 'персон: ' || count(*) from persons union all select 'пользователей: ' || count(*) from users union all select 'селений: ' || count(*) from forum_settlements"
+& docker @Compose exec -T postgres psql -U gamlb -d gamlb_test -t -A -c "select 'персон: ' || count(*) from persons union all select 'пользователей: ' || count(*) from users"
 
 Write-Host "`nГотово. Копия наполнена данными продакшна на $(Get-Date -Format 'dd.MM.yyyy HH:mm'). Открывай http://localhost:8081" -ForegroundColor Green

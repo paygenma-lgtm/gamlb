@@ -21,4 +21,9 @@ COPY apps/api/scripts ./scripts
 COPY apps/api/.env.example ./.env.example
 COPY apps/api/data ./data
 EXPOSE 3000
+# Проверка состояния для `docker ps` и сторожа: отвечает ли сам процесс на
+# /api/health (маршрут без входа и без обращения к базе). wget есть в
+# базовом образе. Порт берётся из PORT, как у сервера.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-3000}/api/health" || exit 1
 CMD ["node", "src/server.js"]

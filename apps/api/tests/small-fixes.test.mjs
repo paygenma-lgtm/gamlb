@@ -33,11 +33,11 @@ test('пусто и без года — null', () => {
   for (const value of [null, undefined, '', 'без даты', '44 BC']) assert.equal(parseDate(value), null, String(value));
 });
 
-test('genealogy.js, timeline.js и gedcom.js не держат своих копий parseDate', async () => {
-  for (const name of ['genealogy.js', 'timeline.js', 'gedcom.js']) {
+test('genealogy.js и gedcom.js не держат своих копий parseDate', async () => {
+  for (const name of ['genealogy.js', 'gedcom.js']) {
     assert.ok(!/function parseDate\(/.test(await read(name)), `${name}: локальная parseDate`);
   }
-  for (const name of ['genealogy.js', 'timeline.js']) {
+  for (const name of ['genealogy.js']) {
     assert.match(await read(name), /import \{ parseDate \} from '\.\/dateParse\.js';/, name);
   }
 });

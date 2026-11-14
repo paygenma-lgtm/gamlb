@@ -46,15 +46,6 @@ async function collectAccountFiles(db, userId, uploadDir) {
   const avatar = await db.query('select avatar_file from users where id = $1', [userId]);
   paths.push(avatarFilePath(uploadDir, avatar.rows[0]?.avatar_file));
 
-  const attachments = await db.query(
-    `select fa.storage_path, fa.thumbnail_path
-       from forum_attachments fa
-       join forum_posts fp on fp.id = fa.post_id
-       join forum_topics ft on ft.id = fp.topic_id
-      where fa.uploaded_by = $1 or fp.author_id = $1 or ft.created_by = $1`,
-    [userId]
-  );
-  for (const row of attachments.rows) paths.push(row.storage_path, row.thumbnail_path);
   return { paths, genotypePaths };
 }
 

@@ -22,7 +22,7 @@ const SITE_KEYS = [
   'cab-tree-label', 'cab-updated', 'cab-m-people', 'cab-m-families', 'cab-m-sources', 'cab-m-docs',
   'cab-m-events', 'cab-male', 'cab-female', 'cab-shared-note', 'cab-dates-title', 'cab-dates-desc',
   'cab-feed-title', 'cab-feed-desc', 'cab-start-title', 'cab-start-desc', 'cab-start-done',
-  'cab-tip-people', 'cab-tip-docs', 'cab-tip-sources', 'cab-tip-events', 'cab-tip-birth'
+  'cab-tip-people', 'cab-tip-docs', 'cab-tip-events', 'cab-tip-birth'
 ];
 
 test('кабинет собирается из оболочки и панели; выбор режима — в блоке с логотипом', async () => {
@@ -39,7 +39,7 @@ test('разделы сайта открываются внутри оболоч
   const main = await read('main.jsx');
   const call = main.match(/<CabinetView\b[^>]*\/>/);
   assert.ok(call && /\brenderSection=\{sectionContent\}/.test(call[0]));
-  for (const id of ['timeline', 'persons', 'photos', 'sources', 'archive', 'messages']) {
+  for (const id of ['persons', 'photos', 'archive', 'messages']) {
     assert.match(main, new RegExp(`case '${id}': return <`), `sectionContent не отдаёт раздел ${id}`);
   }
   const cabinet = await read('features/cabinet/CabinetView.jsx');
@@ -69,7 +69,7 @@ test('summary читается из ответа { summary }, подсказки
   assert.equal(summary.people, 12);
   assert.equal(pickSummary({ people: 12 }), null, 'плоский ответ — не summary');
   assert.equal(pickSummary(null), null);
-  assert.deepEqual(buildTips(summary, { documents: 0 }).map(t => t.key), ['cab-tip-docs', 'cab-tip-sources']);
+  assert.deepEqual(buildTips(summary, { documents: 0 }).map(t => t.key), ['cab-tip-docs']);
   assert.deepEqual(buildTips(pickSummary({ summary: { people: 0, sources: 0, events: 0 } }), null).map(t => t.key), ['cab-tip-people']);
   assert.deepEqual(buildTips(pickSummary({ summary: { people: 5, sources: 2, events: 3 } }), { documents: 4 }), []);
   assert.equal(buildTips(null, null), null, 'без данных сервера «всё заполнено» не показывается');

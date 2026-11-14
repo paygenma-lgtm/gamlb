@@ -172,8 +172,10 @@ cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose up -d --no-
 docker run --rm -e D="$(date +%F)" --entrypoint sh --volumes-from gamlb-vault:ro -v /var/backups/gamlb:/b hashicorp/vault:1.17 -c 'tar czf /b/vault.part -C /vault/file . && mv /b/vault.part /b/vault-$D.tar.gz && chmod 600 /b/vault-$D.tar.gz' && tar tzf /var/backups/gamlb/vault-$(date +%F).tar.gz | head -n 5 && ls -lh /var/backups/gamlb/vault-*.tar.gz
 ```
 
-Ночной скрипт копии эти файлы не удаляет (чистка трогает только `db-` и `uploads-`); автоматизация копии Vault — отдельная задача.
-Копия лежит на том же сервере: от потери сервера не защищает (WORK_PLAN 1.17).
+С 13.11.2026 ночной скрипт `gamlb-backup.sh` сам снимает такую копию на ходу (файл `vault-ГГГГ-ММ-ДД.tar.gz` в том же каталоге) и
+хранит четырнадцать последних, так что чистка трогает и файлы `vault-*`, сделанные руками, сверх этого срока. Нужную ручную копию
+перед этим надо перенести в другое место. Команда выше остаётся для первой копии сразу после шага 7.
+Копия лежит на том же сервере: от потери сервера не защищает (WORK_PLAN 1.17). Перенос копий на компьютер владельца описан в `ops/README.md`.
 
 ## После перезагрузки сервера
 

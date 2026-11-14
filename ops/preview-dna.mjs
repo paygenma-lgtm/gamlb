@@ -230,7 +230,6 @@ const server = http.createServer(async (req, res) => {
   }
   // Панель кабинета и шапка читают эти маршруты (пустые, чтобы страница открылась).
   if (p === '/api/messages') return json(res, { messages: [], threads: [], conversations: [], unread: 0, unreadCount: 0 });
-  if (p === '/api/forum/colonies') return json(res, { colonies: [] });
   if (p === `/api/trees/${TREE}/anniversaries`) return json(res, { anniversaries: [] });
   if (p === `/api/trees/${TREE}/activity`) return json(res, { activity: [] });
   if (p === `/api/trees/${TREE}/summary`) return json(res, { summary: { people: 2, relationships: 0, events: 0, sources: 0, documents: 0 }, people: 2, relationships: 0, events: 0, sources: 0 });
