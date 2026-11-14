@@ -109,6 +109,29 @@ test('остаётся четырнадцать последних копий к
   }
 });
 
+test('копии Vault чистятся по тому же сроку, чужие файлы остаются', { skip }, () => {
+  // С 13.11.2026 ночной скрипт снимает и копию данных Vault (vault-*.tar.gz).
+  const dir = makeBackupDir(1);
+  for (let i = 0; i < 20; i += 1) {
+    const when = new Date(Date.UTC(2026, 8, 24) - i * 86400000);
+    const file = join(dir, `vault-${when.toISOString().slice(0, 10)}.tar.gz`);
+    writeFileSync(file, 'x');
+    utimesSync(file, when, when);
+  }
+  const foreign = join(dir, 'vault-notes.txt');
+  writeFileSync(foreign, 'заметка');
+  try {
+    runPrune(dir);
+    const vault = readdirSync(dir).filter((f) => /^vault-.*\.tar\.gz$/.test(f)).sort();
+    assert.equal(vault.length, 14, 'копий Vault должно остаться четырнадцать');
+    assert.ok(!vault.includes('vault-2026-09-05.tar.gz'), 'старая копия Vault должна уйти');
+    assert.ok(vault.includes('vault-2026-09-24.tar.gz'), 'свежая копия Vault должна остаться');
+    assert.ok(existsSync(foreign), 'файл не по шаблону имени удалять нельзя');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('когда копий меньше срока хранения, не удаляется ничего', { skip }, () => {
   const dir = makeBackupDir(3);
   try {

@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+# Боевые образы собираются на Node 20 (node:20-alpine). Задания docker, db и
+# audit ниже идут на Node 20, как на сервере. Задание test идёт на Node 22:
+# `node --test` раскрывает маски вида "apps/web/tests/*.test.mjs" только начиная
+# с Node 21, а скрипт test:host написан с масками. На Node 20 он отвечает
+# «Could not find ...» и не запускает ни одного теста (проверено 13.11.2026).
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,3 +26,67 @@ jobs:
       - run: npm ci
       - run: npm run test:host
       - run: npm run build:web
+      - run: npm run build:tree
+      - run: npm run typecheck:tree
+
+  # Миграции на чистой базе PostgreSQL 16 и тесты слоя базы данных. Имя базы
+  # содержит «test»: скрипты проекта отказываются работать с другими.
+  db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: gamlb
+          POSTGRES_PASSWORD: gamlb
+          POSTGRES_DB: gamlb_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gamlb -d gamlb_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://gamlb:gamlb@localhost:5432/gamlb_test
+      DATABASE_SSL: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Применить все миграции к чистой базе
+        run: node apps/api/scripts/migrate.js up
+      - name: Сверить контрольные суммы применённых миграций
+        run: node apps/api/scripts/migrate.js check
+      # db.test.mjs сюда не входит: ему нужны готовые данные (хотя бы один
+      # пользователь с деревом), на чистой базе он падает по существу.
+      - name: Тесты мигратора и журнала действий
+        run: node --test apps/api/tests/db/migrator.test.mjs apps/api/tests/db/audit-log.test.mjs
+
+  # Образы собираются так же, как на сервере. Запуск не нужен: сборка ловит
+  # сломанный Dockerfile, пропавший в контексте файл и несовпадение lock-файла.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Образ api
+        run: docker build -f apps/api/Dockerfile -t gamlb-api-ci .
+      - name: Образ web
+        run: docker build -f apps/web/Dockerfile -t gamlb-web-ci .
+
+  # Только информация: известные уязвимости зависимостей не останавливают
+  # слияние, но видны в отчёте запуска.
+  audit:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
