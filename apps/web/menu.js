@@ -17,9 +17,6 @@ window.GAMLB_MENU = [
     id: 'main',
     labels: { ru: 'Главное', de: 'Hauptseite', en: 'Main' },
     items: [
-      // Из меню убраны «Форум сообщества», «История меннонитов», «Блог» и «События»
-      // (слово владельца, 13.11.2026, D98). Сами разделы тоже удалены из проекта:
-      // экранов, маршрутов API и таблиц этих разделов больше нет.
       // С 07.11.2026 «Дни рождения» здесь, а не в группе «Древо» (слово владельца).
       { id: 'anniversaries', labels: { ru: 'Дни рождения',     de: 'Geburtstage',      en: 'Birthdays' } },
       { id: 'faith-history', labels: { ru: 'История вероисповеданий', de: 'Glaubensgeschichte', en: 'History of Faiths' } }

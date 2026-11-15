@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(`../src/${rel}`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
 
-const SCHEMA_FILES = ['community.js', 'archive-catalog.js'];
+const SCHEMA_FILES = ['archive-catalog.js'];
 
 test('все схемы со ссылкой используют общий httpUrl и не используют голый .url()', () => {
   for (const file of SCHEMA_FILES) {
@@ -16,7 +16,6 @@ test('все схемы со ссылкой используют общий http
     assert.doesNotMatch(text, /\.url\(\)/, `${file}: остался голый .url()`);
     assert.match(text, /httpUrl/, `${file}: не подключён httpUrl`);
   }
-  assert.equal((read('community.js').match(/httpUrl/g) || []).length >= 2, true, 'community.js: схема эксперта (плюс импорт)');
 });
 
 const { httpUrl } = await import('../src/httpUrl.js').catch(() => ({ httpUrl: null }));
