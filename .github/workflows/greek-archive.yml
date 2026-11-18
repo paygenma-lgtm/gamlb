@@ -1,41 +1,27 @@
-name: GAMLB Greek archive 1739-1959
+name: GAMLB Greek archival documents
 on:
   workflow_dispatch:
   schedule:
     - cron: '46 * * * *'
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: gamlb-greek-archive
   cancel-in-progress: false
 jobs:
-  update:
+  process:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name == 'main' && 'main' || github.ref_name }}
-          persist-credentials: true
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate and import verified records
-        run: python greek_archive/build.py
-      - name: Commit database and manifest when changed
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add greek_archive/data/greeks.sqlite greek_archive/data/manifest.json
-          if ! git diff --cached --quiet; then
-            git commit -m "data(greeks): import verified archival records"
-            git push
-          fi
-      - name: Package verified database
-        run: python greek_archive/package.py
-      - name: Publish backup artifact
-        uses: actions/upload-artifact@v4
+      - run: pip install pypdf==5.9.0
+      - run: python greek_archive/process.py
+      - uses: actions/upload-artifact@v4
         with:
-          name: gamlb-greeks-1739-1959
-          path: greek_archive/backups/*
-          if-no-files-found: error
+          name: gamlb-greek-archive-${{ github.run_number }}
+          path: |
+            greek_archive/GAMLB_GREEKS_*.zip
           retention-days: 30
+          if-no-files-found: error
