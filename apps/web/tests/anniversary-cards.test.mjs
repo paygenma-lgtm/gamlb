@@ -130,12 +130,3 @@ test('масштаб: вне блоков @media и определений --ann
   assert.equal(bare, null, 'найдены размеры в px: ' + (bare || []).join(', '));
   assert.doesNotMatch(css, /\d\s*rem\b/, 'rem не масштабируется единицей');
 });
-
-test('блок на главной: подпись смерти не «свадьба», ключ ann-death есть во всех трёх словарях, срез 50', () => {
-  const dash = read('../src/features/cabinet/UserDashboard.jsx');
-  assert.match(dash, /death:\s*'ann-death'/);
-  assert.doesNotMatch(dash, /a\.type === 'birthday' \? 'ann-birthday' : 'ann-wedding'/);
-  const text = read('../src/i18n.jsx');
-  assert.equal(text.split("'ann-death'").length - 1, 3);
-  assert.match(dash, /slice\(0, DATES_LIMIT\)/);
-});

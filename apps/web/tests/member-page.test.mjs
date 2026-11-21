@@ -59,7 +59,7 @@ test('страница участников не показывает дату �
 
 test('карточка личных предпочтений на странице «Конфиденциальность» и ввод только через PATCH /profile-prefs', () => {
   const page = read('src/features/cabinet/PrivacyPage.jsx');
-  assert.match(page, /<PersonalPrefsCard userId=/);
+  assert.match(page, /<PersonalPrefsCard\/>/);
   assert.match(page, /apiFetch\('\/profile-prefs', \{ method: 'PATCH'/);
   assert.match(page, /disabled=\{!form\.profilePublic\}/);
   assert.match(page, /disabled=\{!form\.allowComments\}/);

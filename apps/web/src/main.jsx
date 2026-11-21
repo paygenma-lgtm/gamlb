@@ -4,7 +4,7 @@ import '../csrf.js';
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Link, useNavigate, NavLink } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import {
   Archive, GitBranch, Plus, Search,
   Users, X, Download, Settings2, CheckSquare, Link2,
@@ -12,11 +12,12 @@ import {
 } from 'lucide-react';
 import SearchPage from './SearchPage.jsx';
 import LandingPage from './LandingPage.jsx';
-import AdminApp from './admin.jsx';
+import AdminApp, { AdminTextScope } from './admin.jsx';
+import UserShell from "./features/cabinet/UserShell.jsx";
 import { AdminAuthGate } from './google-auth.jsx';
 import ImportGedcomView from "./features/gedcom/GedcomView.jsx";
 import MemberPage from "./features/members/MemberPage.jsx";
-import CabinetView, { ProfileView, PrivacyView, MessagesView, MembersView, ActivityView } from "./features/cabinet/CabinetView.jsx";
+import CabinetView, { MessagesView } from "./features/cabinet/CabinetView.jsx";
 import { PersonsView, AddPersonModal } from "./features/tree/TreeView.jsx";
 import PhotosView from "./features/sources-gallery/SourcesGalleryView.jsx";
 import DnaWorkspace from "./features/dna/DnaWorkspace.jsx";
@@ -25,7 +26,7 @@ import FaithHistoryView from "./features/faith-history/FaithHistoryView.jsx";
 import { apiFetch } from "./shared/api.js";
 import { safeHref } from "./safeHref.js";
 import { countUnread } from "./shared/unread.js";
-import { displayName, yearOf } from "./shared/people.js";
+import { displayName } from "./shared/people.js";
 import { PageTitle, Button, EmptyState } from "./shared/ui.jsx";
 import { LangProvider, LangSwitcher, useLang } from './i18n.jsx';
 import './styles.css';
@@ -67,13 +68,14 @@ function sectionLabelKey(id) {
 // Подпись раздела для хлебных крошек: своё подменю кабинета либо общее меню.
 function breadcrumbLabel(id, t, lang) {
   if (id === 'member') return t('mem-title');
+  if (id === 'messages') return t('nav-messages');
   const key = sectionLabelKey(id);
   if (key) return t(key);
   for (const section of sharedMenu) {
     const hit = section.items.find(i => i.id === id);
     if (hit) return menuLabel(hit, lang);
   }
-  return t('nav-overview');
+  return t('nav-cabinet');
 }
 
 /**
@@ -106,6 +108,7 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
       onNavigate: id => callbacks.current.onNavigate(id),
       onLangChange: code => callbacks.current.setLang(code),
       onLogout: () => callbacks.current.onLogout(),
+      // Клик по «Сообщения»: отдельная страница сообщений, без левого меню кабинета.
       onOpenMessages: () => callbacks.current.onNavigate('messages')
     });
 
@@ -157,8 +160,12 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
 // Разделы, доступные по адресу /app?section=…&tab=… (ссылки из верхнего меню сайта).
 const ROUTABLE_SECTIONS = new Set([
   ...ALL_SECTIONS,
-  'access', 'activity', 'profile', 'privacy', 'cabinet', 'member'
+  // Отдельная страница сообщений: адрес остаётся рабочим после обновления страницы.
+  'messages',
+  'cabinet', 'member'
 ]);
+// Прежние отдельные разделы теперь живут вкладками кабинета; старые адреса ведут туда.
+const CABINET_TAB_ALIASES = { profile: 'account', privacy: 'privacy', access: 'privacy' };
 // Инструменты древа: открываются из «Обзора», в адресе и истории браузера есть, но по прямой ссылке не читаются.
 const TREE_TOOL_SECTIONS = ['consistency', 'duplicates', 'tree-stats', 'tree-matches'];
 function readRoute() {
@@ -167,6 +174,7 @@ function readRoute() {
     const section = p.get('section');
     // Прежний раздел «Родство» объединён с разделом «Отношения» в древе.
     if (section === 'kinship') { window.location.replace('/tree/?view=relationships'); return { section: null, tab: null }; }
+    if (section && Object.prototype.hasOwnProperty.call(CABINET_TAB_ALIASES, section)) return { section: 'cabinet', tab: CABINET_TAB_ALIASES[section] };
     const resolved = section === 'dna' && p.get('tab') === 'matches' ? 'dna-matches' : section === 'dna' && p.get('tab') === 'kits' ? 'dna-kits' : section;
     return { section: resolved && ROUTABLE_SECTIONS.has(resolved) ? resolved : null, tab: p.get('tab') };
   } catch { return { section: null, tab: null }; }
@@ -371,7 +379,13 @@ function App({ user, plan, onLogout }) {
       </header>
       <div className="content">
         {/* «Моё древо» живёт на главной странице (виджет в index.html), в кабинете не дублируется. */}
-        {sectionContent(active)}
+        {active !== 'messages' && sectionContent(active)}
+        {/* Сообщения — отдельная страница в светлом виде кабинета, без левого меню. */}
+        {active === 'messages' && <AdminTextScope><div className="cabinet-admin-embed">
+          <UserShell noSidebar>
+            <div className="cu-legacy">{sectionContent('messages')}</div>
+          </UserShell>
+        </div></AdminTextScope>}
         {active === 'import'    && <ImportGedcomView treeId={currentTreeId} treeName={currentTree ? currentTree.name : ''} peopleCount={people.length} onImported={() => loadTreeData(currentTreeId)}/>}
         {active === 'backup'    && <BackupView treeId={currentTreeId} tree={currentTree} peopleCount={people.length} documentsHint={people.length === 0}/>}
         {active === 'manage'    && <ManageView tree={currentTree} onChanged={loadTrees} onDelete={() => deleteTree(currentTreeId)}/>}
@@ -390,12 +404,8 @@ function App({ user, plan, onLogout }) {
         {active === 'tree-stats'    && <TreeStatsView treeId={currentTreeId}/>}
         {active === 'tree-matches'  && <TreeMatchesView treeId={currentTreeId}/>}
 
-        {active === 'access'    && <MembersView treeId={currentTreeId}/>}
-        {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
-        {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
         {active === 'member'    && <MemberPage/>}
-        {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
-        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} renderSection={sectionContent} onLogout={onLogout}/>}
+        {active === 'cabinet'   && <CabinetView initialTab={route.tab} user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} renderSection={sectionContent} onLogout={onLogout}/>}
       </div>
       <SiteFooter/>
     </main>

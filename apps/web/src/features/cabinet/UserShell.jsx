@@ -14,7 +14,7 @@ import './cabinet-user.css';
  */
 export default function UserShell({
   groups, active, onSelect, user, isAdmin, onSwitchToAdmin,
-  trees, treeId, onSwitchTree, onLogout, children
+  trees, treeId, onSwitchTree, onLogout, noSidebar, children
 }) {
   const { t } = useLang();
   const { t: at } = useText();
@@ -28,6 +28,15 @@ export default function UserShell({
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  // Окно сжимается и расширяется (слово владельца 22.11.2026): при переходе через 1000 px левое меню
+  // само сворачивается в узкую полосу или раскрывается; ручной выбор между переходами сохраняется.
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const query = window.matchMedia('(max-width: 999px)');
+    const onChange = event => setCollapsed(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
   }, []);
   useEffect(() => { if (!isMobile) setDrawer(false); }, [isMobile]);
   useEffect(() => {
@@ -53,8 +62,9 @@ export default function UserShell({
   };
   const name = (user && (user.name || [user.firstName, user.lastName].filter(Boolean).join(' '))) || (user && user.email) || '';
 
-  return <div ref={shell} className={`${collapsed ? 'admin-shell collapsed' : 'admin-shell'} cabinet-user`}>
-    <aside id="user-sidebar" className={drawer ? 'admin-sidebar open' : 'admin-sidebar'} aria-label={t('cab-nav-aria')}>
+  return <div ref={shell} className={`${collapsed ? 'admin-shell collapsed' : 'admin-shell'} cabinet-user${noSidebar ? ' cu-page' : ''}`}>
+    {/* noSidebar: отдельная страница (сообщения) в том же светлом виде, но без левого меню и верхней полосы кабинета. */}
+    {!noSidebar && <aside id="user-sidebar" className={drawer ? 'admin-sidebar open' : 'admin-sidebar'} aria-label={t('cab-nav-aria')}>
       <div className="admin-brand">
         <ModeSwitch current="user" onSwitchToAdmin={isAdmin ? onSwitchToAdmin : undefined}/>
         {!isMobile && <button type="button" className="admin-collapse" aria-label={collapsed ? at('nav.expand') : at('nav.collapse')}
@@ -68,11 +78,11 @@ export default function UserShell({
         <button type="button" className="adm-portal" title={at('nav.portal')} aria-label={at('nav.portal')} onClick={() => { window.location.href = '/'; }}><Zap size={16}/><span className="lbl">{at('nav.portal')}</span></button>
         <button type="button" className="adm-portal" title={t('logout')} aria-label={t('logout')} onClick={onLogout}><LogOut size={16}/><span className="lbl">{t('logout')}</span></button>
       </div>
-    </aside>
+    </aside>}
     {drawer && <button type="button" className="admin-scrim" aria-label={at('nav.closeMenu')} onClick={() => setDrawer(false)}/>}
     <main className="admin-main">
-      <header className="admin-topbar">
-        {isMobile && <button type="button" className="admin-icon-button" aria-label={at('nav.menu')} aria-expanded={drawer} aria-controls="user-sidebar" onClick={toggleMenu}><Menu size={20}/></button>}
+      {!noSidebar && <header className="admin-topbar">
+        {isMobile && !noSidebar && <button type="button" className="admin-icon-button" aria-label={at('nav.menu')} aria-expanded={drawer} aria-controls="user-sidebar" onClick={toggleMenu}><Menu size={20}/></button>}
         {trees && trees.length > 0 && <label className="cu-tree">
           <span>{t('cab-tree-label')}</span>
           <select value={treeId || ''} onChange={event => onSwitchTree(event.target.value)}>
@@ -84,7 +94,7 @@ export default function UserShell({
           <div className="admin-user"><span className="admin-avatar">{(name || '?').trim().charAt(0).toUpperCase()}</span>
             <span className="admin-user-text"><strong>{name}</strong>{user && user.email && name !== user.email && <small>{user.email}</small>}</span></div>
         </div>
-      </header>
+      </header>}
       <div className="admin-content">{children}</div>
     </main>
   </div>;

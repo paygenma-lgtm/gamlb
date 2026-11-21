@@ -2,13 +2,20 @@
    берутся из admin.css; здесь — выбор дерева в верхней полосе, подсказки панели и
    перекраска прежних экранов кабинета (учётная запись, деревья, приватность и др.):
    их стили в styles.css рассчитаны на тёмный фон, а рабочая область светлая. */
+/* Кабинет (в том числе страница сообщений без левого меню и режим «Админ»): оболочка занимает
+   всю высоту окна под шапкой сайта, подвал всегда виден, левое меню стоит на месте, а
+   прокручивается только рабочая область справа. Общее правило встроенной оболочки в styles.css
+   сбрасывает min-height в 0 и обрезает переполнение. */
+.app-shell.no-sidebar .main:has(.cabinet-admin-embed) .content{display:flex;overflow:hidden;padding-top:0;padding-bottom:0}
+.app-shell.no-sidebar .main:has(.cabinet-admin-embed) .cabinet-view,
+.app-shell.no-sidebar .main:has(.cabinet-admin-embed) .cabinet-admin-embed{display:flex;flex:1;min-width:0;min-height:0}
+.cabinet-admin-embed .admin-shell{flex:1;min-width:0;min-height:0;overflow:hidden}
+.cabinet-admin-embed .admin-main{min-height:0;overflow:auto}
+@media(min-width:768px){.cabinet-admin-embed .admin-sidebar{align-self:stretch;height:auto}}
+.cabinet-user .cu-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;color:var(--a-muted);font-size:13px}
 .cabinet-user .cu-tree{display:flex;align-items:center;gap:8px;min-width:0;color:var(--a-muted);font-size:12px}
 .cabinet-user .cu-tree select{min-width:0;max-width:280px;min-height:38px;padding:0 10px;background:#fff;border:1px solid var(--a-field-line);border-radius:10px;color:var(--a-text);font-size:14px}
 .cabinet-user .cu-note p{margin:0;color:var(--a-muted)}
-.cabinet-user .cu-tips{margin-top:20px}
-.cabinet-user .admin-lower{margin-bottom:0}
-.cabinet-user .cu-tip{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:var(--a-head);border:1px solid var(--a-line-soft);border-radius:10px;color:var(--a-text);font-size:13px;text-align:left;cursor:pointer}
-.cabinet-user .cu-tip:hover{border-color:var(--a-gold)}
 
 /* Прежние экраны на светлом фоне */
 .cabinet-user .cu-legacy .panel,

@@ -17,7 +17,7 @@ test('в группе «Главное» остались «Дни рожден�
   const tree = menu.find(group => group.id === 'tree');
   assert.deepEqual(
     Array.from(tree.items, item => item.id),
-    ['my-tree', 'relationships', 'persons', 'photos', 'import', 'backup', 'manage']
+    ['my-tree', 'relationships', 'persons', 'photos']
   );
   const hits = menu.flatMap(group => Array.from(group.items, item => item.id)).filter(id => id === 'anniversaries');
   assert.equal(hits.length, 1, 'пункт должен встречаться во всём меню ровно один раз');
@@ -34,13 +34,10 @@ test('подписи пункта «Дни рождения» есть на ру
 test('метка кэша menu.js одинакова в трёх страницах и новая', () => {
   const marks = ['../index.html', '../app.html', '../../web-tree/index.html']
     .map(page => (read(page).match(/\/menu\.js\?v=(\w+)/) || [])[1]);
-  assert.deepEqual(marks, ['20261107a', '20261107a', '20261107a']);
+  assert.deepEqual(marks, ['20261121c', '20261121c', '20261121c']);
 });
 
-test('блок дат на главной кабинета: до 50 записей, лента активности остаётся с лимитом 6', () => {
+test('на главной кабинета нет ни блока дат, ни ленты активности', () => {
   const text = read('../src/features/cabinet/UserDashboard.jsx');
-  assert.match(text, /const DATES_LIMIT = 50;/);
-  assert.match(text, /anniversaries\.slice\(0, DATES_LIMIT\)/);
-  assert.doesNotMatch(text, /anniversaries\.slice\(0, FEED_LIMIT\)/);
-  assert.match(text, /activity\?limit=\$\{FEED_LIMIT\}/);
+  assert.doesNotMatch(text, /anniversaries|DATES_LIMIT|activity|groupActivity|FEED_/);
 });

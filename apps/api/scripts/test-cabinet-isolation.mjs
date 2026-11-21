@@ -150,8 +150,6 @@ async function run() {
   check('B (viewer): живой человек скрыт (метка вместо имени)', r.status === 200 && seen.privacyMasked === true && !seen.given_name, seen);
   r = await B.call('GET', `/api/trees/${treeA}/anniversaries?days=366`);
   check('B (viewer): дней рождения живых нет', r.status === 200 && !(r.body.anniversaries || []).some(a => a.type === 'birthday'), r.body);
-  r = await B.call('GET', `/api/trees/${treeA}/activity`);
-  check('B (viewer): в ленте нет имени живого', r.status === 200 && !JSON.stringify(r.body).includes('Живой'), r.body);
   r = await B.call('POST', `/api/trees/${treeA}/people`, { givenName: 'Запись', surname: 'Viewer' });
   check('B (viewer) не может писать в дерево A', r.status === 404, { status: r.status });
 

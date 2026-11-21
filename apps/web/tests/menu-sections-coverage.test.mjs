@@ -48,10 +48,11 @@ test('ALL_SECTIONS строится из общего меню, ROUTABLE_SECTION
     /\.\.\.sharedMenu\.flatMap\(section => section\.items\.map\(item => item\.id\)\),\s*\n\s*'import', 'backup', 'manage'/,
     'ALL_SECTIONS должен собираться из window.GAMLB_MENU (main.jsx:56-61)'
   );
-  // main.jsx:160-163: маршрутизируемые разделы — ALL_SECTIONS плюс личные.
+  // Маршрутизируемые разделы — ALL_SECTIONS плюс кабинет, страница участников и страница сообщений;
+  // прежние profile, privacy, access переведены во вкладки кабинета (CABINET_TAB_ALIASES), activity убран (22.11.2026).
   assert.match(
     mainSource,
-    /ROUTABLE_SECTIONS = new Set\(\[\s*\n\s*\.\.\.ALL_SECTIONS,\s*\n\s*'access', 'activity', 'profile', 'privacy', 'cabinet', 'member'/,
+    /ROUTABLE_SECTIONS = new Set\(\[\s*\n\s*\.\.\.ALL_SECTIONS,\s*\n(?:\s*\/\/[^\n]*\n)?\s*'messages',\s*\n\s*'cabinet', 'member'/,
     'ROUTABLE_SECTIONS должен расширять ALL_SECTIONS личными разделами (main.jsx:160-163)'
   );
 });

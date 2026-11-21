@@ -1,5 +1,5 @@
 // Проверка раздела «Главное» для участника дерева (не владельца): задача 2в.
-// home.js GET /trees/:treeId/anniversaries и /activity.
+// home.js GET /trees/:treeId/anniversaries (ленты активности больше нет, убрана 21.11.2026).
 //
 // До 02.10 участник видел в годовщинах полные имена и точные даты рождения
 // живых (дни рождения выдаются только тем, у кого нет даты смерти), даты
@@ -132,8 +132,6 @@ async function run() {
   r = await request('GET', `/trees/${treeId}/anniversaries`);
   const ownBirthdays = (r.body.anniversaries || []).filter((a) => a.type === 'birthday');
   check('владелец видит дни рождения живых', ownBirthdays.length === 2, r.body);
-  r = await request('GET', `/trees/${treeId}/activity`);
-  check('владелец видит в ленте имена и адрес', leaks(r.body).length === SECRET.length, leaks(r.body));
 
   console.log('Участник: годовщины');
   current = MEMBER;
@@ -144,15 +142,6 @@ async function run() {
   check('свадьба умерших есть', items.some((a) => a.type === 'anniversary' && /Altvater/.test(a.name)), items);
   check('свадьбы живых нет', !items.some((a) => a.type === 'anniversary' && !/Altvater/.test(a.name)), items);
   check('годовщины: секретов нет', leaks(r.body).length === 0, leaks(r.body));
-
-  console.log('Участник: лента');
-  r = await request('GET', `/trees/${treeId}/activity`);
-  check('/activity — 200', r.status === 200, r.body);
-  const feed = r.body.activity || [];
-  check('лента: записи на месте', feed.length >= 8, feed.length);
-  check('лента: секретов нет', leaks(r.body).length === 0, leaks(r.body));
-  check('лента: живой как «<Private> Hausmann»', feed.some((a) => a.summary === '<Private> Hausmann'), feed.map((a) => a.summary));
-  check('лента: умерший — с именем', feed.some((a) => a.summary === 'Altvater Hausmann'), feed.map((a) => a.summary));
 
   console.log('Удаление своего дерева');
   current = OWNER;

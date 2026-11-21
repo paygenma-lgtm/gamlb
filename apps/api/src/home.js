@@ -1,11 +1,11 @@
-// Раздел «Главное»: лента активности дерева, участники и приглашения,
+// Раздел «Главное»: участники и приглашения,
 // ближайшие дни рождения и годовщины.
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { getDb } from './db.js';
 import { sendMail } from './mailer.js';
-import { notLivingSql, privateDisplayName, PRIVACY_PRIVATE } from './privacy.js';
+import { notLivingSql, PRIVACY_PRIVATE } from './privacy.js';
 import { buildAnniversaries } from './anniversaryDates.js';
 
 const router = Router();
@@ -46,60 +46,6 @@ async function assertRead(userId, id) {
   if (!rows[0]) { const e = new Error('TREE_NOT_FOUND'); e.status = 404; throw e; }
   return rows[0];
 }
-
-/**
- * Запись в ленту активности. Никогда не роняет основной запрос:
- * сбой журнала не должен отменять уже выполненное изменение данных.
- */
-export async function logActivity({ treeId: tid, userId, action, entityType, entityId, summary }) {
-  try {
-    await getDb().query(
-      `insert into activity_log(tree_id,user_id,action,entity_type,entity_id,summary)
-       values ($1,$2,$3,$4,$5,$6)`,
-      [tid, userId || null, action, entityType, entityId || null, summary || null]
-    );
-  } catch (err) {
-    console.error('[activity] запись не сохранена:', err.message);
-  }
-}
-
-router.get('/trees/:treeId/activity', async (req, res, next) => {
-  try {
-    const tree = await assertRead(req.user.id, treeId(req));
-    const isOwner = tree.owner_id === req.user.id;
-    const limit = Math.min(Number(req.query.limit) || 50, 200);
-    // Подпись записи о человеке — его имя на момент добавления. Для того, кто
-    // не владеет деревом, она сверяется с тем, каков человек сейчас (решение
-    // владельца 02.10: чужим живые не показываются нигде): живой —
-    // «<Private> Фамилия», скрытый или удалённый — без подписи. Адрес почты
-    // приглашённого — тоже только владельцу. В базе записи не меняются.
-    const { rows } = await getDb().query(
-      `select l.id, l.action, l.entity_type, l.entity_id, l.summary, l.created_at,
-              u.name as user_name,
-              p.id is not null and p.deleted_at is null
-                and p.privacy_status <> '${PRIVACY_PRIVATE}' as person_open,
-              p.id is not null and ${notLivingSql('p')} as person_not_living,
-              n.surname as person_surname
-       from activity_log l
-       left join users u on u.id = l.user_id
-       left join persons p on l.entity_type = 'person' and p.id = l.entity_id and p.tree_id = l.tree_id
-       left join person_names n on n.person_id = p.id and n.is_primary = true
-       where l.tree_id = $1
-       order by l.created_at desc
-       limit $2`,
-      [treeId(req), limit]
-    );
-    const activity = rows.map(({ person_open: open, person_not_living: notLiving, person_surname: surname, ...item }) => {
-      if (isOwner) return item;
-      if (item.entity_type === 'member') return { ...item, summary: null };
-      if (item.entity_type !== 'person' || !item.summary) return item;
-      if (!open) return { ...item, summary: null };
-      if (!notLiving) return { ...item, summary: privateDisplayName(surname) };
-      return item;
-    });
-    res.json({ activity });
-  } catch (e) { next(e); }
-});
 
 // Участники: те, кому открыт просмотр, плюс ещё не принятые приглашения.
 router.get('/trees/:treeId/members', async (req, res, next) => {
@@ -156,10 +102,6 @@ router.post('/trees/:treeId/invitations', inviteLimiter, async (req, res, next) 
             (target ? ' Доступ уже открыт — зайдите в свой кабинет.' : ' Зарегистрируйтесь на этот адрес, и доступ откроется автоматически.')
     }).catch(() => {});
 
-    await logActivity({
-      treeId: treeId(req), userId: req.user.id, action: 'invite',
-      entityType: 'member', summary: data.email
-    });
     res.status(201).json({ ok: true, registered: Boolean(target) });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
 });

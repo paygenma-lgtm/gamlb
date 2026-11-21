@@ -571,10 +571,11 @@ body, .app-shell { background: #0f2133; }
 .site-footer-links a:hover{color:var(--gold,#c79c55)}
 .site-footer-links a:focus-visible{outline:2px solid var(--gold,#c79c55);outline-offset:2px}
 .site-footer p{justify-self:end;margin:0;font-size:11px}
-/* Страница всегда ниже экрана не тянется: подвал прижат к концу содержимого,
-   а оболочка занимает минимум высоты окна. */
-.app-shell.no-sidebar .main{display:flex;flex-direction:column;min-height:calc(100vh - var(--hdr-height,52px))}
-.app-shell.no-sidebar .main .content{flex:1}
+/* Страница по высоте равна окну под шапкой сайта (слово владельца 22.11.2026): подвал всегда
+   виден внизу, а содержимое (светлая область кабинета, страницы разделов) прокручивается
+   внутри, а не всей страницей. */
+.app-shell.no-sidebar .main{display:flex;flex-direction:column;height:calc(100vh - var(--nav-h, 52px));min-height:0}
+.app-shell.no-sidebar .main .content{flex:1;min-height:0;overflow:auto}
 
 /* ======= Без белого фона — решение владельца 10.10.2026 =======
    Образец владельца — карточка «Учётная запись»: поля и кнопки — тёмный

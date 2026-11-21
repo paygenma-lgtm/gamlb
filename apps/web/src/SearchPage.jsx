@@ -466,7 +466,10 @@ export default function SearchPage() {
   function changePage(page) {
     dispatch({ type: 'SET_PAGE', page });
     setSearchRequest((current) => current ? { ...current, page } : current);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Страница по высоте равна окну, прокручивается область содержимого, а не окно.
+    const area = document.querySelector('.app-shell.no-sidebar .main .content');
+    if (area) area.scrollTo({ top: 0, behavior: 'smooth' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function changeSort(value) {
