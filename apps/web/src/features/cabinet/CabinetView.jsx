@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   ShieldCheck, X, AlertCircle, Activity, MessageCircle, Plus, Download, Settings, TreePine, Users,
-  LayoutDashboard, User, CreditCard
+  LayoutDashboard, User, CreditCard, Upload
 } from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
 import { Button, PageTitle, EmptyState } from '../../shared/ui.jsx';
@@ -69,8 +69,9 @@ function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChange
     if (item.href) { window.location.href = item.href + (treeId || ''); return; }
     setPage(item.id);
   };
-  // Разделы сайта открываются внутри оболочки кабинета (renderSection из main.jsx).
-  const openSection = section => setPage(section);
+  // Вкладки кабинета открываются внутри него; остальные разделы (список персон, фото)
+  // — обычной страницей из верхнего меню, как и везде на сайте.
+  const openSection = section => (section === 'dashboard' || CABINET_TABS.includes(section) ? setPage(section) : onOpenTree(treeId, section));
   const sectionBody = renderSection ? renderSection(page) : null;
 
   if (mode === 'admin') {
@@ -705,6 +706,7 @@ function MyTreesView({ trees, onOpenTree, onCreateTree, onTreeChanged }) {
                   <div className="cabinet-tree-actions">
                     <a className="button secondary" href={'/tree/' + tr.id}>{t('cab-open-tree')}</a>
                     <Button secondary onClick={() => onOpenTree(tr.id, 'manage')}><Settings size={14}/> {t('cab-open-settings')}</Button>
+                    <Button secondary onClick={() => onOpenTree(tr.id, 'import')}><Upload size={14}/> {t('cab-act-import')}</Button>
                     <a className="button secondary" href={'/api/trees/' + tr.id + '/export/gedcom'} download><Download size={14}/> {t('cab-act-gedcom')}</a>
                     <a className="button secondary" href={'/api/trees/' + tr.id + '/backup'} download><Download size={14}/> {t('cab-backup')}</a>
                   </div>

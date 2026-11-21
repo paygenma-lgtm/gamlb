@@ -17,7 +17,7 @@ test('в группе «Главное» остались «Дни рожден�
   const tree = menu.find(group => group.id === 'tree');
   assert.deepEqual(
     Array.from(tree.items, item => item.id),
-    ['my-tree', 'relationships', 'persons', 'photos', 'import', 'backup', 'manage']
+    ['my-tree', 'relationships', 'persons', 'photos']
   );
   const hits = menu.flatMap(group => Array.from(group.items, item => item.id)).filter(id => id === 'anniversaries');
   assert.equal(hits.length, 1, 'пункт должен встречаться во всём меню ровно один раз');
@@ -34,7 +34,7 @@ test('подписи пункта «Дни рождения» есть на ру
 test('метка кэша menu.js одинакова в трёх страницах и новая', () => {
   const marks = ['../index.html', '../app.html', '../../web-tree/index.html']
     .map(page => (read(page).match(/\/menu\.js\?v=(\w+)/) || [])[1]);
-  assert.deepEqual(marks, ['20261121a', '20261121a', '20261121a']);
+  assert.deepEqual(marks, ['20261121c', '20261121c', '20261121c']);
 });
 
 test('блок дат на главной кабинета: до 50 записей, лента активности — выдержка из 5 карточек', () => {

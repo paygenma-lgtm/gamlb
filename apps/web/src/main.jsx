@@ -4,7 +4,7 @@ import '../csrf.js';
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Link, useNavigate, NavLink } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import {
   Archive, GitBranch, Plus, Search,
   Users, X, Download, Settings2, CheckSquare, Link2,
@@ -26,7 +26,7 @@ import FaithHistoryView from "./features/faith-history/FaithHistoryView.jsx";
 import { apiFetch } from "./shared/api.js";
 import { safeHref } from "./safeHref.js";
 import { countUnread } from "./shared/unread.js";
-import { displayName, yearOf } from "./shared/people.js";
+import { displayName } from "./shared/people.js";
 import { PageTitle, Button, EmptyState } from "./shared/ui.jsx";
 import { LangProvider, LangSwitcher, useLang } from './i18n.jsx';
 import './styles.css';
@@ -37,7 +37,6 @@ const navDefs = [
   ['import',    'nav-import',     FileJson],
   ['backup',    'nav-backup',     Archive],
   ['manage',    'nav-manage',     Settings2],
-  ['experts',   'nav-experts',    User],
   // Страница «Кабинет»: личные разделы и панель администрирования под
   // переключателем. В меню её нет — вход по кнопке «Кабинет» в шапке.
   ['cabinet',   'nav-cabinet',    User],
@@ -58,7 +57,7 @@ const ALL_SECTIONS = [
   // Разделы из общего меню плюс те, что открываются не из него:
   // Остальные — из меню пользователя.
   ...sharedMenu.flatMap(section => section.items.map(item => item.id)),
-  'import', 'backup', 'manage', 'experts'
+  'import', 'backup', 'manage'
 ];
 
 // Подпись раздела для хлебных крошек: разделы есть и в подменю, и в верхнем меню.
@@ -387,7 +386,6 @@ function App({ user, plan, onLogout }) {
         {active === 'backup'    && <BackupView treeId={currentTreeId} tree={currentTree} peopleCount={people.length} documentsHint={people.length === 0}/>}
         {active === 'manage'    && <ManageView tree={currentTree} onChanged={loadTrees} onDelete={() => deleteTree(currentTreeId)}/>}
         {['dna', 'dna-matches', 'ydna', 'mtdna', 'dna-tools', 'dna-kits'].includes(active) && <DnaWorkspace key={currentTreeId} section={active} treeId={currentTreeId} people={people} onNavigate={(section, personId) => { setActive(section); if (personId) setSelectedPersonId(personId); }}/>}
-        {active === 'experts'   && <ExpertsView user={user}/>}
         {active === 'anniversaries' && <AnniversariesView treeId={currentTreeId}/>}
         {active === 'faith-history' && <FaithHistoryView/>}
         {active === 'consistency'   && <ConsistencyView treeId={currentTreeId}
@@ -414,99 +412,6 @@ function App({ user, plan, onLogout }) {
 function Stat({ icon: Icon, value, label, tone }) { return <div className="stat-card"><span className={'stat-icon ' + tone}><Icon size={19}/></span><div><strong>{value}</strong><span>{label}</span></div></div>; }
 
 const RECORD_TYPE_KEYS = { church_book: 'st-church', family_list: 'st-family', household_list: 'st-household', census: 'st-census', other: 'ev-other' };
-
-// ==================== ЭКСПЕРТЫ ====================
-function ExpertsView({ user }) {
-  const { t } = useLang();
-  const [experts, setExperts] = useState(null);
-  const [error, setError] = useState('');
-  const [showAdd, setShowAdd] = useState(false);
-
-  const load = useCallback(async () => {
-    try { const body = await apiFetch('/experts'); setExperts(body.experts); }
-    catch (e) { setError(t('x-upload') + ((e.body && e.body.error) || e.message)); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
-
-  async function handleDelete(id) {
-    if (!window.confirm(t('c-record'))) return;
-    await apiFetch('/experts/' + id, { method: 'DELETE' });
-    load();
-  }
-
-  return <>
-    <PageTitle eyebrow={t('p-community')} title={t('h-experts')} description={t('d-experts')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-expert')}</Button>}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      {experts === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       experts.length === 0 ? <EmptyState icon={User} title={t('e-list')} text={t('et-experts')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('s-add')}</Button>}/> :
-       <div className="source-grid">{experts.map(ex => (
-         <article className="source-card" key={ex.id}>
-           <div className="source-icon"><User size={20}/></div>
-           <div>
-             <span className="source-type">{ex.specialization || t('st-genealogy')}{ex.region ? ' · ' + ex.region : ''}</span>
-             <h3>{ex.name}</h3>
-             {ex.bio && <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '4px 0' }}>{ex.bio}</p>}
-             {ex.contact_email && <a href={'mailto:' + ex.contact_email} className="text-button-inline">{ex.contact_email}</a>}
-             {safeHref(ex.contact_url) && <a href={safeHref(ex.contact_url)} target="_blank" rel="noreferrer" className="text-button-inline" style={{ display: 'block' }}>{t('b-link-arrow')}</a>}
-           </div>
-           {(ex.created_by === (user && user.id) || (user && user.role === 'admin')) && <button className="text-button" onClick={() => handleDelete(ex.id)}><Trash2 size={14}/></button>}
-         </article>
-       ))}</div>
-      }
-    </section>
-    {showAdd && <AddExpertModal onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); load(); }}/>}
-  </>;
-}
-
-function AddExpertModal({ onClose, onCreated }) {
-  const { t } = useLang();
-  const [name, setName] = useState('');
-  const [specialization, setSpecialization] = useState('');
-  const [region, setRegion] = useState('');
-  const [bio, setBio] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [contactUrl, setContactUrl] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    setError('');
-    if (!name.trim()) { setError(t('v-name')); return; }
-    setBusy(true);
-    try {
-      await apiFetch('/experts', {
-        method: 'POST',
-        body: JSON.stringify({ name: name.trim(), specialization: specialization.trim() || undefined, region: region.trim() || undefined, bio: bio.trim() || undefined, contactEmail: contactEmail.trim() || undefined, contactUrl: contactUrl.trim() || undefined })
-      });
-      onCreated();
-    } catch (e) {
-      setError(t('x-error') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-    <div className="modal-card" role="dialog" aria-modal="true">
-      <button className="modal-close" onClick={onClose}><X/></button>
-      <span className="eyebrow">{t('nf-record')}</span>
-      <h2>{t('b-add-expert')}</h2>
-      {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-      <label>{t('f-firstname')}<input autoFocus value={name} onChange={e => setName(e.target.value)}/></label>
-      <div className="form-grid">
-        <label>{t('f-speciality')}<input value={specialization} onChange={e => setSpecialization(e.target.value)} placeholder={t('ph-volga-germans')}/></label>
-        <label>{t('f-region')}<input value={region} onChange={e => setRegion(e.target.value)}/></label>
-      </div>
-      <label>{t('f-about')}<textarea rows="3" value={bio} onChange={e => setBio(e.target.value)}/></label>
-      <div className="form-grid">
-        <label>Email<input value={contactEmail} onChange={e => setContactEmail(e.target.value)}/></label>
-        <label>{t('f-link')}<input value={contactUrl} onChange={e => setContactUrl(e.target.value)}/></label>
-      </div>
-      <div className="modal-actions"><Button secondary onClick={onClose}>{t('b-cancel')}</Button><Button onClick={submit} disabled={busy}>{busy ? t('s-adding') : t('s-add')}</Button></div>
-    </div>
-  </div>;
-}
 
 function ArchiveCatalogView({ user, initialQuery }) {
   const { t } = useLang();

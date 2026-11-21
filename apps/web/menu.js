@@ -30,8 +30,10 @@ window.GAMLB_MENU = [
     labels: { ru: 'Древо', de: 'Stammbaum', en: 'Tree' },
     items: [
       // «Обзор» убран из меню и из кабинета: стартовый экран — «Панель» кабинета
-      // (слово владельца, этап 1). Экспорт/импорт, резервная копия и управление
-      // жили в боковом подменю navDefs; возвращены в меню 12.09.2026.
+      // (слово владельца, этап 1). «Экспорт и импорт», «Резервная копия» и «Управление
+      // деревом» убраны из меню и перенесены в кабинет, на вкладку «Деревья» (кнопки в
+      // строке дерева). Разделы import, backup и manage работают по прямому адресу
+      // /app?section=<id>.
       // Единственный пункт с собственным адресом. С 20.09.2026 ведёт на новый
       // экран древа (apps/web-tree, отдаётся nginx по /tree/); старый виджет
       // остаётся на главной странице по прямому адресу /, из меню не вызывается.
@@ -40,10 +42,7 @@ window.GAMLB_MENU = [
       // «Отношения» — экран древа на виде «Отношения»: адрес с параметром, его читает apps/web-tree.
       { id: 'relationships', href: '/tree/?view=relationships', labels: { ru: 'Отношения', de: 'Beziehungen', en: 'Relationships' } },
       { id: 'persons',      labels: { ru: 'Список персон',            de: 'Personenliste',        en: 'People' } },
-      { id: 'photos',       labels: { ru: 'Мои фото',                 de: 'Meine Fotos',          en: 'My photos' } },
-      { id: 'import',       labels: { ru: 'Экспорт и импорт',         de: 'Export/Import',        en: 'Export/Import' } },
-      { id: 'backup',       labels: { ru: 'Резервная копия',          de: 'Datensicherung',       en: 'Backup' } },
-      { id: 'manage',       labels: { ru: 'Управление деревом',       de: 'Verwaltung',           en: 'Management' } }
+      { id: 'photos',       labels: { ru: 'Мои фото',                 de: 'Meine Fotos',          en: 'My photos' } }
       // «Сообщения», «Лента обновлений» и «Доступ к древу» здесь не значатся
       // намеренно: они личные, а не про содержимое дерева, и живут в меню
       // под аватаром (header.js, PROFILE_SECTIONS). Раньше дублировались.

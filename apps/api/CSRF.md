@@ -29,7 +29,7 @@
 - Middleware стоит после `cookieParser` и `express.json`, до всех маршрутов,
   поэтому покрывает все изменяющие запросы: auth, trees, people, relationships,
   documents, GEDCOM, tree access, messages, admin, archive, sources, backup,
-  DNA, community и будущие маршруты истории.
+  DNA и будущие маршруты истории.
 
 ## Клиент
 

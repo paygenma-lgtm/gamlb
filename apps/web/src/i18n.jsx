@@ -508,7 +508,6 @@ const dict = {
     'dna-haplo-hint': 'Die Haplogruppe wird aus dem Bericht Ihres Labors übernommen (MyHeritage, FamilyTreeDNA, 23andMe zeigen sie im Konto an) — zum Beispiel R1a-M458. GAMLB berechnet sie derzeit nicht aus der Rohdatei.',
     'nav-research': 'Forschung',
     'nav-messages': 'Nachrichten',
-    'nav-experts': 'Experten',
     // Меню пользователя
     'um-sec-tree': 'Mein Stammbaum & Daten',
     'um-tree': 'Stammbaum', 'um-tree-desc': 'Interaktives Familienschema',
@@ -541,7 +540,7 @@ const dict = {
     'cab-trees-empty': 'Sie haben noch keinen eigenen Stammbaum', 'cab-col-created': 'angelegt',
     'cab-open-settings': 'Einstellungen', 'cab-backup': 'Sicherungskopie',
     'cab-add-tree': 'Stammbaum hinzufügen', 'cab-open-tree': 'Ansehen',
-    'cab-col-tree': 'Stammbaum', 'cab-col-people': 'Personen', 'cab-col-updated': 'Letzte Aktualisierung', 'cab-col-actions': 'Aktionen', 'cab-act-gedcom': 'GEDCOM-Export',
+    'cab-col-tree': 'Stammbaum', 'cab-col-people': 'Personen', 'cab-col-updated': 'Letzte Aktualisierung', 'cab-col-actions': 'Aktionen', 'cab-act-gedcom': 'GEDCOM-Export', 'cab-act-import': 'GEDCOM-Import',
     'cab-summary-title': 'Allgemeine Informationen', 'cab-sum-updated': 'Letzte Aktualisierung', 'cab-sum-people': 'Personen', 'cab-sum-families': 'Familien', 'cab-sum-surnames': 'Eindeutige Nachnamen', 'cab-sum-events': 'Ereignisse', 'cab-sum-sources': 'Quellen', 'cab-sum-first': 'Erstes Ereignis', 'cab-sum-last': 'Letztes Ereignis',
     'cab-about-title': 'Über unseren Stammbaum', 'cab-about-edit': 'Bearbeiten', 'cab-about-empty': 'Keine Beschreibung vorhanden.',
     'cab-ev-birth': 'Geburt', 'cab-ev-death': 'Tod', 'cab-ev-burial': 'Beerdigung', 'cab-ev-marriage': 'Heirat', 'cab-ev-other': 'Ereignis',
@@ -569,15 +568,6 @@ const dict = {
     'ct-err-name': 'Bitte einen Namen eingeben.',
     'ct-err-create': 'Stammbaum konnte nicht erstellt werden: ',
     // Обзор
-    'ov-eyebrow': 'STAMMBAUM-ÜBERSICHT',
-    'ov-welcome': 'Willkommen, ',
-    'ov-continue': 'Setzen Sie Ihre Familienforschung dort fort, wo Sie aufgehört haben.',
-    'ov-add-person': 'Person hinzufügen',
-    'ov-people-count': 'Personen im Stammbaum',
-    'ov-relations-count': 'Beziehungen',
-    'ov-visualization': 'VISUALISIERUNG',
-    'ov-family-tree': 'Familienstammbaum',
-    'ov-open-tree': 'Stammbaum öffnen →',
     // --- Внутренние экраны кабинета ---
     'p-mytree': 'MEIN STAMMBAUM',
     'p-persons': 'PERSONENLISTE',
@@ -589,7 +579,6 @@ const dict = {
     'p-manage': 'VERWALTUNG',
 
     'p-archive': 'ARCHIVDATENBANK',
-    'p-community': 'GEMEINSCHAFT',
 
     'p-dna': 'DNA-PROFIL',
     'p-profile': 'PROFIL',
@@ -618,7 +607,6 @@ const dict = {
 
 
 
-    'h-experts': 'Experten und Forscher',
     'h-dna': 'DNA-Tests und Übereinstimmungen',
     'h-personal': 'Persönliche Daten',
     'h-visibility': 'Sichtbarkeitseinstellungen',
@@ -635,7 +623,6 @@ const dict = {
 
 
 
-    'd-experts': 'Fachleute, die bei der Archivrecherche helfen.',
     'd-dna': 'Erfassung durchgeführter DNA-Tests und gefundener Übereinstimmungen. Rohdaten werden nicht ausgewertet — die Angaben werden manuell anhand der Ergebnisse von 23andMe, MyHeritage usw. eingetragen.',
     'd-profile': 'Verwalten Sie Ihr Konto und Ihr Abonnement.',
     'd-privacy': 'Legen Sie fest, was andere Nutzer sehen können.',
@@ -649,7 +636,6 @@ const dict = {
     'e-records': 'Keine Einträge gefunden',
 
 
-    'e-list': 'Die Liste ist noch leer',
     'e-dna-tests': 'Noch keine DNA-Tests hinzugefügt',
     'e-matches': 'Noch keine Übereinstimmungen',
     'et-tree': 'Fügen Sie die erste Person hinzu, um den Stammbaum aufzubauen.',
@@ -662,7 +648,6 @@ const dict = {
     'et-catalog': 'Fügen Sie den ersten Katalogeintrag hinzu oder ändern Sie die Filter.',
 
 
-    'et-experts': 'Tragen Sie sich als Experte ein oder warten Sie, bis es jemand anderes tut.',
     'et-dna': 'Fügen Sie den ersten durchgeführten Test hinzu.',
     'et-match': 'Fügen Sie eine auf der Testwebsite gefundene Übereinstimmung hinzu.',
 
@@ -683,7 +668,6 @@ const dict = {
 
 
     'b-add-archive': 'Zur Archivdatenbank hinzufügen',
-    'b-add-expert': 'Zur Expertenliste hinzufügen',
     'b-add-dna': 'DNA-Test hinzufügen',
     'b-add-match': 'DNA-Übereinstimmung hinzufügen',
 
@@ -696,7 +680,6 @@ const dict = {
     'b-search': 'Suche',
 
     'b-open-source': 'Quelle öffnen →',
-    'b-link-arrow': 'Link →',
     'b-home': 'Startseite',
     'b-research': 'Forschung',
     'b-search-all': 'Suche in allen Einträgen',
@@ -805,7 +788,6 @@ const dict = {
 
 
     'f-type': 'Typ',
-    'f-link': 'Link',
 
     'f-link-digital': 'Link (falls eine digitale Kopie vorliegt)',
     'f-note': 'Anmerkung',
@@ -816,8 +798,6 @@ const dict = {
     'f-confession': 'Konfession',
 
     'f-repo': 'Archiv/Repositorium',
-    'f-speciality': 'Spezialisierung',
-    'f-about': 'Über mich',
     'f-company': 'Anbieter/Dienst',
     'f-test-date': 'Testdatum',
     'f-kit': 'Kit-Nummer (optional)',
@@ -888,7 +868,6 @@ const dict = {
     'ph-stmary': 'Kirchenbuch der St.-Marien-Gemeinde',
 
 
-    'ph-volga-germans': 'Wolgadeutsche',
     'ph-lutherans': 'Lutheraner',
     'ph-martens': 'Martens',
     'ph-dna': 'DNA',
@@ -945,7 +924,6 @@ const dict = {
 
     'c-file': 'Diese Datei löschen?',
 
-    'c-record': 'Diesen Eintrag löschen?',
     'c-catalog': 'Diesen Eintrag aus dem Katalog löschen?',
 
     'c-match': 'Diese Übereinstimmung löschen?',
@@ -1042,7 +1020,6 @@ const dict = {
 
     'st-family': 'Familienliste',
     'st-household': 'Haushaltsliste',
-    'st-genealogy': 'Genealogie',
     'st-tree': 'Stammbaum',
   },
   en: {
@@ -1533,7 +1510,6 @@ const dict = {
     'dna-haplo-hint': 'Take the haplogroup from your testing lab report (MyHeritage, FamilyTreeDNA and 23andMe show it in your account) — for example R1a-M458. GAMLB does not currently compute it from the raw file.',
     'nav-research': 'Research',
     'nav-messages': 'Messages',
-    'nav-experts': 'Experts',
     'um-sec-tree': 'My tree & data',
     'um-tree': 'Tree', 'um-tree-desc': 'Interactive family diagram',
     'um-persons': 'Persons list', 'um-persons-desc': 'All added relatives',
@@ -1565,7 +1541,7 @@ const dict = {
     'cab-trees-empty': 'You don\'t own a tree yet', 'cab-col-created': 'created',
     'cab-open-settings': 'Settings', 'cab-backup': 'Backup',
     'cab-add-tree': 'Add family tree', 'cab-open-tree': 'View',
-    'cab-col-tree': 'Family tree', 'cab-col-people': 'People', 'cab-col-updated': 'Last update', 'cab-col-actions': 'Actions', 'cab-act-gedcom': 'Export GEDCOM',
+    'cab-col-tree': 'Family tree', 'cab-col-people': 'People', 'cab-col-updated': 'Last update', 'cab-col-actions': 'Actions', 'cab-act-gedcom': 'Export GEDCOM', 'cab-act-import': 'Import GEDCOM',
     'cab-summary-title': 'General information', 'cab-sum-updated': 'Last update', 'cab-sum-people': 'People', 'cab-sum-families': 'Families', 'cab-sum-surnames': 'Unique surnames', 'cab-sum-events': 'Events', 'cab-sum-sources': 'Sources', 'cab-sum-first': 'First event', 'cab-sum-last': 'Last event',
     'cab-about-title': 'About our family tree', 'cab-about-edit': 'Edit', 'cab-about-empty': 'No description yet.',
     'cab-ev-birth': 'Birth', 'cab-ev-death': 'Death', 'cab-ev-burial': 'Burial', 'cab-ev-marriage': 'Marriage', 'cab-ev-other': 'Event',
@@ -1591,15 +1567,6 @@ const dict = {
     'ct-submitting': 'Creating…',
     'ct-err-name': 'Please enter a tree name.',
     'ct-err-create': 'Could not create the tree: ',
-    'ov-eyebrow': 'TREE OVERVIEW',
-    'ov-welcome': 'Welcome, ',
-    'ov-continue': 'Continue your family research where you left off.',
-    'ov-add-person': 'Add person',
-    'ov-people-count': 'People in the tree',
-    'ov-relations-count': 'Relationships',
-    'ov-visualization': 'VISUALIZATION',
-    'ov-family-tree': 'Family tree',
-    'ov-open-tree': 'Open tree →',
     // --- Внутренние экраны кабинета ---
     'p-mytree': 'MY TREE',
     'p-persons': 'PERSONS LIST',
@@ -1611,7 +1578,6 @@ const dict = {
     'p-manage': 'MANAGEMENT',
 
     'p-archive': 'ARCHIVE DATABASE',
-    'p-community': 'COMMUNITY',
 
     'p-dna': 'DNA PROFILE',
     'p-profile': 'PROFILE',
@@ -1640,7 +1606,6 @@ const dict = {
 
 
 
-    'h-experts': 'Experts and researchers',
     'h-dna': 'DNA tests and matches',
     'h-personal': 'Personal data',
     'h-visibility': 'Visibility settings',
@@ -1657,7 +1622,6 @@ const dict = {
 
 
 
-    'd-experts': 'Specialists ready to help with archive research.',
     'd-dna': 'A record of completed DNA tests and found matches. Raw genetic files are not parsed — data is entered manually from results on 23andMe, MyHeritage, etc.',
     'd-profile': 'Manage your account and subscription.',
     'd-privacy': 'Control what other users can see.',
@@ -1671,7 +1635,6 @@ const dict = {
     'e-records': 'No records found',
 
 
-    'e-list': 'The list is still empty',
     'e-dna-tests': 'No DNA tests added yet',
     'e-matches': 'No matches yet',
     'et-tree': 'Add the first person to start building your tree.',
@@ -1684,7 +1647,6 @@ const dict = {
     'et-catalog': 'Add the first catalogue entry or change the filters.',
 
 
-    'et-experts': 'Add yourself as an expert or wait for someone else to do so.',
     'et-dna': 'Add your first completed test.',
     'et-match': 'Add a match found on the testing site.',
 
@@ -1705,7 +1667,6 @@ const dict = {
 
 
     'b-add-archive': 'Add to archive database',
-    'b-add-expert': 'Add to expert list',
     'b-add-dna': 'Add DNA test',
     'b-add-match': 'Add DNA match',
 
@@ -1718,7 +1679,6 @@ const dict = {
     'b-search': 'Search',
 
     'b-open-source': 'Open source →',
-    'b-link-arrow': 'Link →',
     'b-home': 'Home',
     'b-research': 'Research',
     'b-search-all': 'Search all records',
@@ -1827,7 +1787,6 @@ const dict = {
 
 
     'f-type': 'Type',
-    'f-link': 'Link',
 
     'f-link-digital': 'Link (if a digital copy exists)',
     'f-note': 'Note',
@@ -1838,8 +1797,6 @@ const dict = {
     'f-confession': 'Denomination',
 
     'f-repo': 'Archive/repository',
-    'f-speciality': 'Specialisation',
-    'f-about': 'About me',
     'f-company': 'Company/service',
     'f-test-date': 'Test date',
     'f-kit': 'Kit number (optional)',
@@ -1910,7 +1867,6 @@ const dict = {
     'ph-stmary': 'Parish register of St Mary\'s',
 
 
-    'ph-volga-germans': 'Volga Germans',
     'ph-lutherans': 'Lutherans',
     'ph-martens': 'Martens',
     'ph-dna': 'DNA',
@@ -1967,7 +1923,6 @@ const dict = {
 
     'c-file': 'Delete this file?',
 
-    'c-record': 'Delete this record?',
     'c-catalog': 'Delete this entry from the catalogue?',
 
     'c-match': 'Delete this match?',
@@ -2064,7 +2019,6 @@ const dict = {
 
     'st-family': 'Family list',
     'st-household': 'Household list',
-    'st-genealogy': 'Genealogy',
     'st-tree': 'Tree',
   },
   ru: {
@@ -2555,7 +2509,6 @@ const dict = {
     'dna-haplo-hint': 'Гаплогруппа берётся из отчёта вашей лаборатории (MyHeritage, FamilyTreeDNA, 23andMe показывают её в личном кабинете) — например R1a-M458. Расчёт по сырому файлу GAMLB пока не выполняет.',
     'nav-research': 'Исследования',
     'nav-messages': 'Сообщения',
-    'nav-experts': 'Эксперты',
     'um-sec-tree': 'Моё древо и данные',
     'um-tree': 'Древо', 'um-tree-desc': 'Интерактивная схема рода',
     'um-persons': 'Список персон', 'um-persons-desc': 'Все добавленные родственники',
@@ -2587,7 +2540,7 @@ const dict = {
     'cab-trees-empty': 'У вас пока нет своего дерева', 'cab-col-created': 'создано',
     'cab-open-settings': 'Настроить', 'cab-backup': 'Резервная копия',
     'cab-add-tree': 'Добавить семейное дерево', 'cab-open-tree': 'Просмотр',
-    'cab-col-tree': 'Семейное дерево', 'cab-col-people': 'Люди', 'cab-col-updated': 'Последнее обновление', 'cab-col-actions': 'Действия', 'cab-act-gedcom': 'Экспорт GEDCOM',
+    'cab-col-tree': 'Семейное дерево', 'cab-col-people': 'Люди', 'cab-col-updated': 'Последнее обновление', 'cab-col-actions': 'Действия', 'cab-act-gedcom': 'Экспорт GEDCOM', 'cab-act-import': 'Импорт GEDCOM',
     'cab-summary-title': 'Общие сведения', 'cab-sum-updated': 'Последнее обновление', 'cab-sum-people': 'Люди', 'cab-sum-families': 'Семьи', 'cab-sum-surnames': 'Уникальные фамилии', 'cab-sum-events': 'События', 'cab-sum-sources': 'Источники', 'cab-sum-first': 'Первое событие', 'cab-sum-last': 'Последнее событие',
     'cab-about-title': 'О нашем семейном дереве', 'cab-about-edit': 'Редактировать', 'cab-about-empty': 'Описание отсутствует.',
     'cab-ev-birth': 'Рождение', 'cab-ev-death': 'Смерть', 'cab-ev-burial': 'Захоронение', 'cab-ev-marriage': 'Брак', 'cab-ev-other': 'Событие',
@@ -2613,15 +2566,6 @@ const dict = {
     'ct-submitting': 'Создаём…',
     'ct-err-name': 'Введите название дерева.',
     'ct-err-create': 'Не удалось создать дерево: ',
-    'ov-eyebrow': 'ОБЗОР ДЕРЕВА',
-    'ov-welcome': 'Добро пожаловать, ',
-    'ov-continue': 'Продолжайте исследование семьи с того места, где остановились.',
-    'ov-add-person': 'Добавить человека',
-    'ov-people-count': 'Человек в дереве',
-    'ov-relations-count': 'Связей',
-    'ov-visualization': 'ВИЗУАЛИЗАЦИЯ',
-    'ov-family-tree': 'Семейное дерево',
-    'ov-open-tree': 'Открыть дерево →',
     // --- Внутренние экраны кабинета ---
     'p-mytree': 'МОЕ ДРЕВО',
     'p-persons': 'СПИСОК ПЕРСОН',
@@ -2633,7 +2577,6 @@ const dict = {
     'p-manage': 'УПРАВЛЕНИЕ',
 
     'p-archive': 'АРХИВНАЯ БАЗА',
-    'p-community': 'СООБЩЕСТВО',
 
     'p-dna': 'ДНК-ПРОФИЛЬ',
     'p-profile': 'ПРОФИЛЬ',
@@ -2662,7 +2605,6 @@ const dict = {
 
 
 
-    'h-experts': 'Эксперты и исследователи',
     'h-dna': 'ДНК-тесты и совпадения',
     'h-personal': 'Личные данные',
     'h-visibility': 'Настройки видимости',
@@ -2679,7 +2621,6 @@ const dict = {
 
 
 
-    'd-experts': 'Специалисты, готовые помочь с поиском в архивах.',
     'd-dna': 'Учёт пройденных ДНК-тестов и найденных совпадений. Разбор сырых генетических файлов не выполняется — данные вносятся вручную по результатам с 23andMe, MyHeritage и т.п.',
     'd-profile': 'Управляйте своим аккаунтом и подпиской.',
     'd-privacy': 'Управляйте тем, что видят другие пользователи.',
@@ -2693,7 +2634,6 @@ const dict = {
     'e-records': 'Записей не найдено',
 
 
-    'e-list': 'Список пока пуст',
     'e-dna-tests': 'ДНК-тестов пока не добавлено',
     'e-matches': 'Совпадений пока нет',
     'et-tree': 'Добавьте первого человека, чтобы начать строить дерево.',
@@ -2706,7 +2646,6 @@ const dict = {
     'et-catalog': 'Добавьте первую запись каталога или измените фильтры.',
 
 
-    'et-experts': 'Добавьте себя как эксперта или дождитесь, пока кто-то другой это сделает.',
     'et-dna': 'Добавьте первый пройденный тест.',
     'et-match': 'Добавьте совпадение, найденное на сайте теста.',
 
@@ -2727,7 +2666,6 @@ const dict = {
 
 
     'b-add-archive': 'Добавить в архивную базу',
-    'b-add-expert': 'Добавить в список экспертов',
     'b-add-dna': 'Добавить ДНК-тест',
     'b-add-match': 'Добавить ДНК-совпадение',
 
@@ -2740,7 +2678,6 @@ const dict = {
     'b-search': 'Поиск',
 
     'b-open-source': 'Открыть источник →',
-    'b-link-arrow': 'Ссылка →',
     'b-home': 'Главная',
     'b-research': 'Исследование',
     'b-search-all': 'Поиск по всем записям',
@@ -2849,7 +2786,6 @@ const dict = {
 
 
     'f-type': 'Тип',
-    'f-link': 'Ссылка',
 
     'f-link-digital': 'Ссылка (если есть цифровая копия)',
     'f-note': 'Примечание',
@@ -2860,8 +2796,6 @@ const dict = {
     'f-confession': 'Конфессия',
 
     'f-repo': 'Архив/репозиторий',
-    'f-speciality': 'Специализация',
-    'f-about': 'О себе',
     'f-company': 'Компания/сервис',
     'f-test-date': 'Дата теста',
     'f-kit': 'Номер кита (необязательно)',
@@ -2932,7 +2866,6 @@ const dict = {
     'ph-stmary': 'Метрическая книга прихода св. Марии',
 
 
-    'ph-volga-germans': 'Немцы Поволжья',
     'ph-lutherans': 'Лютеране',
     'ph-martens': 'Мартенс',
     'ph-dna': 'ДНК',
@@ -2989,7 +2922,6 @@ const dict = {
 
     'c-file': 'Удалить этот файл?',
 
-    'c-record': 'Удалить эту запись?',
     'c-catalog': 'Удалить эту запись из каталога?',
 
     'c-match': 'Удалить это совпадение?',
@@ -3086,7 +3018,6 @@ const dict = {
 
     'st-family': 'Посемейный список',
     'st-household': 'Похозяйственный список',
-    'st-genealogy': 'Генеалогия',
     'st-tree': 'Дерево',
   }
 };
