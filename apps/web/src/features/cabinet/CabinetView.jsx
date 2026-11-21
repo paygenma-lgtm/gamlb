@@ -1,9 +1,9 @@
 // Модуль «Кабинет»: переключатель Пользователь/Админ, личные вкладки
-// (профиль, приватность, сообщения, доступ, активность) и удаление аккаунта.
+// (профиль, приватность, деревья, предпочтения, тариф) и удаление аккаунта.
 // Выделен из main.jsx.
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  ShieldCheck, X, AlertCircle, Activity, MessageCircle, Plus, Download, Settings, TreePine, Users,
+  ShieldCheck, X, AlertCircle, MessageCircle, Plus, Download, Settings, TreePine, Users,
   LayoutDashboard, User, CreditCard, Upload
 } from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
@@ -13,7 +13,6 @@ import { useLang, LangSwitcher } from '../../i18n.jsx';
 import AdminApp, { AdminTextScope } from '../../admin.jsx';
 import UserShell from './UserShell.jsx';
 import UserDashboard from './UserDashboard.jsx';
-import { ACTIVITY_LABELS, groupActivity } from './activityLabels.js';
 import PrivacyPage, { AvatarVisibilityCard, TreeVisibilityCard } from './PrivacyPage.jsx';
 import { PasswordChange, SignOutAll, EmailChange } from './AccountParts.jsx';
 import PlansGrid from './PlansGrid.jsx';
@@ -37,12 +36,12 @@ import { buildProfileBody, formFromUser, canChangePassword } from './accountMode
  * готовые разделы сайта; меню «Профиль и настройки» — прежние вкладки
  * кабинета в порядке, одобренном владельцем 02.10.2026 (CABINET_TABS):
  * учётная запись, конфиденциальность, деревья (свои и с доступом — одна
- * вкладка с двумя блоками, этап 2), лента обновлений древа, предпочтения и
- * «Тариф и использование» — последней.
+ * вкладка с двумя блоками, этап 2), предпочтения и «Тариф и использование» —
+ * последней. Ленты обновлений в кабинете нет (убрана по слову владельца 21.11.2026).
  * Режим «Админ»: на той же странице панель администрирования целиком
  * (компонент AdminApp с собственным меню).
  */
-const CABINET_TABS = ['account', 'privacy', 'trees', 'activity', 'prefs', 'plan'];
+const CABINET_TABS = ['account', 'privacy', 'trees', 'prefs', 'plan'];
 
 // Пункты «Рабочего места»: href — обычная ссылка (к ней добавляется id дерева);
 // section — раздел сайта, который открывается внутри оболочки через renderSection
@@ -50,7 +49,7 @@ const CABINET_TABS = ['account', 'privacy', 'trees', 'activity', 'prefs', 'plan'
 const WORK_ITEMS = [
   { id: 'dashboard', labelKey: 'cab-dashboard', icon: LayoutDashboard }
 ];
-const TAB_ICONS = { account: User, privacy: ShieldCheck, trees: TreePine, activity: Activity, prefs: Settings, plan: CreditCard };
+const TAB_ICONS = { account: User, privacy: ShieldCheck, trees: TreePine, prefs: Settings, plan: CreditCard };
 
 function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onCreateTree, renderSection, onLogout }) {
   const { t } = useLang();
@@ -69,9 +68,6 @@ function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChange
     if (item.href) { window.location.href = item.href + (treeId || ''); return; }
     setPage(item.id);
   };
-  // Вкладки кабинета открываются внутри него; остальные разделы (список персон, фото)
-  // — обычной страницей из верхнего меню, как и везде на сайте.
-  const openSection = section => (section === 'dashboard' || CABINET_TABS.includes(section) ? setPage(section) : onOpenTree(treeId, section));
   const sectionBody = renderSection ? renderSection(page) : null;
 
   if (mode === 'admin') {
@@ -86,19 +82,18 @@ function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChange
         <UserShell groups={groups} active={allItems.some(item => item.id === page) ? page : 'dashboard'} onSelect={select}
           user={user} isAdmin={isAdmin} onSwitchToAdmin={() => setMode('admin')}
           trees={trees} treeId={treeId} onSwitchTree={id => onOpenTree(id, 'cabinet')} onLogout={onLogout}>
-          {page === 'dashboard' && <UserDashboard user={user} tree={tree} treeId={treeId} ownsTree={ownsTree} onNavigate={openSection}/>}
+          {page === 'dashboard' && <UserDashboard user={user} tree={tree} treeId={treeId} ownsTree={ownsTree}/>}
           {page !== 'dashboard' && <div className="cu-legacy">
             {sectionBody}
             {page === 'account' && <ProfileView user={user} plan={plan} showPlan={false}/>}
             {/* Участников и приглашения сервер отдаёт только владельцу дерева. */}
             {page === 'privacy' && <PrivacyPage tree={tree} user={user} onChanged={onTreeChanged}
               membersSlot={<MembersView treeId={treeId}/>}/>}
-            {/* Вкладка «Деревья»: два блока, свои и с доступом. Лента текущего дерева — отдельная вкладка. */}
+            {/* Вкладка «Деревья»: два блока, свои и с доступом. */}
             {page === 'trees'   && <>
               <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={onCreateTree} onTreeChanged={onTreeChanged}/>
               <SharedTreesView trees={trees} onOpenTree={onOpenTree}/>
             </>}
-            {page === 'activity' && <ActivityView treeId={treeId}/>}
             {page === 'prefs'   && <PreferencesView/>}
             {page === 'plan'    && <PlanView plan={plan}/>}
           </div>}
@@ -109,43 +104,8 @@ function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChange
 }
 
 // ---------------------------------------------------------------------------
-// Активность и доступ
+// Доступ к дереву
 // ---------------------------------------------------------------------------
-
-// Запрашиваем 50 записей, сворачиваем похожие подряд и показываем 10 карточек.
-const ACTIVITY_FETCH_LIMIT = 50;
-const ACTIVITY_CARDS_SHOWN = 10;
-
-export function ActivityView({ treeId }) {
-  const { t } = useLang();
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!treeId) return;
-    apiFetch('/trees/' + treeId + '/activity?limit=' + ACTIVITY_FETCH_LIMIT)
-      .then(b => setItems(groupActivity(b.activity).slice(0, ACTIVITY_CARDS_SHOWN)))
-      .catch(e => setError(t('x-error') + ((e.body && e.body.error) || e.message)));
-  }, [treeId]);
-
-  return <>
-    <PageTitle eyebrow={t('nav-activity')} title={t('h-activity')} description={t('d-activity')}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      {items === null ? <p style={{ color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       items.length === 0 ? <EmptyState icon={Activity} title={t('e-activity')} text={t('et-activity')}/> :
-       <div className="activity-list">{items.map(a => (
-         <div className="activity-item" key={a.id}>
-           <span className="event-dot dot-0"/>
-           <div>
-             <strong>{t(ACTIVITY_LABELS[a.action + ':' + a.entity_type] || 'act-other')}{a.count > 1 ? ` ×${a.count}` : ''}</strong>
-             {a.summary && a.action === 'create' && a.entity_type === 'person' && <p>{a.summary}</p>}
-             <small>{a.user_name || '—'} · {new Date(a.created_at).toLocaleString()}</small>
-           </div>
-         </div>
-       ))}</div>}
-    </section>
-  </>;
-}
 
 export function MembersView({ treeId }) {
   const { t } = useLang();
@@ -392,7 +352,6 @@ export function ProfileView({ user, plan, showPlan = true }) {
   }
 
   return <div className="cp-compact">
-    <PageTitle eyebrow={t('p-profile')} title={t('h-personal')} description={t('d-profile')}/>
     <section className="panel settings-card">
       <h3>{t('cab-acc-info')}</h3>
       <div className="cp-top">
@@ -674,7 +633,6 @@ function MyTreesView({ trees, onOpenTree, onCreateTree, onTreeChanged }) {
   }
 
   return <>
-    <PageTitle eyebrow={t('cab-tab-trees')} title={t('cab-trees-title')} description={t('cab-trees-desc')}/>
     <section className="panel settings-card">
       <div style={{display:'flex', justifyContent:'flex-end', marginBottom:12}}>
         {!adding && <Button onClick={() => setAdding(true)}><Plus size={14}/> {t('cab-add-tree')}</Button>}
@@ -777,7 +735,6 @@ function SharedTreesView({ trees, onOpenTree }) {
 function PreferencesView() {
   const { t } = useLang();
   return <>
-    <PageTitle eyebrow={t('cab-tab-prefs')} title={t('cab-prefs-title')} description={t('cab-prefs-desc')}/>
     <section className="panel settings-card">
       <h3>{t('cab-lang')}</h3>
       <LangSwitcher/>
@@ -788,7 +745,6 @@ function PreferencesView() {
 function PlanView({ plan }) {
   const { t } = useLang();
   return <>
-    <PageTitle eyebrow={t('cab-tab-plan')} title={t('cab-plan-title')} description={t('cab-plan-desc')}/>
     <PlansGrid plan={plan}/>
   </>;
 }

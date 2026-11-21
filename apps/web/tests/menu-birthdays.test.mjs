@@ -37,12 +37,7 @@ test('метка кэша menu.js одинакова в трёх страниц�
   assert.deepEqual(marks, ['20261121c', '20261121c', '20261121c']);
 });
 
-test('блок дат на главной кабинета: до 50 записей, лента активности — выдержка из 5 карточек', () => {
+test('на главной кабинета нет ни блока дат, ни ленты активности', () => {
   const text = read('../src/features/cabinet/UserDashboard.jsx');
-  assert.match(text, /const DATES_LIMIT = 50;/);
-  assert.match(text, /anniversaries\.slice\(0, DATES_LIMIT\)/);
-  assert.doesNotMatch(text, /anniversaries\.slice\(0, FEED_CARDS\)/);
-  assert.match(text, /const FEED_CARDS = 5;/);
-  assert.match(text, /activity\?limit=\$\{FEED_FETCH\}/);
-  assert.match(text, /groupActivity\(activity\.data\.activity\)\.slice\(0, FEED_CARDS\)/);
+  assert.doesNotMatch(text, /anniversaries|DATES_LIMIT|activity|groupActivity|FEED_/);
 });

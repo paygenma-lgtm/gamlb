@@ -9,7 +9,6 @@ import { checkDnaDocument, generalDocumentSql } from './dnaOwner.js';
 import { readEncryptedFile } from './dnaVault.js';
 import { geocodeAndUpsertPlace } from './geocode.js';
 import { sendMail } from './mailer.js';
-import { logActivity } from './home.js';
 import { recordChange, safeSnapshot } from './changeLog.js';
 import { recordGedcomImport } from './adminSettings.js';
 import {
@@ -147,8 +146,7 @@ router.get('/trees', async (req, res, next) => {
               greatest(
                 l.created_at,
                 (select max(created_at) from persons where tree_id=l.id),
-                (select max(created_at) from relationships where tree_id=l.id),
-                (select max(created_at) from activity_log where tree_id=l.id)
+                (select max(created_at) from relationships where tree_id=l.id)
               ) as last_update
          from listed l
         order by l.created_at desc`,
@@ -264,8 +262,7 @@ router.get('/trees/:treeId/summary', async (req, res, next) => {
          greatest(
            (select created_at from trees where id=$1),
            (select max(created_at) from persons where tree_id=$1),
-           (select max(created_at) from relationships where tree_id=$1),
-           (select max(created_at) from activity_log where tree_id=$1)
+           (select max(created_at) from relationships where tree_id=$1)
          ) as last_update`,
       [treeId(req)]
     );
@@ -616,13 +613,6 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
       }
     });
     const after = await safeSnapshot(getDb(), req.params.personId);
-    await logActivity({
-      treeId: treeId(req),
-      userId: req.user.id,
-      action: 'update',
-      entityType: 'person',
-      entityId: req.params.personId
-    });
     await recordChange({
       treeId: treeId(req),
       actorId: req.user.id,
@@ -775,13 +765,6 @@ router.delete('/trees/:treeId/people/:personId', async (req, res, next) => {
       return rows[0];
     });
     if (!removed) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
-    await logActivity({
-      treeId: treeId(req),
-      userId: req.user.id,
-      action: 'delete',
-      entityType: 'person',
-      entityId: req.params.personId
-    });
     await recordChange({
       treeId: treeId(req),
       actorId: req.user.id,
@@ -845,14 +828,6 @@ router.post('/trees/:treeId/people', async (req, res, next) => {
       person.id,
       treeId(req)
     ]);
-    await logActivity({
-      treeId: treeId(req),
-      userId: req.user.id,
-      action: 'create',
-      entityType: 'person',
-      entityId: person.id,
-      summary: [d.givenName, d.surname].filter(Boolean).join(' ')
-    });
     await recordChange({
       treeId: treeId(req),
       actorId: req.user.id,
@@ -1052,14 +1027,6 @@ router.post('/trees/:treeId/relationships', async (req, res, next) => {
       });
       return rows[0];
     });
-    await logActivity({
-      treeId: treeId(req),
-      userId: req.user.id,
-      action: 'create',
-      entityType: 'relationship',
-      entityId: relationship.id,
-      summary: d.relationType
-    });
     await recordChange({
       treeId: treeId(req),
       actorId: req.user.id,
@@ -1093,13 +1060,6 @@ router.delete('/trees/:treeId/relationships/:relationshipId', async (req, res, n
       return rows[0];
     });
     if (!removed) return res.status(404).json({ error: 'RELATIONSHIP_NOT_FOUND' });
-    await logActivity({
-      treeId: treeId(req),
-      userId: req.user.id,
-      action: 'delete',
-      entityType: 'relationship',
-      entityId: req.params.relationshipId
-    });
     await recordChange({
       treeId: treeId(req),
       actorId: req.user.id,

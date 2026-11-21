@@ -3,7 +3,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
-import { logActivity } from './home.js';
 import { PRIVACY_PRIVATE } from './privacy.js';
 import { assertPersonsInTree } from './treeScope.js';
 import { heavy } from './heavyLimits.js';
@@ -365,7 +364,6 @@ router.post('/trees/:treeId/duplicates/merge', async (req, res, next) => {
       await c.query('update relationships set deleted_at=now() where from_person_id = to_person_id and tree_id=$1 and deleted_at is null', [treeId(req)]);
     });
 
-    await logActivity({ treeId: treeId(req), userId: req.user.id, action: 'merge', entityType: 'person', entityId: d.keepId });
     res.json({ ok: true });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
 });

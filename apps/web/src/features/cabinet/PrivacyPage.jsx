@@ -5,7 +5,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { apiFetch } from '../../shared/api.js';
-import { Button, PageTitle, EmptyState } from '../../shared/ui.jsx';
+import { Button, EmptyState } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
 import { DnaConsentModal, DnaDisclosureModal } from '../dna/DnaView.jsx';
 import { PRIVACY_PAGES, COOKIE_ITEMS, PREF_ERROR_KEYS, isInSearch, nextVisibility, nextPreferences, preferencesPatch, nextJoinSettings } from './privacyModel.js';
@@ -74,7 +74,7 @@ export function AvatarVisibilityCard({ user }) {
 // «Мои личные предпочтения» (миграция 033): публичный профиль, имя и возраст для не членов семьи,
 // комментарии и письма о них. Все по умолчанию выключены; зависимые пункты недоступны, пока не включено главное.
 // Дата рождения нужна для профиля и возраста; другим показывается только диапазон, дата — никому.
-export function PersonalPrefsCard({ userId }) {
+export function PersonalPrefsCard() {
   const { t } = useLang();
   const [loaded, setLoaded] = useState(null);
   const [form, setForm] = useState(null);
@@ -149,8 +149,6 @@ export function PersonalPrefsCard({ userId }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 20, flexWrap: 'wrap' }}>
       <Button onClick={save} disabled={saving}>{saving ? t('s-saving') : t('s-save')}</Button>
       {saved && <span style={{ color: '#2e7d5b' }}>{t('b-saved')}</span>}
-      <a href="/app?section=member">{t('cab-priv-pp-find')}</a>
-      {userId && <a href={'/app?section=member&user=' + userId}>{t('cab-priv-pp-myprofile')}</a>}
     </div>
   </section>;
 }
@@ -404,7 +402,6 @@ export default function PrivacyPage({ tree, user, onChanged, membersSlot }) {
   const { t } = useLang();
   const [page, setPage] = useState(PRIVACY_PAGES[0]);
   return <>
-    <PageTitle eyebrow={t('p-privacy')} title={t('cab-tab-privacy')} description={t('cab-priv-intro')}/>
     <div className="dna-tabs cp-tabs" role="tablist">
       {PRIVACY_PAGES.map(id => (
         <button key={id} role="tab" aria-selected={page === id}
@@ -413,7 +410,7 @@ export default function PrivacyPage({ tree, user, onChanged, membersSlot }) {
       ))}
     </div>
     {page === 'personal' && <>
-      <PersonalPrefsCard userId={user && user.id}/>
+      <PersonalPrefsCard/>
       <AvatarVisibilityCard user={user}/>
     </>}
     {page === 'dna' && <TreeGate tree={tree}><DnaPrefsCard tree={tree}/></TreeGate>}

@@ -13,10 +13,6 @@
 .cabinet-user .cu-tree{display:flex;align-items:center;gap:8px;min-width:0;color:var(--a-muted);font-size:12px}
 .cabinet-user .cu-tree select{min-width:0;max-width:280px;min-height:38px;padding:0 10px;background:#fff;border:1px solid var(--a-field-line);border-radius:10px;color:var(--a-text);font-size:14px}
 .cabinet-user .cu-note p{margin:0;color:var(--a-muted)}
-.cabinet-user .cu-tips{margin-top:20px}
-.cabinet-user .admin-lower{margin-bottom:0}
-.cabinet-user .cu-tip{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:var(--a-head);border:1px solid var(--a-line-soft);border-radius:10px;color:var(--a-text);font-size:13px;text-align:left;cursor:pointer}
-.cabinet-user .cu-tip:hover{border-color:var(--a-gold)}
 
 /* Прежние экраны на светлом фоне */
 .cabinet-user .cu-legacy .panel,

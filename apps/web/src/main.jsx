@@ -166,7 +166,7 @@ const ROUTABLE_SECTIONS = new Set([
   'cabinet', 'member'
 ]);
 // Прежние отдельные разделы теперь живут вкладками кабинета; старые адреса ведут туда.
-const CABINET_TAB_ALIASES = { profile: 'account', privacy: 'privacy', access: 'privacy', activity: 'activity' };
+const CABINET_TAB_ALIASES = { profile: 'account', privacy: 'privacy', access: 'privacy' };
 function readRoute() {
   try {
     const p = new URLSearchParams(window.location.search);
