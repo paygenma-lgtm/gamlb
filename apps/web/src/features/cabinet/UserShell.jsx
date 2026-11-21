@@ -29,6 +29,15 @@ export default function UserShell({
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
+  // Окно сжимается и расширяется (слово владельца 22.11.2026): при переходе через 1000 px левое меню
+  // само сворачивается в узкую полосу или раскрывается; ручной выбор между переходами сохраняется.
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const query = window.matchMedia('(max-width: 999px)');
+    const onChange = event => setCollapsed(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
   useEffect(() => { if (!isMobile) setDrawer(false); }, [isMobile]);
   useEffect(() => {
     if (!drawer) return undefined;
