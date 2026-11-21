@@ -2,6 +2,14 @@
    берутся из admin.css; здесь — выбор дерева в верхней полосе, подсказки панели и
    перекраска прежних экранов кабинета (учётная запись, деревья, приватность и др.):
    их стили в styles.css рассчитаны на тёмный фон, а рабочая область светлая. */
+/* Отдельная страница без левого меню (сообщения): высота ровно в окно под шапкой сайта,
+   подвал всегда виден, а прокручивается только светлая область (верхняя полоса липкая).
+   Общее правило встроенной оболочки в styles.css сбрасывает min-height в 0 и обрезает переполнение. */
+.app-shell.no-sidebar .main:has(.cu-page){height:calc(100vh - var(--nav-h, 52px));min-height:0}
+.app-shell.no-sidebar .main:has(.cu-page) .content{display:flex;min-height:0;padding-top:0;padding-bottom:0}
+.app-shell.no-sidebar .main:has(.cu-page) .cabinet-admin-embed{display:flex;flex:1;min-width:0;min-height:0}
+.cabinet-admin-embed .admin-shell.cu-page{flex:1;min-width:0;min-height:0;overflow:auto}
+.cabinet-user .cu-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;color:var(--a-muted);font-size:13px}
 .cabinet-user .cu-tree{display:flex;align-items:center;gap:8px;min-width:0;color:var(--a-muted);font-size:12px}
 .cabinet-user .cu-tree select{min-width:0;max-width:280px;min-height:38px;padding:0 10px;background:#fff;border:1px solid var(--a-field-line);border-radius:10px;color:var(--a-text);font-size:14px}
 .cabinet-user .cu-note p{margin:0;color:var(--a-muted)}

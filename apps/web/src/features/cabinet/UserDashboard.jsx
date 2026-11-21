@@ -6,10 +6,12 @@ import { Activity, BookOpen, CalendarDays, FolderOpen, Heart, Image as ImageIcon
 import { apiFetch } from '../../shared/api.js';
 import { useLang } from '../../i18n.jsx';
 import { CardHead, EmptyState, Metric, PageIntro, useText } from '../../admin.jsx';
-import { activityLabelKey } from './activityLabels.js';
+import { activityLabelKey, groupActivity } from './activityLabels.js';
 import { birthTip, buildTips, mergeTips, pickSummary } from './dashboardData.js';
 
-const FEED_LIMIT = 6;
+// Выдержка из ленты: запрашиваем 20 записей, сворачиваем похожие и показываем 5 карточек; полная лента — вкладка «Лента обновлений».
+const FEED_FETCH = 20;
+const FEED_CARDS = 5;
 // Подпись вида события в ленте дат; годовщина смерти — свой ключ, не «свадьба».
 const ANN_LABEL = { birthday: 'ann-birthday', anniversary: 'ann-wedding', death: 'ann-death' };
 // Блок дат на главной показывает до 50 записей (слово владельца 07.11.2026); остальные — на экране «Дни рождения».
@@ -35,11 +37,12 @@ export default function UserDashboard({ user, tree, treeId, ownsTree, onNavigate
   const { number, date, dateTime } = useText();
   const summary = useApi(ownsTree && treeId ? `/trees/${treeId}/summary` : null);
   const stats = useApi(ownsTree && treeId ? `/trees/${treeId}/stats` : null);
-  const activity = useApi(treeId ? `/trees/${treeId}/activity?limit=${FEED_LIMIT}` : null);
+  const activity = useApi(treeId ? `/trees/${treeId}/activity?limit=${FEED_FETCH}` : null);
   const dates = useApi(treeId ? `/trees/${treeId}/anniversaries?days=90` : null);
   // Только признак «даты рождения нет» (свои данные); ошибка и загрузка подсказку не показывают.
   const prefs = useApi('/profile-prefs');
 
+  const feed = activity.data ? groupActivity(activity.data.activity).slice(0, FEED_CARDS) : [];
   const s = pickSummary(summary.data);
   const st = stats.data;
   const first = (user && (user.firstName || (user.name || '').split(' ')[0])) || '';
@@ -74,13 +77,14 @@ export default function UserDashboard({ user, tree, treeId, ownsTree, onNavigate
             : <EmptyState text={t('e-anniversaries')}/>}
       </section>
       <section className="admin-card">
-        <CardHead title={t('cab-feed-title')} description={t('cab-feed-desc')}/>
+        <CardHead title={t('cab-feed-title')} description={t('cab-feed-desc')}
+          action={<button type="button" onClick={() => onNavigate('activity')}>{t('cab-feed-all')}</button>}/>
         {activity.loading ? <div className="admin-loading small">{t('b-loading')}</div>
           : activity.error ? <div className="admin-error">{t('x-error')}{activity.error}</div>
-          : activity.data && activity.data.activity.length
-            ? <div className="adm-feed">{activity.data.activity.map(item => <div className="adm-feed-item" key={item.id}>
+          : feed.length
+            ? <div className="adm-feed">{feed.map(item => <div className="adm-feed-item" key={item.id}>
                 <span className="adm-feed-icon blue"><Activity size={14}/></span>
-                <div><strong>{t(activityLabelKey(item))}{item.summary ? ` — ${item.summary}` : ''}</strong><small>{item.user_name || '—'} • {dateTime(item.created_at)}</small></div>
+                <div><strong>{t(activityLabelKey(item))}{item.count > 1 ? ` ×${item.count}` : ''}{item.summary && item.action === 'create' && item.entity_type === 'person' ? ` — ${item.summary}` : ''}</strong><small>{item.user_name || '—'} • {dateTime(item.created_at)}</small></div>
               </div>)}</div>
             : <EmptyState text={t('e-activity')}/>}
       </section>

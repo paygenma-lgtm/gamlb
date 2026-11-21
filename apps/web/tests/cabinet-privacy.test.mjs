@@ -17,7 +17,7 @@ test('подстраницы: пять, в порядке образца, а в�
   const { PRIVACY_PAGES } = await model();
   assert.deepEqual(PRIVACY_PAGES, ['personal', 'dna', 'cookie', 'tree-access', 'tree-content']);
   const cabinet = read('src/features/cabinet/CabinetView.jsx');
-  assert.match(cabinet, /const CABINET_TABS = \['account', 'privacy', 'trees', 'shared', 'prefs', 'plan'\];/);
+  assert.match(cabinet, /const CABINET_TABS = \['account', 'privacy', 'trees', 'activity', 'prefs', 'plan'\];/);
 });
 
 test('переключатель «дерево в поиске» меняет только public и не трогает tree_members', async () => {

@@ -6,17 +6,18 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, useNavigate, NavLink } from 'react-router-dom';
 import {
-  Archive, GitBranch, LayoutDashboard, Plus, Search,
+  Archive, GitBranch, Plus, Search,
   Users, X, Download, Settings2, CheckSquare, Link2,
   FileJson, User, FolderOpen, Layers, ChevronRight, Trash2, AlertCircle
 } from 'lucide-react';
 import SearchPage from './SearchPage.jsx';
 import LandingPage from './LandingPage.jsx';
-import AdminApp from './admin.jsx';
+import AdminApp, { AdminTextScope } from './admin.jsx';
+import UserShell from "./features/cabinet/UserShell.jsx";
 import { AdminAuthGate } from './google-auth.jsx';
 import ImportGedcomView from "./features/gedcom/GedcomView.jsx";
 import MemberPage from "./features/members/MemberPage.jsx";
-import CabinetView, { ProfileView, PrivacyView, MessagesView, MembersView, ActivityView } from "./features/cabinet/CabinetView.jsx";
+import CabinetView, { MessagesView } from "./features/cabinet/CabinetView.jsx";
 import { PersonsView, AddPersonModal } from "./features/tree/TreeView.jsx";
 import PhotosView from "./features/sources-gallery/SourcesGalleryView.jsx";
 import DnaWorkspace from "./features/dna/DnaWorkspace.jsx";
@@ -25,7 +26,7 @@ import FaithHistoryView from "./features/faith-history/FaithHistoryView.jsx";
 import { apiFetch } from "./shared/api.js";
 import { safeHref } from "./safeHref.js";
 import { countUnread } from "./shared/unread.js";
-import { displayName, yearOf, initialsOf } from "./shared/people.js";
+import { displayName, yearOf } from "./shared/people.js";
 import { PageTitle, Button, EmptyState } from "./shared/ui.jsx";
 import { LangProvider, LangSwitcher, useLang } from './i18n.jsx';
 import './styles.css';
@@ -33,7 +34,6 @@ import './styles.css';
 
 // Горизонтальное подменю кабинета: только разделы, которых нет в верхнем меню сайта.
 const navDefs = [
-  ['overview',  'nav-overview',   LayoutDashboard],
   ['import',    'nav-import',     FileJson],
   ['backup',    'nav-backup',     Archive],
   ['manage',    'nav-manage',     Settings2],
@@ -56,9 +56,9 @@ function menuLabel(entry, lang) {
 // Разделы кабинета, которые остались доступны только через верхнее меню.
 const ALL_SECTIONS = [
   // Разделы из общего меню плюс те, что открываются не из него:
-  // «Обзор» — начальный экран, остальные — из меню пользователя.
+  // Остальные — из меню пользователя.
   ...sharedMenu.flatMap(section => section.items.map(item => item.id)),
-  'overview', 'import', 'backup', 'manage', 'experts'
+  'import', 'backup', 'manage', 'experts'
 ];
 
 // Подпись раздела для хлебных крошек: разделы есть и в подменю, и в верхнем меню.
@@ -70,13 +70,14 @@ function sectionLabelKey(id) {
 // Подпись раздела для хлебных крошек: своё подменю кабинета либо общее меню.
 function breadcrumbLabel(id, t, lang) {
   if (id === 'member') return t('mem-title');
+  if (id === 'messages') return t('nav-messages');
   const key = sectionLabelKey(id);
   if (key) return t(key);
   for (const section of sharedMenu) {
     const hit = section.items.find(i => i.id === id);
     if (hit) return menuLabel(hit, lang);
   }
-  return t('nav-overview');
+  return t('nav-cabinet');
 }
 
 /**
@@ -109,6 +110,7 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
       onNavigate: id => callbacks.current.onNavigate(id),
       onLangChange: code => callbacks.current.setLang(code),
       onLogout: () => callbacks.current.onLogout(),
+      // Клик по «Сообщения»: отдельная страница сообщений, без левого меню кабинета.
       onOpenMessages: () => callbacks.current.onNavigate('messages')
     });
 
@@ -160,14 +162,19 @@ function SiteNav({ user, onNavigate, onLogout, active }) {
 // Разделы, доступные по адресу /app?section=…&tab=… (ссылки из верхнего меню сайта).
 const ROUTABLE_SECTIONS = new Set([
   ...ALL_SECTIONS,
-  'access', 'activity', 'profile', 'privacy', 'cabinet', 'member'
+  // Отдельная страница сообщений: адрес остаётся рабочим после обновления страницы.
+  'messages',
+  'cabinet', 'member'
 ]);
+// Прежние отдельные разделы теперь живут вкладками кабинета; старые адреса ведут туда.
+const CABINET_TAB_ALIASES = { profile: 'account', privacy: 'privacy', access: 'privacy', activity: 'activity' };
 function readRoute() {
   try {
     const p = new URLSearchParams(window.location.search);
     const section = p.get('section');
     // Прежний раздел «Родство» объединён с разделом «Отношения» в древе.
     if (section === 'kinship') { window.location.replace('/tree/?view=relationships'); return { section: null, tab: null }; }
+    if (section && Object.prototype.hasOwnProperty.call(CABINET_TAB_ALIASES, section)) return { section: 'cabinet', tab: CABINET_TAB_ALIASES[section] };
     const resolved = section === 'dna' && p.get('tab') === 'matches' ? 'dna-matches' : section === 'dna' && p.get('tab') === 'kits' ? 'dna-kits' : section;
     return { section: resolved && ROUTABLE_SECTIONS.has(resolved) ? resolved : null, tab: p.get('tab') };
   } catch { return { section: null, tab: null }; }
@@ -219,7 +226,7 @@ function CreateTreeScreen({ onCreated }) {
 function App({ user, plan, onLogout }) {
   const { t, lang } = useLang();
   const route = useMemo(() => readRoute(), []);
-  const [active, setActive] = useState(() => route.section || 'overview');
+  const [active, setActive] = useState(() => route.section || 'cabinet');
   const [mobileOpen, setMobileOpen] = useState(false);
   // Раскрытый раздел верхнего меню: его пункты показываются полосой под меню.
   const [showAdd, setShowAdd] = useState(false);
@@ -268,7 +275,7 @@ function App({ user, plan, onLogout }) {
 
   useEffect(() => {
     function onPopState(event) {
-      const section = (event.state && event.state.section) || readRoute().section || 'overview';
+      const section = (event.state && event.state.section) || readRoute().section || 'cabinet';
       setActive(section);
     }
     window.addEventListener('popstate', onPopState);
@@ -313,7 +320,7 @@ function App({ user, plan, onLogout }) {
     }
   }, [currentTreeId, loadTreeData]);
 
-  function switchTree(id) { setCurrentTreeId(id); setTreeSwitcherOpen(false); setActive('overview'); }
+  function switchTree(id) { setCurrentTreeId(id); setTreeSwitcherOpen(false); setActive('cabinet'); }
   // Из кабинета: сделать дерево текущим и открыть его раздел (настройки или обзор).
   function openTreeSection(id, section) { setCurrentTreeId(id); switchSection(section); }
 
@@ -368,9 +375,14 @@ function App({ user, plan, onLogout }) {
         </div>
       </header>
       <div className="content">
-        {active === 'overview'  && <Overview people={people} relationships={relationships} user={user} onAdd={() => setShowAdd(true)} onNavigate={switchSection}/>}
         {/* «Моё древо» живёт на главной странице (виджет в index.html), в кабинете не дублируется. */}
-        {sectionContent(active)}
+        {active !== 'messages' && sectionContent(active)}
+        {/* Сообщения — отдельная страница в светлом виде кабинета, без левого меню. */}
+        {active === 'messages' && <AdminTextScope><div className="cabinet-admin-embed">
+          <UserShell noSidebar>
+            <div className="cu-legacy">{sectionContent('messages')}</div>
+          </UserShell>
+        </div></AdminTextScope>}
         {active === 'import'    && <ImportGedcomView treeId={currentTreeId} treeName={currentTree ? currentTree.name : ''} peopleCount={people.length} onImported={() => loadTreeData(currentTreeId)}/>}
         {active === 'backup'    && <BackupView treeId={currentTreeId} tree={currentTree} peopleCount={people.length} documentsHint={people.length === 0}/>}
         {active === 'manage'    && <ManageView tree={currentTree} onChanged={loadTrees} onDelete={() => deleteTree(currentTreeId)}/>}
@@ -390,12 +402,8 @@ function App({ user, plan, onLogout }) {
         {active === 'tree-stats'    && <TreeStatsView treeId={currentTreeId}/>}
         {active === 'tree-matches'  && <TreeMatchesView treeId={currentTreeId}/>}
 
-        {active === 'access'    && <MembersView treeId={currentTreeId}/>}
-        {active === 'activity'  && <ActivityView treeId={currentTreeId}/>}
-        {active === 'profile'   && <ProfileView user={user} plan={plan}/>}
         {active === 'member'    && <MemberPage/>}
-        {active === 'privacy'   && <PrivacyView tree={currentTree} user={user} onChanged={loadTrees}/>}
-        {active === 'cabinet'   && <CabinetView user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} renderSection={sectionContent} onLogout={onLogout}/>}
+        {active === 'cabinet'   && <CabinetView initialTab={route.tab} user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} renderSection={sectionContent} onLogout={onLogout}/>}
       </div>
       <SiteFooter/>
     </main>
@@ -403,26 +411,6 @@ function App({ user, plan, onLogout }) {
   </div>;
 }
 
-function Overview({ people, relationships, user, onAdd, onNavigate }) {
-  const { t } = useLang();
-  const firstName = (user && user.firstName) || ((user && user.name) || '').split(' ')[0] || '';
-  return <>
-    <PageTitle eyebrow={t('ov-eyebrow')} title={t('ov-welcome').replace(/,\s*$/, '') + (firstName ? ', ' + firstName : '')} description={t('ov-continue')} action={<Button onClick={onAdd}><Plus size={17}/> {t('ov-add-person')}</Button>}/>
-    <div className="stats-grid">
-      <Stat icon={Users} value={String(people.length)} label={t('ov-people-count')} tone="blue"/>
-      <Stat icon={GitBranch} value={String(relationships.length)} label={t('ov-relations-count')} tone="gold"/>
-    </div>
-    <div className="dashboard-grid">
-      <section className="panel tree-preview">
-        <div className="panel-head"><div><span className="eyebrow">{t('ov-visualization')}</span><h2>{t('ov-family-tree')}</h2></div><a className="text-button" href="/tree/" style={{ textDecoration: 'none' }}>{t('ov-open-tree')}</a></div>
-        {people.length === 0
-          ? <EmptyState icon={GitBranch} title={t('e-tree')} text={t('et-first')} action={<Button onClick={onAdd}><Plus size={17}/> {t('b-add-person')}</Button>}/>
-          : <div className="mini-tree-list">{people.slice(0, 6).map(p => <div key={p.id} className="tree-node node-parent"><span className="avatar portrait">{initialsOf(displayName(p) || t('o-noname'))}</span><small>{displayName(p) || t('o-noname')}</small></div>)}</div>
-        }
-      </section>
-    </div>
-  </>;
-}
 function Stat({ icon: Icon, value, label, tone }) { return <div className="stat-card"><span className={'stat-icon ' + tone}><Icon size={19}/></span><div><strong>{value}</strong><span>{label}</span></div></div>; }
 
 const RECORD_TYPE_KEYS = { church_book: 'st-church', family_list: 'st-family', household_list: 'st-household', census: 'st-census', other: 'ev-other' };

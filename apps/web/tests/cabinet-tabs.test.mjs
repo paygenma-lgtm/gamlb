@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(HERE, '../src');
-const EXPECTED_TABS = ['account', 'privacy', 'trees', 'shared', 'prefs', 'plan'];
+const EXPECTED_TABS = ['account', 'privacy', 'trees', 'activity', 'prefs', 'plan'];
 
 async function read(file) {
   return fs.readFile(path.join(SRC, file), 'utf8');
