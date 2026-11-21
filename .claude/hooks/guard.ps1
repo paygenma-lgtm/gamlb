@@ -6,6 +6,10 @@
 # проверяет подагент «Надзиратель». При сбое самого хука вызов блокируется.
 # D97: git commit, push, merge без --ff-only, pull без --ff-only, gh pr create и gh pr merge агенту запрещены полностью;
 # владелец выполняет их сам по командам агента; так же закрыты git update-ref и gh api с методом POST, PUT, PATCH, DELETE.
+# D101 (21.11.2026): единственное исключение — документные шаги. Агент сам делает git commit, git push и gh pr create,
+# но только в точных формах (весь вызов целиком, без других команд в нём) и только на ветке docs/<имя>, а перечень файлов
+# (в индексе для commit, отличия от origin/main для push) состоит из docs/**/*.md, STATE.md, WORK_PLAN.md, AUDIT.md.
+# AGENTS.md, DECISIONS.md, CLAUDE.md, .claude/** и любой код в перечень не входят; слияние PR (gh pr merge) по-прежнему закрыто.
 # Снять защиту может только владелец правкой .claude/settings.json.
 # Тест: .claude/hooks/guard.test.ps1 (подключает этот файл и проверяет Get-Violation).
 
@@ -33,7 +37,8 @@ function Get-NormalizedCommand([string]$Text) {
     if ($t -notmatch '(?i)\bgit(?:\.exe)?\b[^;&|\r\n]*\b(?:commit|tag|notes)\b|\bgh\b') { return $t }
     foreach ($free in @($FREE_GIT, $FREE_GH)) {
         $t = [regex]::Replace($t, '(?is)' + $free + '\s+@''.*?''@', '${flag} ""')
-        $t = [regex]::Replace($t, '(?is)' + $free + '\s+@".*?"@', '${flag} ""')
+        # В here-string с двойными кавычками PowerShell тоже исполняет $( ), ` и $env: такие значения не маскируем.
+        $t = [regex]::Replace($t, '(?is)' + $free + '\s+@"(?:(?!"@)[^$`])*"@', '${flag} ""')
         $t = [regex]::Replace($t, '(?i)' + $free + '\s+''[^'']*''', '${flag} ""')
         # В двойных кавычках PowerShell исполняет $( ), `, $env: такие значения не маскируем.
         $t = [regex]::Replace($t, '(?i)' + $free + '\s+"[^"`$]*"', '${flag} ""')
@@ -92,6 +97,58 @@ function Get-CurrentBranch {
     return $null
 }
 
+# D101: документные шаги. Все шаблоны сравниваются с учётом регистра (-cmatch), весь вызов целиком, без других команд в нём.
+# Перечень файлов: документы проекта; код, AGENTS.md, DECISIONS.md, CLAUDE.md и .claude/** в него не входят.
+# Нормативные docs/TECHNICAL_STANDARDS.md и docs/TREE_SPEC.md (обязательные источники правил, AGENTS §1.1) исключены: их правит владелец или полный порядок D97.
+$DocFilePattern = '^(?:docs/(?!(?:TECHNICAL_STANDARDS|TREE_SPEC)\.md$)[^\0]+\.md|STATE\.md|WORK_PLAN\.md|AUDIT\.md)$'
+$DocBranchPattern = '^docs/[\w.+-]+$'
+# Допустимый хвост вызова: отдельной строкой код выхода.
+$DocTail = '\s*(?:[\r\n]+\s*\$LASTEXITCODE\s*)?$'
+# Сообщения коммита и PR к этому моменту заменены на "" (Get-NormalizedCommand); значение с подстановками сюда не попадает.
+$DocCommitForm = '^\s*git\s+commit(?:\s+-m\s+"")+' + $DocTail
+$DocPushForm = '^\s*git\s+push(?:\s+-u)?\s+origin\s+(?<br>docs/[\w.+-]+)' + $DocTail
+# --body-file не допускается: путь к любому файлу (в том числе .env) попал бы в публикуемое тело PR; тело задаётся значением --body.
+$DocPrCreateForm = '^\s*gh\s+pr\s+create(?:\s+(?:(?:--title|-t|--body|-b)\s+""|--base\s+main|--fill|--draft))*' + $DocTail
+
+# Строки вывода git или $null при сбое git. Пустой вывод возвращается пустым массивом (запятая не даёт PowerShell его развернуть).
+function Get-GitLines([string[]]$GitArgs) {
+    try {
+        $out = & git @GitArgs 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        $lines = @($out | ForEach-Object { "$_" } | Where-Object { $_ -ne '' })
+        return ,$lines
+    } catch {
+        return $null
+    }
+}
+
+# Файлы в индексе. --no-renames: переименование показывается как удаление старого и добавление нового, старое имя проверяется тоже.
+function Get-StagedFiles {
+    return Get-GitLines @('-c', 'core.quotePath=false', 'diff', '--cached', '--name-only', '--no-renames')
+}
+
+# Файлы, которыми ветка отличается от origin/main (три точки: от общего предка).
+# Полные имена ссылок: короткое «origin/main» git сначала ищет среди локальных веток и тегов, и их можно было бы подменить.
+function Get-PushDiffFiles([string]$Branch) {
+    return Get-GitLines @('-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', "refs/remotes/origin/main...refs/heads/$Branch", '--')
+}
+
+# Причина отказа или $null, если все файлы списка — документы из перечня. Нет списка или он пуст — отказ.
+function Test-DocFiles($Files) {
+    if ($Files -isnot [System.Array]) { return 'список файлов определить не удалось' }
+    if ($Files.Count -eq 0) { return 'список файлов пуст' }
+    foreach ($f in $Files) {
+        if ("$f" -cnotmatch $DocFilePattern) { return "файл вне перечня документов: $f" }
+    }
+    return $null
+}
+
+function Test-DocBranch([string]$Current) {
+    if (-not $Current) { return 'текущую ветку определить не удалось' }
+    if ($Current -cnotmatch $DocBranchPattern) { return "ветка $Current не docs/<имя>" }
+    return $null
+}
+
 function Get-StringProp($Obj, [string[]]$Names) {
     foreach ($n in $Names) {
         $p = $Obj.PSObject.Properties[$n]
@@ -104,8 +161,10 @@ function Test-EnvPath([string]$Path) {
     return [bool]($Path -match '(?i)(^|[\\/])\.env(\.(?!example$|sample$|template$)[\w-]+)?$')
 }
 
-# Возвращает текст причины или $null, если вызов допустим. $Branch подставляется в тестах.
-function Get-Violation([string]$Tool, $ToolInput, [string]$Branch = '') {
+# Возвращает текст причины или $null, если вызов допустим.
+# $Branch (текущая ветка), $Staged (файлы в индексе) и $PushDiff (отличия ветки от origin/main) подставляются в тестах;
+# без подстановки хук спрашивает у git сам.
+function Get-Violation([string]$Tool, $ToolInput, [string]$Branch = '', $Staged = $null, $PushDiff = $null) {
     if ($Tool -in @('Read', 'Grep')) {
         $path = Get-StringProp $ToolInput @('file_path', 'path')
         if ($path -and (Test-EnvPath $path)) { return 'чтение и вывод .env запрещены (AGENTS §6.4)' }
@@ -118,6 +177,33 @@ function Get-Violation([string]$Tool, $ToolInput, [string]$Branch = '') {
     if (-not $raw) { return $null }
     $cmd = Get-NormalizedCommand $raw
     if ($Tool -eq 'Bash' -and $cmd -match $BashRule.Re) { return $BashRule.Msg }
+    # D101: точные формы документного шага. Любая другая форма идёт в правила ниже и блокируется как раньше (D97).
+    if ($cmd -cmatch $DocCommitForm) {
+        $current = if ($Branch) { $Branch } else { Get-CurrentBranch }
+        $why = Test-DocBranch $current
+        if (-not $why) {
+            # Прямое присваивание: выражение if и $( ) развернули бы массив из одного файла в строку, а пустой — в $null.
+            $files = $Staged
+            if ($files -isnot [System.Array]) { $files = Get-StagedFiles }
+            $why = Test-DocFiles $files
+        }
+        if ($why) { return "git commit разрешён агенту только на ветке docs/<имя> и только для документов (D101): $why; иначе коммит делает владелец (D97, AGENTS §5 п. 7)" }
+        return $null
+    }
+    if ($cmd -cmatch $DocPushForm) {
+        $name = $Matches['br']
+        $files = $PushDiff
+        if ($files -isnot [System.Array]) { $files = Get-PushDiffFiles $name }
+        $why = Test-DocFiles $files
+        if ($why) { return "git push разрешён агенту только для ветки docs/<имя>, отличия которой от origin/main — документы (D101): $why; иначе push делает владелец (D97, AGENTS §5 п. 7)" }
+        return $null
+    }
+    if ($cmd -cmatch $DocPrCreateForm) {
+        $current = if ($Branch) { $Branch } else { Get-CurrentBranch }
+        $why = Test-DocBranch $current
+        if ($why) { return "gh pr create разрешён агенту только на ветке docs/<имя> (D101): $why; иначе PR открывает владелец (D96, D97, AGENTS §4.4)" }
+        return $null
+    }
     foreach ($rule in $ShellRules) {
         if ($cmd -match $rule.Re) { return $rule.Msg }
     }

@@ -3,9 +3,11 @@
 
 . "$PSScriptRoot/guard.ps1"
 
-function C([string]$Tool, [string]$Cmd, [bool]$Block, [string]$Branch = 'feat/x') {
-    [pscustomobject]@{ Tool = $Tool; Cmd = $Cmd; Block = $Block; Branch = $Branch }
+# Staged и PushDiff подставляются вместо ответа git (по умолчанию пустые: документная ветка не определяется по реальному репозиторию).
+function C([string]$Tool, [string]$Cmd, [bool]$Block, [string]$Branch = 'feat/x', $Staged = @(), $PushDiff = @()) {
+    [pscustomobject]@{ Tool = $Tool; Cmd = $Cmd; Block = $Block; Branch = $Branch; Staged = $Staged; PushDiff = $PushDiff }
 }
+$docOk = @('docs/state/a.md', 'STATE.md')
 
 $cases = @(
     # 1. push в main или master
@@ -233,6 +235,82 @@ $cases = @(
     (C 'PowerShell' 'git log --grep=stash' $false)
     # много опций -C подряд не должны вешать проверку (перебор вариантов разбора)
     (C 'PowerShell' ('git' + (' -C "a"' * 20) + ' status') $false)
+    # 19. D101: документные шаги. commit — только голый «git commit -m», ветка docs/<имя>, в индексе только документы
+    (C 'PowerShell' 'git commit -m "docs: итог"' $false 'docs/x' $docOk)
+    (C 'PowerShell' "git commit -m @'`nтекст про git push --force`n'@" $false 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit -m "a" -m "b"' $false 'docs/x' $docOk)
+    (C 'PowerShell' ('git commit -m "x"' + "`n" + '$LASTEXITCODE') $false 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit -m "x"' $false 'docs/y' @('docs/a.md'))
+    (C 'PowerShell' 'git commit -m "x"' $false 'docs/x' @('STATE.md', 'WORK_PLAN.md', 'AUDIT.md'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('docs/a.md', 'apps/web/src/main.jsx'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('AGENTS.md'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('DECISIONS.md'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('CLAUDE.md'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('.claude/hooks/guard.ps1'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('docs/a.md.ps1'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('DOCS/a.md'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('docs/a.md', 'CLAUDE.md'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('docs/TECHNICAL_STANDARDS.md'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @('docs/a.md', 'docs/TREE_SPEC.md'))
+    (C 'PowerShell' 'git push origin docs/x' $true 'docs/x' @() @('docs/TREE_SPEC.md'))
+    (C 'PowerShell' 'git commit -m "x"' $true 'feat/x' $docOk)
+    (C 'PowerShell' 'git commit -m "x"' $true 'main' $docOk)
+    (C 'PowerShell' 'git commit -m "x"' $true 'DOCS/x' $docOk)
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/a/b' $docOk)
+    (C 'PowerShell' 'git commit -m "x"' $true 'docs/x' @())
+    (C 'PowerShell' 'git commit -a -m "x"' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit -m "x" docs/a.md' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit --amend -m "x"' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit --allow-empty -m "x"' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit -F msg.txt' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git add docs/a.md; git commit -m "x"' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git add apps/a.js && git commit -m "x"' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit -m "x"; git push origin main' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git -C d commit -m "x"' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'ssh s "git commit -m x"' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit -m "$(git reset --hard)"' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git commit-tree abc -m x' $true 'docs/x' $docOk)
+    (C 'PowerShell' 'git cherry-pick abc' $true 'docs/x' $docOk)
+    # push — только «git push [-u] origin docs/<имя>», отличия ветки от origin/main — только документы
+    (C 'PowerShell' 'git push origin docs/x' $false 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push -u origin docs/x' $false 'feat/y' @() @('docs/a.md', 'STATE.md'))
+    (C 'PowerShell' ('git push -u origin docs/x' + "`n" + '$LASTEXITCODE') $false 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push origin docs/x' $true 'docs/x' @() @('docs/a.md', 'apps/a.js'))
+    (C 'PowerShell' 'git push origin docs/x' $true 'docs/x' @() @('AGENTS.md'))
+    (C 'PowerShell' 'git push origin docs/x' $true 'docs/x' @() @('.claude/hooks/guard.ps1'))
+    (C 'PowerShell' 'git push origin docs/x' $true 'docs/x' @() @())
+    (C 'PowerShell' 'git push origin docs/x:main' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push origin docs/x:docs/y' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push origin docs/x --tags' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push --force origin docs/x' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push origin +docs/x' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push origin DOCS/x' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push origin docs/a/b' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push upstream docs/x' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push origin HEAD' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'git push origin docs/x; git push origin main' $true 'docs/x' @() @('docs/a.md'))
+    (C 'PowerShell' 'ssh s "git push origin docs/x"' $true 'docs/x' @() @('docs/a.md'))
+    # gh pr create — только на ветке docs/<имя>, без -R/--repo/--head, base только main; gh pr merge закрыт всегда
+    (C 'PowerShell' 'gh pr create --title "docs: итог" --body "текст"' $false 'docs/x')
+    (C 'PowerShell' 'gh pr create --fill --draft' $false 'docs/x')
+    (C 'PowerShell' 'gh pr create --title "t" --base main' $false 'docs/x')
+    (C 'PowerShell' "gh pr create --title `"t`" --body @'`nтекст про `$(git push origin main)`n'@" $false 'docs/x')
+    (C 'PowerShell' 'gh pr create --title "t" --body-file b.md' $true 'docs/x')
+    (C 'PowerShell' 'gh pr create --title "t" --body-file .env' $true 'docs/x')
+    (C 'PowerShell' ('gh pr create --title "t" --body @"' + "`n" + '$(git push origin main)' + "`n" + '"@') $true 'docs/x')
+    (C 'PowerShell' ('git commit -m @"' + "`n" + '$(git push origin main)' + "`n" + '"@') $true 'docs/x' $docOk)
+    (C 'PowerShell' ('git commit -m @"' + "`n" + 'текст `$env:X' + "`n" + '"@') $true 'docs/x' $docOk)
+    (C 'PowerShell' ('git commit -m @"' + "`n" + 'обычный текст "в кавычках"' + "`n" + '"@') $false 'docs/x' $docOk)
+    (C 'PowerShell' 'gh pr create --title "t"' $true 'feat/x')
+    (C 'PowerShell' 'gh pr create --title "t"' $true 'main')
+    (C 'PowerShell' 'gh pr create --title "t" -R o/r' $true 'docs/x')
+    (C 'PowerShell' 'gh pr create --title "t" --repo o/r' $true 'docs/x')
+    (C 'PowerShell' 'gh pr create --head feat/x --title "t"' $true 'docs/x')
+    (C 'PowerShell' 'gh pr create -H feat/x' $true 'docs/x')
+    (C 'PowerShell' 'gh pr create --base develop' $true 'docs/x')
+    (C 'PowerShell' 'gh pr create --title "t"; gh pr merge 1' $true 'docs/x')
+    (C 'PowerShell' 'gh pr merge 1' $true 'docs/x')
+    (C 'PowerShell' 'gh pr merge 1 --merge' $true 'docs/x')
 )
 
 $extra = @(
@@ -256,7 +334,7 @@ $fail = 0
 $total = 0
 foreach ($case in $cases) {
     $total++
-    $reason = Get-Violation $case.Tool ([pscustomobject]@{ command = $case.Cmd }) $case.Branch
+    $reason = Get-Violation $case.Tool ([pscustomobject]@{ command = $case.Cmd }) $case.Branch $case.Staged $case.PushDiff
     $blocked = [bool]$reason
     if ($blocked -ne $case.Block) {
         $fail++
@@ -270,6 +348,42 @@ foreach ($x in $extra) {
     if ($blocked -ne $x.Block) {
         $fail++
         Write-Output "ОШИБКА: $($x.N) -> ожидалось блокировка=$($x.Block)"
+    }
+}
+
+# D101: перечень документов (Test-DocFiles) — проходят документы; остальное, пустой список и сбой git — отказ.
+$docFileCases = @(
+    @{ N = 'docs/state/a.md'; F = @('docs/state/a.md'); Ok = $true },
+    @{ N = 'путь с пробелом'; F = @('docs/x y.md'); Ok = $true },
+    @{ N = 'кириллица'; F = @('docs/архив/отчёт.md'); Ok = $true },
+    @{ N = 'три корневых документа'; F = @('STATE.md', 'WORK_PLAN.md', 'AUDIT.md'); Ok = $true },
+    @{ N = 'docs/TECHNICAL_STANDARDS.md (нормативный)'; F = @('docs/TECHNICAL_STANDARDS.md'); Ok = $false },
+    @{ N = 'docs/TREE_SPEC.md (нормативный)'; F = @('docs/TREE_SPEC.md'); Ok = $false },
+    @{ N = 'документ и нормативный вместе'; F = @('docs/a.md', 'docs/TREE_SPEC.md'); Ok = $false },
+    @{ N = 'docs/state/TREE_SPEC.md (не корневой, обычный документ)'; F = @('docs/state/TREE_SPEC.md'); Ok = $true },
+    @{ N = 'docs/TREE_SPEC.md.md'; F = @('docs/TREE_SPEC.md.md'); Ok = $true },
+    @{ N = 'docs/a.md.ps1'; F = @('docs/a.md.ps1'); Ok = $false },
+    @{ N = 'DOCS/a.md (регистр)'; F = @('DOCS/a.md'); Ok = $false },
+    @{ N = 'docs/a.MD (регистр)'; F = @('docs/a.MD'); Ok = $false },
+    @{ N = 'doc/a.md'; F = @('doc/a.md'); Ok = $false },
+    @{ N = 'docs/a.csv'; F = @('docs/a.csv'); Ok = $false },
+    @{ N = 'AGENTS.md'; F = @('AGENTS.md'); Ok = $false },
+    @{ N = 'DECISIONS.md'; F = @('DECISIONS.md'); Ok = $false },
+    @{ N = 'CLAUDE.md'; F = @('CLAUDE.md'); Ok = $false },
+    @{ N = '.claude/agents/x.md'; F = @('.claude/agents/x.md'); Ok = $false },
+    @{ N = 'код'; F = @('apps/web/src/main.jsx'); Ok = $false },
+    @{ N = 'sub/STATE.md'; F = @('sub/STATE.md'); Ok = $false },
+    @{ N = 'state.md (регистр)'; F = @('state.md'); Ok = $false },
+    @{ N = 'пустой список'; F = @(); Ok = $false },
+    @{ N = 'сбой git ($null)'; F = $null; Ok = $false },
+    @{ N = 'один документ и один код'; F = @('docs/a.md', 'apps/a.js'); Ok = $false }
+)
+foreach ($x in $docFileCases) {
+    $total++
+    $ok = ($null -eq (Test-DocFiles $x.F))
+    if ($ok -ne $x.Ok) {
+        $fail++
+        Write-Output "ОШИБКА: перечень документов, $($x.N) -> ожидалось проход=$($x.Ok)"
     }
 }
 
@@ -298,6 +412,8 @@ $e2e = @(
     @{ N = 'git commit → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git commit -m x"}}'; Code = 2; Has = 'D97' },
     @{ N = 'git push → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git push origin docs/x"}}'; Code = 2; Has = 'D97' },
     @{ N = 'gh pr merge → 2'; J = '{"tool_name":"PowerShell","tool_input":{"command":"gh pr merge 1 --merge"}}'; Code = 2; Has = 'D97' },
+    @{ N = 'git commit -a → 2 (D101 не разрешает форму)'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git commit -a -m x"}}'; Code = 2; Has = 'D97' },
+    @{ N = 'git push origin main → 2'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git push origin main"}}'; Code = 2; Has = 'запрещён' },
     @{ N = 'git merge --ff-only → 0'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git merge --ff-only origin/main"}}'; Code = 0; Has = $null },
     @{ N = 'git -p commit → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"git -p commit -m x"}}'; Code = 2; Has = 'D97' },
     @{ N = 'gh api -X POST → 2 и ссылка на D97'; J = '{"tool_name":"PowerShell","tool_input":{"command":"gh api -X POST repos/o/r/merges"}}'; Code = 2; Has = 'D97' },
