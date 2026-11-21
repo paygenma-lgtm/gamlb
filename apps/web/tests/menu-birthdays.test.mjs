@@ -17,7 +17,7 @@ test('в группе «Главное» остались «Дни рожден�
   const tree = menu.find(group => group.id === 'tree');
   assert.deepEqual(
     Array.from(tree.items, item => item.id),
-    ['overview', 'my-tree', 'relationships', 'persons', 'photos', 'import', 'backup', 'manage']
+    ['my-tree', 'relationships', 'persons', 'photos', 'import', 'backup', 'manage']
   );
   const hits = menu.flatMap(group => Array.from(group.items, item => item.id)).filter(id => id === 'anniversaries');
   assert.equal(hits.length, 1, 'пункт должен встречаться во всём меню ровно один раз');

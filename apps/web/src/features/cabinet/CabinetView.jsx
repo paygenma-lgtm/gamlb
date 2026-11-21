@@ -98,7 +98,7 @@ function CabinetView({ user, plan, tree, treeId, trees, onTreeChanged, onOpenTre
             {/* Лента текущего дерева — на вкладке, к которой дерево относится:
                 своё — «Мои деревья», чужое — «Деревья с доступом». */}
             {page === 'trees'   && <>
-              <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={onCreateTree} onTreeChanged={onTreeChanged}/>
+              <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={async name => { await onCreateTree(name); setPage('dashboard'); }} onTreeChanged={onTreeChanged}/>
               {ownsTree && <ActivityView treeId={treeId}/>}
             </>}
             {page === 'shared'  && <>
@@ -752,7 +752,7 @@ function SharedTreesView({ trees, onOpenTree }) {
                 {tr.description && <small>{tr.description}</small>}
               </div>
               <div className="cabinet-tree-actions">
-                <Button secondary onClick={() => onOpenTree(tr.id, 'overview')}>{t('cab-go-tree')}</Button>
+                <a className="button secondary" href={'/tree/' + tr.id}>{t('cab-go-tree')}</a>
               </div>
             </div>
           ))}</div>}

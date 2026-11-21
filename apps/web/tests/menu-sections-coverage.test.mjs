@@ -32,7 +32,7 @@ function collectHandledSections(text) {
   const handled = new Set();
   // case 'persons': … в sectionContent (main.jsx:346-354)
   for (const m of text.matchAll(/case '([a-z-]+)':/g)) handled.add(m[1]);
-  // {active === 'overview' && …} (main.jsx:375-401)
+  // {active === 'import' && …} (main.jsx:375-401)
   for (const m of text.matchAll(/active === '([a-z-]+)'/g)) handled.add(m[1]);
   // ['dna', 'dna-matches', …].includes(active) (main.jsx:381)
   for (const m of text.matchAll(/\[([^\]\n]+)\]\.includes\(active\)/g)) {
@@ -45,7 +45,7 @@ test('ALL_SECTIONS строится из общего меню, ROUTABLE_SECTION
   // Конструкция main.jsx:56-61: все id пунктов меню плюс четыре раздела.
   assert.match(
     mainSource,
-    /\.\.\.sharedMenu\.flatMap\(section => section\.items\.map\(item => item\.id\)\),\s*\n\s*'overview', 'import', 'backup', 'manage'/,
+    /\.\.\.sharedMenu\.flatMap\(section => section\.items\.map\(item => item\.id\)\),\s*\n\s*'import', 'backup', 'manage'/,
     'ALL_SECTIONS должен собираться из window.GAMLB_MENU (main.jsx:56-61)'
   );
   // main.jsx:160-163: маршрутизируемые разделы — ALL_SECTIONS плюс личные.
