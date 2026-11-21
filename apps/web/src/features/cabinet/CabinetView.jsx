@@ -91,7 +91,7 @@ function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChange
               membersSlot={<MembersView treeId={treeId}/>}/>}
             {/* Вкладка «Деревья»: два блока, свои и с доступом. */}
             {page === 'trees'   && <>
-              <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={onCreateTree} onTreeChanged={onTreeChanged}/>
+              <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={async name => { await onCreateTree(name); setPage('dashboard'); }} onTreeChanged={onTreeChanged}/>
               <SharedTreesView trees={trees} onOpenTree={onOpenTree}/>
             </>}
             {page === 'prefs'   && <PreferencesView/>}
@@ -722,7 +722,7 @@ function SharedTreesView({ trees, onOpenTree }) {
                 {tr.description && <small>{tr.description}</small>}
               </div>
               <div className="cabinet-tree-actions">
-                <Button secondary onClick={() => onOpenTree(tr.id, 'cabinet')}>{t('cab-go-tree')}</Button>
+                <a className="button secondary" href={'/tree/' + tr.id}>{t('cab-go-tree')}</a>
               </div>
             </div>
           ))}</div>}

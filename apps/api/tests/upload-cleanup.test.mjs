@@ -12,7 +12,7 @@ async function sandbox() {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'gamlb-cleanup-'));
   const root = path.join(base, 'uploads');
   const evil = path.join(base, 'uploads-evil');
-  await fs.mkdir(path.join(root, 'forum'), { recursive: true });
+  await fs.mkdir(path.join(root, 'nested'), { recursive: true });
   await fs.mkdir(evil, { recursive: true });
   return { base, root, evil };
 }
@@ -21,7 +21,7 @@ const exists = (p) => fs.access(p).then(() => true, () => false);
 test('файлы внутри каталога загрузок стираются, счёт по фактически стёртым', async () => {
   const { base, root } = await sandbox();
   const a = path.join(root, 'a.bin');
-  const b = path.join(root, 'forum', 'b.jpg');
+  const b = path.join(root, 'nested', 'b.jpg');
   await fs.writeFile(a, 'a');
   await fs.writeFile(b, 'b');
   const removed = await removeStoredFiles([a, b], root);
@@ -70,7 +70,7 @@ test('повторяющийся путь стирается и считаетс
 
 test('каталог не удаляется (rm без recursive), остальные файлы стираются', async () => {
   const { base, root } = await sandbox();
-  const dir = path.join(root, 'forum');
+  const dir = path.join(root, 'nested');
   const f = path.join(root, 'f.bin');
   await fs.writeFile(f, 'f');
   const originalError = console.error;

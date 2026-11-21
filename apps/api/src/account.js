@@ -17,8 +17,7 @@ import {
 import { removeDnaDerivedFiles } from './dnaFileCleanup.js';
 
 // Все файлы пользователя на диске: документы деревьев (с миниатюрами), кэш
-// генотипа ДНК, аватар и вложения форума. Вложения собираются и из чужих
-// сообщений в его темах: каскад удаляет эти записи вместе с темой.
+// генотипа ДНК и аватар.
 async function collectAccountFiles(db, userId, uploadDir) {
   const paths = [];
   const documents = await db.query(

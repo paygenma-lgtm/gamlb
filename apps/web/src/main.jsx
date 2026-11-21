@@ -54,8 +54,7 @@ function menuLabel(entry, lang) {
 
 // Разделы кабинета, которые остались доступны только через верхнее меню.
 const ALL_SECTIONS = [
-  // Разделы из общего меню плюс те, что открываются не из него:
-  // Остальные — из меню пользователя.
+  // Разделы из общего меню плюс те, что открываются из меню пользователя.
   ...sharedMenu.flatMap(section => section.items.map(item => item.id)),
   'import', 'backup', 'manage'
 ];
@@ -167,6 +166,8 @@ const ROUTABLE_SECTIONS = new Set([
 ]);
 // Прежние отдельные разделы теперь живут вкладками кабинета; старые адреса ведут туда.
 const CABINET_TAB_ALIASES = { profile: 'account', privacy: 'privacy', access: 'privacy' };
+// Инструменты древа: открываются из «Обзора», в адресе и истории браузера есть, но по прямой ссылке не читаются.
+const TREE_TOOL_SECTIONS = ['consistency', 'duplicates', 'tree-stats', 'tree-matches'];
 function readRoute() {
   try {
     const p = new URLSearchParams(window.location.search);
@@ -274,7 +275,10 @@ function App({ user, plan, onLogout }) {
 
   useEffect(() => {
     function onPopState(event) {
-      const section = (event.state && event.state.section) || readRoute().section || 'cabinet';
+      // Запись истории с разделом, которого больше нет, не должна давать пустой экран.
+      const saved = event.state && event.state.section;
+      const known = saved && (ROUTABLE_SECTIONS.has(saved) || TREE_TOOL_SECTIONS.includes(saved)) ? saved : null;
+      const section = known || readRoute().section || 'cabinet';
       setActive(section);
     }
     window.addEventListener('popstate', onPopState);

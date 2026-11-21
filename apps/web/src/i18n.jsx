@@ -539,7 +539,6 @@ const dict = {
     'ct-submitting': 'Wird erstellt…',
     'ct-err-name': 'Bitte einen Namen eingeben.',
     'ct-err-create': 'Stammbaum konnte nicht erstellt werden: ',
-    // Обзор
     // --- Внутренние экраны кабинета ---
     'p-mytree': 'MEIN STAMMBAUM',
     'p-persons': 'PERSONENLISTE',
