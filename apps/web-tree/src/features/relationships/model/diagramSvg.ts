@@ -16,7 +16,7 @@ import type { DiagramLayout, DiagramNode } from './diagramLayout.ts';
 /** Что показать на карточке человека. */
 export interface CardView {
   readonly name: string;
-  /** Годы жизни: «1911 – 1971»; пусто — строки нет. */
+  /** Годы на карточке: «1966» (живой) или «1939 – 2024» (умерший); пусто — строки нет. */
   readonly years: string;
   /** Адрес миниатюры; нет — в кружке силуэт человечка (живой или умерший, роли не играет). */
   readonly avatarHref?: string;
@@ -41,6 +41,8 @@ const FONT = "Inter, 'Segoe UI', Arial, sans-serif";
  * тонкая серая скобка, карточки как в нашем дереве (белый 5 %, внутренняя рамка белый 12 %).
  */
 const BG = '#10202e';
+/** Фон страницы (`ink` в tailwind.config.js): на экране схема без своего поля, подпись на линии закрывается им. */
+const PAGE_BG = '#0d2438';
 const LINE = '#d9a441';
 const JOIN = '#7d93a8';
 const LABEL = '#cfe0ec';
@@ -49,13 +51,25 @@ const TITLE = '#e8c778';
 /** Наименьшая ширина картинки с заголовком: узкая цепочка иначе не вместит заголовок. */
 const MIN_TITLED_WIDTH = 640;
 const TITLE_HEIGHT = 56;
-/** Знаков в строке имени: ширина карточки 142 минус поля, шрифт 12 px жирный. */
-const NAME_CHARS = 15;
-/** Фото: радиус, отступ сверху; имя: первая базовая линия и шаг строк (внутри карточки 142×134). */
-const PHOTO_RADIUS = 24;
-const PHOTO_TOP = 13;
-const NAME_TOP = 79;
-const NAME_LINE = 15;
+/** Знаков в строке имени: ширина карточки 120 минус поля, шрифт 12 px жирный. */
+const NAME_CHARS = 14;
+/** Фото: радиус, отступ сверху; имя: первая базовая линия и шаг строк (внутри карточки 120×96). */
+const PHOTO_RADIUS = 18;
+const PHOTO_TOP = 8;
+const NAME_TOP = 60;
+const NAME_LINE = 13;
+
+/**
+ * Годы на карточке: живому — год рождения, умершему — «рождение – смерть», смерть без рождения — «† год».
+ * Год берётся из строки даты как есть («ABT 1971», «27.08.1911»): дата в Date не превращается. Скрытому — пусто.
+ */
+export function cardYears(birthDate: string | undefined, deathDate: string | undefined, masked: boolean): string {
+  if (masked) return '';
+  const born = birthDate?.match(/\d{4}/)?.[0] ?? '';
+  const died = deathDate?.match(/\d{4}/)?.[0] ?? '';
+  if (!died) return born;
+  return born ? `${born} – ${died}` : `† ${died}`;
+}
 
 /** Экранирование для текста и значений атрибутов. */
 export function escapeXml(value: string): string {
@@ -111,7 +125,7 @@ function avatarMarkup(node: DiagramNode, card: CardView, index: number, opts: Sv
   );
 }
 
-/** Карточка: фото по центру сверху, имя в одну-две строки и годы по центру (как на MyHeritage). */
+/** Карточка: фото по центру сверху, имя в одну-две строки и годы по центру. */
 function cardMarkup(node: DiagramNode, card: CardView, index: number, opts: SvgOptions): string {
   const { cardWidth, cardHeight } = DIAGRAM;
   const endpoint = node.role === 'from' || node.role === 'to';
@@ -144,7 +158,7 @@ function arrowHead(x: number, y: number, dir: 'up' | 'down' | 'right'): string {
 }
 
 /** Подпись на стрелке. По центру линии она ложится на фон схемы и разрывает линию, как на MyHeritage. */
-function linkLabel(link: DiagramLayout['links'][number], text: string): string {
+function linkLabel(link: DiagramLayout['links'][number], text: string, background: string): string {
   const safe = escapeXml(text);
   if (link.labelAnchor === 'start') {
     return `<text x="${link.labelX}" y="${link.labelY}" font-family="${FONT}" font-size="12" fill="${LABEL}">${safe}</text>`;
@@ -153,7 +167,7 @@ function linkLabel(link: DiagramLayout['links'][number], text: string): string {
   const cover =
     link.arrow.dir === 'right'
       ? ''
-      : `<rect x="${link.labelX - boxWidth / 2}" y="${link.labelY - 13}" width="${boxWidth}" height="18" fill="${BG}"/>`;
+      : `<rect x="${link.labelX - boxWidth / 2}" y="${link.labelY - 13}" width="${boxWidth}" height="18" fill="${background}"/>`;
   return `${cover}<text x="${link.labelX}" y="${link.labelY}" text-anchor="middle" font-family="${FONT}" font-size="12" fill="${LABEL}">${safe}</text>`;
 }
 
@@ -194,7 +208,7 @@ export function buildDiagramSvg(
     )
     .join('');
   // Подписи поверх всех линий: фон подписи не должен прятаться под соседней линией.
-  const labels = layout.links.map((link) => linkLabel(link, labelOf(link.labelKey))).join('');
+  const labels = layout.links.map((link) => linkLabel(link, labelOf(link.labelKey), titled ? BG : PAGE_BG)).join('');
   const peers = layout.peers.map((peer) => peersLabel(peer.x, peer.y, peersOf(peer.degree))).join('');
   const links = joins + lines + labels + peers;
   const couple = layout.couples
@@ -208,7 +222,8 @@ export function buildDiagramSvg(
   const label = escapeXml(opts.title ?? '');
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img"${label ? ` aria-label="${label}"` : ''} style="${opts.keepSize ? 'max-width:none' : 'max-width:100%'};height:auto;display:block;margin:0 auto">` +
-    `<rect width="${width}" height="${height}" rx="12" fill="${BG}"/>` +
+    // Тёмное поле — только в файле и печати (там нет фона страницы); на экране схема лежит на фоне страницы.
+    (titled ? `<rect width="${width}" height="${height}" rx="12" fill="${BG}"/>` : '') +
     title +
     `<g transform="translate(${dx} ${dy})">${couple}${links}${cards}</g>` +
     `</svg>`

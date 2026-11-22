@@ -51,13 +51,6 @@ window.GAMLB_MENU = [
     ]
   },
   {
-    id: 'archive',
-    labels: { ru: 'Архив', de: 'Archiv', en: 'Archive' },
-    items: [
-      { id: 'archive', labels: { ru: 'Архивная база', de: 'Archivdatenbank', en: 'Archive database' } }
-    ]
-  },
-  {
     id: 'dna',
     labels: { ru: 'ДНК', de: 'DNA', en: 'DNA' },
     items: [

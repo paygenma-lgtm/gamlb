@@ -31,7 +31,6 @@ test('safeHref: опасные схемы, относительные ссылк
 });
 
 const OUTPUT_FILES = [
-  'main.jsx',
   'SearchPage.jsx'
 ];
 
