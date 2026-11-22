@@ -40,7 +40,6 @@ test('таблица лимитов утверждена владельцем 05
   assert.deepEqual(HEAVY_LIMITS, {
     search: { windowMs: MINUTE, limit: 30 },
     searchCounts: { windowMs: MINUTE, limit: 60 },
-    duplicates: { windowMs: 10 * MINUTE, limit: 6, perUser: 1, global: 1 },
     treeMatches: { windowMs: HOUR, limit: 10, perUser: 1, global: 1 },
     consistency: { windowMs: 10 * MINUTE, limit: 20 },
     stats: { windowMs: MINUTE, limit: 30 },
@@ -168,7 +167,6 @@ const read = async (file) => (await fs.readFile(new URL('../src/' + file, import
 const WIRING = [
   ['search.js', '/search', 'search'],
   ['search.js', '/search/counts', 'searchCounts'],
-  ['treeTools.js', '/trees/:treeId/duplicates', 'duplicates'],
   ['treeTools.js', '/trees/:treeId/tree-matches', 'treeMatches'],
   ['treeTools.js', '/trees/:treeId/consistency', 'consistency'],
   ['treeTools.js', '/trees/:treeId/stats', 'stats'],

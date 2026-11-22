@@ -2,7 +2,8 @@
    Цвета тёмной темы кабинета: фон панели rgba(255,255,255,.05), текст #cfe0ec,
    заголовки #e8eef4, второй тон #8fa8bd, акцент #d9a441. Вес шрифта обычный. */
 
-.faith-page { min-width: 0; }
+/* Ширина до 1400 px (слово владельца), на окне уже страница занимает колонку. */
+.faith-page { min-width: 0; width: min(1400px, 100%); }
 
 .faith-tabs {
   display: flex; flex-wrap: wrap; gap: 4px;
@@ -21,14 +22,13 @@
 
 .faith-panel { margin-bottom: 18px; font-size: 14px; line-height: 1.6; font-weight: 400; color: #cfe0ec; }
 .faith-panel p, .faith-panel li { color: #cfe0ec; font-weight: 400; overflow-wrap: break-word; hyphens: auto; }
-.faith-panel p { margin: 0 0 12px; max-width: 72ch; }
+.faith-panel p { margin: 0 0 12px; }
 .faith-panel h3 { margin: 22px 0 8px; font-size: 17px; font-weight: 400; color: #e8eef4; }
 .faith-panel .faith-intro { margin: 0 0 4px; color: #8fa8bd; }
 .faith-block:first-of-type h3 { margin-top: 14px; }
-.faith-list { margin: 0 0 12px; padding-left: 1.4em; max-width: 72ch; }
+.faith-list { margin: 0 0 12px; padding-left: 1.4em; }
 .faith-list li { min-width: 0; margin: 0 0 6px; }
 .faith-label { color: #d9a441; font-weight: 400; }
-.faith-literature h3 { margin-top: 0; }
 
 @media (max-width: 520px) {
   .faith-tabs { flex-direction: column; gap: 0; }

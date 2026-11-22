@@ -91,11 +91,11 @@ test('инструменты древа открываются из «Обзор
   // main.jsx:165 — TREE_TOOL_SECTIONS; в меню их быть не должно (menu.js:49-52).
   assert.match(
     mainSource,
-    /TREE_TOOL_SECTIONS = \['consistency', 'duplicates', 'tree-stats', 'tree-matches'\]/,
+    /TREE_TOOL_SECTIONS = \['consistency', 'tree-stats', 'tree-matches'\]/,
     'состав инструментов древа зафиксирован (main.jsx:165)'
   );
   const menuIds = new Set(loadMenu().flatMap(group => group.items.map(item => item.id)));
-  for (const toolId of ['consistency', 'duplicates', 'tree-stats', 'tree-matches']) {
+  for (const toolId of ['consistency', 'tree-stats', 'tree-matches']) {
     assert.equal(menuIds.has(toolId), false, `инструмент ${toolId} не должен быть пунктом меню`);
   }
 });
