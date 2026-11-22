@@ -20,11 +20,13 @@ const SRC = path.resolve(HERE, '../src');
 const read = (file) => fs.readFile(path.join(SRC, file), 'utf8');
 const myTreesView = (cabinet) => cabinet.slice(cabinet.indexOf('function MyTreesView'), cabinet.indexOf('function SharedTreesView'));
 
-test('«Мои деревья»: кнопки «Добавить семейное дерево» нет, сверху одна кнопка «Импорт GEDCOM»', async () => {
+test('«Мои деревья»: кнопки «Добавить семейное дерево» нет, «Импорт GEDCOM» стоит в действиях дерева', async () => {
   const view = myTreesView(await read('features/cabinet/CabinetView.jsx'));
   assert.doesNotMatch(view, /cab-add-tree|onCreateTree|setAdding/, 'кнопка добавления дерева удалена');
-  assert.equal((view.match(/'import'\)/g) || []).length, 1, 'кнопка импорта ровно одна, в строке дерева её нет');
-  assert.match(view, /t\('cab-act-import'\)/);
+  assert.equal((view.match(/'import'\)/g) || []).length, 1, 'кнопка импорта ровно одна');
+  const actions = view.slice(view.indexOf('cabinet-tree-actions'));
+  assert.match(actions, /onOpenTree\(tr\.id, 'import'\)/, 'импорт стоит в действиях строки дерева, рядом с «Настроить» и экспортом');
+  assert.match(actions, /t\('cab-act-import'\)/);
   const main = await read('main.jsx');
   assert.doesNotMatch(main, /createTree\b/, 'createTree в main.jsx больше не нужна');
   assert.doesNotMatch(main, /<CabinetView[^>]*onCreateTree=/);

@@ -616,10 +616,6 @@ function MyTreesView({ trees, onOpenTree, onTreeChanged }) {
 
   return <>
     <section className="panel settings-card">
-      {/* Новое дерево создаёт импорт GEDCOM: каждый файл — отдельное дерево (слово владельца 22.11.2026). */}
-      <div style={{display:'flex', justifyContent:'flex-end', marginBottom:12}}>
-        <Button onClick={() => onOpenTree(selected ? selected.id : null, 'import')}><Upload size={14}/> {t('cab-act-import')}</Button>
-      </div>
       {own.length === 0
         ? <EmptyState icon={TreePine} title={t('cab-trees-empty')} text=""/>
         : <table className="persons-table">
@@ -639,6 +635,8 @@ function MyTreesView({ trees, onOpenTree, onTreeChanged }) {
                   <div className="cabinet-tree-actions">
                     <a className="button secondary" href={'/tree/' + tr.id}>{t('cab-open-tree')}</a>
                     <Button secondary onClick={() => onOpenTree(tr.id, 'manage')}><Settings size={14}/> {t('cab-open-settings')}</Button>
+                    {/* Каждый загруженный файл создаёт новое дерево (слово владельца 22.11.2026); кнопка стоит на прежнем месте. */}
+                    <Button secondary onClick={() => onOpenTree(tr.id, 'import')}><Upload size={14}/> {t('cab-act-import')}</Button>
                     <a className="button secondary" href={'/api/trees/' + tr.id + '/export/gedcom'} download><Download size={14}/> {t('cab-act-gedcom')}</a>
                     <a className="button secondary" href={'/api/trees/' + tr.id + '/backup'} download><Download size={14}/> {t('cab-backup')}</a>
                   </div>
@@ -685,7 +683,7 @@ function SharedTreesView({ trees, onOpenTree }) {
   const { t } = useLang();
   const shared = (trees || []).filter(tr => tr.role !== 'owner');
   return <>
-    <PageTitle eyebrow={t('cab-tab-shared')} title={t('cab-shared-title')} description={t('cab-shared-desc')}/>
+    <PageTitle title={t('cab-shared-title')}/>
     <section className="panel settings-card">
       {shared.length === 0
         ? <EmptyState icon={Users} title={t('cab-shared-empty')} text=""/>
