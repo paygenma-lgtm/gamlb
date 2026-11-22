@@ -86,29 +86,16 @@ function PhotoDetailModal({ treeId, doc, people, onClose, onDelete, onChanged })
   const [ocrText, setOcrText] = useState(doc.ocr_text || '');
   const [ocrError, setOcrError] = useState('');
 
-  const aliveRef = useRef(true);
-  useEffect(() => { aliveRef.current = true; return () => { aliveRef.current = false; }; }, []);
-
-  // POST ставит задачу в очередь и отвечает 202; результат приходит опросом статуса.
   async function runOcr() {
     setOcrRunning(true); setOcrError('');
-    const url = '/trees/' + treeId + '/documents/' + doc.id + '/ocr';
     try {
-      await apiFetch(url, { method: 'POST' });
-      for (let i = 0; i < 150; i += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        if (!aliveRef.current) return;
-        const state = await apiFetch(url);
-        if (state.status === 'done') { setOcrText(state.ocrText || ''); return; }
-        if (state.status === 'failed') throw Object.assign(new Error('OCR_FAILED'), { body: { error: 'OCR_FAILED' } });
-      }
-      throw Object.assign(new Error('OCR_TIMEOUT'), { body: { error: 'OCR_TIMEOUT' } });
+      const body = await apiFetch('/trees/' + treeId + '/documents/' + doc.id + '/ocr', { method: 'POST' });
+      setOcrText(body.ocrText);
     } catch (e) {
-      if (!aliveRef.current) return;
       const msgs = { OCR_ONLY_FOR_IMAGES: t('v-ocr-pdf') };
       setOcrError(msgs[(e.body && e.body.error)] || (t('x-ocr') + ((e.body && e.body.error) || e.message)));
     } finally {
-      if (aliveRef.current) setOcrRunning(false);
+      setOcrRunning(false);
     }
   }
 
