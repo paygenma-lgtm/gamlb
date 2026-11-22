@@ -188,10 +188,10 @@ test('сообщение запросившему о решении: три яз
     assert.doesNotMatch(title + body, /\$\{|undefined|null/);
   }
   const yes = decisionMessage(true); const no = decisionMessage(false);
-  // названия раздела совпадают с подписями интерфейса (cab-tab-shared) на трёх языках
+  // названия раздела совпадают с заголовком блока в интерфейсе (cab-shared-title) на трёх языках
   const i18n = readFileSync(new URL('../../web/src/i18n.jsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   for (const label of ['Freigegebene Stammbäume', 'Shared with me', 'Деревья с доступом']) {
-    assert.ok(i18n.includes(`'cab-tab-shared': '${label}'`), 'нет подписи в интерфейсе: ' + label);
+    assert.ok(i18n.includes(`'cab-shared-title': '${label}'`), 'нет подписи в интерфейсе: ' + label);
     assert.ok(yes.body.includes(label), 'в сообщении нет названия раздела: ' + label);
   }
   assert.match(yes.title, /angenommen/); assert.match(yes.title, /accepted/); assert.match(yes.title, /принят/);
