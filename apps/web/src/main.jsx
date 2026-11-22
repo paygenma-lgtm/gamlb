@@ -325,13 +325,8 @@ function App({ user, plan, onLogout }) {
 
   function switchTree(id) { setCurrentTreeId(id); setTreeSwitcherOpen(false); setActive('cabinet'); }
   // Из кабинета: сделать дерево текущим и открыть его раздел (настройки или обзор).
-  function openTreeSection(id, section) { setCurrentTreeId(id); switchSection(section); }
-
-  async function createTree(name) {
-    const body = await apiFetch('/trees', { method: 'POST', body: JSON.stringify({ name }) });
-    await loadTrees();
-    switchTree(body.tree.id);
-  }
+  // id может быть пустым (импорт GEDCOM не привязан к дереву): текущее дерево тогда не меняется.
+  function openTreeSection(id, section) { if (id) setCurrentTreeId(id); switchSection(section); }
 
   async function deleteTree(id) {
     if (!window.confirm(t('c-tree'))) return;
@@ -386,7 +381,7 @@ function App({ user, plan, onLogout }) {
             <div className="cu-legacy">{sectionContent('messages')}</div>
           </UserShell>
         </div></AdminTextScope>}
-        {active === 'import'    && <ImportGedcomView treeId={currentTreeId} treeName={currentTree ? currentTree.name : ''} peopleCount={people.length} onImported={() => loadTreeData(currentTreeId)}/>}
+        {active === 'import'    && <ImportGedcomView treeId={currentTreeId} onTreeCreated={async created => { await loadTrees(); setCurrentTreeId(created.id); }}/>}
         {active === 'backup'    && <BackupView treeId={currentTreeId} tree={currentTree} peopleCount={people.length} documentsHint={people.length === 0}/>}
         {active === 'manage'    && <ManageView tree={currentTree} onChanged={loadTrees} onDelete={() => deleteTree(currentTreeId)}/>}
         {['dna', 'dna-matches', 'ydna', 'mtdna', 'dna-tools', 'dna-kits'].includes(active) && <DnaWorkspace key={currentTreeId} section={active} treeId={currentTreeId} people={people} onNavigate={(section, personId) => { setActive(section); if (personId) setSelectedPersonId(personId); }}/>}
@@ -405,7 +400,7 @@ function App({ user, plan, onLogout }) {
         {active === 'tree-matches'  && <TreeMatchesView treeId={currentTreeId}/>}
 
         {active === 'member'    && <MemberPage/>}
-        {active === 'cabinet'   && <CabinetView initialTab={route.tab} user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onCreateTree={createTree} renderSection={sectionContent} onLogout={onLogout}/>}
+        {active === 'cabinet'   && <CabinetView initialTab={route.tab} user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} renderSection={sectionContent} onLogout={onLogout}/>}
       </div>
       <SiteFooter/>
     </main>
