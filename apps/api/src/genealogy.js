@@ -29,6 +29,8 @@ import { markOcrFailed } from './ocrStatus.js';
 import { deleteTreeWithFiles } from './treeDelete.js';
 import { relationshipInputError, isDuplicateRelationshipError } from './relationshipGuard.js';
 import { heavy } from './heavyLimits.js';
+import { jobs } from './jobs.js';
+import { OCR_JOB_TYPE } from './ocrJob.js';
 
 const router = Router();
 router.param('documentId', async (req, res, next, id) => {
@@ -1318,8 +1320,23 @@ router.delete('/trees/:treeId/documents/:documentId', async (req, res, next) => 
     next(e);
   }
 });
+// Статус OCR документа: клиент опрашивает его после ответа 202 на POST ниже.
+router.get('/trees/:treeId/documents/:documentId/ocr', async (req, res, next) => {
+  try {
+    await assertTree(req.user.id, treeId(req));
+    const { rows } = await getDb().query('select ocr_status, ocr_text from documents where id=$1 and tree_id=$2', [
+      req.params.documentId,
+      treeId(req)
+    ]);
+    if (!rows[0]) return res.status(404).json({ error: 'DOCUMENT_NOT_FOUND' });
+    res.json({ status: rows[0].ocr_status, ocrText: rows[0].ocr_text });
+  } catch (e) {
+    next(e);
+  }
+});
 // OCR: бесплатное распознавание текста (Tesseract, без внешнего API-ключа).
 // Только для изображений — PDF потребовал бы предварительного рендеринга страниц в картинки.
+// Распознавание идёт в очереди jobs (ocrJob.js, этап B1): маршрут ставит задачу и отвечает 202.
 router.post('/trees/:treeId/documents/:documentId/ocr', ...heavy.ocr, async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
@@ -1332,18 +1349,8 @@ router.post('/trees/:treeId/documents/:documentId/ocr', ...heavy.ocr, async (req
     if (!doc) return res.status(404).json({ error: 'DOCUMENT_NOT_FOUND' });
     if (!doc.mime_type.startsWith('image/')) return res.status(400).json({ error: 'OCR_ONLY_FOR_IMAGES' });
     await getDb().query("update documents set ocr_status='processing' where id=$1", [doc.id]);
-    const { createWorker } = await import('tesseract.js');
-    const worker = await createWorker(['rus', 'deu', 'eng']);
-    try {
-      const { data } = await worker.recognize(doc.storage_path);
-      await getDb().query("update documents set ocr_text=$1, ocr_status='done' where id=$2", [
-        data.text,
-        doc.id
-      ]);
-      res.json({ ocrText: data.text });
-    } finally {
-      await worker.terminate();
-    }
+    const job = await jobs.enqueue(OCR_JOB_TYPE, { treeId: treeId(req), documentId: doc.id }, { dedupeKey: 'ocr:' + doc.id });
+    res.status(202).json({ jobId: job.id, status: 'processing' });
   } catch (e) {
     await markOcrFailed(getDb(), { treeId: treeId(req), documentId: req.params.documentId });
     next(e);

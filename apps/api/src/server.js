@@ -64,6 +64,8 @@ import homeRouter from './home.js';
 import treeToolsRouter from './treeTools.js';
 import ydnaRouter from './ydna.js';
 import { enqueueAllShared } from './dnaQueue.js';
+import { jobs } from './jobs.js';
+import { OCR_JOB_TYPE, ocrHandler } from './ocrJob.js';
 import { status as migrationStatus } from './migrator.js';
 import { csrfProtection, csrfTokenHandler, parseAllowedOrigins } from './csrf.js';
 import { mountAuthLimiters } from './authLimits.js';
@@ -708,7 +710,10 @@ const start = async () => {
   } catch (error) {
     console.warn('Не удалось прочитать состояние миграций:', error.message);
   }
+  // Очередь фоновых задач (этап B1): обработчик регистрируется до приёма запросов, воркер стартует с задержкой.
+  jobs.register(OCR_JOB_TYPE, ocrHandler);
   const httpServer = app.listen(port, () => console.log(`GAMLB API listening on http://localhost:${port}`));
+  jobs.start();
   // Файл справочника (около 536 МБ) приходит потоком в темпе отправителя: 5 минут по
   // умолчанию хватает только при 14 Мбит/с. Заголовки по-прежнему ограничены 60 с,
   // тело остальных запросов — 30 МБ на nginx.
