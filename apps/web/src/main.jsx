@@ -167,7 +167,7 @@ const ROUTABLE_SECTIONS = new Set([
 // Прежние отдельные разделы теперь живут вкладками кабинета; старые адреса ведут туда.
 const CABINET_TAB_ALIASES = { profile: 'account', privacy: 'privacy', access: 'privacy' };
 // Инструменты древа: открываются из «Обзора», в адресе и истории браузера есть, но по прямой ссылке не читаются.
-const TREE_TOOL_SECTIONS = ['consistency', 'duplicates', 'tree-stats', 'tree-matches'];
+const TREE_TOOL_SECTIONS = ['consistency', 'tree-stats', 'tree-matches'];
 function readRoute() {
   try {
     const p = new URLSearchParams(window.location.search);
@@ -395,7 +395,6 @@ function App({ user, plan, onLogout }) {
             setQuery(name || '');
             setActive('persons');
           }}/>}
-        {active === 'duplicates'    && <DuplicatesView treeId={currentTreeId} onChanged={() => loadTreeData(currentTreeId)}/>}
         {active === 'tree-stats'    && <TreeStatsView treeId={currentTreeId}/>}
         {active === 'tree-matches'  && <TreeMatchesView treeId={currentTreeId}/>}
 
@@ -679,49 +678,6 @@ function ConsistencyView({ treeId, onShowInList }) {
   </>;
 }
 
-function DuplicatesView({ treeId, onChanged }) {
-  const { t } = useLang();
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState('');
-
-  const load = useCallback(() => {
-    if (!treeId) return;
-    apiFetch('/trees/' + treeId + '/duplicates').then(b => setItems(b.duplicates))
-      .catch(e => setError(t('x-error') + ((e.body && e.body.error) || e.message)));
-  }, [treeId]);
-  useEffect(() => { load(); }, [load]);
-
-  async function merge(keepId, removeId, key) {
-    if (!window.confirm(t('c-merge'))) return;
-    setBusy(key); setError('');
-    try {
-      await apiFetch('/trees/' + treeId + '/duplicates/merge', { method: 'POST', body: JSON.stringify({ keepId, removeId }) });
-      load();
-      if (onChanged) onChanged();
-    } catch (e) { setError(t('x-error') + ((e.body && e.body.error) || e.message)); }
-    finally { setBusy(''); }
-  }
-
-  return <>
-    <PageTitle eyebrow={t('nav-duplicates')} title={t('h-duplicates')} description={t('d-duplicates')}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      {!items ? <p style={{ color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       items.length === 0 ? <EmptyState icon={Users} title={t('e-duplicates')} text={t('et-duplicates')}/> :
-       <div className="members-list">{items.map((d, k) => (
-         <div className="member-row" key={k}>
-           <div>
-             <strong>{d.a.name} · {d.b.name}</strong>
-             <small>{d.a.birth || '—'} · {d.b.birth || '—'} · {t('dup-confidence')} {d.score}%</small>
-           </div>
-           <button className="member-action" disabled={busy === 'a' + k} onClick={() => merge(d.a.id, d.b.id, 'a' + k)}>{t('dup-keep-first')}</button>
-           <button className="member-action" disabled={busy === 'b' + k} onClick={() => merge(d.b.id, d.a.id, 'b' + k)}>{t('dup-keep-second')}</button>
-         </div>
-       ))}</div>}
-    </section>
-  </>;
-}
 
 function TreeStatsView({ treeId }) {
   const { t } = useLang();

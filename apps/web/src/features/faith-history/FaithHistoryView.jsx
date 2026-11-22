@@ -2,7 +2,6 @@
 // Тексты лежат в faithTexts.js на трёх языках; запросов к API и базе нет.
 // Выбранная вкладка хранится только в состоянии страницы, в адрес не пишется.
 import React, { useRef, useState } from 'react';
-import { PageTitle } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
 import { FAITH_TEXTS } from './faithTexts.js';
 import './faith-history.css';
@@ -46,7 +45,6 @@ export default function FaithHistoryView() {
   }
 
   return <div className="faith-page" lang={lang}>
-    <PageTitle eyebrow={texts.eyebrow} title={texts.title} description=""/>
     <div className="faith-tabs" role="tablist" aria-label={texts.tablistLabel} onKeyDown={onKeyDown}>
       {texts.tabs.map((tab, index) => <button key={tab.id} type="button" role="tab"
         id={'faith-tab-' + tab.id} aria-selected={index === selected} aria-controls={'faith-panel-' + tab.id}
@@ -59,11 +57,5 @@ export default function FaithHistoryView() {
       <p className="faith-intro">{current.intro}</p>
       {current.blocks.map((block, index) => <FaithBlock key={current.id + index} block={block}/>)}
     </div>
-    <section className="panel faith-panel faith-literature">
-      <h3>{texts.literatureTitle}</h3>
-      <ul className="faith-list">
-        {texts.literature.map((entry, index) => <li key={index}>{entry}</li>)}
-      </ul>
-    </section>
   </div>;
 }

@@ -27,7 +27,6 @@ const HOUR = 60 * MINUTE;
 export const HEAVY_LIMITS = {
   search: { windowMs: MINUTE, limit: 30 },
   searchCounts: { windowMs: MINUTE, limit: 60 },
-  duplicates: { windowMs: 10 * MINUTE, limit: 6, perUser: 1, global: 1 },
   treeMatches: { windowMs: HOUR, limit: 10, perUser: 1, global: 1 },
   consistency: { windowMs: 10 * MINUTE, limit: 20 },
   stats: { windowMs: MINUTE, limit: 30 },

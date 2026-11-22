@@ -110,7 +110,6 @@ async function run() {
   check('в чужом дереве связь отец — сын', r.status === 201, r.body);
   const foreignEvent = (await getDb().query("select id from events where person_id=$1 and event_type='birth'", [foreignChild])).rows[0]?.id;
   check('у чужого сына есть событие рождения', !!foreignEvent);
-  const foreignFamilyBefore = (await getDb().query('select count(*)::int as n from family_members where person_id=$1', [foreignChild])).rows[0].n;
 
   console.log('Моё дерево');
   current = OWNER;
@@ -131,16 +130,6 @@ async function run() {
   check('/ancestry не отдаёт чужого человека', r.status === 200 && !ancestryIds.includes(foreignFather), r.body);
   r = await request('POST', `/trees/${myTree}/relationships`, { fromPersonId: me, toPersonId: twin, relationType: 'sibling' });
   check('связь своих людей работает', r.status === 201, r.body);
-
-  console.log('Слияние дублей');
-  r = await request('POST', `/trees/${myTree}/duplicates/merge`, { keepId: foreignChild, removeId: twin });
-  check('слияние в чужого — 404', r.status === 404, r.body);
-  r = await request('POST', `/trees/${myTree}/duplicates/merge`, { keepId: me, removeId: foreignChild });
-  check('слияние чужого — 404', r.status === 404, r.body);
-  const foreignFamilyAfter = (await getDb().query('select count(*)::int as n from family_members where person_id=$1', [foreignChild])).rows[0].n;
-  check('семья в чужом дереве не тронута', foreignFamilyAfter === foreignFamilyBefore && foreignFamilyBefore > 0, { foreignFamilyBefore, foreignFamilyAfter });
-  const twinAlive = (await getDb().query('select deleted_at from persons where id=$1', [twin])).rows[0];
-  check('свой дубль не удалён отказанным слиянием', twinAlive && !twinAlive.deleted_at, twinAlive);
 
   console.log('Документы');
   r = await uploadDocument(myTree, foreignChild);

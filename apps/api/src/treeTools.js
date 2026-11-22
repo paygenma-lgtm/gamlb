@@ -1,10 +1,8 @@
-// Инструменты по древу: проверка согласованности, дубликаты, степень родства,
+// Инструменты по древу: проверка согласованности, степень родства,
 // статистика и совпадения с деревьями других пользователей.
 import { Router } from 'express';
-import { z } from 'zod';
-import { getDb, withTransaction } from './db.js';
+import { getDb } from './db.js';
 import { PRIVACY_PRIVATE } from './privacy.js';
-import { assertPersonsInTree } from './treeScope.js';
 import { heavy } from './heavyLimits.js';
 
 const router = Router();
@@ -301,72 +299,8 @@ router.get('/trees/:treeId/consistency', ...heavy.consistency, async (req, res, 
   } catch (e) { next(e); }
 });
 
-// ==================== Поиск дубликатов ====================
+// Имя для сравнения: без регистра, «ё» как «е», только буквы (нужно совпадениям деревьев).
 const normalize = v => String(v || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я]/gi, '');
-
-router.get('/trees/:treeId/duplicates', ...heavy.duplicates, async (req, res, next) => {
-  try {
-    await assertTree(req.user.id, treeId(req));
-    const people = await loadPeople(treeId(req));
-    const pairs = [];
-    for (let i = 0; i < people.length; i++) {
-      for (let j = i + 1; j < people.length; j++) {
-        const a = people[i], b = people[j];
-        const sameGiven = normalize(a.given_name) && normalize(a.given_name) === normalize(b.given_name);
-        const sameSurname = normalize(a.surname) === normalize(b.surname);
-        if (!sameGiven || !sameSurname) continue;
-        const ay = yearOf(a.birth_date), by = yearOf(b.birth_date);
-        // Год рождения совпадает, отличается на год или не указан ни у одного.
-        let score = 60;
-        if (ay && by) {
-          if (ay === by) score = 95;
-          else if (Math.abs(ay - by) === 1) score = 80;
-          else continue;
-        }
-        if (normalize(a.patronymic) && normalize(a.patronymic) === normalize(b.patronymic)) score = Math.min(99, score + 5);
-        pairs.push({ score, a: { id: a.id, name: fullName(a), birth: a.birth_date }, b: { id: b.id, name: fullName(b), birth: b.birth_date } });
-      }
-    }
-    pairs.sort((x, y) => y.score - x.score);
-    res.json({ duplicates: pairs.slice(0, 100) });
-  } catch (e) { next(e); }
-});
-
-// Слияние: связи и документы второго переносятся на первого, второй удаляется.
-router.post('/trees/:treeId/duplicates/merge', async (req, res, next) => {
-  try {
-    await assertTree(req.user.id, treeId(req));
-    const d = z.object({ keepId: z.string().uuid(), removeId: z.string().uuid() }).parse(req.body);
-    if (d.keepId === d.removeId) return res.status(400).json({ error: 'SAME_PERSON' });
-    // Оба человека — из этого дерева: иначе запрос ниже, стирающий записи
-    // семьи без условия на дерево, задел бы чужое дерево.
-    await assertPersonsInTree(treeId(req), [d.keepId, d.removeId]);
-
-    await withTransaction(async c => {
-      await c.query('update relationships set from_person_id=$1 where from_person_id=$2 and tree_id=$3 and deleted_at is null', [d.keepId, d.removeId, treeId(req)]);
-      await c.query('update relationships set to_person_id=$1 where to_person_id=$2 and tree_id=$3 and deleted_at is null', [d.keepId, d.removeId, treeId(req)]);
-      await c.query('update documents set person_id=$1 where person_id=$2 and tree_id=$3', [d.keepId, d.removeId, treeId(req)]);
-      await c.query('update dna_profiles set person_id=$1 where person_id=$2 and tree_id=$3', [d.keepId, d.removeId, treeId(req)]);
-      // События переносим только те, которых у оставляемого ещё нет.
-      await c.query(
-        `update events e set person_id=$1
-         where e.person_id=$2 and e.tree_id=$3
-           and not exists (select 1 from events x where x.person_id=$1 and x.event_type=e.event_type)`,
-        [d.keepId, d.removeId, treeId(req)]
-      );
-      // Поглощённый помечается удалённым, а не стирается (миграция 017):
-      // так ошибочное слияние можно откатить. Проекция семей — производные
-      // данные, прежде их стирал каскад внешнего ключа.
-      await c.query('update persons set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null', [d.removeId, treeId(req)]);
-      await c.query('delete from family_members where person_id=$1', [d.removeId]);
-      await c.query('update trees set root_person_id=$1 where id=$2 and root_person_id=$3', [d.keepId, treeId(req), d.removeId]);
-      // Связь человека с самим собой после переноса бессмысленна.
-      await c.query('update relationships set deleted_at=now() where from_person_id = to_person_id and tree_id=$1 and deleted_at is null', [treeId(req)]);
-    });
-
-    res.json({ ok: true });
-  } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
-});
 
 // ==================== Кто кому кем приходится ====================
 // Путь ищется поиском в ширину по связям в обе стороны; каждый шаг помечен
