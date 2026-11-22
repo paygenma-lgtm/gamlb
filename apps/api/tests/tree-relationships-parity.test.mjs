@@ -248,3 +248,78 @@ test('единокровные и единоутробные: analyzeRelation и
   assert.equal(tree.analyzeRelation(people, rels, tree.relationReach(edges, 'X'), 'X', 'Y').key, 'rel-half-sister-paternal');
   assert.equal(tree.analyzeRelation(people, rels, tree.relationReach(edges, 'X'), 'X', 'Z').key, 'rel-half-brother-maternal');
 });
+
+// ── Родители «как на дереве»: сервер, экран и холст читают одно правило (решение владельца 03.10, №12) ──────────
+
+const graphModule = await (async () => {
+  const { default: ts } = await import('typescript');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'gamlb-parents-'));
+  for (const name of ['types', 'buildTreeGraph']) {
+    const source = fs.readFileSync(new URL(`../../web-tree/src/entities/family-graph/model/${name}.ts`, import.meta.url), 'utf8');
+    const js = ts
+      .transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } })
+      .outputText.replace(/from '\.\/types'/g, "from './types.js'");
+    writeFileSync(join(dir, `${name}.js`), js);
+  }
+  return import(`file://${join(dir, 'buildTreeGraph.js')}`);
+})();
+const treeParents = await import('../../web-tree/src/features/relationships/model/treeParents.ts');
+
+function treeScenario(peopleSpec, linkSpec) {
+  const people = peopleSpec.map(([id, birthDate]) => ({ id, treeId: 't', givenName: id, surname: '', fullName: id, sex: 'unknown', livingStatus: 'unknown', privacyStatus: 'private', avatar: { offsetX: 0, offsetY: 0, scale: 1 }, createdAt: '2026-01-01', ...(birthDate ? { birthDate } : {}) }));
+  const links = linkSpec.map(([type, from, to, marriageDate], i) => ({ id: `l${String(i).padStart(2, '0')}`, treeId: 't', fromPersonId: from, toPersonId: to, type, createdAt: '2026-01-01', ...(marriageDate ? { marriageDate } : {}) }));
+  const rows = links.map((l) => ({ id: l.id, tree_id: 't', relation_type: l.type, from_person_id: l.fromPersonId, to_person_id: l.toPersonId, marriage_date: l.marriageDate ?? null }));
+  const birthYears = new Map(people.map((p) => [p.id, p.birthDate ? Number(p.birthDate.match(/\d{4}/g).pop()) : null]));
+  const graph = graphModule.buildTreeGraph(people, links);
+  const screen = treeParents.withTreeParents(links, graph.unions.values(), 't').filter((l) => l.id.startsWith('tree-parent:')).map((l) => `${l.fromPersonId}>${l.toPersonId}`).sort();
+  const server = api.inferSecondParents(rows, (id) => birthYears.get(id) ?? null).map((r) => `${r.from_person_id}>${r.to_person_id}`).sort();
+  return { screen, server, needBirth: api.childrenNeedingBirthYear(rows) };
+}
+
+test('второй родитель: один брак — супруг становится родителем, сервер и экран дают те же связи, что граф дерева', () => {
+  const r = treeScenario([['F'], ['M'], ['X'], ['Y']], [['spouse', 'F', 'M'], ['parent', 'F', 'X'], ['parent', 'F', 'Y']]);
+  assert.deepEqual(r.screen, ['M>X', 'M>Y']);
+  assert.deepEqual(r.server, r.screen);
+});
+
+test('второй родитель: два брака — по дате брака и рождения; без дат не угадываем; сервер, экран и граф совпадают', () => {
+  const people = [['man'], ['w1'], ['w2'], ['a', '1950'], ['b', '12.05.1965'], ['c']];
+  const links = [['spouse', 'man', 'w1', '1948'], ['spouse', 'man', 'w2', '03.03.1960'], ['parent', 'man', 'a'], ['parent', 'man', 'b'], ['parent', 'man', 'c']];
+  const r = treeScenario(people, links);
+  assert.deepEqual(r.screen, ['w1>a', 'w2>b'], '1950 — первый брак, 1965 — второй, без даты рождения — не угадываем');
+  assert.deepEqual(r.server, r.screen);
+  assert.deepEqual([...r.needBirth].sort(), ['a', 'b', 'c'], 'год рождения нужен там, где браков несколько и у всех есть год');
+  const noDates = treeScenario([['man'], ['w1'], ['w2'], ['a', '1950']], [['spouse', 'man', 'w1'], ['spouse', 'man', 'w2'], ['parent', 'man', 'a']]);
+  assert.deepEqual(noDates.screen, []);
+  assert.deepEqual(noDates.server, []);
+  assert.deepEqual(noDates.needBirth, [], 'браки без годов: год рождения не нужен, запрос не делается');
+});
+
+test('второй родитель: оба родителя записаны или супруга нет — ничего не достраивается', () => {
+  const both = treeScenario([['F'], ['M'], ['X']], [['spouse', 'F', 'M'], ['parent', 'F', 'X'], ['parent', 'M', 'X']]);
+  assert.deepEqual(both.screen, []);
+  assert.deepEqual(both.server, []);
+  const alone = treeScenario([['F'], ['X']], [['parent', 'F', 'X']]);
+  assert.deepEqual(alone.screen, []);
+  assert.deepEqual(alone.server, []);
+});
+
+test('второй родитель: мать одним шагом, а братья делят обоих родителей, на сервере и на экране одно слово', () => {
+  const sexes = { F: 'male', M: 'female', X: 'male', Y: 'male' };
+  const people = new Map(Object.entries(sexes).map(([id, sex]) => [id, { id, sex }]));
+  const links = [['spouse', 'F', 'M'], ['parent', 'F', 'X'], ['parent', 'F', 'Y']].map(([type, a, b], i) => ({ id: `l${i}`, treeId: 't', type, fromPersonId: a, toPersonId: b, createdAt: `2026-01-01T00:00:0${i}Z` }));
+  const graph = graphModule.buildTreeGraph([...Object.keys(sexes)].map((id) => ({ id, treeId: 't', avatar: {} })), links);
+  const merged = treeParents.withTreeParents(links, graph.unions.values(), 't');
+  const found = tree.analyzeRelation(people, merged, tree.relationReach(tree.buildRelationEdges(merged), 'X'), 'X', 'M');
+  assert.equal(found.key, 'rel-mother');
+  assert.deepEqual(found.kinds, ['up'], 'мать — один шаг вверх');
+  const rows = links.map((l) => ({ id: l.id, tree_id: 't', relation_type: l.type, from_person_id: l.fromPersonId, to_person_id: l.toPersonId, marriage_date: null }));
+  const all = [...rows, ...api.inferSecondParents(rows)];
+  const path = api.relationPathTo(api.relationReach(api.buildRelationEdges(all), 'X'), 'M');
+  assert.equal(api.relationKeyFromPath(path.kinds, path.nodes.map((id) => sexes[id])), found.key);
+  const brothers = tree.analyzeRelation(people, merged, tree.relationReach(tree.buildRelationEdges(merged), 'X'), 'X', 'Y');
+  assert.equal(brothers.key, 'rel-brother', 'родители оба общие — не единокровный');
+});

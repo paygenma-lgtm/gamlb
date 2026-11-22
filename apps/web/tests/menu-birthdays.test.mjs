@@ -34,7 +34,7 @@ test('подписи пункта «Дни рождения» есть на ру
 test('метка кэша menu.js одинакова в трёх страницах и новая', () => {
   const marks = ['../index.html', '../app.html', '../../web-tree/index.html']
     .map(page => (read(page).match(/\/menu\.js\?v=(\w+)/) || [])[1]);
-  assert.deepEqual(marks, ['20261121c', '20261121c', '20261121c']);
+  assert.deepEqual(marks, ['20261122a', '20261122a', '20261122a']);
 });
 
 test('на главной кабинета нет ни блока дат, ни ленты активности', () => {

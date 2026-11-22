@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import { shownName } from '@/entities/person/model/mappers';
+import { buildTreeGraph } from '@/entities/family-graph/model/buildTreeGraph';
 import { documentThumbnailUrl, initialsOf } from '@/shared/lib/safe';
 import { useLang } from '@/shared/i18n/useLang';
 import { orderedPeople } from '@/features/person-list/model/ordering';
@@ -10,8 +11,10 @@ import { fillTemplate, marriageWord, peersWord, relationWord, relationWordInline
 import { layoutRelationDiagram } from '../model/diagramLayout';
 import { buildDiagramSvg, diagramSize } from '../model/diagramSvg';
 import type { CardView } from '../model/diagramSvg';
+import { cardYears } from '../model/diagramSvg';
 import { downloadPng, downloadSvg, inlineThumbnails, printSvg } from '../lib/exportDiagram';
 import { researchHref } from '../model/researchLink';
+import { withTreeParents } from '../model/treeParents';
 import { DiagramView } from './DiagramView';
 import type { CardEntry } from './DiagramView';
 
@@ -30,8 +33,6 @@ interface Props {
   readonly onOpenProfile: (personId: string) => void;
   readonly onClose: () => void;
 }
-
-type Detail = 'basic' | 'extended';
 
 const BUTTON =
   'rounded-lg border border-white/[.16] bg-white/[.06] text-[#cfe0ec] px-3 py-1.5 text-sm disabled:opacity-45 disabled:cursor-default';
@@ -80,10 +81,12 @@ interface PickerProps {
   readonly people: readonly Person[];
   readonly nameOf: (person: Person) => string;
   readonly onPick: (personId: string) => void;
+  /** Под кнопкой, поверх потока (высоту ряда не меняет): ссылка «Назад ко мне». */
+  readonly footer?: React.ReactNode;
 }
 
 /** Выбор человека: кнопка с фото и именем, под ней список с поиском по имени. */
-function PersonPicker({ caption, person, people, nameOf, onPick }: PickerProps) {
+function PersonPicker({ caption, person, people, nameOf, onPick, footer }: PickerProps) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -101,7 +104,7 @@ function PersonPicker({ caption, person, people, nameOf, onPick }: PickerProps) 
   };
 
   return (
-    <div className="relative min-w-0 flex-1 basis-64">
+    <div className="relative w-64 max-w-full min-w-0">
       <span className="mb-1 block text-xs uppercase tracking-wide text-white/50">{caption}</span>
       <button
         type="button"
@@ -109,14 +112,13 @@ function PersonPicker({ caption, person, people, nameOf, onPick }: PickerProps) 
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        className="flex w-full items-center gap-3 rounded-lg border border-white/[.16] bg-white/[.06] px-3 py-2 text-left text-[#cfe0ec]"
+        className="flex h-14 w-full items-center gap-3 rounded-lg border border-white/[.16] bg-white/[.06] px-3 py-1.5 text-left text-[#cfe0ec]"
       >
         {person ? (
           <>
             <Avatar person={person} name={nameOf(person)} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold text-white">{nameOf(person)}</span>
-              {lifeYears(person) ? <span className="block truncate text-xs text-white/50">{lifeYears(person)}</span> : null}
             </span>
           </>
         ) : (
@@ -126,6 +128,7 @@ function PersonPicker({ caption, person, people, nameOf, onPick }: PickerProps) 
           ▾
         </span>
       </button>
+      {footer}
 
       {open ? (
         <>
@@ -195,23 +198,33 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
     setFromId(initial);
   }, [selectedPersonId, rootId, peopleById]);
   const [toId, setToId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<Detail>('basic');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const nameOf = (person: Person): string => shownName(person, { noName: t('card.noName'), hidden: t('card.hidden') });
   const from = fromId ? (peopleById.get(fromId) ?? null) : null;
   const to = toId ? (peopleById.get(toId) ?? null) : null;
+  // «Вы» — главное лицо дерева. Человек 1 — вы: подпись «с вами»; другой человек: подпись «X и Y» и ссылка «Назад ко мне».
+  const homeId = rootId && peopleById.has(rootId) ? rootId : null;
+  const fromIsMe = homeId !== null && fromId === homeId;
+  const showBackToMe = homeId !== null && fromId !== homeId;
 
-  // Обход считается один раз на смену первого человека и связей: смена второго его не повторяет.
-  const edges = useMemo(() => buildRelationEdges(relationships), [relationships]);
-  const reach = useMemo(() => (from ? relationReach(edges, from.id) : null), [edges, from]);
-  const outcome = useMemo(
-    () => (from && to && reach ? analyzeRelation(peopleById, relationships, reach, from.id, to.id) : null),
-    [from, peopleById, reach, relationships, to]
+  // Родство считается по связям «как на дереве»: у ребёнка с одним записанным родителем вторым родителем
+  // становится его супруг (то же правило, что рисует холст дерева). В базе ничего не меняется.
+  const treeLinks = useMemo(
+    () => withTreeParents(relationships, buildTreeGraph(people, relationships).unions.values(), people[0]?.treeId ?? ''),
+    [people, relationships]
   );
 
-  const parentsMap = useMemo(() => parentsByChild(relationships), [relationships]);
+  // Обход считается один раз на смену первого человека и связей: смена второго его не повторяет.
+  const edges = useMemo(() => buildRelationEdges(treeLinks), [treeLinks]);
+  const reach = useMemo(() => (from ? relationReach(edges, from.id) : null), [edges, from]);
+  const outcome = useMemo(
+    () => (from && to && reach ? analyzeRelation(peopleById, treeLinks, reach, from.id, to.id) : null),
+    [from, peopleById, reach, treeLinks, to]
+  );
+
+  const parentsMap = useMemo(() => parentsByChild(treeLinks), [treeLinks]);
   const layout = useMemo(
     () =>
       outcome && outcome.status === 'found'
@@ -237,7 +250,7 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
     const href = person.privacyMasked ? undefined : documentThumbnailUrl(person.treeId, person.avatarDocumentId);
     return {
       name,
-      years: person.privacyMasked ? '' : lifeYears(person),
+      years: cardYears(person.birthDate, person.deathDate, person.privacyMasked === true),
       masked: person.privacyMasked === true,
       crop: person.avatar,
       ...(href ? { avatarHref: href } : {})
@@ -264,7 +277,7 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
       : '';
   const headline =
     from && to && outcome && outcome.status === 'found'
-      ? fillTemplate(t('rel.headline'), { a: nameOf(from), b: nameOf(to), word: headlineWord }) +
+      ? fillTemplate(t(fromIsMe ? 'rel.headline' : 'rel.headlinePair'), { a: nameOf(from), b: nameOf(to), word: headlineWord }) +
         (outcome.side ? ` ${t(outcome.side === 'paternal' ? 'rel.side.paternal' : 'rel.side.maternal')}` : '')
       : null;
 
@@ -348,7 +361,7 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
   const found = outcome && outcome.status === 'found' ? outcome : null;
   const message =
     !from || !to
-      ? t('rel.chooseBoth')
+      ? null
       : outcome?.status === 'same'
         ? t('rel.same')
         : outcome?.status === 'none'
@@ -369,25 +382,48 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto px-4 py-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <PersonPicker caption={t('rel.person1')} person={from} people={people} nameOf={nameOf} onPick={(id) => {
+        <div className="mx-auto w-full max-w-4xl">
+        <div className={`flex flex-wrap items-end justify-center gap-3${showBackToMe ? ' mb-8' : ''}`}>
+          <PersonPicker
+            caption={t('rel.person1')}
+            person={from}
+            people={people}
+            nameOf={nameOf}
+            onPick={(id) => {
               autoFilled.current = true;
               setFromId(id);
-            }} />
+            }}
+            footer={
+              showBackToMe ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    autoFilled.current = true;
+                    setFromId(homeId);
+                    setNotice(null);
+                  }}
+                  className="absolute left-0 top-full mt-1 flex items-center gap-1 rounded-md px-1 text-sm text-white/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/60"
+                >
+                  <span aria-hidden="true">↺</span>
+                  {t('rel.backToMe')}
+                </button>
+              ) : null
+            }
+          />
           <button
             type="button"
             onClick={swap}
             disabled={!fromId && !toId}
             aria-label={t('rel.swap')}
             title={t('rel.swap')}
-            className={`${BUTTON} h-[52px] px-4 text-lg`}
+            className={`${BUTTON} h-14 px-4 text-lg`}
           >
             ⇄
           </button>
           <PersonPicker caption={t('rel.person2')} person={to} people={people} nameOf={nameOf} onPick={(id) => setToId(id)} />
         </div>
 
-        {!found ? (
+        {!found && message ? (
           <p className="mt-6 text-white/60" aria-live="polite">
             {message}
           </p>
@@ -398,23 +434,10 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
             <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
               {/* Как на образце: «Родство X и Y:» и ниже слово родства. Полная фраза для файла — в `headline`. */}
               <h3 className="min-w-0" aria-live="polite">
-                <span className="block text-sm text-white/60">{fillTemplate(t('rel.kinship'), { a: nameOf(to), b: nameOf(from) })}</span>
+                <span className="block text-sm text-white/60">{fillTemplate(t(fromIsMe ? 'rel.kinship' : 'rel.kinshipPair'), { a: nameOf(to), b: nameOf(from) })}</span>
                 <span className="block text-base font-semibold text-white">{wordLine}</span>
               </h3>
               <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 text-sm text-white/60">
-                  {t('rel.detailsLabel')}
-                  <select
-                    value={detail}
-                    onChange={(event) => setDetail(event.target.value === 'extended' ? 'extended' : 'basic')}
-                    aria-label={t('rel.details')}
-                    className="rounded-md border border-white/[.16] bg-[#16293e] px-2 py-1 text-sm font-semibold text-white"
-                  >
-                    <option value="basic">{t('rel.basic')}</option>
-                    <option value="extended">{t('rel.extended')}</option>
-                  </select>
-                </label>
-                <span aria-hidden="true" className="h-6 w-px bg-white/15" />
                 <button type="button" onClick={() => void onDownload()} disabled={busy} aria-label={t('rel.download')} title={t('rel.download')} className={ICON_BUTTON}>
                   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
@@ -438,51 +461,9 @@ export function RelationshipsPage({ people, relationships, rootId, selectedPerso
               onOpenTree={onOpenTree}
               onOpenProfile={onOpenProfile}
             />
-
-            {detail === 'extended' ? (
-              <dl className="mt-6 grid max-w-2xl grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 text-sm">
-                {from && to ? (
-                  <>
-                    <dt className="text-white/60">{nameOf(to)}</dt>
-                    <dd className="text-right font-semibold">{viaMarriage ? marriageWord(lang, found.kinds.length) : relationWordInline(lang, found.key)}</dd>
-                    <dt className="text-white/60">{nameOf(from)}</dt>
-                    <dd className="text-right font-semibold">{relationWordInline(lang, found.reverseKey)}</dd>
-                  </>
-                ) : null}
-                <dt className="text-white/60">{t('rel.d.steps')}</dt>
-                <dd className="text-right font-semibold">{found.kinds.length}</dd>
-                {found.blood ? (
-                  <>
-                    {found.blood.up >= 1 && found.blood.down >= 1 && peopleById.get(found.nodes[found.blood.up] ?? '') ? (
-                      <>
-                        <dt className="text-white/60">{t('rel.d.ancestor')}</dt>
-                        <dd className="text-right font-semibold">
-                          {nameOf(peopleById.get(found.nodes[found.blood.up] as string) as Person)}
-                        </dd>
-                      </>
-                    ) : null}
-                    <dt className="text-white/60">{t('rel.d.up')}</dt>
-                    <dd className="text-right font-semibold">{found.blood.up}</dd>
-                    <dt className="text-white/60">{t('rel.d.down')}</dt>
-                    <dd className="text-right font-semibold">{found.blood.down}</dd>
-                    <dt className="text-white/60">{t('rel.d.degree')}</dt>
-                    <dd className="text-right font-semibold">{found.blood.up + found.blood.down}</dd>
-                    {Math.min(found.blood.up, found.blood.down) >= 2 ? (
-                      <>
-                        <dt className="text-white/60">{t('rel.d.cousin')}</dt>
-                        <dd className="text-right font-semibold">{Math.min(found.blood.up, found.blood.down) - 1}</dd>
-                      </>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="col-span-2">
-                    <dd className="text-white/60">{t('rel.d.viaMarriage')}</dd>
-                  </div>
-                )}
-              </dl>
-            ) : null}
           </>
         ) : null}
+        </div>
       </div>
     </section>
   );

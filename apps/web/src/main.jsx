@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import {
-  Archive, GitBranch, Plus, Search,
+  Archive, GitBranch, Search,
   Users, X, Download, Settings2, CheckSquare, Link2,
   FileJson, User, FolderOpen, Layers, ChevronRight, Trash2, AlertCircle
 } from 'lucide-react';
@@ -24,7 +24,6 @@ import DnaWorkspace from "./features/dna/DnaWorkspace.jsx";
 import AnniversariesView from "./features/anniversaries/AnniversariesView.jsx";
 import FaithHistoryView from "./features/faith-history/FaithHistoryView.jsx";
 import { apiFetch } from "./shared/api.js";
-import { safeHref } from "./safeHref.js";
 import { countUnread } from "./shared/unread.js";
 import { displayName } from "./shared/people.js";
 import { PageTitle, Button, EmptyState } from "./shared/ui.jsx";
@@ -284,7 +283,6 @@ function App({ user, plan, onLogout }) {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
-  const [archiveQuery, setArchiveQuery] = useState('');
 
   const currentTree = trees && trees.find(t => t.id === currentTreeId);
 
@@ -348,7 +346,6 @@ function App({ user, plan, onLogout }) {
     switch (id) {
       case 'persons': return <PersonsView people={filteredPeople} search={query} setSearch={setQuery} onAdd={() => setShowAdd(true)} treeId={currentTreeId} onChanged={() => loadTreeData(currentTreeId)}/>;
       case 'photos': return <PhotosView treeId={currentTreeId} people={people}/>;
-      case 'archive': return <ArchiveCatalogView user={user} initialQuery={archiveQuery}/>;
       case 'messages': return <MessagesView user={user}/>;
       default: return null;
     }
@@ -408,136 +405,6 @@ function App({ user, plan, onLogout }) {
 }
 
 function Stat({ icon: Icon, value, label, tone }) { return <div className="stat-card"><span className={'stat-icon ' + tone}><Icon size={19}/></span><div><strong>{value}</strong><span>{label}</span></div></div>; }
-
-const RECORD_TYPE_KEYS = { church_book: 'st-church', family_list: 'st-family', household_list: 'st-household', census: 'st-census', other: 'ev-other' };
-
-function ArchiveCatalogView({ user, initialQuery }) {
-  const { t } = useLang();
-  const [records, setRecords] = useState(null);
-  const [error, setError] = useState('');
-  const [showAdd, setShowAdd] = useState(false);
-  const [filters, setFilters] = useState({ recordType: '', settlement: '', region: '', q: initialQuery || '' });
-  useEffect(() => { if (initialQuery) setFilters(f => ({ ...f, q: initialQuery })); }, [initialQuery]);
-
-  const load = useCallback(async () => {
-    try {
-      const params = new URLSearchParams();
-      Object.entries(filters).forEach(([k, v]) => { if (v) params.set(k, v); });
-      const body = await apiFetch('/archive?' + params.toString());
-      setRecords(body.records);
-    } catch (e) {
-      setError(t('x-upload') + ((e.body && e.body.error) || e.message));
-    }
-  }, [filters]);
-
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
-
-  async function handleDelete(id) {
-    if (!window.confirm(t('c-catalog'))) return;
-    await apiFetch('/archive/' + id, { method: 'DELETE' });
-    load();
-  }
-
-  return <>
-    <PageTitle eyebrow={t('p-archive')} title={t('h-catalog')} description={t('d-archive')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-archive')}</Button>}/>
-    {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
-      <div className="form-grid" style={{ marginBottom: 16 }}>
-        <label>{t('b-search')}<input value={filters.q} onChange={e => setFilters({ ...filters, q: e.target.value })} placeholder={t('ph-title-note')}/></label>
-        <label>Тип
-          <select value={filters.recordType} onChange={e => setFilters({ ...filters, recordType: e.target.value })}>
-            <option value="">— все —</option>
-            {RECORD_TYPES.map(rt => <option key={rt} value={rt}>{t(RECORD_TYPE_KEYS[rt])}</option>)}
-          </select>
-        </label>
-        <label>{t('f-settlement')}<input value={filters.settlement} onChange={e => setFilters({ ...filters, settlement: e.target.value })} placeholder={t('ph-odessa')}/></label>
-        <label>{t('f-region')}<input value={filters.region} onChange={e => setFilters({ ...filters, region: e.target.value })} placeholder={t('ph-volga')}/></label>
-      </div>
-      {records === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
-       records.length === 0 ? <EmptyState icon={Archive} title={t('e-records')} text={t('et-catalog')} action={<Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-archive')}</Button>}/> :
-       <div className="source-grid">{records.map(r => (
-         <article className="source-card" key={r.id}>
-           <div className="source-icon"><Archive size={20}/></div>
-           <div>
-             <span className="source-type">{t(RECORD_TYPE_KEYS[r.record_type] || 'ev-other')}{r.year_from ? ' · ' + r.year_from + (r.year_to && r.year_to !== r.year_from ? '–' + r.year_to : '') : ''}</span>
-             <h3>{r.title}</h3>
-             <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{[r.settlement, r.region].filter(Boolean).join(', ') || '—'}{r.repository ? ' · ' + r.repository : ''}</span>
-             {safeHref(r.url) && <a href={safeHref(r.url)} target="_blank" rel="noreferrer" className="text-button-inline" style={{ display: 'block', marginTop: 6 }}>{t('b-open-source')}</a>}
-           </div>
-           {(r.created_by === (user && user.id) || (user && user.role === 'admin')) && <button className="text-button" onClick={() => handleDelete(r.id)}><Trash2 size={14}/></button>}
-         </article>
-       ))}</div>
-      }
-    </section>
-    {showAdd && <AddArchiveRecordModal onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); load(); }}/>}
-  </>;
-}
-
-const RECORD_TYPES = ['church_book', 'family_list', 'household_list', 'census', 'other'];
-
-function AddArchiveRecordModal({ onClose, onCreated }) {
-  const { t } = useLang();
-  const [recordType, setRecordType] = useState('church_book');
-  const [title, setTitle] = useState('');
-  const [settlement, setSettlement] = useState('');
-  const [region, setRegion] = useState('');
-  const [yearFrom, setYearFrom] = useState('');
-  const [yearTo, setYearTo] = useState('');
-  const [repository, setRepository] = useState('');
-  const [confession, setConfession] = useState('');
-  const [url, setUrl] = useState('');
-  const [notes, setNotes] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    setError('');
-    if (!title.trim()) { setError(t('v-title')); return; }
-    setBusy(true);
-    try {
-      await apiFetch('/archive', {
-        method: 'POST',
-        body: JSON.stringify({
-          recordType, title: title.trim(), settlement: settlement.trim() || undefined, region: region.trim() || undefined,
-          yearFrom: yearFrom ? Number(yearFrom) : undefined, yearTo: yearTo ? Number(yearTo) : undefined,
-          repository: repository.trim() || undefined, confession: confession.trim() || undefined,
-          url: url.trim() || undefined, notes: notes.trim() || undefined
-        })
-      });
-      onCreated();
-    } catch (e) {
-      setError(t('x-error') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <div className="modal-backdrop" role="presentation" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-    <div className="modal-card" role="dialog" aria-modal="true" style={{ maxWidth: 560 }}>
-      <button className="modal-close" onClick={onClose}><X/></button>
-      <span className="eyebrow">{t('nf-catalog')}</span>
-      <h2>{t('b-add-archive')}</h2>
-      {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-      <label>{t('f-title')}<input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder={t('ph-stmary')}/></label>
-      <label>{t('f-type')}<select value={recordType} onChange={e => setRecordType(e.target.value)}>{RECORD_TYPES.map(rt => <option key={rt} value={rt}>{t(RECORD_TYPE_KEYS[rt])}</option>)}</select></label>
-      <div className="form-grid">
-        <label>{t('f-settlement')}<input value={settlement} onChange={e => setSettlement(e.target.value)}/></label>
-        <label>{t('f-region')}<input value={region} onChange={e => setRegion(e.target.value)}/></label>
-      </div>
-      <div className="form-grid">
-        <label>{t('f-yearfrom')}<input value={yearFrom} onChange={e => setYearFrom(e.target.value)} placeholder="1880"/></label>
-        <label>{t('f-yearto')}<input value={yearTo} onChange={e => setYearTo(e.target.value)} placeholder="1920"/></label>
-      </div>
-      <div className="form-grid">
-        <label>{t('f-repo')}<input value={repository} onChange={e => setRepository(e.target.value)}/></label>
-        <label>{t('f-confession')}<input value={confession} onChange={e => setConfession(e.target.value)} placeholder={t('ph-lutherans')}/></label>
-      </div>
-      <label>{t('f-link-digital')}<input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…"/></label>
-      <label>{t('f-note')}<textarea rows="3" value={notes} onChange={e => setNotes(e.target.value)}/></label>
-      <div className="modal-actions"><Button secondary onClick={onClose}>{t('b-cancel')}</Button><Button onClick={submit} disabled={busy}>{busy ? t('s-adding') : t('s-add')}</Button></div>
-    </div>
-  </div>;
-}
 
 // ==================== Инструменты по древу ====================
 

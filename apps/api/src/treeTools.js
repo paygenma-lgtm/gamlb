@@ -164,6 +164,89 @@ function halfSideOfPath(path, parentsOf, sexById) {
   return halfSiblingSide(parentsOf, path.nodes[0], path.nodes[2], shared, sexById.get(shared) ?? null);
 }
 
+// Год из строки даты, как у графа дерева (apps/web-tree, buildTreeGraph): последняя группа из четырёх цифр,
+// «BET 1960 AND 1962» даёт 1962.
+function treeYear(value) {
+  const years = String(value || '').match(/\d{4}/g);
+  return years ? Number(years[years.length - 1]) : null;
+}
+
+// Дети с одним записанным родителем, у которого есть браки: ребёнок, родитель и его супруги с годом брака.
+function singleParentCases(rels) {
+  const parentsOf = new Map();
+  const pairs = [];
+  for (const r of rels) {
+    if (r.from_person_id === r.to_person_id) continue;
+    if (r.relation_type === 'parent') {
+      if (!parentsOf.has(r.to_person_id)) parentsOf.set(r.to_person_id, new Set());
+      parentsOf.get(r.to_person_id).add(r.from_person_id);
+    } else if (r.relation_type === 'spouse') {
+      pairs.push({ a: r.from_person_id, b: r.to_person_id, year: treeYear(r.marriage_date) });
+    }
+  }
+  const cases = [];
+  for (const [child, set] of parentsOf) {
+    if (set.size !== 1) continue;
+    const [parent] = set;
+    const spouses = pairs
+      .filter(p => p.a === parent || p.b === parent)
+      .map(p => ({ id: p.a === parent ? p.b : p.a, year: p.year }));
+    if (spouses.length) cases.push({ child, parent, spouses });
+  }
+  return cases;
+}
+
+// Дети, для которых выбор второго родителя зависит от года рождения: у родителя несколько браков, и у всех есть год.
+export function childrenNeedingBirthYear(rels) {
+  return singleParentCases(rels)
+    .filter(c => c.spouses.length > 1 && c.spouses.every(s => s.year !== null))
+    .map(c => c.child);
+}
+
+// Второй родитель по правилу дерева (решение владельца 03.10, №12; копия buildTreeGraph в apps/web-tree):
+// у ребёнка один записанный родитель — вторым становится его супруг. Один брак — он; несколько — самый поздний
+// брак не позже рождения ребёнка; без дат не угадываем. Возвращает только достроенные связи «родитель», в базу
+// они не пишутся. birthYearOf(id) — год рождения ребёнка или null. Чистая функция, без базы.
+export function inferSecondParents(rels, birthYearOf = () => null) {
+  const derived = [];
+  for (const c of singleParentCases(rels)) {
+    let chosen;
+    if (c.spouses.length === 1) {
+      chosen = c.spouses[0].id;
+    } else {
+      const born = birthYearOf(c.child) ?? null;
+      if (born !== null && c.spouses.every(s => s.year !== null)) {
+        chosen = c.spouses.filter(s => s.year <= born).sort((x, y) => y.year - x.year)[0]?.id;
+      }
+    }
+    if (chosen !== undefined && chosen !== c.child) {
+      derived.push({
+        id: `tree-parent:${chosen}>${c.child}`,
+        tree_id: rels[0]?.tree_id,
+        relation_type: 'parent',
+        from_person_id: chosen,
+        to_person_id: c.child
+      });
+    }
+  }
+  return derived.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+}
+
+// Связи для расчёта родства: записанные плюс достроенные по правилу дерева. Год рождения запрашивается только
+// у детей, где без него не выбрать (несколько браков с датами).
+async function relsWithTreeParents(rels) {
+  const need = childrenNeedingBirthYear(rels);
+  const birth = new Map();
+  if (need.length) {
+    const { rows } = await getDb().query(
+      "select person_id, date_original from events where person_id = any($1::uuid[]) and event_type = 'birth'",
+      [need]
+    );
+    for (const row of rows) if (!birth.has(row.person_id)) birth.set(row.person_id, treeYear(row.date_original));
+  }
+  return [...rels, ...inferSecondParents(rels, id => birth.get(id) ?? null)];
+}
+
 // Граф связей дерева: «родитель» — шаги вверх и вниз, «супруг» — в обе стороны. Чистая функция, без базы.
 export function buildRelationEdges(rels) {
   const edges = new Map();
@@ -215,7 +298,8 @@ export function relationPathTo(prev, toPersonId) {
 // Возвращается ключ перевода: подпись зависит от языка и пола.
 export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
   if (!fromPersonId || !toPersonId || fromPersonId === toPersonId) return null;
-  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null order by created_at, id', [tid]);
+  const { rows: storedRels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null order by created_at, id', [tid]);
+  const rels = await relsWithTreeParents(storedRels);
   const path = relationPathTo(relationReach(buildRelationEdges(rels), fromPersonId), toPersonId);
   if (!path) return null;
   // Пол всех людей пути одним запросом: число запросов на вызов не растёт.
@@ -228,7 +312,8 @@ export async function relationKeyBetween(tid, fromPersonId, toPersonId) {
 // Возвращает функцию keyFor(personId): ключ родства или null. Результат совпадает с relationKeyBetween.
 export async function loadRelationKeys(tid, fromPersonId) {
   if (!fromPersonId) return () => null;
-  const { rows: rels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null order by created_at, id', [tid]);
+  const { rows: storedRels } = await getDb().query('select * from relationships where tree_id=$1 and deleted_at is null order by created_at, id', [tid]);
+  const rels = await relsWithTreeParents(storedRels);
   const prev = relationReach(buildRelationEdges(rels), fromPersonId);
   if (prev.size < 2) return () => null;
   const { rows: sexRows } = await getDb().query('select id, sex from persons where id = any($1::uuid[])', [[...prev.keys()]]);

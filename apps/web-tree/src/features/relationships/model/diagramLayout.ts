@@ -20,9 +20,9 @@ import { bloodShape, relationKeyFromPath } from './relationPath.ts';
 import type { BloodShape, RelationSide, StepKind } from './relationPath.ts';
 
 export const DIAGRAM = Object.freeze({
-  // Размеры и шаги — по замеру образца MyHeritage: карточка 142×134, шаг рядов 198, центры колонок на 262.
-  cardWidth: 142,
-  cardHeight: 134,
+  // Компактная карточка (фото и имя, без дат) 120×96: шаг рядов 160, центры колонок на 240. Образец MyHeritage был 142×134.
+  cardWidth: 120,
+  cardHeight: 96,
   /** Просвет между рядами: в нём стрелка и подпись. */
   rowGap: 64,
   margin: 24,

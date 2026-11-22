@@ -37,7 +37,7 @@ test('разделы сайта открываются внутри оболоч
   const main = await read('main.jsx');
   const call = main.match(/<CabinetView\b[^>]*\/>/);
   assert.ok(call && /\brenderSection=\{sectionContent\}/.test(call[0]));
-  for (const id of ['persons', 'photos', 'archive', 'messages']) {
+  for (const id of ['persons', 'photos', 'messages']) {
     assert.match(main, new RegExp(`case '${id}': return <`), `sectionContent не отдаёт раздел ${id}`);
   }
   const cabinet = await read('features/cabinet/CabinetView.jsx');

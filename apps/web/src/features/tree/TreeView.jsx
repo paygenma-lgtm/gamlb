@@ -4,19 +4,47 @@
 import React, { useState } from 'react';
 import { Search, Plus, Trash2, Users, AlertCircle, X } from 'lucide-react';
 import { apiFetch } from '../../shared/api.js';
-import { PageTitle, Button, EmptyState } from '../../shared/ui.jsx';
+import { Button, EmptyState } from '../../shared/ui.jsx';
 import { displayName, yearOf } from '../../shared/people.js';
 import { useLang } from '../../i18n.jsx';
 
+// Больше стольких людей в списке — группировать по первой букве имени.
+const GROUP_AFTER = 15;
+
+// Группы по первой букве имени: буквы по алфавиту языка, внутри группы порядок списка не меняется.
+// Имя без буквы в начале («—», цифра) уходит в группу «#» в конце.
+function groupByFirstLetter(people, nameOf, lang) {
+  const groups = new Map();
+  people.forEach(p => {
+    const first = (nameOf(p).trim().match(/\p{L}/u) || ['#'])[0].toLocaleUpperCase(lang);
+    if (!groups.has(first)) groups.set(first, []);
+    groups.get(first).push(p);
+  });
+  const collator = new Intl.Collator(lang);
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a === '#' ? 1 : b === '#' ? -1 : collator.compare(a, b)))
+    .map(([letter, items]) => ({ letter, items }));
+}
+
 export function PersonsView({ people, search, setSearch, onAdd, treeId, onChanged }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const nameOf = p => displayName(p) || t('o-noname');
+  const groups = people.length > GROUP_AFTER ? groupByFirstLetter(people, nameOf, lang) : null;
+  const row = p => (
+    <tr key={p.id}>
+      <td><strong>{nameOf(p)}</strong></td>
+      <td>{yearOf(p.birth_date) || '—'}</td>
+      <td>{p.birth_place || '—'}</td>
+      <td><button className="text-button" onClick={() => handleDelete(p.id)}><Trash2 size={14}/></button></td>
+    </tr>
+  );
   async function handleDelete(id) {
     if (!window.confirm(t('c-person'))) return;
     await apiFetch('/trees/' + treeId + '/people/' + id, { method: 'DELETE' });
     onChanged();
   }
-  return <>
-    <PageTitle eyebrow={t('p-persons')} title={t('h-all-rel')} description={t('d-persons')} action={<Button onClick={onAdd}><Plus size={17}/> {t('s-add')}</Button>}/>
+  return <div className="persons-page">
+    <div className="page-title"><div><h1>{t('h-all-rel')}</h1></div></div>
     <section className="panel">
       <div className="search-bar" style={{marginBottom: 20}}>
         <Search size={16}/><input placeholder={t('ph-name')} value={search} onChange={e => setSearch(e.target.value)}/>
@@ -24,17 +52,17 @@ export function PersonsView({ people, search, setSearch, onAdd, treeId, onChange
       {people.length === 0 ? <EmptyState icon={Users} title={t('e-nobody')} text={t('et-persons')} action={<Button onClick={onAdd}><Plus size={17}/> {t('s-add')}</Button>}/> :
       <table className="persons-table">
         <thead><tr><th>{t('f-firstname')}</th><th>{t('f-birthyear')}</th><th>{t('f-birthplace')}</th><th></th></tr></thead>
-        <tbody>{people.map(p => (
-          <tr key={p.id}>
-            <td><strong>{displayName(p) || t('o-noname')}</strong></td>
-            <td>{yearOf(p.birth_date) || '—'}</td>
-            <td>{p.birth_place || '—'}</td>
-            <td><button className="text-button" onClick={() => handleDelete(p.id)}><Trash2 size={14}/></button></td>
-          </tr>
-        ))}</tbody>
+        {groups
+          ? groups.map(g => (
+            <tbody key={g.letter}>
+              <tr className="persons-group"><th scope="colgroup" colSpan={4}>{g.letter}<span className="persons-group-count">{g.items.length}</span></th></tr>
+              {g.items.map(row)}
+            </tbody>
+          ))
+          : <tbody>{people.map(row)}</tbody>}
       </table>}
     </section>
-  </>;
+  </div>;
 }
 
 export function AddPersonModal({ treeId, onClose, onCreated }) {
