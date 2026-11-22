@@ -450,7 +450,7 @@ fix(forum): не терять фильтр колонии при переход�
 
 ### 14.3 Сервер
 
-- Plesk-вхост, `root@82.165.240.128`. Живой стек: `/var/www/vhosts/gamlb.org/httpdocs/GAMLB-master`, проект Compose `gamlb-master`, контейнеры `gamlb-web`, `gamlb-api`, `gamlb-postgres`, тома `gamlb-master_gamlb_postgres_data`, `gamlb-master_gamlb_uploads`. Наружу `127.0.0.1:8080`, перед ним прокси Plesk (nginx).
+- Plesk-вхост, `root@85.215.67.118`. Живой стек: `/var/www/vhosts/gamlb.org/httpdocs/GAMLB-master`, проект Compose `gamlb-master`, контейнеры `gamlb-web`, `gamlb-api`, `gamlb-postgres`, тома `gamlb-master_gamlb_postgres_data`, `gamlb-master_gamlb_uploads`. Наружу `127.0.0.1:8080`, перед ним прокси Plesk (nginx).
 - `/opt/gamlb` существует, но контейнеров из него нет. **Заливка туда сайт не меняет** — известная ловушка.
 - Бэкап 11.09: `/root/gamlb-backup-202609111459` (код, дамп 48 таблиц, 27 файлов загрузок) и `C:\GAMLB\backups\`. Снимок каталога до перехода на git — `/root/pre-git-*.tgz`.
 

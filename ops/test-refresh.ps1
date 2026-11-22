@@ -16,7 +16,7 @@
 
 $ErrorActionPreference = 'Stop'
 
-$Server      = 'root@82.165.240.128'
+$Server      = 'root@85.215.67.118'
 $RemoteDir   = '/var/www/vhosts/gamlb.org/httpdocs/GAMLB-master'
 $RemoteDump  = '/root/gamlb-test-refresh.sql'
 $RemoteFiles = '/root/gamlb-test-uploads.tar.gz'

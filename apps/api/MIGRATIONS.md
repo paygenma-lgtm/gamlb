@@ -103,7 +103,7 @@ cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose exec -T api
 Из PowerShell на своей машине, если нужен только просмотр состояния:
 
 ```
-ssh root@82.165.240.128 "cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose exec -T api node scripts/migrate.js status"
+ssh root@85.215.67.118 "cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose exec -T api node scripts/migrate.js status"
 ```
 
 `check` возвращает код 1 при расхождении контрольных сумм — годится для
