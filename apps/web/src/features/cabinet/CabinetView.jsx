@@ -51,7 +51,7 @@ const WORK_ITEMS = [
 ];
 const TAB_ICONS = { account: User, privacy: ShieldCheck, trees: TreePine, prefs: Settings, plan: CreditCard };
 
-function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onCreateTree, renderSection, onLogout }) {
+function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, renderSection, onLogout }) {
   const { t } = useLang();
   const [mode, setMode] = useState('user');
   // Адрес /app?section=cabinet&tab=<вкладка> открывает нужную вкладку; неизвестное значение — «Панель».
@@ -91,7 +91,7 @@ function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChange
               membersSlot={<MembersView treeId={treeId}/>}/>}
             {/* Вкладка «Деревья»: два блока, свои и с доступом. */}
             {page === 'trees'   && <>
-              <MyTreesView trees={trees} onOpenTree={onOpenTree} onCreateTree={async name => { await onCreateTree(name); setPage('dashboard'); }} onTreeChanged={onTreeChanged}/>
+              <MyTreesView trees={trees} onOpenTree={onOpenTree} onTreeChanged={onTreeChanged}/>
               <SharedTreesView trees={trees} onOpenTree={onOpenTree}/>
             </>}
             {page === 'prefs'   && <PreferencesView/>}
@@ -578,13 +578,9 @@ function eventLine(t, event) {
   return `${t(EVENT_LABELS[event.type] || 'cab-ev-other')} ${who}, ${event.date || ''}`.trim();
 }
 
-function MyTreesView({ trees, onOpenTree, onCreateTree, onTreeChanged }) {
+function MyTreesView({ trees, onOpenTree, onTreeChanged }) {
   const { t } = useLang();
   const own = (trees || []).filter(tr => tr.role === 'owner');
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [summary, setSummary] = useState(null);
   const [summaryError, setSummaryError] = useState('');
@@ -604,20 +600,6 @@ function MyTreesView({ trees, onOpenTree, onCreateTree, onTreeChanged }) {
     return () => { alive = false; };
   }, [selected && selected.id]);
 
-  async function submit() {
-    setError('');
-    if (!name.trim()) { setError(t('ct-err-name')); return; }
-    setBusy(true);
-    try {
-      await onCreateTree(name.trim());
-      setAdding(false); setName('');
-    } catch (e) {
-      setError(t('ct-err-create') + ((e.body && e.body.error) || e.message));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveAbout() {
     if (!selected) return;
     setSaving(true);
@@ -634,17 +616,10 @@ function MyTreesView({ trees, onOpenTree, onCreateTree, onTreeChanged }) {
 
   return <>
     <section className="panel settings-card">
+      {/* Новое дерево создаёт импорт GEDCOM: каждый файл — отдельное дерево (слово владельца 22.11.2026). */}
       <div style={{display:'flex', justifyContent:'flex-end', marginBottom:12}}>
-        {!adding && <Button onClick={() => setAdding(true)}><Plus size={14}/> {t('cab-add-tree')}</Button>}
+        <Button onClick={() => onOpenTree(selected ? selected.id : null, 'import')}><Upload size={14}/> {t('cab-act-import')}</Button>
       </div>
-      {adding && <div style={{marginBottom:16}}>
-        {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-        <label><span>{t('ct-name-label')}</span><input value={name} onChange={e => setName(e.target.value)} placeholder={t('ct-name-placeholder')} autoFocus/></label>
-        <div style={{display:'flex', gap:8, marginTop:8}}>
-          <Button onClick={submit} disabled={busy}>{busy ? t('ct-submitting') : t('ct-submit')}</Button>
-          <Button secondary onClick={() => { setAdding(false); setError(''); }}>{t('b-cancel')}</Button>
-        </div>
-      </div>}
       {own.length === 0
         ? <EmptyState icon={TreePine} title={t('cab-trees-empty')} text=""/>
         : <table className="persons-table">
@@ -664,7 +639,6 @@ function MyTreesView({ trees, onOpenTree, onCreateTree, onTreeChanged }) {
                   <div className="cabinet-tree-actions">
                     <a className="button secondary" href={'/tree/' + tr.id}>{t('cab-open-tree')}</a>
                     <Button secondary onClick={() => onOpenTree(tr.id, 'manage')}><Settings size={14}/> {t('cab-open-settings')}</Button>
-                    <Button secondary onClick={() => onOpenTree(tr.id, 'import')}><Upload size={14}/> {t('cab-act-import')}</Button>
                     <a className="button secondary" href={'/api/trees/' + tr.id + '/export/gedcom'} download><Download size={14}/> {t('cab-act-gedcom')}</a>
                     <a className="button secondary" href={'/api/trees/' + tr.id + '/backup'} download><Download size={14}/> {t('cab-backup')}</a>
                   </div>
