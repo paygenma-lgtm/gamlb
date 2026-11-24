@@ -42,7 +42,7 @@ export function createDnaToolsRouter({ database = getDb, run = runDnaJob } = {})
       `select d.id, d.testing_company, d.kit_reference, d.${field} as haplogroup,
        d.${field}_source as source, d.raw_y_called_count, d.raw_mt_called_count, (${sharingSql('d')} and ${lineageConsentSql('d', req.params.kind)}) as sharing,
        ${lineageConsentSql('d', req.params.kind)} as lineage_consent,
-       ${grantSql('d', 'disclosure')} as disclosure, n.given_name, n.surname
+       ${grantSql('d', 'disclosure')} as disclosure, n.given_name, n.surname, p.sex as owner_sex
        from dna_profiles d left join persons p on p.id=d.person_id and p.deleted_at is null
        left join person_names n on n.person_id=p.id and n.is_primary=true
        where d.tree_id=$1 and d.created_by=$2 and d.deleted_at is null order by d.created_at desc`, [req.params.treeId, req.user.id]);
@@ -73,7 +73,7 @@ export function createDnaToolsRouter({ database = getDb, run = runDnaJob } = {})
         }
       }
     }
-    res.json({ profiles: own.map(p => ({ id: p.id, testingCompany: p.testing_company, kitReference: p.kit_reference, person: [p.given_name, p.surname].filter(Boolean).join(' ') || null, haplogroup: p.haplogroup, source: p.source, lineageConsent: p.lineage_consent, calledMarkers: req.params.kind === 'y' ? p.raw_y_called_count : p.raw_mt_called_count, sharing: p.sharing })), matches, truncated });
+    res.json({ profiles: own.map(p => ({ id: p.id, testingCompany: p.testing_company, kitReference: p.kit_reference, person: [p.given_name, p.surname].filter(Boolean).join(' ') || null, haplogroup: p.haplogroup, source: p.source, lineageConsent: p.lineage_consent, calledMarkers: req.params.kind === 'y' ? p.raw_y_called_count : p.raw_mt_called_count, sharing: p.sharing, ownerSex: p.owner_sex || null })), matches, truncated });
   }));
   router.patch('/trees/:treeId/dna/profiles/:profileId/lineage-consent/:kind', route(async (req, res) => {
     uuid.parse(req.params.profileId);

@@ -435,14 +435,12 @@ export default function SearchPage() {
     const request = { ...next, page: 1 };
     dispatch({ type: 'LOAD', filters: request });
     setSearchRequest(request);
-    recordSearch(request);
   }
 
   function selectCategory(id) {
     const request = { ...filters, type: id, page: 1 };
     dispatch({ type: 'SET_FIELD', field: 'type', value: id });
     setSearchRequest(request);
-    recordSearch(request);
   }
 
   function selectHistory(entry) {
@@ -603,40 +601,6 @@ export default function SearchPage() {
             {t('search-submit')}
           </button>
 
-          {identityReady && (
-            <section className="sp__recent" aria-label={t('search-recent-title')}>
-              <div className="sp__recent-heading">
-                <h2>{t('search-recent-title')}</h2>
-                {userId && history.length > 0 && (
-                  <button type="button" className="sp__recent-clear" onClick={clearHistory}>
-                    {t('search-recent-clear')}
-                  </button>
-                )}
-              </div>
-              {!historyAvailable && <p className="sp__history-notice" role="status">{t('search-history-unavailable')}</p>}
-              {userId && history.length > 0 ? (
-                <div className="sp__recent-list">
-                  {history.map((entry, index) => (
-                    <button key={`${historyLabel(entry.params)}-${index}`} type="button" className="sp__recent-item" onClick={() => selectHistory(entry)}>
-                      <span>{historyLabel(entry.params) || t('search-recent-empty-query')}</span>
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              ) : historyAvailable ? <p className="sp__history-notice">{t('search-recent-empty')}</p> : null}
-              {userId && <p className="sp__history-notice">{t('search-history-local')}</p>}
-            </section>
-          )}
-
-          <section className="sp__external" aria-label={t('search-external-title')}>
-            <h2>{t('search-external-title')}</h2>
-            <p>{t('search-external-notice')}</p>
-            <div className="sp__external-links">
-              <a href="https://www.familysearch.org/" target="_blank" rel="noopener noreferrer">{t('search-external-familysearch')}</a>
-              <a href="https://www.myheritage.com/" target="_blank" rel="noopener noreferrer">{t('search-external-myheritage')}</a>
-              <a href="https://familio.org/" target="_blank" rel="noopener noreferrer">{t('search-external-familio')}</a>
-            </div>
-          </section>
         </form>
 
         <nav className="sp__tabs" aria-label={t('search-categories')}>

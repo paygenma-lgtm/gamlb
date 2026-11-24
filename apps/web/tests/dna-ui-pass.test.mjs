@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
 const read = (file) => fs.readFile(path.join(SRC, file), 'utf8');
 
-test('кнопка «Добавить ДНК-тест» в шапке только в «Управлении наборами»', async () => {
+test('кнопка «Добавить ДНК-тест» в шапке «Управления наборами» удалена по указанию владельца', async () => {
   const view = await read('features/dna/DnaView.jsx');
-  assert.match(view, /action=\{\(mode \|\| tab\) === 'kits' \? <Button onClick=\{\(\) => setShowAdd\(true\)\}>/);
+  assert.doesNotMatch(view, /<PageTitle eyebrow=\{t\('ph-dna'\)\}/);
 });
 
 test('кнопки и форма ручного добавления совпадения убраны, подпись пустого списка не зовёт добавлять', async () => {

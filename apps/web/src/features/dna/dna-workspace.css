@@ -1,6 +1,7 @@
 .content:has(.dna-workspace){min-width:0;width:100%}
 .dna-workspace .form-grid label{display:grid;gap:6px;min-width:0}
 .dna-workspace .form-grid select{width:100%;min-width:0;max-width:100%}
+.dna-workspace .form-grid + .button{margin-top:14px}
 .dna-workspace{width:100%;max-width:100%;min-width:0;color:#dce7ee;--text-muted:#a9bdca;--border:#42596b;--accent:#d1a762}
 .dna-workspace .dna-stat span{color:#b7c8d5}
 .dna-workspace .dna-stat strong{color:#f4e7d2}
