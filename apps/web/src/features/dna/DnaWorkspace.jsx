@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import DnaView from './DnaView.jsx';
 import { apiFetch } from '../../shared/api.js';
 import { useLang } from '../../i18n.jsx';
-import { PageTitle, Button } from '../../shared/ui.jsx';
+import { Button } from '../../shared/ui.jsx';
 import CompareResult from './DnaCompareResult.jsx';
 import { DNA_SECTIONS, SECTION_KEYS, kitLabel } from './dnaModel.js';
 import './dna-workspace.css';
@@ -38,8 +38,8 @@ export default function DnaWorkspace({ section, treeId, people, onNavigate }) {
       }}>{t('dna-section-' + SECTION_KEYS[id])}</a>)}
     </nav>
     {section === 'dna' && <DnaView key="overview" treeId={treeId} people={people} mode="overview" onNavigate={onNavigate}/>}
-    {section === 'dna-matches' && <><p className="dna-explanation">{t('dna-candidate-warning')}</p><DnaView key="matches" treeId={treeId} people={people} mode="matches" onNavigate={onNavigate}/></>}
-    {section === 'dna-kits' && <><p className="dna-explanation">{t('dna-owner-only')}</p><DnaView key="kits" treeId={treeId} people={people} mode="kits" onNavigate={onNavigate}/></>}
+    {section === 'dna-matches' && <DnaView key="matches" treeId={treeId} people={people} mode="matches" onNavigate={onNavigate}/>}
+    {section === 'dna-kits' && <DnaView key="kits" treeId={treeId} people={people} mode="kits" onNavigate={onNavigate}/>}
     {(section === 'ydna' || section === 'mtdna') && <LineageView key={section} kind={section === 'ydna' ? 'y' : 'mt'} treeId={treeId} onNavigate={onNavigate}/>}
     {section === 'dna-tools' && <DnaTools treeId={treeId} onNavigate={onNavigate}/>}
   </div>;
@@ -49,7 +49,10 @@ function LineageView({ kind, treeId, onNavigate }) {
   const { data, error, reload } = useDnaResource('/trees/' + treeId + '/dna/lineages/' + kind);
   const [selected, setSelected] = useState(''), [haplogroup, setHaplogroup] = useState(''), [source, setSource] = useState('');
   const [saving, setSaving] = useState(false), [saveError, setSaveError] = useState(null), [saved, setSaved] = useState(false);
-  const profiles = data?.profiles || [];
+  // Y-ДНК передаётся по отцовской линии — показываем наборы мужчин, mtDNA — наборы женщин.
+  const lineageSex = kind === 'y' ? 'male' : 'female';
+  const profiles = (data?.profiles || []).filter(p => p.ownerSex === lineageSex);
+  const matches = (data?.matches || []).filter(m => profiles.some(p => p.id === m.profileId));
   useEffect(() => {
     if (!data) return;
     const p = profiles.find(p => p.id === selected) || profiles[0];
@@ -72,23 +75,19 @@ function LineageView({ kind, treeId, onNavigate }) {
     } catch (e) { setSaveError(e); } finally { setSaving(false); }
   }
   return <>
-    <PageTitle eyebrow={t('top-dna')} title={t('dna-section-' + kind)} description={t('dna-lineage-description-' + kind)}/>
     <p className="dna-explanation">{t('dna-lineage-warning')}</p>
     {!data ? <ResourceState error={error} reload={reload}/> : !profiles.length ? <section className="panel"><p>{t('dna-no-kits')}</p><Button onClick={() => onNavigate('dna-kits')}>{t('dna-section-kits')}</Button></section> : <>
       <form className="panel dna-lineage-form" onSubmit={save}>
-        <h3>{t('dna-lab-result')}</h3>
         <label>{t('dna-kit')}<select value={selected} onChange={e => { setSelected(e.target.value); setSaved(false); setSaveError(null); }} disabled={saving}>
           {profiles.map(p => <option key={p.id} value={p.id}>{kitLabel(p)}</option>)}
         </select></label>
         <label>{t('dna-lineage-group')}<input value={haplogroup} onChange={e => { setHaplogroup(e.target.value); setSaved(false); }} maxLength={60} disabled={saving}/></label>
         <label>{t('dna-lineage-source')}<input value={source} onChange={e => { setSource(e.target.value); setSaved(false); }} maxLength={500} required={!!haplogroup.trim()} disabled={saving}/></label>
-        <p className="dna-explanation">{t('dna-source-hint')}</p>
         {saveError && <p role="alert">{message(t, saveError)}</p>}
         {saved && <p role="status">{t('dna-saved')}</p>}
         <Button disabled={saving || !selected}>{saving ? t('b-loading') : t('s-save')}</Button>
         <fieldset className="dna-lineage-consent" disabled={saving}>
           <legend>{t('dna-lineage-consent-title')}</legend>
-          <p>{t('dna-lineage-consent-text')}</p>
           <label><input type="checkbox" checked={!!profiles.find(p => p.id === selected)?.lineageConsent} onChange={e => lineageConsent(e.target.checked)}/><span>{t('dna-lineage-consent-check')}</span></label>
         </fieldset>
       </form>
@@ -99,8 +98,8 @@ function LineageView({ kind, treeId, onNavigate }) {
         </table></div>
         <Button secondary onClick={() => onNavigate('dna-kits')}>{t('dna-manage-consents')}</Button>
       </section>
-      <section className="panel"><h3>{t('dna-lineage-exact-matches')}</h3>
-        {!data.matches.length ? <p>{t('dna-no-lineage-matches')}</p> : <div className="members-list">{data.matches.map((m, i) => <div className="member-row" key={i}><div>
+      <section className="panel">
+        {!matches.length ? <p>{t('dna-no-lineage-matches')}</p> : <div className="members-list">{matches.map((m, i) => <div className="member-row" key={i}><div>
           <strong>{m.person || t('dna-anonymous')}</strong><small>{m.haplogroup} · {t('dna-same-reported-group')}</small>
           {m.treeName && <small>{m.treeName}{m.ownerName ? ' · ' + m.ownerName : ''}</small>}
         </div></div>)}</div>}
@@ -125,16 +124,12 @@ function DnaTools({ treeId, onNavigate }) {
     } catch (e) { setCompareError(e); } finally { setBusy(false); }
   }
   return <>
-    <PageTitle eyebrow={t('top-dna')} title={t('dna-section-tools')} description={t('dna-tools-description')}/>
-    <p className="dna-explanation">{t('dna-candidate-warning')}</p>
     {!data ? <ResourceState error={error} reload={reload}/> : <>
       <form className="panel" onSubmit={compare}><h3>{t('dna-compare-own-kits')}</h3>
-        <p>{t('dna-compare-requirements')}</p>
         <div className="form-grid">{[[a, setA, 'dna-first-kit'], [b, setB, 'dna-second-kit']].map(([value, change, key]) => <label key={key}>{t(key)}<select value={value} onChange={e => change(e.target.value)} disabled={busy}>
           <option value="">{t('dna-select-kit')}</option>{eligible.map(p => <option key={p.id} value={p.id}>{kitLabel(p)}</option>)}
         </select></label>)}</div>
         <Button disabled={busy || !a || !b || a === b}>{busy ? t('dna-comparing') : t('dna-compare')}</Button>
-        {eligible.length < 2 && <p>{t('dna-two-kits-needed')} <button type="button" className="text-button" onClick={() => onNavigate('dna-kits')}>{t('dna-section-kits')}</button></p>}
         {compareError && <p role="alert">{message(t, compareError)}</p>}
       </form>
       {result && <CompareResult result={result} kits={[profiles.find(p => p.id === a), profiles.find(p => p.id === b)]}/>}

@@ -26,7 +26,6 @@ function uploadFields(grants) {
 function DnaUploadConsent({ grants, onChange, disabled }) {
   const { t } = useLang();
   return <fieldset className="dna-upload-consent" disabled={disabled} style={{ border: 0, padding: 0, margin: '12px 0' }}>
-    <legend style={{ fontWeight: 600, marginBottom: 6 }}>{t('dna-upload-consent-title')}</legend>
     <label className="dna-share" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }}>
       <input type="checkbox" checked={grants.rights} onChange={e => onChange({ ...grants, rights: e.target.checked })}/>
       <span>{t('dna-grant-rights')}</span>
@@ -35,7 +34,6 @@ function DnaUploadConsent({ grants, onChange, disabled }) {
       <input type="checkbox" checked={grants.storage} onChange={e => onChange({ ...grants, storage: e.target.checked })}/>
       <span>{t('dna-grant-storage')}</span>
     </label>
-    <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: 0 }}>{t('dna-upload-consent-needed')}</p>
   </fieldset>;
 }
 const DNA_RAW_LABELS = {
@@ -192,8 +190,6 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
   const renderJoin = m => <MatchTreeAction m={m} treeId={treeId}/>;
 
   return <>
-    <PageTitle eyebrow={t('ph-dna')} title={t(mode ? 'dna-section-' + mode : 'h-dna')} description={t('d-dna')}
-      action={(mode || tab) === 'kits' ? <Button onClick={() => setShowAdd(true)}><Plus size={17}/> {t('b-add-dna')}</Button> : undefined}/>
     {error &&<div className="form-error"><AlertCircle size={15}/> {error}</div>}
 
     {!mode && <div className="dna-tabs" role="tablist">
@@ -206,8 +202,6 @@ function DnaView({ treeId, people, initialTab, onNavigate, mode }) {
 
     {!loading && tab === 'kits' && <>
     <section className="panel dna-raw-panel">
-      <h3 style={{ marginBottom: 6 }}>{t('dna-raw-title')}</h3>
-      <p className="dna-raw-privacy">{t('dna-raw-privacy')}</p>
       {/* Две строки в одной сетке: кнопка и список — одного размера и в одной колонке, подпись справа. */}
       <div className="dna-raw-grid">
         <label className={rawUploading ? 'button secondary disabled' : 'button secondary'} style={{ cursor: rawUploading ? 'default' : 'pointer' }}>

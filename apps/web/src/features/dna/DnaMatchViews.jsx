@@ -7,7 +7,7 @@ import { Button, EmptyState } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
 import CompareResult from './DnaCompareResult.jsx';
 import { RELATION_GROUPS, matchGroup, compareVerdict } from './dnaModel.js';
-import { PAGE_SIZES, pageCount, pageRange, pageWindow, overviewGroups, matchesPath, treeSentenceKey } from './dnaMatchModel.js';
+import { PAGE_SIZES, pageCount, pageRange, pageWindow, overviewGroups, matchesPath } from './dnaMatchModel.js';
 
 const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (all, key) => (values[key] === undefined ? all : values[key]));
 export const ownerName = p => [p && p.given_name, p && p.surname].filter(Boolean).join(' ');
@@ -118,10 +118,7 @@ export function CandidateList({ candidates, withNote }) {
 }
 
 function MatchCard({ m, profile, treeId, joinAction, onOpen, onFavorite, onDelete }) {
-  const { t, lang } = useLang();
-  const sentenceKey = treeSentenceKey(m);
-  const rel = m.in_my_tree && m.relation_word_key ? t(m.relation_word_key) : '';
-  const sentence = sentenceKey && fill(t(sentenceKey), { name: m.matched_name, rel: lang === 'de' ? rel : rel.toLowerCase() });
+  const { t } = useLang();
   return <article className={m.is_new ? 'dna-match-card dna-match-wide is-new' : 'dna-match-card dna-match-wide'}>
     <div className="dna-match-side">
       <button className={m.is_favorite ? 'dna-star on' : 'dna-star'} title={t('dna-favorite')} aria-label={t('dna-favorite')} aria-pressed={!!m.is_favorite} onClick={() => onFavorite(m)}>★</button>
@@ -156,7 +153,6 @@ function MatchCard({ m, profile, treeId, joinAction, onOpen, onFavorite, onDelet
       {joinAction}
     </div>
     <button className="dna-match-delete" title={t('b-delete')} aria-label={t('b-delete')} onClick={() => onDelete(m)}><Trash2 size={15}/></button>
-    {sentence && <p className="dna-match-tree-line">{sentence}</p>}
   </article>;
 }
 
@@ -253,8 +249,6 @@ export function DnaOverviewPanel({ treeId, profile, onOpenMatches, onOpenMatch }
     </div>
     {data.all === 0 ? <section className="panel"><p style={{ color: 'var(--text-muted)' }}>{t('dna-no-matches-text')}</p></section> : <>
       <section className="panel">
-        <h3 style={{ marginBottom: 4 }}>{t('dna-relatives-title')}</h3>
-        <p className="dna-match-count">{t('dna-relatives-hint')}</p>
         <div className="dna-overview-groups">{buckets.map(b => {
           const people = data.matches.filter(m => b.groups.includes(matchGroup(m))).slice(0, 5);
           return <div className="dna-overview-group" key={b.id}>
@@ -291,7 +285,7 @@ export function DnaOverviewPanel({ treeId, profile, onOpenMatches, onOpenMatch }
 
 // Отдельная страница совпадения: вы и совпавший, родство по дереву и по ДНК, суммы. Для своего набора — ещё хромосомы и сегменты.
 export function DnaMatchComparePage({ treeId, profile, match, onBack }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const [state, setState] = useState({ loading: false, result: null, error: null });
   const own = match.in_my_tree && match.matched_profile_id;
   useEffect(() => {
@@ -308,8 +302,6 @@ export function DnaMatchComparePage({ treeId, profile, match, onBack }) {
   }, [treeId, profile.id, match.id]);
 
   const verdict = compareVerdict({ samePerson: false, treeRelationKey: match.in_my_tree ? match.relation_word_key : null, dnaRelationKey: match.relationship_key });
-  const sentenceKey = treeSentenceKey(match);
-  const rel = match.in_my_tree && match.relation_word_key ? t(match.relation_word_key) : '';
   return <>
     <p><button type="button" className="text-button" onClick={onBack}>← {t('dna-back-to-matches')}</button></p>
     <section className="panel">
@@ -331,7 +323,6 @@ export function DnaMatchComparePage({ treeId, profile, match, onBack }) {
           {match.matched_tree_name && <small>{match.matched_tree_name}{match.in_my_tree ? '' : ' · ' + (match.matched_owner_name || '')}</small>}
         </div>
       </div>
-      {sentenceKey && <p className="dna-match-tree-line">{fill(t(sentenceKey), { name: match.matched_name, rel: lang === 'de' ? rel : rel.toLowerCase() })}</p>}
       {match.dna_candidates && match.is_auto && !(match.in_my_tree && match.relation_word_key) && (
         <div className="dna-relation-summary">
           <p><strong>{t('dna-cand-title')}</strong></p>
