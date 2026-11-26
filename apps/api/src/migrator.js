@@ -18,6 +18,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import { getDb } from './db.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +29,30 @@ export const MIGRATIONS_DIR = path.resolve(HERE, '../data/migrations');
 
 /** Формат имени файла миграции. Номер трёхзначный: он определяет порядок. */
 export const MIGRATION_NAME_PATTERN = /^\d{3}_[a-z0-9_]+\.sql$/;
+
+// Заголовок первой непустой строки файла: `create index concurrently` не может
+// выполняться внутри транзакции (ошибка Postgres), а миграции по умолчанию всегда
+// в транзакции (begin/commit ниже). Файл с этой строкой выполняется без begin/commit:
+// проверка контрольной суммы и запись в schema_migrations работают как обычно,
+// но откат при ошибке невозможен — такой SQL должен быть сам по себе безопасен для
+// повтора (`if not exists`/`if exists`) и обычно содержит один оператор DDL.
+export const NO_TX_HEADER = '-- no-tx';
+
+export function isNoTx(sql) {
+  const firstLine = sql.split('\n', 1)[0].trim();
+  return firstLine === NO_TX_HEADER;
+}
+
+// Для no-tx миграций нельзя отправить файл одним запросом: `pg` шлёт несколько
+// операторов, разделённых `;`, одним simple-query сообщением, а Postgres сам
+// оборачивает такое сообщение в неявную транзакцию — `concurrently` этого не
+// допускает, даже без явного begin. Операторы выполняются по одному.
+// Рассчитано на файлы миграций (контролируемый код), а не на произвольный SQL:
+// строковые литералы с `;` внутри такой разбивкой не поддерживаются.
+export function splitSqlStatements(sql) {
+  const withoutComments = sql.split('\n').filter(line => !line.trim().startsWith('--')).join('\n');
+  return withoutComments.split(';').map(s => s.trim()).filter(Boolean);
+}
 
 export function checksumOf(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
@@ -47,7 +72,7 @@ async function ensureVersionTable(client) {
 export async function readMigrationFiles(dir = MIGRATIONS_DIR, baseline = BASELINE_FILE, baselineVersion = BASELINE_VERSION) {
   const files = [];
   const baselineText = await fs.readFile(baseline, 'utf8');
-  files.push({ version: baselineVersion, file: baseline, sql: baselineText, checksum: checksumOf(baselineText), isBaseline: true });
+  files.push({ version: baselineVersion, file: baseline, sql: baselineText, checksum: checksumOf(baselineText), isBaseline: true, noTx: false });
 
   const entries = (await fs.readdir(dir))
     .filter(name => name.toLowerCase().endsWith('.sql'))
@@ -67,7 +92,7 @@ export async function readMigrationFiles(dir = MIGRATIONS_DIR, baseline = BASELI
   for (const name of entries) {
     const full = path.join(dir, name);
     const sql = await fs.readFile(full, 'utf8');
-    files.push({ version: name, file: full, sql, checksum: checksumOf(sql), isBaseline: false });
+    files.push({ version: name, file: full, sql, checksum: checksumOf(sql), isBaseline: false, noTx: isNoTx(sql) });
   }
   return files;
 }
@@ -215,7 +240,8 @@ export async function migrate({ dryRun = false, forceBaseline = false, dir, base
   if (dryRun) {
     logger.log('Проверка без применения. Будут применены:');
     for (const file of pending) {
-      const marker = file.isBaseline && baselinePresent ? ' (будет отмечена как применённая без выполнения)' : '';
+      const marker = file.isBaseline && baselinePresent ? ' (будет отмечена как применённая без выполнения)'
+        : file.noTx ? ' (no-tx)' : '';
       logger.log(`  ${file.version}${marker}`);
     }
     return { applied: [], skipped: pending.map(f => f.version), dryRun: true };
@@ -224,6 +250,43 @@ export async function migrate({ dryRun = false, forceBaseline = false, dir, base
   const done = [];
   const skipped = [];
   for (const file of pending) {
+    if (file.noTx) {
+      // create index concurrently и подобные команды не выполняются внутри транзакции и не
+      // переносят лимит запроса пула (db.js, 120 с) — тяжёлый DDL не должен обрываться им.
+      // set local для сессии без транзакции не годится (сброс к концу транзакции, которой
+      // здесь нет), а изменение лимита запроса прямой SQL-командой на клиенте из пула
+      // запрещено тестом api-resilience-source.test.mjs: такой клиент вернулся бы в пул
+      // с изменённым лимитом и задел бы чужие последующие запросы. Поэтому — отдельное,
+      // одноразовое соединение мимо пула: лимит задаётся опцией клиента pg при подключении
+      // (не SQL-текстом в этом файле), соединение не возвращается в пул, а закрывается целиком.
+      // Без begin/commit нет отката: при ошибке база может остаться с невалидным объектом
+      // (например, индексом со статусом INVALID) — сообщение об ошибке указывает на это
+      // явно, а исправление — отдельная следующая миграция.
+      const client = new pg.Client({
+        connectionString: process.env.DATABASE_URL,
+        ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+        statement_timeout: 0
+      });
+      await client.connect();
+      try {
+        for (const statement of splitSqlStatements(file.sql)) {
+          await client.query(statement);
+        }
+        done.push(file.version);
+        await client.query(
+          'insert into schema_migrations (version, checksum) values ($1,$2) on conflict (version) do nothing',
+          [file.version, file.checksum]
+        );
+        logger.log(`  применено (no-tx): ${file.version}`);
+      } catch (error) {
+        throw new Error(`Миграция ${file.version} не применена: ${error.message}` +
+          ' (no-tx: без отката, проверьте состояние объектов вручную)');
+      } finally {
+        await client.end().catch(() => {});
+      }
+      continue;
+    }
+
     const runner = await pool.connect();
     try {
       await runner.query('begin');

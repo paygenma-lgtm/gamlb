@@ -47,13 +47,13 @@ describe('migration runner', { skip: hasDatabase ? false : 'DATABASE_URL не з
     // Таблица учёта может ещё не существовать: тест не должен от этого падать.
     await getDb().query(`create table if not exists schema_migrations (
       version text primary key, checksum text not null, applied_at timestamptz not null default now())`);
-    await getDb().query('drop table if exists mig_test_baseline, mig_test_one, mig_test_two, mig_test_three');
-    await getDb().query("delete from schema_migrations where version in ('001_first.sql','002_second.sql','003_third.sql','004_broken.sql','test_baseline.sql')");
+    await getDb().query('drop table if exists mig_test_baseline, mig_test_one, mig_test_two, mig_test_three, mig_test_notx_a, mig_test_notx_b, mig_test_notx_partial');
+    await getDb().query("delete from schema_migrations where version in ('001_first.sql','002_second.sql','003_third.sql','004_broken.sql','005_notx.sql','006_notx_broken.sql','test_baseline.sql')");
   });
 
   after(async () => {
-    await getDb().query('drop table if exists mig_test_baseline, mig_test_one, mig_test_two, mig_test_three');
-    await getDb().query("delete from schema_migrations where version in ('001_first.sql','002_second.sql','003_third.sql','004_broken.sql','test_baseline.sql')");
+    await getDb().query('drop table if exists mig_test_baseline, mig_test_one, mig_test_two, mig_test_three, mig_test_notx_a, mig_test_notx_b, mig_test_notx_partial');
+    await getDb().query("delete from schema_migrations where version in ('001_first.sql','002_second.sql','003_third.sql','004_broken.sql','005_notx.sql','006_notx_broken.sql','test_baseline.sql')");
     await fs.rm(tempDir, { recursive: true, force: true });
     await getDb().end();
   });
@@ -135,6 +135,57 @@ describe('migration runner', { skip: hasDatabase ? false : 'DATABASE_URL не з
     } finally {
       await fs.rm(broken, { force: true });
       await getDb().query('drop table if exists mig_test_rollback');
+    }
+  });
+
+  test('isNoTx распознаёт заголовок только первой строкой', () => {
+    assert.equal(domain.isNoTx('-- no-tx\ncreate index concurrently x on t(a);'), true);
+    assert.equal(domain.isNoTx('  -- no-tx  \nselect 1;'), true, 'пробелы вокруг заголовка не мешают');
+    assert.equal(domain.isNoTx('create table t(id int);'), false);
+    assert.equal(domain.isNoTx('-- комментарий\n-- no-tx\nselect 1;'), false, 'заголовок должен быть первой строкой');
+  });
+
+  test('splitSqlStatements отбрасывает комментарии и разбивает по ;', () => {
+    const stmts = domain.splitSqlStatements('-- no-tx\n-- комментарий\ncreate index a on t(x);\n\ncreate index b on t(y);\n');
+    assert.deepEqual(stmts, ['create index a on t(x)', 'create index b on t(y)']);
+  });
+
+  test('no-tx миграция применяется без begin/commit и записывается в журнал', async () => {
+    const file = path.join(tempDir, 'files', '005_notx.sql');
+    await fs.writeFile(file,
+      '-- no-tx\ncreate table if not exists mig_test_notx_a (id int primary key);\ncreate table if not exists mig_test_notx_b (id int primary key);\n');
+    try {
+      const result = await migrate({ ...dirs(), logger: silent });
+      assert.ok(result.applied.includes('005_notx.sql'));
+      const a = await getDb().query("select to_regclass('public.mig_test_notx_a') as t");
+      const b = await getDb().query("select to_regclass('public.mig_test_notx_b') as t");
+      assert.ok(a.rows[0].t, 'первая таблица no-tx миграции должна существовать');
+      assert.ok(b.rows[0].t, 'вторая таблица no-tx миграции должна существовать');
+      const record = await getDb().query("select checksum from schema_migrations where version='005_notx.sql'");
+      assert.equal(record.rows.length, 1);
+    } finally {
+      await fs.rm(file, { force: true });
+      await getDb().query('drop table if exists mig_test_notx_a, mig_test_notx_b');
+      await getDb().query("delete from schema_migrations where version='005_notx.sql'");
+    }
+  });
+
+  test('упавшая no-tx миграция не откатывает уже выполненные операторы и не пишет в журнал', async () => {
+    const file = path.join(tempDir, 'files', '006_notx_broken.sql');
+    await fs.writeFile(file,
+      '-- no-tx\ncreate table if not exists mig_test_notx_partial (id int primary key);\nselect * from table_that_does_not_exist;\n');
+    try {
+      await assert.rejects(
+        () => migrate({ ...dirs(), logger: silent }),
+        error => /006_notx_broken\.sql/.test(error.message) && /no-tx/.test(error.message)
+      );
+      const table = await getDb().query("select to_regclass('public.mig_test_notx_partial') as t");
+      assert.ok(table.rows[0].t, 'первый оператор no-tx миграции не откатывается при ошибке второго');
+      const record = await getDb().query("select 1 from schema_migrations where version='006_notx_broken.sql'");
+      assert.equal(record.rows.length, 0, 'упавшая no-tx миграция не должна попасть в журнал');
+    } finally {
+      await fs.rm(file, { force: true });
+      await getDb().query('drop table if exists mig_test_notx_partial');
     }
   });
 
