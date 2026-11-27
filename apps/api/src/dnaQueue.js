@@ -11,6 +11,7 @@ import { DNA_MATCH_ALGORITHM_VERSION, estimateRelationshipKey } from './dnaMatch
 import { hasActiveConsent as defaultHasActiveConsent, sharingSql } from './dnaConsent.js';
 import { grantSql } from './dnaConsentGrants.js';
 import { runDnaTask } from './dnaJobs.js';
+import { getPersonNames } from './treePublic.js';
 
 // Временные сбои (сеть, БД, KMS, таймаут воркера) не равны постоянным: набор не получает FAILED с первой
 // ошибки, а повторяется. Политика (решение владельца 05.11.2026): 5 попыток всего, паузы 30, 60, 120, 240 с,
@@ -87,20 +88,22 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
        a.raw_file_document_id, b.raw_file_document_id]);
   }
   async function processProfile(profileId) {
-    const profile = (await database().query(`select d.*, n.given_name, n.surname from dna_profiles d
-      left join persons p on p.id=d.person_id and p.deleted_at is null
-      left join person_names n on n.person_id=p.id and n.is_primary=true where d.id=$1`, [profileId])).rows[0];
+    const profile = (await database().query('select d.* from dna_profiles d where d.id=$1', [profileId])).rows[0];
     if (!profile) return;
+    if (profile.person_id) {
+      const names = await getPersonNames([profile.person_id], database);
+      Object.assign(profile, names.get(profile.person_id));
+    }
     if (profile.share_for_matching !== true || !(await hasActiveConsent(profile.id)) || !(await permitted(database(), [profile.id])).length) {
       await database().query('update dna_profiles set match_status=$1 where id=$2', ['NOT_SHARED', profileId]); return;
     }
     await database().query('update dna_profiles set match_status=$1 where id=$2', ['RUNNING', profileId]);
     const mine = await ensureGenotypeStore(profile);
     if (!mine) { await database().query('update dna_profiles set match_status=$1 where id=$2', ['NO_DATA', profileId]); return; }
-    const others = (await database().query(`select d.*, n.given_name, n.surname from dna_profiles d
-      left join persons p on p.id=d.person_id and p.deleted_at is null
-      left join person_names n on n.person_id=p.id and n.is_primary=true
+    const others = (await database().query(`select d.* from dna_profiles d
       where d.id<>$1 and ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')} and d.raw_file_document_id is not null`, [profileId])).rows;
+    const otherNames = await getPersonNames(others.map(o => o.person_id), database);
+    for (const other of others) Object.assign(other, otherNames.get(other.person_id));
     let found = 0, skipped = 0;
     for (const other of others) {
       let result, comparing = false;

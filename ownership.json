@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "status": "Принято владельцем (D5, 27.11.2026) как рабочая карта владения; детали таблиц — из аудита 22.11.2026",
+    "date": "2026-11-27",
+    "scope": "47 таблиц боевой базы (schema_migrations 000-042); имена модулей и границы — решение владельца D5 (DECISIONS.md)",
+    "source": "операторы записи (insert/update/delete) в apps/api/src, scripts/ и триггеры миграций — поиск по тексту",
+    "limitations": [
+      "чтение здесь не фиксируется — только запись; граница на чтение проверяется отдельно, по модулю (например architecture-boundaries.test.mjs)",
+      "динамические имена таблиц (adminActivity, adminDb, grandmaReferenceLoad, journalPurge) и SQL, собираемый функциями-сборщиками, может быть неполным",
+      "писатели — базовые имена файлов исходников, не пути модулей (нарезка на файлы/каталоги по модулям — отдельный шаг)"
+    ],
+    "related_documents": [
+      "DECISIONS.md",
+      "GAMLB-AUDIT-AS_IS.md",
+      "ADR-DEP-001-tree-dna.md",
+      "ADR-DEP-002-admin-identity.md",
+      "ADR-DEP-003-tree-admin.md",
+      "ADR-DEP-004-tree-files.md",
+      "ADR-DEP-005-forum.md"
+    ]
+  },
+  "modules": [
+    "identity",
+    "tree-access",
+    "tree",
+    "documents",
+    "dna",
+    "reference",
+    "admin",
+    "messages",
+    "infrastructure"
+  ],
+  "resolved_decisions": {
+    "schemas": "D3: новые модули — своя схема; существующие таблицы остаются в public с этой картой владения (AGENTS §6.2 — только аддитивные миграции)",
+    "dna_modules": "D5: 3 части ДНК по архитектуре §6 (загрузка/согласия, сопоставление, показ/инструменты) — таблицы ниже это ещё не разделяют, только модуль dna целиком",
+    "tree_access": "D5: отдельный модуль tree-access (как в этой карте), не часть tree/identity",
+    "messages": "D5: без изменений на этом шаге — остаётся одним модулем messages",
+    "places": "принято: tree (единственный писатель geocode.js; альтернатива — геомодуль — не выбрана)",
+    "admin_reference_files": "принято: adminDb/adminFiles/adminStats — часть admin, не reference (пишут только gm_* через reference-таблицы, сами файлы остаются в admin)"
+  },
+  "open_decisions": [
+    "documents: где колонки is_dna/dna_owner_id/dna_removed_at (ADR-DEP-001) — не решено",
+    "forum: пауза или окончательное удаление (ADR-DEP-005) — не решено",
+    "privacy.js, mailer.js/maskEmail, adminMfa.js, isAdminUser/requireAdmin — общий слой или identity (ADR-DEP-002) — не решено",
+    "gedcom_imports: писатель tree или admin (ADR-DEP-003) — не решено",
+    "home.js: разделение на tree-access (участники/приглашения) и tree (даты) (ADR-DEP-004) — не решено",
+    "очистка файлов при удалении дерева/аккаунта: оркестрация в прикладном слое или исключение для tree (ADR-DEP-004 R2) — не решено",
+    "legacy_dna / legacy_owner_id в dnaOwner.js: убрать или оставить (ADR-DEP-001) — не решено",
+    "экран «Модерация» и файл жалоб (ADR-DEP-005) — не решено"
+  ],
+  "tables": {
+    "admin_files": { "owner": "admin", "writers": ["adminFiles"], "status": "single-writer", "note": "read by auditLog" },
+    "admin_settings": { "owner": "admin", "writers": ["adminSettings"], "status": "single-writer", "note": "" },
+    "archive_records": { "owner": "documents", "writers": ["archive-catalog"], "status": "single-writer", "note": "single writer" },
+    "audit_log": { "owner": "admin", "writers": ["auditLog", "journalPurge"], "status": "multi-writer", "note": "journalPurge deletes old rows (dynamic table name)" },
+    "change_log": { "owner": "admin", "writers": ["changeLog", "journalPurge"], "status": "multi-writer", "note": "journalPurge deletes old rows (dynamic table name)" },
+    "citations": { "owner": "tree", "writers": ["scripts/import-grandma.mjs"], "status": "single-writer", "note": "no writer in src; only read by backup" },
+    "dna_consent_grants": { "owner": "dna", "writers": ["dna"], "status": "single-writer", "note": "" },
+    "dna_consents": { "owner": "dna", "writers": ["dna"], "status": "single-writer", "note": "read by admin" },
+    "dna_lineage_consents": { "owner": "dna", "writers": ["dna", "dnaTools"], "status": "multi-writer", "note": "" },
+    "dna_matches": { "owner": "dna", "writers": ["dna", "dnaQueue"], "status": "multi-writer", "note": "" },
+    "dna_profiles": { "owner": "dna", "writers": ["dna", "dnaQueue"], "status": "multi-writer", "note": "read from admin, identity(account), tree(treeDelete)" },
+    "documents": { "owner": "documents", "writers": ["genealogy", "dna", "ocrStatus"], "status": "multi-writer", "note": "dna writes is_dna/dna_owner_id/dna_removed_at; see ADR-DEP-001" },
+    "email_change_requests": { "owner": "identity", "writers": ["store"], "status": "single-writer", "note": "" },
+    "events": { "owner": "tree", "writers": ["genealogy", "familyProjection"], "status": "multi-writer", "note": "" },
+    "families": { "owner": "tree", "writers": ["familyProjection"], "status": "single-writer", "note": "" },
+    "family_members": { "owner": "tree", "writers": ["familyProjection", "genealogy"], "status": "multi-writer", "note": "" },
+    "gedcom_imports": { "owner": "admin", "writers": ["adminSettings"], "status": "single-writer", "note": "written via genealogy>adminSettings.recordGedcomImport; ADR-DEP-003 proposes moving writer to tree" },
+    "gm_citations": { "owner": "reference", "writers": ["grandmaReferenceLoad", "adminDb"], "status": "multi-writer", "note": "dynamic table names in adminDb/grandmaReferenceLoad" },
+    "gm_events": { "owner": "reference", "writers": ["grandmaReferenceLoad", "adminDb"], "status": "multi-writer", "note": "dynamic table names" },
+    "gm_families": { "owner": "reference", "writers": ["adminDb", "grandmaReferenceLoad"], "status": "multi-writer", "note": "" },
+    "gm_family_children": { "owner": "reference", "writers": ["grandmaReferenceLoad", "adminDb"], "status": "multi-writer", "note": "" },
+    "gm_imports": { "owner": "reference", "writers": ["adminDb", "grandmaReferenceLoad"], "status": "multi-writer", "note": "" },
+    "gm_notes": { "owner": "reference", "writers": ["grandmaReferenceLoad", "adminDb"], "status": "multi-writer", "note": "dynamic table names" },
+    "gm_persons": { "owner": "reference", "writers": ["grandmaRef", "adminDb", "grandmaReferenceLoad"], "status": "multi-writer", "note": "" },
+    "gm_repos": { "owner": "reference", "writers": ["grandmaReferenceLoad"], "status": "single-writer", "note": "" },
+    "gm_sources": { "owner": "reference", "writers": ["grandmaReferenceLoad"], "status": "single-writer", "note": "" },
+    "login_events": { "owner": "identity", "writers": ["adminActivity"], "status": "single-writer", "note": "written by admin code, identity-related; dynamic table name in adminActivity" },
+    "login_failures": { "owner": "identity", "writers": ["adminActivity"], "status": "single-writer", "note": "same as login_events" },
+    "messages": { "owner": "messages", "writers": ["admin", "genealogy", "home", "joinRequests", "messages"], "status": "multi-writer", "note": "five writers; same insert shape" },
+    "password_resets": { "owner": "identity", "writers": ["store"], "status": "single-writer", "note": "" },
+    "person_closure": { "owner": "tree", "writers": ["db triggers (migration 013)"], "status": "single-writer", "note": "no access in src; maintained by triggers on family_members/persons" },
+    "person_names": { "owner": "tree", "writers": ["genealogy"], "status": "single-writer", "note": "single writer" },
+    "person_notes": { "owner": "tree", "writers": ["scripts/import-grandma.mjs"], "status": "single-writer", "note": "no writer in src; written by scripts/import-grandma.mjs; read by genealogy.js:455" },
+    "persons": { "owner": "tree", "writers": ["genealogy"], "status": "single-writer", "note": "single writer" },
+    "places": { "owner": "tree", "writers": ["geocode"], "status": "single-writer", "note": "single writer geocode.js (resolved_decisions.places)" },
+    "plans": { "owner": "identity", "writers": [], "status": "no-writer-in-src", "note": "no writer found in src; read by store" },
+    "profile_comments": { "owner": "identity", "writers": ["profiles"], "status": "single-writer", "note": "" },
+    "relationships": { "owner": "tree", "writers": ["genealogy"], "status": "single-writer", "note": "single writer" },
+    "schema_migrations": { "owner": "infrastructure", "writers": ["migrator"], "status": "single-writer", "note": "" },
+    "source_records": { "owner": "admin", "writers": ["adminFiles"], "status": "single-writer", "note": "" },
+    "sources": { "owner": "tree", "writers": ["scripts/import-grandma.mjs"], "status": "single-writer", "note": "no writer in src; only read" },
+    "tree_access": { "owner": "tree-access", "writers": ["genealogy", "home", "joinRequests", "store"], "status": "multi-writer", "note": "identical insert in 4 places (genealogy.js, home.js members/invitations routes, joinRequests.js, store.js); delete in genealogy" },
+    "tree_invitations": { "owner": "tree-access", "writers": ["home", "store"], "status": "multi-writer", "note": "written by home.js routes (create, delete) and store.js (accept)" },
+    "tree_join_requests": { "owner": "tree-access", "writers": ["joinRequests"], "status": "single-writer", "note": "" },
+    "trees": { "owner": "tree", "writers": ["genealogy", "treeDelete", "joinRequests", "admin"], "status": "multi-writer", "note": "joinRequests sets two flags; admin sets visibility" },
+    "user_plans": { "owner": "identity", "writers": ["store"], "status": "single-writer", "note": "" },
+    "users": { "owner": "identity", "writers": ["store", "profiles", "adminActivity", "account"], "status": "multi-writer", "note": "writers in 3 groups (identity, admin, shared store); delete in account.js:129" }
+  },
+  "non_db_state": [
+    {
+      "name": "moderation reports file",
+      "path": "ADMIN_REPORTS_FILE or ./data/moderation-reports.json",
+      "owner": "admin",
+      "note": "JSON file outside the database; routes admin.js:196-199; no code that creates reports; per old audit (docs/archive/2026-10-12) screen always empty and file lost on container rebuild; file absent on production server (owner output 2026-11-22), so no report data exists"
+    }
+  ],
+  "cross_module_interfaces": {
+    "tree": {
+      "file": "apps/api/src/treePublic.js",
+      "exports": ["getPersonNames(personIds)"],
+      "consumers": ["dnaQueue.js"],
+      "note": "ADR-DEP-001 D1; dna.js (роуты) ещё не переведён — см. architecture-boundaries.test.mjs"
+    }
+  }
+}
