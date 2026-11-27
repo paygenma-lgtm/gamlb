@@ -33,6 +33,7 @@ import { getDb } from './db.js';
 import { PRIVACY_PRIVATE } from './privacy.js';
 import { requireAdmin } from './admin.js';
 import { heavy } from './heavyLimits.js';
+import { refreshSearchIndexAndWait } from './searchRefresh.js';
 
 const router = Router();
 
@@ -83,9 +84,9 @@ function escapeLike(str) {
 }
 
 /**
- * Search results and counts require an explicitly dated death event. Owners
- * may see their private records, but not living, unknown, or undated-death
- * people. Hidden relatives must pass the same test before a name can filter.
+ * Owners may find their own living, unknown, and private records.
+ * Other users see only persons with an explicitly dated death and
+ * privacy_status != private. Hidden relatives use the same rule.
  *
  * Условие проверяется по живой таблице persons, а не по полям индекса:
  * индекс — материализованное представление и может отставать от данных.
@@ -97,12 +98,12 @@ export function personVisibleSql(alias, userParam) {
   return `exists (
     select 1 from persons p
      where p.id = ${alias}.person_id and p.deleted_at is null
-       and exists (select 1 from events d
-                    where d.person_id = p.id
-                      and d.event_type = 'death'
-                      and nullif(btrim(d.date_original), '') is not null)
        and (${alias}.owner_id = $${userParam}
-            or p.privacy_status <> '${PRIVACY_PRIVATE}'))`;
+            or (p.privacy_status <> '${PRIVACY_PRIVATE}'
+                and exists (select 1 from events d
+                             where d.person_id = p.id
+                               and d.event_type = 'death'
+                               and nullif(btrim(d.date_original), '') is not null))))`;
 }
 
 const RELATION_FILTERS = {
@@ -150,12 +151,12 @@ export function relativeNamePredicate(field, nameParam, userParam, exact) {
        and rel.deleted_at is null
        and (${filter.relative})
        ${filter.sex ? `and rel.sex = '${filter.sex}'` : ''}
-       and exists (select 1 from events rd
-                    where rd.person_id = rel.id
-                      and rd.event_type = 'death'
-                      and nullif(btrim(rd.date_original), '') is not null)
        and (si.owner_id = $${userParam}
-            or rel.privacy_status <> '${PRIVACY_PRIVATE}')
+            or (rel.privacy_status <> '${PRIVACY_PRIVATE}'
+                and exists (select 1 from events rd
+                             where rd.person_id = rel.id
+                               and rd.event_type = 'death'
+                               and nullif(btrim(rd.date_original), '') is not null)))
        and ${nameCondition}
   )`;
 }
@@ -399,7 +400,7 @@ router.get('/search', ...heavy.search, async (req, res, next) => {
 // вошедший (план работ, п. 1.1).
 router.post('/search/refresh', requireAdmin, async (req, res, next) => {
   try {
-    await getDb().query('select refresh_search_index()');
+    await refreshSearchIndexAndWait();
     res.json({ ok: true });
   } catch (error) {
     next(error);
