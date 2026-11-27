@@ -97,6 +97,8 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
       DATABASE_SSL: "false"
+      SEARCH_WORKER_POLL_MS: "1000"
+      SEARCH_WORKER_DELAY_MS: "5000"
       UPLOAD_DIR: /app/data/uploads
       DNA_WORKER_POLL_MS: "2000"
     depends_on:
@@ -104,6 +106,27 @@ services:
         condition: service_healthy
     volumes:
       - gamlb_test_uploads:/app/data/uploads
+      - ./apps/api/scripts:/app/scripts:ro
+
+  # Очередь хранится в PostgreSQL; перед запуском требуется миграция 044.
+  search-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: gamlb-test-search-worker
+    command: ["node", "scripts/search-worker.js"]
+    restart: unless-stopped
+    stop_grace_period: 135s
+    healthcheck:
+      disable: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
+      DATABASE_SSL: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
       - ./apps/api/scripts:/app/scripts:ro
 
   web:
