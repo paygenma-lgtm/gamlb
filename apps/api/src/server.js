@@ -8,6 +8,7 @@ import { z } from 'zod';
 import {
   hashPassword,
   verifyPassword,
+  needsRehash,
   issueSession,
   verifySession,
   isSessionCurrent,
@@ -430,6 +431,13 @@ app.post('/api/auth/login', async (req, res, next) => {
     if (!user.emailVerified) {
       recordLoginFailure({ email: data.email, userId: user.id, ip: req.ip, reason: 'EMAIL_NOT_VERIFIED' });
       return res.status(403).json({ error: 'EMAIL_NOT_VERIFIED', email: user.email });
+    }
+    // D2 (DECISIONS.md): пароль уже проверен текущим хешем — rehash на новый cost
+    // не блокирует ответ пользователю и не может провалить вход при ошибке записи.
+    if (needsRehash(user.passwordHash)) {
+      hashPassword(data.password)
+        .then(newHash => updateUser(user.id, { passwordHash: newHash }))
+        .catch(error => console.error('[auth] rehash пароля не выполнен:', error.message));
     }
 
     const userPlan = await getUserPlan(user.id);
