@@ -59,6 +59,7 @@ test('все остальные прямые маршруты server.js закр
     'delete /api/account',
     'get /api/account/deletion-preview',
     'get /api/auth/me',
+    'get /api/modules',
     'patch /api/auth/profile',
     'post /api/auth/email-change/confirm',
     'post /api/auth/email-change/request',

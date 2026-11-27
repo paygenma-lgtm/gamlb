@@ -24,6 +24,13 @@ function visibleRelationships(relationships, list) {
 
 export const MAX_GENERATIONS = 9;
 export const DEFAULT_GENERATIONS = 4;
+export const MAX_GRAPH_DEPTH = 4;
+
+export function clampGraphDepth(value) {
+  const n = parseInt(value, 10);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(n, MAX_GRAPH_DEPTH);
+}
 
 export function clampGenerations(value) {
   const n = parseInt(value, 10);
@@ -333,5 +340,38 @@ export async function readDescendancy(db, treeId, personId, generations, options
     generations: depth,
     persons: list,
     relationships: visibleRelationships(relationships, list)
+  };
+}
+
+export async function readGraph(db, treeId, personId, generations, options = {}) {
+  const depth = clampGraphDepth(generations);
+  const ancestry = await readAncestry(db, treeId, personId, depth, {
+    ...options,
+    spouses: true
+  });
+  const descendancy = await readDescendancy(db, treeId, personId, depth, {
+    ...options,
+    spouses: true
+  });
+
+  const persons = new Map();
+  const relationships = new Map();
+
+  for (const item of [...(ancestry?.persons || []), ...(descendancy?.persons || [])]) {
+    persons.set(item.id, item);
+  }
+  for (const item of [...(ancestry?.relationships || []), ...(descendancy?.relationships || [])]) {
+    const key = item.type === 'Couple'
+      ? `couple:${[item.person1, item.person2].sort().join(':')}`
+      : `parent:${item.person1}:${item.person2}`;
+    relationships.set(key, item);
+  }
+
+  if (!persons.has(personId)) return null;
+  return {
+    focus: personId,
+    depth,
+    persons: [...persons.values()],
+    relationships: [...relationships.values()]
   };
 }

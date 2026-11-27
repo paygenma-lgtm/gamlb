@@ -17,7 +17,7 @@ import {
   syncMarriageEvent,
   importGedcomFamily
 } from './familyProjection.js';
-import { readAncestry, readDescendancy, clampGenerations } from './pedigree.js';
+import { readAncestry, readDescendancy, readGraph, clampGenerations } from './pedigree.js';
 import { readPeopleList, readRelatives, buildPageLinks, clampCount, clampOffset } from './peopleList.js';
 import { parseFields, isLiving, notLivingSql, visibilityCondition } from './privacy.js';
 import { makeThumbnail } from './utils/thumbnail.js';
@@ -967,6 +967,26 @@ router.get('/trees/:treeId/descendancy', async (req, res, next) => {
     });
     if (!data) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
     res.set('Cache-Control', 'private, max-age=60');
+    res.json(data);
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.get('/trees/:treeId/graph', ...heavy.graph, async (req, res, next) => {
+  try {
+    const tree = await assertTreeRead(req.user.id, treeId(req));
+    const personId = String(req.query.focus || '');
+    if (!/^[0-9a-fA-F-]{36}$/.test(personId)) return res.status(400).json({ error: 'INVALID_PERSON' });
+    const requested = Number.parseInt(String(req.query.depth || '1'), 10);
+    if (!Number.isInteger(requested) || requested < 1 || requested > 4) {
+      return res.status(400).json({ error: 'INVALID_DEPTH', maxDepth: 4 });
+    }
+    const data = await readGraph(getDb(), treeId(req), personId, requested, {
+      isOwner: !!tree.is_owner
+    });
+    if (!data) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
+    res.set('Cache-Control', 'private, max-age=30');
     res.json(data);
   } catch (e) {
     next(e);

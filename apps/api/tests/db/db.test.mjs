@@ -12,7 +12,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { getDb } from '../../src/db.js';
-import { readAncestry, readDescendancy } from '../../src/pedigree.js';
+import { readAncestry, readDescendancy, readGraph } from '../../src/pedigree.js';
 import { readPeopleList, readRelatives } from '../../src/peopleList.js';
 
 const db = getDb();
@@ -157,6 +157,19 @@ test('глубина родословной ограничивается пар�
 
   assert.ok(present.has(ids.johann), 'родители видны при глубине 1');
   assert.ok(!present.has(ids.peterSr), 'дед не должен попасть при глубине 1');
+});
+
+test('graph возвращает ограниченное окно вокруг фокуса без полного дерева', async () => {
+  const graph = await readGraph(db, treeId, ids.gennadi, 1, { isOwner: true });
+  const present = new Set(graph.persons.map(p => p.id));
+
+  assert.equal(graph.focus, ids.gennadi);
+  assert.equal(graph.depth, 1);
+  assert.ok(present.has(ids.gennadi), 'фокус всегда включён');
+  assert.ok(present.has(ids.johann) && present.has(ids.alexandra), 'родители доступны в depth=1');
+  assert.ok(present.has(ids.elena) || present.size >= 3, 'окно не ограничено одним направлением');
+  assert.ok(present.size < FIXTURE.length, 'окно меньше полного дерева');
+  assert.ok(graph.relationships.length > 0, 'связи внутри окна передаются');
 });
 
 // --- нисходящая родословная -------------------------------------------

@@ -628,6 +628,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null, isOwner = false }: Props
       <ReactFlow
         nodes={nodes}
         edges={edges}
+        onlyRenderVisibleElements
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         onInit={handleInit}

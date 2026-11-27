@@ -44,7 +44,7 @@ test('compose: ограничение журнала задано один ра�
   assert.match(compose, /max-file: "5"/, 'нет предела числа файлов журнала');
 
   const names = [...compose.matchAll(/^ {4}container_name: (\S+)/gm)].map((m) => m[1]);
-  assert.deepEqual(names.sort(), ['gamlb-api', 'gamlb-postgres', 'gamlb-vault', 'gamlb-vault-unseal', 'gamlb-web']);
+  assert.deepEqual(names.sort(), ['gamlb-api', 'gamlb-dna-worker', 'gamlb-postgres', 'gamlb-vault', 'gamlb-vault-unseal', 'gamlb-web']);
   const withLogging = [...compose.matchAll(/^ {4}logging: \*default-logging$/gm)].length;
   assert.equal(withLogging, names.length, 'не у каждого сервиса есть logging: *default-logging');
 });
