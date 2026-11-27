@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+// Процесс-воркер ДНК (шаг 4 плана, D4/D8 в DECISIONS.md).
+//
+// Зачем отдельный процесс. API больше не считает ДНК и не ставит наборы в очередь
+// (dna.js только отмечает match_status='PENDING'; server.js при старте ничего по ДНК
+// не планирует — см. комментарии там). Этот скрипт — отдельный процесс с собственным
+// пулом соединений: сравнение ДНК (CPU, десятки секунд на пару) не делит с API ни
+// event loop, ни лимит запроса пула (db.js, 120 с).
+//
+// Как берёт работу. PostgreSQL SKIP LOCKED (решение владельца D4 — без нового
+// хранилища): claimPendingBatch атомарно помечает порцию PENDING-наборов как RUNNING
+// и возвращает их id; дальше используется тот же createDnaQueue()/drain() с его
+// повторными попытками и таймаутами, что и раньше — изменился только вызывающий код,
+// не сам алгоритм сопоставления (D92 не трогается).
+//
+// Запуск: node scripts/dna-worker.js (внутри контейнера — отдельный сервис compose,
+// тот же образ api, другая команда).
+import { createDnaQueue } from '../src/dnaQueue.js';
+import { getDb } from '../src/db.js';
+
+const POLL_MS = Number(process.env.DNA_WORKER_POLL_MS) || 3000;
+const BATCH_SIZE = Number(process.env.DNA_WORKER_BATCH_SIZE) || 5;
+
+const queue = createDnaQueue();
+let stopping = false;
+
+async function sweepOnStart() {
+  // Наборы, оставшиеся RUNNING после падения предыдущего воркера, и PENDING,
+  // накопившиеся, пока ни один воркер не работал, — разовая проверка при старте
+  // (переиспользует фильтр шага D7, тот же, что у API при старте раньше).
+  const n = await queue.enqueueAllShared();
+  if (n) console.log('[dna-worker] при старте поставлено в очередь:', n);
+}
+
+async function pollOnce() {
+  const n = await queue.claimPendingBatch(BATCH_SIZE);
+  if (n) console.log('[dna-worker] забрано из очереди:', n);
+  return n;
+}
+
+async function loop() {
+  await sweepOnStart();
+  console.log(`[dna-worker] запущен: опрос каждые ${POLL_MS} мс, пачка до ${BATCH_SIZE}`);
+  while (!stopping) {
+    try { await pollOnce(); }
+    catch (error) { console.error('[dna-worker] опрос не удался:', error.code || error.message); }
+    await new Promise(resolve => setTimeout(resolve, POLL_MS));
+  }
+}
+
+// Корректное завершение: дать текущему проходу досчитаться, не убивать процесс
+// посреди сравнения — PID 1 в контейнере получает SIGTERM при остановке сервиса.
+function requestStop(signal) {
+  console.log(`[dna-worker] получен ${signal}, завершаюсь после текущего опроса`);
+  stopping = true;
+}
+process.on('SIGTERM', () => requestStop('SIGTERM'));
+process.on('SIGINT', () => requestStop('SIGINT'));
+
+loop()
+  .catch(error => { console.error('[dna-worker] остановлен ошибкой:', error.message); process.exitCode = 1; })
+  .finally(async () => { try { await getDb().end(); } catch { /* пул мог не открыться */ } });

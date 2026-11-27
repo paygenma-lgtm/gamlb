@@ -80,6 +80,32 @@ services:
       - ./apps/api/scripts:/app/scripts:ro
       - ./geoip:/app/geoip:ro
 
+  # Процесс-воркер ДНК (шаг 4 плана, D4/D8): тот же образ api, другая команда —
+  # забирает PENDING-наборы (dna_profiles.match_status) через SKIP LOCKED, API их
+  # больше не считает и не ставит в очередь сам (apps/api/scripts/dna-worker.js).
+  # Тестовая копия без DNA_KMS_* не загружает ДНК-файлы, поэтому воркеру почти
+  # нечего делать — сервис здесь ради проверки, что он поднимается и не падает,
+  # а не ради реальной нагрузки.
+  dna-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: gamlb-test-dna-worker
+    command: ["node", "scripts/dna-worker.js"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
+      DATABASE_SSL: "false"
+      UPLOAD_DIR: /app/data/uploads
+      DNA_WORKER_POLL_MS: "2000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - gamlb_test_uploads:/app/data/uploads
+      - ./apps/api/scripts:/app/scripts:ro
+
   web:
     build:
       context: .
