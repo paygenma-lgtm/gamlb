@@ -194,8 +194,17 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     pending.add(id);
     if (!retryTimer) void drain().catch(e => console.error('[dna] queue failure:', e.code || 'QUEUE_FAILED'));
   }
+  // Решение владельца D7 (DECISIONS.md, шаг 4): при старте API в очередь ставятся только
+  // новые наборы (match_status ещё не выставлен) и прерванные (остались в RUNNING после
+  // падения процесса) — а не все совместимые наборы разом. Уже посчитанные совпадения
+  // (NOT_SHARED/NO_DATA/DONE:.../коды ошибок) пересчёт при каждом старте не ждут; принудительный
+  // пересчёт одного набора остаётся отдельным действием (POST …/rematch).
   async function enqueueAllShared() {
-    const { rows } = await database().query(`select d.id from dna_profiles d where ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')} and d.raw_file_document_id is not null`);
+    const { rows } = await database().query(
+      `select d.id from dna_profiles d
+       where ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')}
+         and d.raw_file_document_id is not null
+         and (d.match_status is null or d.match_status = 'RUNNING')`);
     rows.forEach(row => enqueueProfileMatching(row.id)); return rows.length;
   }
   return { enqueueProfileMatching, enqueueAllShared, processProfile, ensureGenotypeStore };
