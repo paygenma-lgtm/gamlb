@@ -111,6 +111,8 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb
       DATABASE_SSL: "false"
+      SEARCH_WORKER_POLL_MS: ${SEARCH_WORKER_POLL_MS:-1000}
+      SEARCH_WORKER_DELAY_MS: ${SEARCH_WORKER_DELAY_MS:-5000}
       UPLOAD_DIR: /app/data/uploads
       DNA_KMS_URL: ${DNA_KMS_URL:-}
       DNA_KMS_TOKEN_FILE: ${DNA_KMS_TOKEN_FILE:-/run/secrets/gamlb-dna-transit-token}
@@ -124,6 +126,31 @@ services:
     volumes:
       - gamlb_uploads:/app/data/uploads
       - ${DNA_KMS_SECRETS_DIR:-/etc/gamlb/secrets}:/run/secrets:ro
+
+  # Очередь хранится в PostgreSQL; перед запуском требуется миграция 044.
+  search-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: gamlb-search-worker
+    command: ["node", "scripts/search-worker.js"]
+    restart: unless-stopped
+    stop_grace_period: 135s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+          cpus: "6"
+    healthcheck:
+      disable: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb
+      DATABASE_SSL: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   # Ключевой сервис ДНК (D78): Vault с шифрованием Transit, только внутри сети compose, порты наружу не публикуются.
   # Хранилище — именованный том gamlb_vault_data (не удалять, иначе все ДНК-файлы станут нечитаемыми);

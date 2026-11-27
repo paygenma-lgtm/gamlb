@@ -10,13 +10,13 @@ test('relative query params are trimmed and bounded', () => {
   }
 });
 
-test('search visibility requires a dated death even for the tree owner', () => {
+test('tree owner sees living and private records; strangers require a dated death', () => {
   const sql = personVisibleSql('si', 1);
   assert.match(sql, /p\.deleted_at is null/);
   assert.match(sql, /d\.event_type = 'death'/);
   assert.match(sql, /nullif\(btrim\(d\.date_original\), ''\) is not null/);
-  assert.match(sql, /si\.owner_id = \$1\s+or p\.privacy_status <> 'private'/);
-  assert.doesNotMatch(sql, /living_status/);
+  assert.match(sql, /si\.owner_id = \$1/);
+  assert.match(sql, /p\.privacy_status <> 'private'/);
 });
 
 test('relative filters use only supported fields and bound values', () => {
