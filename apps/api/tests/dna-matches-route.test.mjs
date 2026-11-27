@@ -36,7 +36,7 @@ function fixtureRows(foreignCount) {
 async function serve(t, foreignCount, extraRows = []) {
   let queries = 0;
   const rows = [...fixtureRows(foreignCount), ...extraRows];
-  t.mock.method(getDb(), 'query', async (sql) => {
+  t.mock.method(getDb(), 'query', async (sql, values) => {
     queries++;
     if (sql.startsWith('select * from trees')) return { rows: [{ id: TREE }] };
     if (sql.startsWith('select id from dna_profiles')) return { rows: [{ id: PROFILE }] };
@@ -44,8 +44,37 @@ async function serve(t, foreignCount, extraRows = []) {
     if (sql.includes('from dna_matches m')) return { rows };
     if (sql.includes('from relationships')) return { rows: RELS };
     if (sql.includes('from persons where id = any')) return { rows: Object.entries(SEX).map(([id, sex]) => ({ id, sex })) };
-    if (sql.includes('select distinct lower(n.surname)')) return { rows: [{ s: 'martens' }, { s: 'krieger' }] };
-    if (sql.includes('group by p.tree_id')) return { rows: [{ tree_id: FOREIGN_TREE, s: 'martens' }, { tree_id: FOREIGN_TREE, s: 'other' }] };
+    // treePublic.describePersonsForMatch — поля человека с другой стороны совпадения,
+    // прежде бравшиеся тем же большим JOIN, что и dna_matches (fixtureRows их задаёт
+    // по matched_person_id, как раньше задавал бы JOIN persons/person_names/events).
+    if (sql.includes('from persons p') && sql.includes('left join person_names')) {
+      const ids = new Set(values[0] || []);
+      const byPersonId = new Map(rows.filter(r => r.matched_person_id).map(r => [r.matched_person_id, r]));
+      return {
+        rows: [...ids].filter(id => byPersonId.has(id)).map(id => {
+          const r = byPersonId.get(id);
+          return {
+            id,
+            given_name: r.matched_given_name ?? null,
+            surname: r.matched_surname ?? null,
+            birth_date: r.matched_birth_date ?? null,
+            death_date: r.matched_death_date ?? null,
+            avatar_document_id: r.matched_avatar_id ?? null,
+            living_status: r.matched_living_status ?? null,
+            privacy_status: r.matched_privacy_status ?? null
+          };
+        })
+      };
+    }
+    // treePublic.listSurnamesInTrees — используется и для своего дерева (TREE),
+    // и для чужих (FOREIGN_TREE) одной и той же формой запроса; вызывающий код
+    // сам выбирает нужный tree_id из результата, лишние строки не мешают.
+    if (sql.includes('from person_names n') && sql.includes('join persons p')) {
+      return { rows: [
+        { tree_id: TREE, surname: 'martens' }, { tree_id: TREE, surname: 'krieger' },
+        { tree_id: FOREIGN_TREE, surname: 'martens' }, { tree_id: FOREIGN_TREE, surname: 'other' }
+      ] };
+    }
     throw new Error('Unexpected query: ' + sql.slice(0, 80));
   });
   const app = express();
@@ -105,7 +134,10 @@ test('число запросов к базе не зависит от числ�
   const big = await serve(t, 200);
   await big.get('?limit=10');
   assert.equal(big.queries(), smallQueries);
-  assert.ok(big.queries() <= 9, 'запросов: ' + big.queries());
+  // Было 9: ADR-DEP-001 (treePublic.describePersonsForMatch) добавил один
+  // пакетный запрос вместо прежнего большого JOIN с persons/person_names/events —
+  // число запросов всё ещё не растёт с числом совпадений (проверено выше).
+  assert.ok(big.queries() <= 10, 'запросов: ' + big.queries());
 });
 
 test('неверные параметры — 400, а не молчаливое исправление', async t => {
