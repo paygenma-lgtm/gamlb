@@ -3,9 +3,9 @@
 .mini-tree-list{display:flex;flex-wrap:wrap;gap:16px;padding:20px 0}
 .mini-tree-list .tree-node{position:static;transform:none}
 .photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px}
-.photo-tile{position:relative;border:1px solid var(--border,#e5ddd0);border-radius:10px;overflow:hidden;padding:0;cursor:pointer;background:var(--card-bg,#fff);text-align:left;aspect-ratio:1;display:flex;flex-direction:column}
+.photo-tile{position:relative;border:1px solid var(--border,#e5ddd0);border-radius:10px;overflow:hidden;padding:0;cursor:pointer;background:var(--card-bg,#fff);text-align:left;aspect-ratio:3 / 2;display:flex;flex-direction:column}
 .photo-tile img{width:100%;height:100%;object-fit:cover;flex:1;min-height:0;filter:blur(.55px);transform:scale(1.01)}
-.photo-detail-image{display:block;width:100%;height:min(60vh,520px);object-fit:contain;border-radius:10px;margin-bottom:16px;background:#0b1d2d}
+.photo-detail-image{display:block;width:100%;height:auto;max-height:min(60vh,520px);aspect-ratio:3 / 2;object-fit:contain;border-radius:10px;margin-bottom:16px;background:#0b1d2d}
 .photo-tile-pdf{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--text-muted,#888);background:#f5f0e8}
 .photo-tile-caption{padding:8px 10px;background:rgba(0,0,0,0.55);color:#fff;position:absolute;bottom:0;left:0;right:0}
 .photo-tile-caption small{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -26,8 +26,9 @@ test('photo grain is softened only in the grid tile', () => {
   assert.doesNotMatch(css, /filter:blur\([^)]*\)[^}]*modal/);
 });
 
-test('all enlarged photos use the same contain box', () => {
+test('photo tiles and enlarged photos use a landscape contain box', () => {
   const detail = source.slice(source.indexOf("function PhotoDetailModal"));
   assert.match(detail, /className="photo-detail-image"/);
-  assert.match(css, /\.photo-detail-image\{[^}]*height:min\(60vh,520px\)[^}]*object-fit:contain/);
+  assert.match(css, /\.photo-tile\{[^}]*aspect-ratio:3 \/ 2/);
+  assert.match(css, /\.photo-detail-image\{[^}]*aspect-ratio:3 \/ 2[^}]*object-fit:contain/);
 });
