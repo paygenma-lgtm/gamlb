@@ -16,7 +16,6 @@ import { removeDnaDerivedFiles } from './dnaFileCleanup.js';
 export async function cleanupProfileGenotype(genotypePath) { return removeDnaDerivedFiles(genotypePath); }
 export async function finalizeDnaReplacement(genotypePath) { return cleanupProfileGenotype(genotypePath); }
 import { runDnaTask } from './dnaJobs.js';
-import { enqueueProfileMatching } from './dnaQueue.js';
 import { loadRelationKeys } from './treeTools.js';
 import { relationCandidates } from './dnaRelationCandidates.js';
 import { parseMatchesQuery, selectMatches } from './dnaMatchView.js';
@@ -66,6 +65,13 @@ async function saveDnaReport(profileId, documentId, report) {
 }
 
 function treeId(req) { return req.params.treeId; }
+// Шаг 4 (D8, DECISIONS.md): API только отмечает набор к пересчёту, сам пересчёт
+// выполняет отдельный процесс apps/api/scripts/dna-worker.js (claimPendingBatch).
+// Раньше здесь был enqueueProfileMatching — синхронная постановка в очередь внутри
+// этого же процесса (см. DECISIONS.md D4/D8 про вынос тяжёлой работы из API).
+async function markPendingMatch(profileId) {
+  await getDb().query("update dna_profiles set match_status='PENDING' where id=$1 and deleted_at is null", [profileId]);
+}
 // ADR-DEP-001 D1: замена прямого select из trees — через публичный интерфейс дерева.
 async function assertTree(ownerId, id) { return getOwnedTree(ownerId, id); }
 
@@ -182,7 +188,7 @@ router.post('/trees/:treeId/dna/profiles/:profileId/file', ...heavy.dnaFile, res
     try { report = await runDnaTask({ task: 'inspect', path: encryptedPath, context }); }
     catch (error) { report = safeDnaReport(error); }
     await saveDnaReport(profile.id, documentId, report);
-    enqueueProfileMatching(profile.id);
+    await markPendingMatch(profile.id);
     res.status(201).json({ documentId, report });
   } catch (error) {
     if (encryptedPath && !sourceCommitted) await fs.rm(encryptedPath, { force: true }).catch(() => {});
@@ -251,7 +257,7 @@ router.patch('/trees/:treeId/dna/profiles/:profileId', async (req, res, next) =>
     // Пересчитываем при любом изменении набора: привязали человека, включили
     // обратно сравнение — совпадения должны обновиться сами. Только при согласии.
     const consentActive = await hasActiveConsent(rows[0].id);
-    if (rows[0].share_for_matching === true && consentActive && rows[0].raw_file_document_id) enqueueProfileMatching(rows[0].id);
+    if (rows[0].share_for_matching === true && consentActive && rows[0].raw_file_document_id) await markPendingMatch(rows[0].id);
   res.json({ profile: publicDnaProfile(rows[0], { consent_active: consentActive }) });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
 });
@@ -264,7 +270,7 @@ router.post('/trees/:treeId/dna/profiles/:profileId/rematch', ...heavy.dnaAction
     if (!profile) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
     if (!profile.raw_file_document_id) return res.status(400).json({ error: 'NO_RAW_FILE' });
     if (profile.share_for_matching !== true || !(await hasActiveConsent(profile.id))) return res.status(400).json({ error: 'MATCHING_NOT_ENABLED' });
-    enqueueProfileMatching(profile.id);
+    await markPendingMatch(profile.id);
     res.status(202).json({ queued: true });
   } catch (e) { next(e); }
 });
@@ -289,7 +295,7 @@ router.post('/trees/:treeId/dna/profiles/:profileId/consent', async (req, res, n
       return { created: inserted.rowCount > 0, profile: updated };
     });
     if (!result) return res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
-    if (result.profile.raw_file_document_id) enqueueProfileMatching(result.profile.id);
+    if (result.profile.raw_file_document_id) await markPendingMatch(result.profile.id);
     res.status(result.created ? 201 : 200).json({ profile: publicDnaProfile(result.profile, { consent_active: true }) });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
 });

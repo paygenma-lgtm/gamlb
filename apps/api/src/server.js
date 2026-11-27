@@ -64,7 +64,6 @@ import { searchRefreshAfterChanges, refreshSearchIndexOnStart } from './searchRe
 import homeRouter from './home.js';
 import treeToolsRouter from './treeTools.js';
 import ydnaRouter from './ydna.js';
-import { enqueueAllShared } from './dnaQueue.js';
 import { status as migrationStatus } from './migrator.js';
 import { csrfProtection, csrfTokenHandler, parseAllowedOrigins } from './csrf.js';
 import { mountAuthLimiters } from './authLimits.js';
@@ -727,12 +726,9 @@ const start = async () => {
   startGeoIp().then(state => { if (state.status === 'ready') console.log(`[geoip] диапазонов загружено: ${state.ranges}`); });
   startLoginRetention();
 
-  // Тесты, загруженные до появления автоматического сравнения, ставим в очередь
-  // после старта. Задержка — чтобы не соревноваться за процессор с запуском.
-  setTimeout(() => {
-    enqueueAllShared()
-      .then(n => { if (n) console.log('[dna] в очередь сравнения поставлено наборов: ' + n); })
-      .catch(err => console.error('[dna] очередь при старте не заполнена:', err.message));
-  }, 8000);
+  // Шаг 4 (D4/D8, DECISIONS.md): постановка в очередь и само сравнение ДНК больше не
+  // живут в API-процессе — отдельный процесс apps/api/scripts/dna-worker.js опрашивает
+  // dna_profiles (match_status) через PostgreSQL SKIP LOCKED. API-процесс после старта
+  // ничего по ДНК не считает и не планирует.
 };
 start().catch(error => { console.error(error); process.exit(1); });

@@ -207,8 +207,26 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
          and (d.match_status is null or d.match_status = 'RUNNING')`);
     rows.forEach(row => enqueueProfileMatching(row.id)); return rows.length;
   }
-  return { enqueueProfileMatching, enqueueAllShared, processProfile, ensureGenotypeStore };
+  // Шаг 4 (D4/D8, DECISIONS.md): claim-запрос для процесса-воркера (apps/api/scripts/dna-worker.js).
+  // Атомарно забирает до limit наборов, отмеченных API как PENDING (dna.js — после загрузки,
+  // согласия или ручного запроса пересчёта), и пробуждает их обработку. for update skip locked —
+  // чтобы несколько работающих копий воркера (на будущее) не забирали один и тот же набор дважды;
+  // сейчас предполагается один воркер, но запрос этого не требует.
+  async function claimPendingBatch(limit = 5) {
+    const { rows } = await database().query(
+      `update dna_profiles set match_status='RUNNING'
+         where id in (
+           select id from dna_profiles
+            where match_status = 'PENDING' and deleted_at is null
+            order by created_at
+            for update skip locked
+            limit $1
+         )
+        returning id`,
+      [limit]
+    );
+    rows.forEach(row => enqueueProfileMatching(row.id));
+    return rows.length;
+  }
+  return { enqueueProfileMatching, enqueueAllShared, claimPendingBatch, processProfile, ensureGenotypeStore };
 }
-const queue = createDnaQueue();
-export const enqueueProfileMatching = queue.enqueueProfileMatching;
-export const enqueueAllShared = queue.enqueueAllShared;

@@ -88,6 +88,43 @@ services:
       # Каталог с файлом токена вне репозитория, только для чтения; путь меняется через DNA_KMS_SECRETS_DIR в .env.
       - ${DNA_KMS_SECRETS_DIR:-/etc/gamlb/secrets}:/run/secrets:ro
 
+  # Процесс-воркер ДНК (шаг 4 плана, D4/D8): тот же образ api, другая команда — забирает
+  # PENDING-наборы (dna_profiles.match_status) через PostgreSQL SKIP LOCKED и сравнивает их;
+  # API сам больше ничего по ДНК не считает и не ставит в очередь (apps/api/scripts/dna-worker.js).
+  # Нужны те же DNA_KMS_*/секреты, что у api: сравнение читает зашифрованные файлы через тот же
+  # ключевой сервис. Лимиты ресурсов — оценка (не измерено на боевой нагрузке), уточнить по
+  # docker stats после включения и скорректировать отдельным шагом.
+  dna-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: gamlb-dna-worker
+    command: ["node", "scripts/dna-worker.js"]
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "4"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb
+      DATABASE_SSL: "false"
+      UPLOAD_DIR: /app/data/uploads
+      DNA_KMS_URL: ${DNA_KMS_URL:-}
+      DNA_KMS_TOKEN_FILE: ${DNA_KMS_TOKEN_FILE:-/run/secrets/gamlb-dna-transit-token}
+      DNA_KMS_KEY_NAME: ${DNA_KMS_KEY_NAME:-gamlb-dna}
+      NODE_EXTRA_CA_CERTS: ${DNA_KMS_CA_FILE:-/run/secrets/vault-ca.pem}
+      DNA_WORKER_POLL_MS: ${DNA_WORKER_POLL_MS:-3000}
+      DNA_WORKER_BATCH_SIZE: ${DNA_WORKER_BATCH_SIZE:-5}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - gamlb_uploads:/app/data/uploads
+      - ${DNA_KMS_SECRETS_DIR:-/etc/gamlb/secrets}:/run/secrets:ro
+
   # Ключевой сервис ДНК (D78): Vault с шифрованием Transit, только внутри сети compose, порты наружу не публикуются.
   # Хранилище — именованный том gamlb_vault_data (не удалять, иначе все ДНК-файлы станут нечитаемыми);
   # TLS-каталог вне репозитория. Порядок включения — ops/dna-kms/RUNBOOK.md; без шагов оттуда сервис закрыт.
