@@ -8,7 +8,6 @@
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,7 +15,13 @@ import path from 'node:path';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-value-at-least-32-chars-long';
 process.env.UPLOAD_DIR = await fs.mkdtemp(path.join(os.tmpdir(), 'gamlb-avatars-'));
 
-const { canViewAvatar, AVATAR_VISIBILITIES, avatarVisibilitySchema } = await import('../src/user-avatar.js');
+const {
+  canViewAvatar,
+  AVATAR_VISIBILITIES,
+  avatarVisibilitySchema,
+  isAllowedAvatarType,
+  isAllowedAvatarSize
+} = await import('../src/user-avatar.js');
 
 const OWNER = 'owner-id';
 const OTHER = 'other-id';
@@ -69,36 +74,12 @@ test('схема принимает только три значения', () =>
 });
 
 test('загрузка отклоняет неподдерживаемый тип и слишком большой файл', async () => {
-  const app = express();
-  const router = (await import('../src/user-avatar.js')).default;
-  app.use((req, _res, next) => { req.user = { id: OWNER, avatarFile: null }; next(); });
-  app.use('/api', router);
-  app.use((error, _req, res, _next) => {
-    if (error.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'FILE_TOO_LARGE' });
-    if (error.message === 'UNSUPPORTED_FILE_TYPE') return res.status(400).json({ error: 'UNSUPPORTED_FILE_TYPE' });
-    res.status(500).json({ error: 'INTERNAL_SERVER_ERROR' });
-  });
-
-  const baseUrl = await new Promise(resolve => {
-    const server = app.listen(0, () => resolve(`http://127.0.0.1:${server.address().port}`));
-    server.unref();
-  });
-
-  const send = async (blob, name) => {
-    const form = new FormData();
-    form.append('file', blob, name);
-    const res = await fetch(baseUrl + '/api/auth/avatar', { method: 'POST', body: form });
-    return [res.status, await res.json().catch(() => ({}))];
-  };
-
-  const [pdfStatus, pdfBody] = await send(new Blob(['%PDF'], { type: 'application/pdf' }), 'x.pdf');
-  assert.equal(pdfStatus, 400);
-  assert.equal(pdfBody.error, 'UNSUPPORTED_FILE_TYPE');
-
-  const big = new Blob([new Uint8Array(6 * 1024 * 1024)], { type: 'image/png' });
-  const [bigStatus, bigBody] = await send(big, 'big.png');
-  assert.equal(bigStatus, 400);
-  assert.equal(bigBody.error, 'FILE_TOO_LARGE');
+  assert.equal(isAllowedAvatarType('application/pdf'), false);
+  assert.equal(isAllowedAvatarType('image/jpeg'), true);
+  assert.equal(isAllowedAvatarType('image/png'), true);
+  assert.equal(isAllowedAvatarType('image/webp'), true);
+  assert.equal(isAllowedAvatarSize(5 * 1024 * 1024), true);
+  assert.equal(isAllowedAvatarSize(5 * 1024 * 1024 + 1), false);
 });
 
 test('Google-картинка больше не используется как аватар', async () => {

@@ -694,6 +694,14 @@ app.use(express.static(new URL('../public', import.meta.url).pathname));
 app.use((error, req, res, _next) => {
   if (error.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'FILE_TOO_LARGE' });
   if (error.message === 'UNSUPPORTED_FILE_TYPE') return res.status(400).json({ error: 'UNSUPPORTED_FILE_TYPE' });
+  if (error.code === 'PLAN_LIMIT_REACHED') {
+    return res.status(error.status || 403).json({
+      error: error.code,
+      resource: error.resource,
+      limit: error.limit,
+      current: error.current
+    });
+  }
   // Неверный uuid или дата от клиента — ошибка ввода (400), а не сбой сервера. В журнал идут
   // только код и функция PostgreSQL: текст ошибки содержит присланное значение.
   if (isPgInputError(error)) {
