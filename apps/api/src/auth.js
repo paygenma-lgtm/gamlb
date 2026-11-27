@@ -1,7 +1,7 @@
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
+import { hashInWorker, compareInWorker } from './bcryptPool.js';
 
 const googleClient = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID,
@@ -9,12 +9,26 @@ const googleClient = new OAuth2Client(
   process.env.GOOGLE_REDIRECT_URI || 'postmessage'
 );
 
+// Решение владельца D2 (DECISIONS.md, 27.11.2026): cost снижен с 12 до 10 для новых
+// хешей паролей. Старые хеши cost 12 продолжают приниматься verifyPassword — cost
+// записан в самом хеше bcrypt, compare не зависит от того, каким cost хеш создан.
+export const PASSWORD_BCRYPT_COST = 10;
+
 export async function hashPassword(password) {
-  return bcrypt.hash(password, 12);
+  return hashInWorker(password, PASSWORD_BCRYPT_COST);
 }
 
 export async function verifyPassword(password, hash) {
-  return bcrypt.compare(password, hash);
+  return compareInWorker(password, hash);
+}
+
+// true — хеш сделан с другим cost, чем текущий целевой: верный пароль стоит
+// пересчитать текущим cost при следующем успешном входе (store.js, server.js).
+export function needsRehash(hash) {
+  if (!hash) return false;
+  const match = /^\$2[aby]\$(\d{2})\$/.exec(hash);
+  if (!match) return false;
+  return Number(match[1]) !== PASSWORD_BCRYPT_COST;
 }
 
 export function issueSession(user) {
@@ -83,10 +97,10 @@ export function generateNumericCode(length = 6) {
 }
 
 export async function hashCode(code) {
-  return bcrypt.hash(code, 10);
+  return hashInWorker(code, 10);
 }
 
 export async function verifyCode(code, hash) {
   if (!hash) return false;
-  return bcrypt.compare(code, hash);
+  return compareInWorker(code, hash);
 }

@@ -12,30 +12,52 @@
 //
 // Запуск: node --test apps/api/tests/auth-hashing.test.mjs
 
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import bcrypt from 'bcryptjs';
 
 process.env.JWT_SECRET ||= 'test-secret-0123456789-0123456789-ok';
 
 const {
   hashPassword,
   verifyPassword,
+  needsRehash,
+  PASSWORD_BCRYPT_COST,
   hashCode,
   verifyCode,
   generateNumericCode,
   issueSession,
   verifySession
 } = await import('../src/auth.js');
+const { terminateBcryptPool } = await import('../src/bcryptPool.js');
 
-test('hashPassword даёт bcrypt-хеш с cost 12, verifyPassword принимает верный пароль и отвергает неверный', async () => {
+// Пул воркеров unref()-нут и не держит процесс сам по себе, но явное завершение
+// после тестов — аккуратнее, чем полагаться только на unref.
+after(() => terminateBcryptPool());
+
+test('hashPassword даёт bcrypt-хеш с cost 10 (D2), verifyPassword принимает верный пароль и отвергает неверный', async () => {
   const password = 'страховка-шага-0-Пароль!42';
   const hash = await hashPassword(password);
 
   assert.notEqual(hash, password, 'хеш не должен совпадать с паролем');
-  assert.match(hash, /^\$2[aby]\$12\$/, 'ожидается bcrypt-хеш с cost 12 (auth.js:13)');
+  assert.match(hash, /^\$2[aby]\$10\$/, 'ожидается bcrypt-хеш с cost 10 (D2, auth.js)');
 
   assert.equal(await verifyPassword(password, hash), true, 'верный пароль должен приниматься');
   assert.equal(await verifyPassword('другой-пароль', hash), false, 'неверный пароль должен отвергаться');
+});
+
+test('verifyPassword принимает старый хеш cost 12 (обратная совместимость D2)', async () => {
+  // Хеш cost 12, посчитанный заранее (не через пул — проверяется только совместимость формата).
+  const legacyHash = bcrypt.hashSync('старый-пароль-12', 12);
+  assert.match(legacyHash, /^\$2[aby]\$12\$/);
+  assert.equal(await verifyPassword('старый-пароль-12', legacyHash), true);
+});
+
+test('needsRehash: true для чужого cost и пустого значения — false, для текущего cost — false', () => {
+  assert.equal(needsRehash(null), false);
+  assert.equal(needsRehash(undefined), false);
+  assert.equal(needsRehash(bcrypt.hashSync('x', 12)), true, 'cost 12 устарел, нужен rehash');
+  assert.equal(needsRehash(bcrypt.hashSync('x', PASSWORD_BCRYPT_COST)), false, 'текущий cost — rehash не нужен');
 });
 
 test('hashCode даёт bcrypt-хеш с cost 10, verifyCode сверяет код и отвечает false на пустой хеш', async () => {
