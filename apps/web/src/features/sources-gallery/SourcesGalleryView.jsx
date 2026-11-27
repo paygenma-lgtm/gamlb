@@ -61,7 +61,7 @@ function PhotosView({ treeId, people }) {
        <div className="photo-grid">{documents.map(d => (
          <button key={d.id} className="photo-tile" onClick={() => setOpenDoc(d)}>
            {d.mime_type.startsWith('image/')
-             ? <img src={'/api/trees/' + treeId + '/documents/' + d.id + '/file'} alt={d.description || d.original_name} loading="lazy"/>
+             ? <img src={'/api/trees/' + treeId + '/documents/' + d.id + '/thumbnail'} alt={d.description || d.original_name} loading="lazy" decoding="async"/>
              : <div className="photo-tile-pdf"><FileText size={28}/><span>PDF</span></div>
            }
            <div className="photo-tile-caption">
@@ -118,7 +118,7 @@ function PhotoDetailModal({ treeId, doc, people, onClose, onDelete, onChanged })
     <div className="modal-card" role="dialog" aria-modal="true" style={{ maxWidth: 560 }}>
       <button className="modal-close" onClick={onClose}><X/></button>
       {doc.mime_type.startsWith('image/')
-        ? <img src={'/api/trees/' + treeId + '/documents/' + doc.id + '/file'} alt={doc.description || doc.original_name} style={{ width: '100%', borderRadius: 10, marginBottom: 16 }}/>
+        ? <img className="photo-detail-image" src={'/api/trees/' + treeId + '/documents/' + doc.id + '/file'} alt={doc.description || doc.original_name}/>
         : <a className="button secondary" href={'/api/trees/' + treeId + '/documents/' + doc.id + '/file'} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', display: 'inline-flex', marginBottom: 16 }}><FileText size={17}/> {t('b-open-pdf')}</a>
       }
       <label>{t('f-caption')}<input value={description} onChange={e => setDescription(e.target.value)} placeholder={t('ph-wedding')}/></label>
