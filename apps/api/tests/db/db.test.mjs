@@ -161,7 +161,17 @@ test('глубина родословной ограничивается пар�
 
 test('graph возвращает ограниченное окно вокруг фокуса без полного дерева', async () => {
   const graph = await readGraph(db, treeId, ids.gennadi, 1, { isOwner: true });
-  const present = new Set(graph.persons.map(p => p.id));
+  const present = new Set(graph.people.map(p => p.id));
+  const full = await readPeopleList(db, treeId, true, {
+    count: 100,
+    offset: 0
+  });
+  const fullById = new Map(full.people.map(person => [person.id, person]));
+  const { rows: fullRelationships } = await db.query(
+    'select id, from_person_id, to_person_id from relationships where tree_id=$1 and deleted_at is null',
+    [treeId]
+  );
+  const fullRelationshipIds = new Set(fullRelationships.map(relationship => relationship.id));
 
   assert.equal(graph.focus, ids.gennadi);
   assert.equal(graph.depth, 1);
@@ -170,6 +180,33 @@ test('graph возвращает ограниченное окно вокруг 
   assert.ok(present.has(ids.elena) || present.size >= 3, 'окно не ограничено одним направлением');
   assert.ok(present.size < FIXTURE.length, 'окно меньше полного дерева');
   assert.ok(graph.relationships.length > 0, 'связи внутри окна передаются');
+  for (const person of graph.people) {
+    const fullPerson = fullById.get(person.id);
+    assert.ok(fullPerson, `персона ${person.id} есть в полном дереве`);
+    assert.equal(person.given_name, fullPerson.givenName);
+    assert.equal(person.surname, fullPerson.surname);
+  }
+  for (const relationship of graph.relationships) {
+    assert.ok(fullRelationshipIds.has(relationship.id), `связь ${relationship.id} есть в полном дереве`);
+  }
+});
+
+test('graph для чужого скрывает живого фокус и не выдаёт private человека', async () => {
+  await db.query("update persons set privacy_status = 'private' where id = $1", [ids.johann]);
+  try {
+    const graph = await readGraph(db, treeId, ids.gennadi, 1, { isOwner: false });
+    const present = new Set(graph.people.map(p => p.id));
+    const focus = graph.people.find(p => p.id === ids.gennadi);
+
+    assert.ok(present.has(ids.gennadi));
+    assert.equal(focus.privacyMasked, true);
+    assert.equal(focus.given_name, undefined);
+    assert.ok(!present.has(ids.johann));
+    assert.ok(!graph.relationships.some(r =>
+      r.from_person_id === ids.johann || r.to_person_id === ids.johann));
+  } finally {
+    await db.query("update persons set privacy_status = 'tree_members' where id = $1", [ids.johann]);
+  }
 });
 
 // --- нисходящая родословная -------------------------------------------

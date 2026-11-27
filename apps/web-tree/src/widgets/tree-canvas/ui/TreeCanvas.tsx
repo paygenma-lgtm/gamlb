@@ -319,6 +319,7 @@ function TreeCanvasInner({ treeId, rootPersonId = null, isOwner = false }: Props
     people
   } = useFamilyTree({
     treeId,
+    windowed: true,
     selectedPersonId,
     lineFor,
     lineMode,
