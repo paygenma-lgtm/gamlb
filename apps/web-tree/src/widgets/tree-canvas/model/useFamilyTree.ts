@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import type { Node } from 'reactflow';
 import { fetchPeople, personKeys } from '@/entities/person/api/personApi';
 import { fetchRelationships, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
+import { fetchTreeGraphWindow, treeGraphKeys } from '@/entities/family-graph/api/treeGraphApi';
 import type { Person } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import type { CardDisplaySettings, CardGhostButton, PersonNodeData } from '@/entities/person/ui/PersonNode';
@@ -66,6 +67,8 @@ export interface UseFamilyTreeResult {
 
 interface Options {
   treeId: string | null;
+  /** Использовать серверное окно вокруг focus вместо полного дерева. */
+  windowed?: boolean;
   selectedPersonId?: string | null;
   /** Человек, чья линия раскрыта. */
   lineFor?: string | null;
@@ -118,6 +121,7 @@ const EMPTY_SET: ReadonlySet<string> = new Set<string>();
  */
 export function useFamilyTree({
   treeId,
+  windowed = false,
   selectedPersonId = null,
   lineFor = null,
   lineMode = 'line',
@@ -140,18 +144,30 @@ export function useFamilyTree({
   pressedArrow = null,
   onAlbumArrow
 }: Options): UseFamilyTreeResult {
+  const graphFocus = lineFor ?? selectedPersonId ?? anchorId;
+  const graphDepth = Math.min(4, Math.max(1, Math.round(Math.max(genUp, genDown))));
+  const useWindow = Boolean(windowed && treeId);
   const results = useQueries({
     queries: [
       {
         queryKey: treeId ? personKeys.all(treeId) : ['people', 'none'],
         queryFn: ({ signal }: { signal: AbortSignal }) => fetchPeople(treeId as string, signal),
-        enabled: Boolean(treeId),
+        enabled: Boolean(treeId && !useWindow),
         staleTime: 30_000
       },
       {
         queryKey: treeId ? relationshipKeys.all(treeId) : ['relationships', 'none'],
         queryFn: ({ signal }: { signal: AbortSignal }) => fetchRelationships(treeId as string, signal),
-        enabled: Boolean(treeId),
+        enabled: Boolean(treeId && !useWindow),
+        staleTime: 30_000
+      },
+      {
+        queryKey: useWindow
+          ? treeGraphKeys.window(treeId as string, graphFocus, graphDepth)
+          : ['tree-graph', 'none'],
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          fetchTreeGraphWindow(treeId as string, graphFocus, graphDepth, signal),
+        enabled: useWindow,
         staleTime: 30_000
       }
     ]
@@ -159,9 +175,13 @@ export function useFamilyTree({
 
   const peopleQuery = results[0];
   const relationshipsQuery = results[1];
+  const graphQuery = results[2];
 
-  const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data]);
-  const relationships = useMemo(() => relationshipsQuery.data ?? [], [relationshipsQuery.data]);
+  const people = useMemo(() => graphQuery.data?.people ?? peopleQuery.data ?? [], [graphQuery.data, peopleQuery.data]);
+  const relationships = useMemo(
+    () => graphQuery.data?.relationships ?? relationshipsQuery.data ?? [],
+    [graphQuery.data, relationshipsQuery.data]
+  );
 
   /**
    * Отсечение скрытых ветвей идёт до построения графа: раскладка должна
@@ -391,7 +411,7 @@ export function useFamilyTree({
     });
   }, [album, albumArrows, display, dna, ghosts, graph.anomalies, layout, lineRoot, metrics, onAddRelative, onAlbumArrow, onCloseGhosts, onEdit, onOpenCard, onOpenDna, onOpenMenu, onToggleLine, selectedPersonId, withPill]);
 
-  const error = (peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
+  const error = (graphQuery.error ?? peopleQuery.error ?? relationshipsQuery.error ?? null) as Error | null;
 
   return {
     people,
@@ -405,10 +425,14 @@ export function useFamilyTree({
     lateUnionRoutes: layout.lateUnionRoutes,
     centreX,
     anomalies: graph.anomalies.length,
-    isLoading: peopleQuery.isLoading || relationshipsQuery.isLoading,
-    isError: peopleQuery.isError || relationshipsQuery.isError,
+    isLoading: graphQuery.isLoading || peopleQuery.isLoading || relationshipsQuery.isLoading,
+    isError: graphQuery.isError || peopleQuery.isError || relationshipsQuery.isError,
     error,
     refetch: () => {
+      if (useWindow) {
+        void graphQuery.refetch();
+        return;
+      }
       void peopleQuery.refetch();
       void relationshipsQuery.refetch();
     }

@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPerson, personKeys, updatePerson } from '@/entities/person/api/personApi';
 import { createRelationship, relationshipKeys } from '@/entities/relationship/api/relationshipApi';
+import { treeGraphKeys } from '@/entities/family-graph/api/treeGraphApi';
 import type { RelativeKind } from '@/entities/relationship/model/relativeKinds';
 import { defaultSexFor, kindByName, linksForNewRelative, relativesOf } from '@/entities/relationship/model/relativeKinds';
 import { wouldCreateCycle } from '@/widgets/tree-canvas/model/visibility';
@@ -234,7 +235,8 @@ export function AddPersonModal({
     onSuccess: async (personId, values) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: personKeys.all(treeId) }),
-        queryClient.invalidateQueries({ queryKey: relationshipKeys.all(treeId) })
+        queryClient.invalidateQueries({ queryKey: relationshipKeys.all(treeId) }),
+        queryClient.invalidateQueries({ queryKey: treeGraphKeys.all(treeId) })
       ]);
       onCreated?.(personId);
       onClose();

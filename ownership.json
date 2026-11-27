@@ -79,7 +79,7 @@
     "login_failures": { "owner": "identity", "writers": ["adminActivity"], "status": "single-writer", "note": "same as login_events" },
     "messages": { "owner": "messages", "writers": ["admin", "genealogy", "home", "joinRequests", "messages"], "status": "multi-writer", "note": "five writers; same insert shape" },
     "password_resets": { "owner": "identity", "writers": ["store"], "status": "single-writer", "note": "" },
-    "person_closure": { "owner": "tree", "writers": ["db triggers (migration 013)"], "status": "single-writer", "note": "no access in src; maintained by triggers on family_members/persons" },
+    "person_closure": { "owner": "tree", "writers": ["db triggers (migration 013)"], "status": "single-writer", "note": "read by pedigree.js graph window; maintained by triggers on family_members/persons" },
     "person_names": { "owner": "tree", "writers": ["genealogy"], "status": "single-writer", "note": "single writer" },
     "person_notes": { "owner": "tree", "writers": ["scripts/import-grandma.mjs"], "status": "single-writer", "note": "no writer in src; written by scripts/import-grandma.mjs; read by genealogy.js:455" },
     "persons": { "owner": "tree", "writers": ["genealogy"], "status": "single-writer", "note": "single writer" },

@@ -66,6 +66,7 @@ import treeToolsRouter from './treeTools.js';
 import ydnaRouter from './ydna.js';
 import { status as migrationStatus } from './migrator.js';
 import { csrfProtection, csrfTokenHandler, parseAllowedOrigins } from './csrf.js';
+import { MODULE_REGISTRY } from './moduleRegistry.js';
 import { mountAuthLimiters } from './authLimits.js';
 import { registerAccount, issueVerificationCode } from './registration.js';
 import { TRUST_PROXY_HOPS } from './trustProxy.js';
@@ -671,6 +672,11 @@ app.post('/api/auth/logout-all', requireUser, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.get('/api/modules', requireUser, (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ modules: MODULE_REGISTRY });
+});
+
 app.use('/api', requireUser, genealogyRouter);
 app.use('/api', requireUser, messagesRouter);
 app.use('/api', requireUser, homeRouter);
@@ -688,6 +694,14 @@ app.use(express.static(new URL('../public', import.meta.url).pathname));
 app.use((error, req, res, _next) => {
   if (error.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'FILE_TOO_LARGE' });
   if (error.message === 'UNSUPPORTED_FILE_TYPE') return res.status(400).json({ error: 'UNSUPPORTED_FILE_TYPE' });
+  if (error.code === 'PLAN_LIMIT_REACHED') {
+    return res.status(error.status || 403).json({
+      error: error.code,
+      resource: error.resource,
+      limit: error.limit,
+      current: error.current
+    });
+  }
   // Неверный uuid или дата от клиента — ошибка ввода (400), а не сбой сервера. В журнал идут
   // только код и функция PostgreSQL: текст ошибки содержит присланное значение.
   if (isPgInputError(error)) {

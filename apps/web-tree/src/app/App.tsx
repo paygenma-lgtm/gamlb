@@ -141,11 +141,13 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
 
   const { people, relationships, isLoading, isError } = useFamilyTree({
     treeId,
+    windowed: view === 'canvas',
     selectedPersonId,
     lineFor,
     lineMode,
     genUp,
-    genDown
+    genDown,
+    anchorId: rootPersonId
   });
   const selected = people.find((person) => person.id === selectedPersonId) ?? null;
 
