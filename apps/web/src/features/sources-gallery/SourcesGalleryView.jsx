@@ -55,7 +55,7 @@ function PhotosView({ treeId, people }) {
     }/>
     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,application/pdf" multiple style={{ display: 'none' }} onChange={e => { if (e.target.files.length) handleFiles(e.target.files); e.target.value = ''; }}/>
     {error && <div className="form-error"><AlertCircle size={15}/> {error}</div>}
-    <section className="panel">
+    <section className="panel photo-panel">
       {documents === null ? <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('b-loading')}</p> :
        documents.length === 0 ? <EmptyState icon={Image} title={t('e-nothing')} text={t('et-photos')} action={<Button onClick={() => fileRef.current && fileRef.current.click()}><Upload size={17}/> {t('s-upload2')}</Button>}/> :
        <div className="photo-grid">{documents.map(d => (

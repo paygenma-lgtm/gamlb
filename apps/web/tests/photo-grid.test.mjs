@@ -20,15 +20,19 @@ test('photo grid uses reduced thumbnails while detail view keeps originals', () 
   assert.match(detail, /documents\/' \+ doc\.id \+ '\/file'/);
 });
 
-test('photo grain is softened only in the grid tile', () => {
-  assert.match(css, /\.photo-tile img\{[^}]*filter:blur\(\.55px\)/);
-  assert.match(css, /\.photo-tile img\{[^}]*transform:scale\(1\.01\)/);
-  assert.doesNotMatch(css, /filter:blur\([^)]*\)[^}]*modal/);
+test('photo grid shows six sharp thumbnails per row on desktop', () => {
+  assert.match(css, /\.photo-grid\{[^}]*grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+  assert.doesNotMatch(css, /\.photo-tile img\{[^}]*filter:/);
+  assert.doesNotMatch(css, /\.photo-tile img\{[^}]*transform:/);
 });
 
 test('photo tiles and enlarged photos use a landscape contain box', () => {
   const detail = source.slice(source.indexOf("function PhotoDetailModal"));
   assert.match(detail, /className="photo-detail-image"/);
-  assert.match(css, /\.photo-tile\{[^}]*aspect-ratio:3 \/ 2/);
+  assert.match(css, /\.photo-tile\{[^}]*aspect-ratio:1 \/ 1[^}]*/);
+  assert.match(css, /\.photo-tile\{[^}]*border-radius:16px/);
+  assert.match(css, /\.photo-tile img\{[^}]*object-position:50% 20%/);
+  assert.match(css, /\.panel\.photo-panel\{[^}]*background:transparent[^}]*border:0/);
+  assert.match(source, /className="panel photo-panel"/);
   assert.match(css, /\.photo-detail-image\{[^}]*aspect-ratio:3 \/ 2[^}]*object-fit:contain/);
 });
