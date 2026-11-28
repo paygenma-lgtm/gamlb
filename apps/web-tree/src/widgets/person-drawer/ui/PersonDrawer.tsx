@@ -9,6 +9,7 @@ import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton'
 import { documentFileUrl, initialsOf } from '@/shared/lib/safe';
 import { childrenOf, spousesOf } from '@/widgets/tree-canvas/model/layout';
 import { DeletePersonButton } from '@/features/delete-person/ui/DeletePersonButton';
+import { SetRootPersonButton } from '@/features/set-root-person/ui/SetRootPersonButton';
 import { byBirthOldestFirst } from '../model/birthOrder';
 
 type TabId = 'overview' | 'events' | 'relations' | 'notes';
@@ -44,6 +45,10 @@ interface Props {
    * выполнит.
    */
   readOnly?: boolean;
+  /** Текущее главное лицо дерева; null — не назначено. */
+  rootPersonId?: string | null;
+  /** Владелец назначил этого человека главным. */
+  onRootChanged?: (id: string) => void;
 }
 
 /**
@@ -92,7 +97,9 @@ export function PersonDrawer({
   onShowFamily,
   album = false,
   onOpenInTree,
-  readOnly = false
+  readOnly = false,
+  rootPersonId = null,
+  onRootChanged
 }: Props) {
   const { t } = useLang();
   const [active, setActive] = useState<TabId>('overview');
@@ -257,6 +264,10 @@ export function PersonDrawer({
                     фотографию можно было только смотреть: загружали её в старом виджете
                     на главной, куда вошедший больше не попадает. */}
                 <PersonPhotoButton person={person} className="mt-3" />
+
+                {onRootChanged ? (
+                  <SetRootPersonButton person={person} isRoot={person.id === rootPersonId} onChanged={onRootChanged} />
+                ) : null}
               </>
             )}
 

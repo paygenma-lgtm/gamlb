@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { SiteHeader } from '@/shared/ui/SiteHeader';
 import { SiteFooter } from '@/shared/ui/SiteFooter';
@@ -47,7 +47,10 @@ interface Props {
  * холст, подвал. Отдельным приложением во весь экран он быть не должен —
  * человек переходит сюда из того же меню, что и в остальные разделы.
  */
-export function App({ treeId, treeName, rootPersonId = null, user = null, role = 'viewer', focusPersonId = null, startView = null }: Props) {
+export function App({ treeId, treeName, rootPersonId: serverRootId = null, user = null, role = 'viewer', focusPersonId = null, startView = null }: Props) {
+  // Главное лицо: стартует с сервера и меняется, когда владелец назначил другого.
+  const [rootPersonId, setRootPersonId] = useState<string | null>(serverRootId);
+  useEffect(() => setRootPersonId(serverRootId), [serverRootId, treeId]);
   const {
     selectedPersonId,
     mode,
@@ -293,6 +296,8 @@ export function App({ treeId, treeName, rootPersonId = null, user = null, role =
               onShowFamily={showFamily}
               album={album && view === 'canvas'}
               readOnly={role !== 'owner'}
+              rootPersonId={rootPersonId}
+              {...(role === 'owner' ? { onRootChanged: setRootPersonId } : {})}
               // «Открыть в древе»: обратно в «Древо», человек выбран, камера
               // едет к нему.
               onOpenInTree={(id) => {
