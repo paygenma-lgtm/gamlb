@@ -1,0 +1,27 @@
+name: GAMLB Greek archival documents
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '46 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: gamlb-greek-archive
+  cancel-in-progress: false
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pypdf==5.9.0
+      - run: python greek_archive/process.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gamlb-greek-archive-${{ github.run_number }}
+          path: |
+            greek_archive/GAMLB_GREEKS_*.zip
+          retention-days: 30
+          if-no-files-found: error
