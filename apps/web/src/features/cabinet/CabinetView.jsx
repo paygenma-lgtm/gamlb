@@ -56,6 +56,25 @@ function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChange
   const [mode, setMode] = useState('user');
   // Адрес /app?section=cabinet&tab=<вкладка> открывает нужную вкладку; неизвестное значение — «Панель».
   const [page, setPage] = useState(() => (CABINET_TABS.includes(initialTab) ? initialTab : 'dashboard'));
+  useEffect(() => {
+    const saved = localStorage.getItem('gamlb_last_cabinet_tab');
+    if (!initialTab && CABINET_TABS.includes(saved)) setPage(saved);
+  }, [initialTab]);
+  useEffect(() => {
+    localStorage.setItem('gamlb_last_cabinet_tab', page);
+    const url = new URL(window.location.href);
+    url.searchParams.set('section', 'cabinet');
+    url.searchParams.set('tab', page);
+    window.history.replaceState({ section: 'cabinet', tab: page }, '', url);
+  }, [page]);
+  useEffect(() => {
+    function onPopState(event) {
+      const tab = event.state && event.state.tab;
+      setPage(CABINET_TABS.includes(tab) ? tab : 'dashboard');
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const isAdmin = Boolean(user && (user.isAdmin || user.role === 'admin'));
   const ownsTree = Boolean(tree && tree.role === 'owner');
 

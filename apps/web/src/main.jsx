@@ -167,15 +167,24 @@ const ROUTABLE_SECTIONS = new Set([
 const CABINET_TAB_ALIASES = { profile: 'account', privacy: 'privacy', access: 'privacy' };
 // Инструменты древа: открываются из «Обзора», в адресе и истории браузера есть, но по прямой ссылке не читаются.
 const TREE_TOOL_SECTIONS = ['consistency', 'tree-stats', 'tree-matches'];
+const APP_SECTION_STORAGE = 'gamlb_last_app_section';
+const CABINET_TAB_STORAGE = 'gamlb_last_cabinet_tab';
 function readRoute() {
   try {
     const p = new URLSearchParams(window.location.search);
-    const section = p.get('section');
+    const requested = p.get('section');
+    let section = requested;
+    if (!section) {
+      const saved = localStorage.getItem(APP_SECTION_STORAGE);
+      section = saved && (ROUTABLE_SECTIONS.has(saved) || TREE_TOOL_SECTIONS.includes(saved)) ? saved : null;
+    }
     // Прежний раздел «Родство» объединён с разделом «Отношения» в древе.
     if (section === 'kinship') { window.location.replace('/tree/?view=relationships'); return { section: null, tab: null }; }
     if (section && Object.prototype.hasOwnProperty.call(CABINET_TAB_ALIASES, section)) return { section: 'cabinet', tab: CABINET_TAB_ALIASES[section] };
     const resolved = section === 'dna' && p.get('tab') === 'matches' ? 'dna-matches' : section === 'dna' && p.get('tab') === 'kits' ? 'dna-kits' : section;
-    return { section: resolved && ROUTABLE_SECTIONS.has(resolved) ? resolved : null, tab: p.get('tab') };
+    const savedCabinetTab = localStorage.getItem(CABINET_TAB_STORAGE);
+    const tab = p.get('tab') || (resolved === 'cabinet' && savedCabinetTab ? savedCabinetTab : null);
+    return { section: resolved && ROUTABLE_SECTIONS.has(resolved) ? resolved : null, tab };
   } catch { return { section: null, tab: null }; }
 }
 
@@ -257,9 +266,10 @@ function App({ user, plan, onLogout }) {
   // каждого места, меняющего раздел, отдельно помнить про историю.
   const skipNextHistoryPush = useRef(true);
   useEffect(() => {
+    localStorage.setItem(APP_SECTION_STORAGE, active);
     const url = new URL(window.location.href);
     url.searchParams.set('section', active);
-    if (['dna', 'dna-matches', 'ydna', 'mtdna', 'dna-tools', 'dna-kits'].includes(active)) url.searchParams.delete('tab');
+    if (active !== 'cabinet') url.searchParams.delete('tab');
     if (skipNextHistoryPush.current) {
       // Самая первая отрисовка: адрес уже соответствует разделу (или ещё нет,
       // если раздел выбран по умолчанию) — фиксируем текущее состояние без
