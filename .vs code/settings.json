@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python C:/GAMLB-SERVER/GAMLB-master/.claude/hooks/inject_context.py"
+            "command": "node .vs code/hooks/guard-launch.mjs"
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python C:/GAMLB-SERVER/GAMLB-master/.claude/hooks/reanchor_rules.py"
+            "command": "python C:\VS CODE
           }
         ]
       }
