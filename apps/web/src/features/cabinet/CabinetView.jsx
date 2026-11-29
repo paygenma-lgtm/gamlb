@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   ShieldCheck, X, AlertCircle, MessageCircle, Plus, Download, Settings, TreePine, Users,
-  LayoutDashboard, User, CreditCard, Upload
+  LayoutDashboard, User, CreditCard, Upload, Trash2
 } from 'lucide-react';
 import { apiFetch, apiUpload } from '../../shared/api.js';
 import { Button, PageTitle, EmptyState } from '../../shared/ui.jsx';
@@ -51,7 +51,7 @@ const WORK_ITEMS = [
 ];
 const TAB_ICONS = { account: User, privacy: ShieldCheck, trees: TreePine, prefs: Settings, plan: CreditCard };
 
-function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, renderSection, onLogout }) {
+function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChanged, onOpenTree, onDeleteTree, renderSection, onLogout }) {
   const { t } = useLang();
   const [mode, setMode] = useState('user');
   // Адрес /app?section=cabinet&tab=<вкладка> открывает нужную вкладку; неизвестное значение — «Панель».
@@ -91,7 +91,7 @@ function CabinetView({ initialTab, user, plan, tree, treeId, trees, onTreeChange
               membersSlot={<MembersView treeId={treeId}/>}/>}
             {/* Вкладка «Деревья»: два блока, свои и с доступом. */}
             {page === 'trees'   && <>
-              <MyTreesView trees={trees} onOpenTree={onOpenTree} onTreeChanged={onTreeChanged}/>
+              <MyTreesView trees={trees} onOpenTree={onOpenTree} onTreeChanged={onTreeChanged} onDeleteTree={onDeleteTree}/>
               <SharedTreesView trees={trees} onOpenTree={onOpenTree}/>
             </>}
             {page === 'prefs'   && <PreferencesView/>}
@@ -578,7 +578,7 @@ function eventLine(t, event) {
   return `${t(EVENT_LABELS[event.type] || 'cab-ev-other')} ${who}, ${event.date || ''}`.trim();
 }
 
-function MyTreesView({ trees, onOpenTree, onTreeChanged }) {
+function MyTreesView({ trees, onOpenTree, onTreeChanged, onDeleteTree }) {
   const { t } = useLang();
   const own = (trees || []).filter(tr => tr.role === 'owner');
   const [selectedId, setSelectedId] = useState(null);
@@ -587,6 +587,7 @@ function MyTreesView({ trees, onOpenTree, onTreeChanged }) {
   const [editing, setEditing] = useState(false);
   const [about, setAbout] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
   const selected = own.find(tr => tr.id === selectedId) || own[0] || null;
 
@@ -599,6 +600,22 @@ function MyTreesView({ trees, onOpenTree, onTreeChanged }) {
       .catch(e => { if (alive) setSummaryError((e.body && e.body.error) || e.message); });
     return () => { alive = false; };
   }, [selected && selected.id]);
+
+  async function deleteOwnedTree(tr) {
+    setDeletingId(tr.id);
+    setSummaryError('');
+    try {
+      if (!onDeleteTree) throw new Error(t('x-error'));
+      const deleted = await onDeleteTree(tr.id);
+      if (!deleted) return;
+      if (onTreeChanged) await onTreeChanged();
+      if (selectedId === tr.id) setSelectedId(null);
+    } catch (e) {
+      setSummaryError((e.body && e.body.error) || e.message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function saveAbout() {
     if (!selected) return;
@@ -639,6 +656,9 @@ function MyTreesView({ trees, onOpenTree, onTreeChanged }) {
                     <Button secondary onClick={() => onOpenTree(tr.id, 'import')}><Upload size={14}/> {t('cab-act-import')}</Button>
                     <a className="button secondary" href={'/api/trees/' + tr.id + '/export/gedcom'} download><Download size={14}/> {t('cab-act-gedcom')}</a>
                     <a className="button secondary" href={'/api/trees/' + tr.id + '/backup'} download><Download size={14}/> {t('cab-backup')}</a>
+                    <Button secondary disabled={deletingId === tr.id} onClick={() => deleteOwnedTree(tr)} aria-label={`${t('b-del-tree')}: ${tr.name || tr.id}`}>
+                      <Trash2 size={14}/> {deletingId === tr.id ? t('b-delete2') + '…' : t('b-del-tree')}
+                    </Button>
                   </div>
                 </td>
               </tr>

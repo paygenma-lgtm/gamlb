@@ -327,11 +327,16 @@ function App({ user, plan, onLogout }) {
   function openTreeSection(id, section) { if (id) setCurrentTreeId(id); switchSection(section); }
 
   async function deleteTree(id) {
-    if (!window.confirm(t('c-tree'))) return;
-    await apiFetch('/trees/' + id, { method: 'DELETE' });
-    const remaining = trees.filter(t => t.id !== id);
-    setTrees(remaining);
-    if (currentTreeId === id) setCurrentTreeId(remaining[0] ? remaining[0].id : null);
+    if (!window.confirm(t('c-tree'))) return false;
+    try {
+      await apiFetch('/trees/' + id, { method: 'DELETE' });
+      const remaining = trees.filter(t => t.id !== id);
+      setTrees(remaining);
+      if (currentTreeId === id) setCurrentTreeId(remaining[0] ? remaining[0].id : null);
+      return true;
+    } catch (e) {
+      throw e;
+    }
   }
 
 
@@ -396,7 +401,7 @@ function App({ user, plan, onLogout }) {
         {active === 'tree-matches'  && <TreeMatchesView treeId={currentTreeId}/>}
 
         {active === 'member'    && <MemberPage/>}
-        {active === 'cabinet'   && <CabinetView initialTab={route.tab} user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} renderSection={sectionContent} onLogout={onLogout}/>}
+        {active === 'cabinet'   && <CabinetView initialTab={route.tab} user={user} plan={plan} tree={currentTree} treeId={currentTreeId} trees={trees} onTreeChanged={loadTrees} onOpenTree={openTreeSection} onDeleteTree={deleteTree} renderSection={sectionContent} onLogout={onLogout}/>}
       </div>
       <SiteFooter/>
     </main>
