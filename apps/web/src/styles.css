@@ -2,9 +2,11 @@
 .form-error{display:flex;align-items:center;gap:7px;color:#c0392b;font-size:12px;margin-bottom:16px;padding:9px 12px;background:#fdf0ee;border-radius:6px;border-left:3px solid #c0392b}
 .mini-tree-list{display:flex;flex-wrap:wrap;gap:16px;padding:20px 0}
 .mini-tree-list .tree-node{position:static;transform:none}
-.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px}
-.photo-tile{position:relative;border:1px solid var(--border,#e5ddd0);border-radius:10px;overflow:hidden;padding:0;cursor:pointer;background:var(--card-bg,#fff);text-align:left;aspect-ratio:1;display:flex;flex-direction:column}
-.photo-tile img{width:100%;height:100%;object-fit:cover;flex:1;min-height:0}
+.photo-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.photo-tile{position:relative;border:1px solid var(--border,#e5ddd0);border-radius:16px;overflow:hidden;padding:0;cursor:pointer;background:var(--card-bg,#fff);text-align:left;aspect-ratio:1 / 1;display:flex;flex-direction:column}
+.photo-tile img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;flex:1;min-height:0}
+.panel.photo-panel{background:transparent;border:0;box-shadow:none;padding:0}
+.photo-detail-image{display:block;width:100%;height:auto;max-height:min(60vh,520px);aspect-ratio:3 / 2;object-fit:contain;border-radius:10px;margin-bottom:16px;background:#0b1d2d}
 .photo-tile-pdf{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--text-muted,#888);background:#f5f0e8}
 .photo-tile-caption{padding:8px 10px;background:rgba(0,0,0,0.55);color:#fff;position:absolute;bottom:0;left:0;right:0}
 .photo-tile-caption small{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -643,3 +645,7 @@ body, .app-shell { background: #0f2133; }
 .persons-page { width: 1100px; max-width: 100%; margin: 0 auto; }
 .persons-table .persons-group th { padding: 18px 12px 8px; border-bottom: 1px solid rgba(255,255,255,.09); color: #d9a441; font-size: 13px; letter-spacing: 1px; }
 .persons-group-count { margin-left: 8px; color: #8fa8bd; font-size: 11px; font-weight: 400; letter-spacing: 0; }
+
+@media (max-width: 720px) {
+  .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+}

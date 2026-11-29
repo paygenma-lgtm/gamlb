@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const web = new URL('../', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, web), 'utf8');
@@ -83,7 +84,7 @@ function sources(dir, out = []) {
 test('каждая cookie и запись браузера из перечня есть в исходниках сайта или сервера', async () => {
   const { COOKIE_ITEMS } = await model();
   assert.ok(COOKIE_ITEMS.length >= 10);
-  const appsDir = path.resolve(new URL('../../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  const appsDir = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
   const files = sources(appsDir).filter((f) => !f.endsWith(path.join('features', 'cabinet', 'privacyModel.js')) && !f.endsWith('PrivacyPage.jsx'));
   const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
   for (const item of COOKIE_ITEMS) assert.ok(text.includes(item.needle || item.name), item.name);

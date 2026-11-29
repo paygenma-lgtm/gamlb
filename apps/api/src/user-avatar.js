@@ -33,11 +33,19 @@ export const avatarVisibilitySchema = z.enum(['everyone', 'only_me', 'nobody']);
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
+export function isAllowedAvatarType(mimetype) {
+  return ALLOWED_AVATAR_TYPES.has(mimetype);
+}
+
+export function isAllowedAvatarSize(size) {
+  return Number.isFinite(size) && size <= AVATAR_MAX_BYTES;
+}
+
 const avatarUpload = multer({
   dest: uploadDir,
   limits: { fileSize: AVATAR_MAX_BYTES },
   fileFilter: (_req, file, cb) => {
-    if (ALLOWED_AVATAR_TYPES.has(file.mimetype)) return cb(null, true);
+    if (isAllowedAvatarType(file.mimetype)) return cb(null, true);
     cb(new Error('UNSUPPORTED_FILE_TYPE'));
   }
 });

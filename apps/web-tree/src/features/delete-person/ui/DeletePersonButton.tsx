@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deletePerson, personKeys } from '@/entities/person/api/personApi';
 import { relationshipKeys } from '@/entities/relationship/api/relationshipApi';
+import { treeGraphKeys } from '@/entities/family-graph/api/treeGraphApi';
 import type { Person } from '@/entities/person/model/types';
 import { useTreeStore } from '@/shared/model/treeStore';
 
@@ -39,7 +40,8 @@ export function DeletePersonButton({ person, onDeleted }: Props) {
       forgetPerson(person.id);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: personKeys.all(person.treeId) }),
-        queryClient.invalidateQueries({ queryKey: relationshipKeys.all(person.treeId) })
+        queryClient.invalidateQueries({ queryKey: relationshipKeys.all(person.treeId) }),
+        queryClient.invalidateQueries({ queryKey: treeGraphKeys.all(person.treeId) })
       ]);
       onDeleted();
     }

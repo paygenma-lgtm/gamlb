@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { personKeys } from '@/entities/person/api/personApi';
+import { treeGraphKeys } from '@/entities/family-graph/api/treeGraphApi';
 import type { Person } from '@/entities/person/model/types';
 import { ApiError } from '@/shared/api/client';
 import { useLang } from '@/shared/i18n/useLang';
@@ -65,6 +66,7 @@ export function PersonPhotoButton({ person, label, className }: Props) {
       // обновляется весь список, иначе фотография появится только после
       // перезагрузки страницы.
       await queryClient.invalidateQueries({ queryKey: personKeys.all(person.treeId) });
+      await queryClient.invalidateQueries({ queryKey: treeGraphKeys.all(person.treeId) });
     },
     onError: (cause) => setError(errorKey(cause))
   });

@@ -6,6 +6,7 @@ import { personKeys, updatePerson } from '@/entities/person/api/personApi';
 import type { Person, PersonInput } from '@/entities/person/model/types';
 import type { Relationship } from '@/entities/relationship/model/types';
 import { relationshipKeys, updateRelationship, type MarriagePatch } from '@/entities/relationship/api/relationshipApi';
+import { treeGraphKeys } from '@/entities/family-graph/api/treeGraphApi';
 import { editPersonSchema, type EditPersonOutput, type EditPersonValues } from '../model/schema';
 import { composeDate, parseDateParts } from '../model/dateParts';
 import { PersonPhotoButton } from '@/features/person-photo/ui/PersonPhotoButton';
@@ -197,6 +198,7 @@ export function EditPersonModal({ person, relationships = [], people = [], onClo
     onSuccess: async (personId) => {
       await queryClient.invalidateQueries({ queryKey: personKeys.all(person.treeId) });
       await queryClient.invalidateQueries({ queryKey: relationshipKeys.all(person.treeId) });
+      await queryClient.invalidateQueries({ queryKey: treeGraphKeys.all(person.treeId) });
       onSaved?.(personId);
       onClose();
     }

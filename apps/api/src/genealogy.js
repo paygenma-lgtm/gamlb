@@ -17,7 +17,7 @@ import {
   syncMarriageEvent,
   importGedcomFamily
 } from './familyProjection.js';
-import { readAncestry, readDescendancy, clampGenerations } from './pedigree.js';
+import { readAncestry, readDescendancy, readGraph, clampGenerations, parseGraphDepth } from './pedigree.js';
 import { readPeopleList, readRelatives, buildPageLinks, clampCount, clampOffset } from './peopleList.js';
 import { parseFields, isLiving, notLivingSql, visibilityCondition } from './privacy.js';
 import { makeThumbnail } from './utils/thumbnail.js';
@@ -29,6 +29,7 @@ import { markOcrFailed } from './ocrStatus.js';
 import { deleteTreeWithFiles } from './treeDelete.js';
 import { relationshipInputError, isDuplicateRelationshipError } from './relationshipGuard.js';
 import { heavy } from './heavyLimits.js';
+import { assertPlanLimit } from './planLimits.js';
 
 const router = Router();
 router.param('documentId', async (req, res, next, id) => {
@@ -167,10 +168,13 @@ router.get('/trees', async (req, res, next) => {
 router.post('/trees', async (req, res, next) => {
   try {
     const data = treeSchema.parse(req.body);
-    const { rows } = await getDb().query(
-      'insert into trees(owner_id,name,description) values($1,$2,$3) returning *',
-      [req.user.id, data.name, data.description || null]
-    );
+    const { rows } = await withTransaction(async (c) => {
+      await assertPlanLimit(c, req.user.id, 'trees');
+      return c.query(
+        'insert into trees(owner_id,name,description) values($1,$2,$3) returning *',
+        [req.user.id, data.name, data.description || null]
+      );
+    });
     res.status(201).json({ tree: rows[0] });
   } catch (e) {
     if (e instanceof z.ZodError)
@@ -782,9 +786,10 @@ router.post('/trees/:treeId/people', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const d = personSchema.parse(req.body);
-    const birthPlace = d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace) : null;
-    const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace) : null;
     const person = await withTransaction(async (c) => {
+      await assertPlanLimit(c, req.user.id, 'persons');
+      const birthPlace = d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace) : null;
+      const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace) : null;
       const p = (
         await c.query(
           'insert into persons(tree_id,privacy_status,sex,living_status,grandma_number) values($1,$2,$3,$4,$5) returning *',
@@ -973,36 +978,98 @@ router.get('/trees/:treeId/descendancy', async (req, res, next) => {
   }
 });
 
+router.get('/trees/:treeId/graph', ...heavy.graph, async (req, res, next) => {
+  try {
+    const tree = await assertTreeRead(req.user.id, treeId(req));
+    let personId = String(req.query.focus || '');
+    if (personId && !/^[0-9a-fA-F-]{36}$/.test(personId)) {
+      return res.status(400).json({ error: 'INVALID_PERSON' });
+    }
+    if (!personId) {
+      const { rows: rootRows } = await getDb().query(
+        `select p.id
+           from persons p
+          where p.tree_id=$1 and p.deleted_at is null
+            and ${visibilityCondition('p', 2)}
+          order by p.created_at,p.id
+          limit 1`,
+        [treeId(req), !!tree.is_owner]
+      );
+      personId = rootRows[0]?.id || '';
+    }
+    if (!personId) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
+    const requested = parseGraphDepth(req.query.depth);
+    const data = await readGraph(getDb(), treeId(req), personId, requested, {
+      isOwner: !!tree.is_owner
+    });
+    if (!data) return res.status(404).json({ error: 'PERSON_NOT_FOUND' });
+    res.set('Cache-Control', 'private, max-age=30');
+    res.json(data);
+  } catch (e) {
+    if (e.code === 'INVALID_DEPTH') return res.status(400).json({ error: e.code, maxDepth: e.maxDepth });
+    if (e.code === 'GRAPH_TOO_LARGE') return res.status(429).json({ error: e.code, maxNodes: e.maxNodes });
+    next(e);
+  }
+});
+
 // Связи. Если один из участников связи скрыт от этого пользователя, сама
 // связь тоже не выдаётся: иначе по ней можно было бы восстановить факт
 // существования скрытой персоны и её место в древе.
 router.get('/trees/:treeId/relationships', async (req, res, next) => {
   try {
     const tree = await assertTreeRead(req.user.id, treeId(req));
+    const countParam = req.query.count !== undefined;
+    const offsetParam = req.query.offset !== undefined;
+    const paginated = countParam || offsetParam;
+    const count = paginated ? clampCount(req.query.count) : 0;
+    const offset = paginated ? clampOffset(req.query.offset) : 0;
+    const db = getDb();
+    const baseWhere =
+      `r.tree_id = $1
+       and r.deleted_at is null and a.deleted_at is null and b.deleted_at is null
+       and ` + visibilityCondition('a', 2) +
+      `
+       and ` + visibilityCondition('b', 2);
+    let total = 0;
+    if (paginated) {
+      const totalResult = await db.query(
+        `select count(*)::int as total
+           from relationships r
+           join persons a on a.id = r.from_person_id
+           join persons b on b.id = r.to_person_id
+          where ` + baseWhere,
+        [treeId(req), !!tree.is_owner]
+      );
+      total = totalResult.rows[0]?.total || 0;
+    }
     // Дата и место свадьбы, если в паре есть живой, — не для чужих (решение
     // владельца 02.10). Связь остаётся: линии дерева должны быть видны.
-    const { rows } = await getDb().query(
+    const pageSql = paginated ? ' limit $3 offset $4' : '';
+    const pageParams = paginated
+      ? [treeId(req), !!tree.is_owner, count, offset]
+      : [treeId(req), !!tree.is_owner];
+    const { rows } = await db.query(
       `select r.*, (` + notLivingSql('a') + ` and ` + notLivingSql('b') + `) as both_not_living
          from relationships r
          join persons a on a.id = r.from_person_id
          join persons b on b.id = r.to_person_id
-        where r.tree_id = $1
-          and r.deleted_at is null and a.deleted_at is null and b.deleted_at is null
-          and ` +
-        visibilityCondition('a', 2) +
-        `
-          and ` +
-        visibilityCondition('b', 2) +
-        `
-        order by r.created_at`,
-      [treeId(req), !!tree.is_owner]
+        where ` + baseWhere + `
+        order by r.created_at` + pageSql,
+      pageParams
     );
     const relationships = rows.map((row) => {
       const { both_not_living: bothNotLiving, ...relationship } = row;
       if (tree.is_owner || bothNotLiving) return relationship;
       return { ...relationship, marriage_date: null, marriage_place: null };
     });
-    res.json({ relationships });
+    if (!paginated) return res.json({ relationships });
+    res.json({
+      relationships,
+      total: total,
+      count: count,
+      offset: offset,
+      links: buildPageLinks(req.baseUrl + req.path, req.query, count, offset, total)
+    });
   } catch (e) {
     next(e);
   }
@@ -1083,6 +1150,7 @@ router.post('/trees/:treeId/import/gedcom', ...heavy.importGedcom, gedcomUpload.
     if (!req.file) return res.status(400).json({ error: 'FILE_REQUIRED' });
     const parsed = parseGedcom(await fs.readFile(req.file.path));
     const result = await withTransaction(async (c) => {
+      await assertPlanLimit(c, req.user.id, 'persons', parsed.people.length);
       const ids = new Map();
       for (const p of parsed.people) {
         const [given, ...rest] = (p.name || 'Unknown').split('/');

@@ -1,75 +1,44 @@
-// Обновление поискового индекса (план работ, п. 1.23).
-//
-// Поиск по сайту читает материализованное представление search_index — копию
-// таблиц persons, person_names, events, places, trees. Само оно не меняется:
-// его нужно обновлять функцией refresh_search_index() (refresh ... concurrently,
-// работает с уникальным индексом из миграции 018 и не блокирует поиск).
-//
-// Когда обновлять. Людей, имена, события, места и видимость деревьев меняют
-// десятки маршрутов (genealogy, timeline, treeTools, импорт GEDCOM, админка).
-// Вместо правки в каждом — одно правило: после любого успешного изменяющего
-// запроса к /api обновление ставится в очередь. Запросы, не касающиеся людей
-// (сообщения), тоже ставят его — это лишь лишнее перечитывание копии.
-//
-// Как часто. Импорт или серия правок дают много запросов подряд; обновление
-// запускается не раньше чем через REFRESH_DELAY_MS после первого из них и
-// забирает их все разом. Пока одно обновление идёт, следующее не начинается —
-// изменения, пришедшие за это время, подберёт следующий запуск.
-//
-// Данные пользователей не меняются: обновление только перечитывает таблицы в
-// копию для поиска.
-
+import { setTimeout as sleep } from 'node:timers/promises';
 import { getDb } from './db.js';
 
-// 5 секунд: новые люди появляются в поиске почти сразу, а серия правок или
-// импорт не перестраивают копию на каждый запрос.
-const REFRESH_DELAY_MS = 5000;
-
 const CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const ADMIN_WAIT_MS = 130000;
 
-let timer = null;
-let running = false;
-let requestedWhileRunning = false;
-
-async function runRefresh() {
-  timer = null;
-  if (running) {
-    requestedWhileRunning = true;
-    return;
-  }
-  running = true;
-  try {
-    await getDb().query('select refresh_search_index()');
-  } catch (error) {
-    console.error('[search] не удалось обновить поисковый индекс:', error.message);
-  } finally {
-    running = false;
-    if (requestedWhileRunning) {
-      requestedWhileRunning = false;
-      scheduleSearchRefresh();
-    }
-  }
+export async function scheduleSearchRefresh() {
+  const { rows: [job] } = await getDb().query(
+    'insert into search_refresh_jobs default values returning id'
+  );
+  return job.id;
 }
 
-export function scheduleSearchRefresh() {
-  if (timer) return;
-  timer = setTimeout(runRefresh, REFRESH_DELAY_MS);
-  // Таймер не держит процесс: скрипты и тесты завершаются, не дожидаясь его.
-  timer.unref?.();
+export async function refreshSearchIndexAndWait() {
+  const id = await scheduleSearchRefresh();
+  const deadline = Date.now() + ADMIN_WAIT_MS;
+  while (Date.now() < deadline) {
+    const { rows: [job] } = await getDb().query(
+      'select exists(select 1 from search_refresh_jobs where id = $1) as pending', [id]
+    );
+    if (!job.pending) return;
+    await sleep(250);
+  }
+  throw new Error('SEARCH_REFRESH_TIMEOUT');
 }
 
-// Подключается в server.js перед роутерами: app.use('/api', searchRefreshAfterChanges).
+function reportScheduleFailure(error) {
+  console.error('[search] не удалось поставить обновление в очередь:', error.code || 'SEARCH_SCHEDULE_ERROR');
+}
+
 export function searchRefreshAfterChanges(req, res, next) {
   if (CHANGING_METHODS.has(req.method)) {
     res.on('finish', () => {
-      if (res.statusCode >= 200 && res.statusCode < 300) scheduleSearchRefresh();
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        scheduleSearchRefresh().catch(reportScheduleFailure);
+      }
     });
   }
   next();
 }
 
-// При запуске api: индекс мог отстать, пока сервер был остановлен или пока
-// функция обновления не работала (до миграции 018).
 export function refreshSearchIndexOnStart() {
-  scheduleSearchRefresh();
+  scheduleSearchRefresh().catch(reportScheduleFailure);
 }
