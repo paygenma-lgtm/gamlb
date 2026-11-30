@@ -29,7 +29,7 @@ const CYRILLIC = /[А-Яа-яЁё]/;
  */
 function codeOnly(source) {
   return source
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    .replace(/\{\/\*[\s\S]*?\*\/}/g, '')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .split('\n')
     .map((line) => line.replace(/(^|[^:'"`])\/\/.*$/, '$1'))

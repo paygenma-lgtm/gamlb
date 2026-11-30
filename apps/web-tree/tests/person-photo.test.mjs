@@ -65,11 +65,11 @@ test('файл уходит теми же полями, что принимае�
   // `genealogy.js`: `upload.single('file')` и `const { personId } = req.body`.
   assert.match(photoApi, /form\.append\('file', file\)/);
   assert.match(photoApi, /form\.append\('personId', personId\)/);
-  assert.match(photoApi, /\/trees\/\$\{treeId\}\/documents/);
+  assert.match(photoApi, /\/trees\/\$\{treeId}\/documents/);
 });
 
 test('портрет назначается отдельным вызовом после загрузки', () => {
-  assert.match(photoApi, /\/trees\/\$\{treeId\}\/people\/\$\{personId\}\/avatar/);
+  assert.match(photoApi, /\/trees\/\$\{treeId}\/people\/\$\{personId}\/avatar/);
   assert.match(photoApi, /method: 'PATCH'/);
   // Кадрирование по умолчанию: снимок по центру без увеличения. Значения
   // обязаны лежать в границах, которые принимает `avatarSchema` на сервере.
@@ -86,7 +86,7 @@ test('портрет назначается отдельным вызовом п
 test('после загрузки список людей перечитывается', () => {
   // Без этого фотография появится только после перезагрузки страницы:
   // карточка на холсте, панель и список персон читают один и тот же запрос.
-  assert.match(button, /invalidateQueries\(\{ queryKey: personKeys\.all\(person\.treeId\) \}\)/);
+  assert.match(button, /invalidateQueries\(\{ queryKey: personKeys\.all\(person\.treeId\) }\)/);
 });
 
 test('предел размера совпадает с серверным', () => {
@@ -108,6 +108,6 @@ test('повторный выбор того же файла снова сраб
 });
 
 test('кнопка стоит и в панели человека, и в форме правки', () => {
-  assert.match(drawer, /<PersonPhotoButton person=\{person\}/);
-  assert.match(editModal, /<PersonPhotoButton person=\{person\}/);
+  assert.match(drawer, /<PersonPhotoButton person=\{person}/);
+  assert.match(editModal, /<PersonPhotoButton person=\{person}/);
 });

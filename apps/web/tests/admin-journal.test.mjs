@@ -141,8 +141,8 @@ test('удаление загрузки справочника (D60): своё �
 
 test('страница «БД»: у загрузки справочника «Удалить» с окном по настоящим числам, у скрытой — «Восстановить»', () => {
   const page = readFileSync(new URL('../src/admin.jsx', import.meta.url), 'utf8');
-  assert.match(page, /\/db\/imports\/\$\{item\.id\}\/delete-preview/);
-  assert.match(page, /t\('db\.deleteText', \{ name: preview\.fileName, people: number\(preview\.people\), families: number\(preview\.families\) \}\)/);
+  assert.match(page, /\/db\/imports\/\$\{item\.id}\/delete-preview/);
+  assert.match(page, /t\('db\.deleteText', \{ name: preview\.fileName, people: number\(preview\.people\), families: number\(preview\.families\) }\)/);
   assert.doesNotMatch(page, /db\.hideTitle|db\.hideText/);
   for (const lang of ADMIN_LANGS) {
     for (const key of ['db.delete', 'db.deleteTitle', 'db.deleteText', 'db.deleted', 'db.deletedBy', 'db.noPurge', 'db.reportAdded', 'db.reportUpdated', 'db.reportUnchanged',

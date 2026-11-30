@@ -58,7 +58,7 @@ test('без заголовка X-Forwarded-For req.ip — адрес соеди
 
 test('server.js берёт значение из trustProxy.js, а не своё', () => {
   const src = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
-  assert.match(src, /import \{ TRUST_PROXY_HOPS \} from '\.\/trustProxy\.js';/);
+  assert.match(src, /import \{ TRUST_PROXY_HOPS } from '\.\/trustProxy\.js';/);
   assert.match(src, /app\.set\('trust proxy', TRUST_PROXY_HOPS\);/);
   assert.doesNotMatch(src, /app\.set\('trust proxy', \d+\)/);
 });

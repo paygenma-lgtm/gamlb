@@ -36,7 +36,7 @@ test('проверка без записи раскладывает пачку �
   const reader = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [{ key: 'F2', content_hash: familyHash(fam('F2')), last_import_id: '1' }, { key: 'F3', content_hash: 'старый', last_import_id: '1' }] }; } };
   const report = { added: { people: 0, families: 0 }, updated: { people: 0, families: 0 }, unchanged: { people: 0, families: 0 } };
   await countPlan(reader, 'gm_families', [fam('F1'), fam('F1'), fam('F2'), fam('F3')], true, report);
-  assert.match(calls[0].sql, /^select fam as key, content_hash, last_import_id from gm_families where fam = any\(\$1::text\[\]\)$/);
+  assert.match(calls[0].sql, /^select fam as key, content_hash, last_import_id from gm_families where fam = any\(\$1::text\[]\)$/);
   assert.deepEqual(calls[0].params, [['F1', 'F2', 'F3']]);
   // Повтор номера внутри пачки запись пропускает — он считается «без изменений».
   assert.deepEqual(report, { added: { people: 0, families: 1 }, updated: { people: 0, families: 1 }, unchanged: { people: 0, families: 2 } });

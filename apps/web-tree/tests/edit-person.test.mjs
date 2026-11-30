@@ -33,7 +33,7 @@ test('блок супругов: отношения, дата и место св
   assert.match(modal, /Отношения/);
   assert.match(modal, /Дата свадьбы/);
   assert.match(modal, /Место бракосочетания/);
-  assert.match(app, /<EditPersonModal[^>]*relationships=\{relationships\}/, 'форма не получает связи');
+  assert.match(app, /<EditPersonModal[^>]*relationships=\{relationships}/, 'форма не получает связи');
 });
 
 // ── Этап Б (03.10): дата по частям, точность, отчество, девичья, захоронение ──
@@ -94,14 +94,14 @@ test('форма правки компактная: мельче шрифт, п�
   // «Сделай компактной, чтобы можно было выиграть место для добавления нужной
   // информации; она крупная в шрифте и размерам карточки».
   const inputClass = modal.match(/const inputClass =\s*'([^']+)'/)?.[1] ?? '';
-  assert.match(inputClass, /text-\[13px\]/, 'шрифт полей 13 px');
+  assert.match(inputClass, /text-\[13px]/, 'шрифт полей 13 px');
   assert.match(inputClass, /py-1\.5/, 'поля ниже: вертикальный отступ 1.5');
   assert.match(inputClass, /px-2\.5/, 'поля уже: горизонтальный отступ 2.5');
   assert.match(modal, /<label className="block text-xs"/, 'подписи полей 12 px');
-  assert.match(modal, /className="max-h-\[92vh\][^"]*\bp-4\b/, 'отступ окна 16 px');
-  assert.match(modal, /<h2 id=\{titleId\} className="mb-0\.5 text-base font-semibold">/, 'заголовок 16 px');
+  assert.match(modal, /className="max-h-\[92vh][^"]*\bp-4\b/, 'отступ окна 16 px');
+  assert.match(modal, /<h2 id=\{titleId} className="mb-0\.5 text-base font-semibold">/, 'заголовок 16 px');
   assert.match(modal, /h-12 w-12 shrink-0/, 'фото 48 px');
-  assert.match(modal, /<form onSubmit=\{submit\} noValidate className="space-y-2">/, 'промежутки между строками 8 px');
+  assert.match(modal, /<form onSubmit=\{submit} noValidate className="space-y-2">/, 'промежутки между строками 8 px');
   assert.ok(!/\bgap-3\b/.test(modal), 'расстояния между полями 8 px, а не 12');
   // Прежнее правило 10.10 «расширь, чтобы не обрезалось» не нарушено: «Приватность»
   // по-прежнему в половине строки, места — во всю ширину (проверено выше).

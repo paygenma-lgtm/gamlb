@@ -14,7 +14,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const GOLD = '#d9a441';
 const lastRule = (css, selector) => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const rules = css.match(new RegExp(`${escaped}\\s*\\{[^}]*\\}`, 'g')) || [];
+  const rules = css.match(new RegExp(`${escaped}\\s*\\{[^}]*}`, 'g')) || [];
   return rules[rules.length - 1] || '';
 };
 
@@ -28,7 +28,7 @@ test('непрочитанные: письма без read_at; нет списк
 test('шапка сайта: выбранный язык золотом, значок при непрочитанных золотом, кружок 0 скрыт', () => {
   const css = read('../assets/header.css');
   assert.match(lastRule(css, '.lang-btn.active'), new RegExp(`color:\\s*${GOLD}`));
-  assert.match(css, /\.nav-badge\[hidden\]\s*\{[^}]*display:\s*none/);
+  assert.match(css, /\.nav-badge\[hidden]\s*\{[^}]*display:\s*none/);
   assert.match(css, new RegExp(`\\.nav-icon-btn\\.has-unread[^{]*\\{[^}]*color:\\s*${GOLD}`));
   const js = read('../header.js');
   assert.match(js, /msgBtn\.classList\.toggle\('has-unread', state\.unreadCount > 0\)/);

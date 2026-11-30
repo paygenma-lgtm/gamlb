@@ -13,18 +13,18 @@ const compose = () => fs.readFile(path.join(ROOT, 'docker-compose.yml'), 'utf8')
 
 test('compose: адрес ключевого сервиса пуст по умолчанию и приходит из .env', async () => {
   const text = await compose();
-  assert.match(text, /DNA_KMS_URL: \$\{DNA_KMS_URL:-\}/);
+  assert.match(text, /DNA_KMS_URL: \$\{DNA_KMS_URL:-}/);
 });
 
 test('compose: файл токена и имя ключа — переменные с безопасными значениями по умолчанию', async () => {
   const text = await compose();
-  assert.match(text, /DNA_KMS_TOKEN_FILE: \$\{DNA_KMS_TOKEN_FILE:-\/run\/secrets\/gamlb-dna-transit-token\}/);
-  assert.match(text, /DNA_KMS_KEY_NAME: \$\{DNA_KMS_KEY_NAME:-gamlb-dna\}/);
+  assert.match(text, /DNA_KMS_TOKEN_FILE: \$\{DNA_KMS_TOKEN_FILE:-\/run\/secrets\/gamlb-dna-transit-token}/);
+  assert.match(text, /DNA_KMS_KEY_NAME: \$\{DNA_KMS_KEY_NAME:-gamlb-dna}/);
 });
 
 test('compose: каталог секретов смонтирован только для чтения и лежит вне репозитория', async () => {
   const text = await compose();
-  assert.match(text, /- \$\{DNA_KMS_SECRETS_DIR:-\/etc\/gamlb\/secrets\}:\/run\/secrets:ro/);
+  assert.match(text, /- \$\{DNA_KMS_SECRETS_DIR:-\/etc\/gamlb\/secrets}:\/run\/secrets:ro/);
 });
 
 test('compose: в файле нет токена, адреса http и разрешения локального http', async () => {
@@ -43,26 +43,26 @@ test('compose: Vault — закреплённая версия, порты на�
   assert.match(vault, /gamlb_vault_data:\/vault\/file/);
   assert.match(vault, /vault\.hcl:\/vault\/config\/vault\.hcl:ro/);
   assert.match(vault, /\/vault\/tls:ro/);
-  assert.match(text, /\n  gamlb_vault_data:\n/);
+  assert.match(text, /\n {2}gamlb_vault_data:\n/);
 });
 
 test('compose: Vault под профилем (обычный up не поднимает), mlock разрешён', async () => {
   const text = await compose();
   const vault = text.slice(text.indexOf('  vault:'), text.indexOf('  web:'));
-  assert.match(vault, /profiles: \["dna-kms"\]/);
+  assert.match(vault, /profiles: \["dna-kms"]/);
   assert.match(vault, /cap_add:\s*\n\s*- IPC_LOCK/);
 });
 
 test('compose: распечатыватель под профилем, без портов, каталог долей только для чтения, вне репозитория', async () => {
   const text = await compose();
   const block = text.slice(text.indexOf('  vault-unseal:'), text.indexOf('  web:'));
-  assert.match(block, /profiles: \["dna-kms"\]/);
+  assert.match(block, /profiles: \["dna-kms"]/);
   assert.doesNotMatch(block, /ports:/);
-  assert.match(block, /\$\{DNA_KMS_UNSEAL_DIR:-\/etc\/gamlb\/vault-unseal\}:\/unseal:ro/);
+  assert.match(block, /\$\{DNA_KMS_UNSEAL_DIR:-\/etc\/gamlb\/vault-unseal}:\/unseal:ro/);
   assert.match(block, /unseal-loop\.sh:\/unseal-loop\.sh:ro/);
   assert.match(block, /VAULT_ADDR: https:\/\/vault:8200/);
   assert.match(block, /VAULT_CACERT: \/vault\/tls\/vault\.pem/);
-  assert.match(block, /entrypoint: \["sh", "\/unseal-loop\.sh"\]/);
+  assert.match(block, /entrypoint: \["sh", "\/unseal-loop\.sh"]/);
   assert.match(block, /\/vault\/tls:ro/);
   assert.match(block, /depends_on:\s*\n\s*- vault/);
 });
@@ -81,7 +81,7 @@ test('RUNBOOK: init пишет в файл без вывода на экран, 
   assert.match(doc, /test ! -e \/etc\/gamlb\/secrets\/gamlb-dna-transit-token\.part && \(set -C; umask 077;/);
   assert.match(doc, /-e D="\$\(date \+%F\)"/, 'дата архива передаётся с хоста, не считается в контейнере');
   assert.match(doc, /operator init -key-shares=3 -key-threshold=2 > \/etc\/gamlb\/vault-unseal\/init-output\.part/);
-  assert.match(doc, /VAULT_TOKEN=\$\(awk '\/\^Initial Root Token:\/ \{print \$NF\}' \/etc\/gamlb\/vault-unseal\/init-output\)/);
+  assert.match(doc, /VAULT_TOKEN=\$\(awk '\/\^Initial Root Token:\/ \{print \$NF}' \/etc\/gamlb\/vault-unseal\/init-output\)/);
   assert.match(doc, /docker compose up -d vault-unseal/);
   assert.doesNotMatch(doc, /read -s/, 'ключи и токены не вводятся руками');
 });

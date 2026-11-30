@@ -36,7 +36,7 @@ test('кабинет собирается из оболочки и панели;
 test('разделы сайта открываются внутри оболочки кабинета через renderSection из main.jsx', async () => {
   const main = await read('main.jsx');
   const call = main.match(/<CabinetView\b[^>]*\/>/);
-  assert.ok(call && /\brenderSection=\{sectionContent\}/.test(call[0]));
+  assert.ok(call && /\brenderSection=\{sectionContent}/.test(call[0]));
   for (const id of ['persons', 'photos', 'messages']) {
     assert.match(main, new RegExp(`case '${id}': return <`), `sectionContent не отдаёт раздел ${id}`);
   }
@@ -71,6 +71,6 @@ test('summary читается из ответа { summary }', () => {
 
 test('панель не показывает владельческую статистику участнику чужого дерева', async () => {
   const text = await read('features/cabinet/UserDashboard.jsx');
-  assert.match(text, /ownsTree && treeId \? `\/trees\/\$\{treeId\}\/summary`/);
-  assert.match(text, /ownsTree && treeId \? `\/trees\/\$\{treeId\}\/stats`/);
+  assert.match(text, /ownsTree && treeId \? `\/trees\/\$\{treeId}\/summary`/);
+  assert.match(text, /ownsTree && treeId \? `\/trees\/\$\{treeId}\/stats`/);
 });

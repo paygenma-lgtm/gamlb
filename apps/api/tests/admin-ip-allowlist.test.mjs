@@ -79,6 +79,6 @@ test('сохранение списка: без своего адреса — о
   const admin = readFileSync(new URL('../src/admin.js', import.meta.url), 'utf8');
   const route = admin.slice(admin.indexOf("router.put('/settings/ip-allowlist'"), admin.indexOf("// Переключатели панели"));
   assert.match(route, /OWN_IP_REQUIRED/);
-  assert.match(route, /details: \{ before: \{ list: result\.before \}, after: \{ list: result\.after \} \}/);
+  assert.match(route, /details: \{ before: \{ list: result\.before }, after: \{ list: result\.after } }/);
   assert.ok(route.indexOf('OWN_IP_REQUIRED') < route.indexOf('writeSetting('));
 });

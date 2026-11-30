@@ -13,7 +13,7 @@ const node = readFileSync(new URL('../src/entities/person/ui/PersonNode.tsx', im
 test('знак стоит после имени в круглом и в прямоугольном шаблоне', () => {
   const uses = node.split('<SexSign person={person} />').length - 1;
   assert.equal(uses, 2, 'знак должен быть в обеих ветках вывода имени');
-  assert.match(node, /\{name\}\s*<SexSign person=\{person\} \/>/);
+  assert.match(node, /\{name}\s*<SexSign person=\{person} \/>/);
 });
 
 test('♂ — мужчинам, ♀ — женщинам, иначе ничего; скрытым — ничего', () => {

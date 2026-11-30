@@ -47,7 +47,7 @@ test('каждый код ошибки API настроек имеет подп�
 test('страница подключена: раздел member маршрутизируется, меню не тронуто, подпись крошки есть', () => {
   const main = read('src/main.jsx');
   assert.match(main, /import MemberPage from "\.\/features\/members\/MemberPage\.jsx";/);
-  assert.match(main, /'cabinet', 'member'\s*\]\);/);
+  assert.match(main, /'cabinet', 'member'\s*]\);/);
   assert.match(main, /active === 'member'\s+&& <MemberPage\/>/);
   assert.match(main, /if \(id === 'member'\) return t\('mem-title'\);/);
 });
@@ -61,9 +61,9 @@ test('карточка личных предпочтений на страниц
   const page = read('src/features/cabinet/PrivacyPage.jsx');
   assert.match(page, /<PersonalPrefsCard\/>/);
   assert.match(page, /apiFetch\('\/profile-prefs', \{ method: 'PATCH'/);
-  assert.match(page, /disabled=\{!form\.profilePublic\}/);
-  assert.match(page, /disabled=\{!form\.allowComments\}/);
-  assert.match(page, /disabled=\{!form\.birthDate\}/);
+  assert.match(page, /disabled=\{!form\.profilePublic}/);
+  assert.match(page, /disabled=\{!form\.allowComments}/);
+  assert.match(page, /disabled=\{!form\.birthDate}/);
 });
 
 test('запросы на присоединение: письма только при включённом приёме, каждый код ошибки имеет подпись', async () => {
@@ -79,15 +79,15 @@ test('запросы на присоединение: письма только 
 
 test('карточка запросов подключена на странице «Доступ к дереву» только для владельца; блок запроса — на странице участника', () => {
   const page = read('src/features/cabinet/PrivacyPage.jsx');
-  assert.match(page, /\{ownsTree\(tree\) && <JoinRequestsCard tree=\{tree\}\/>\}/);
+  assert.match(page, /\{ownsTree\(tree\) && <JoinRequestsCard tree=\{tree}\/>}/);
   assert.match(page, /\/access-settings'/);
   assert.match(page, /\/join-requests'/);
-  assert.match(page, /disabled=\{!form\.allowJoinRequests\}/);
+  assert.match(page, /disabled=\{!form\.allowJoinRequests}/);
   assert.match(page, /\+ action/, 'принять и отклонить через один маршрут решения');
   const member = read('src/features/members/MemberPage.jsx');
-  assert.match(member, /<JoinBlock trees=\{profile\.joinableTrees\}/);
+  assert.match(member, /<JoinBlock trees=\{profile\.joinableTrees}/);
   assert.match(member, /\/join-requests'/);
-  assert.match(member, /disabled=\{!viewerAdult\}/);
+  assert.match(member, /disabled=\{!viewerAdult}/);
   assert.doesNotMatch(member + page, /dangerouslySetInnerHTML|innerHTML/);
 });
 

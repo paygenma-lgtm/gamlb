@@ -65,10 +65,10 @@ test('карточка рисует обе подписи, а показывае
   assert.ok(threshold, 'в холсте нет порога масштаба для дат');
   assert.ok(Number(threshold[1]) > 0 && Number(threshold[1]) < 2, 'порог вне пределов масштаба холста');
   assert.match(treeCanvas, /classList\.toggle\('tree-zoom-near', zoom >= DATES_FULL_ZOOM\)/);
-  assert.match(treeCanvas, /onMove=\{handleMove\}/);
+  assert.match(treeCanvas, /onMove=\{handleMove}/);
 
   // Правила показа: без класса — годы, с классом — полные даты.
-  assert.match(indexCss, /\.card-dates-full\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(indexCss, /\.card-dates-full\s*\{\s*display:\s*none;\s*}/);
   assert.match(indexCss, /\.tree-zoom-near \.card-dates-full\s*\{[\s\S]*?display:\s*block;/);
-  assert.match(indexCss, /\.tree-zoom-near \.card-dates-years\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(indexCss, /\.tree-zoom-near \.card-dates-years\s*\{\s*display:\s*none;\s*}/);
 });

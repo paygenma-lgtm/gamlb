@@ -22,7 +22,7 @@ test('после входа страница не грузит виджет и �
 });
 
 test('есть ли в дереве люди — один человек по запросу, а не весь список', () => {
-  const body = html.match(/async function goAfterLogin\(\) \{([\s\S]*?)\n\}/);
+  const body = html.match(/async function goAfterLogin\(\) \{([\s\S]*?)\n}/);
   assert.ok(body, 'нет goAfterLogin');
   assert.match(body[1], /\/people-list\?count=1/, 'достаточно одного человека');
   assert.match(body[1], /\.total/, 'решает число людей в ответе');

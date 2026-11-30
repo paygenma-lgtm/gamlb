@@ -12,7 +12,7 @@ const drawer = read('widgets/person-drawer/ui/PersonDrawer.tsx');
 const api = read('entities/person/api/personApi.ts');
 
 test('четвёртая вкладка панели — «Заметки», после «Связей»', () => {
-  const tabs = drawer.match(/const TABS[^=]*=\s*\[([^\]]+)\]/)?.[1] ?? '';
+  const tabs = drawer.match(/const TABS[^=]*=\s*\[([^\]]+)]/)?.[1] ?? '';
   const order = [...tabs.matchAll(/id: '(\w+)'/g)].map((m) => m[1]);
   assert.deepEqual(order, ['overview', 'events', 'relations', 'notes']);
   assert.match(drawer, /labelKey: 'drawer\.tabNotes'/);
@@ -26,11 +26,11 @@ test('слова вкладки согласованы с владельцем: 
 
 test('заметки запрашиваются только при открытой вкладке и не у скрытого живого', () => {
   assert.match(drawer, /enabled: active === 'notes' && !person\.privacyMasked/);
-  assert.match(api, /\/trees\/\$\{treeId\}\/people\/\$\{personId\}\/notes/);
+  assert.match(api, /\/trees\/\$\{treeId}\/people\/\$\{personId}\/notes/);
 });
 
 test('на вкладке — заметки человека как есть, с переводами строк; заметки событий ждут подписей событий', () => {
   assert.match(drawer, /filter\(\(note\) => note\.kind === 'note'\)/);
   assert.match(drawer, /whitespace-pre-line/);
-  assert.match(drawer, /\{note\.body\}/);
+  assert.match(drawer, /\{note\.body}/);
 });

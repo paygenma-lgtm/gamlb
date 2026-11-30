@@ -34,7 +34,7 @@ test('таблицы админки сохраняют свой вид внут�
 });
 
 test('заголовок таблицы персон в тёмной теме — серые буквы, без своего фона', () => {
-  assert.match(stylesCss, /\.persons-table th \{ color: #8fa8bd; \}/, 'нет серого цвета заголовка');
-  const rule = stylesCss.match(/\.persons-table th \{[^}]*\}/g) ?? [];
+  assert.match(stylesCss, /\.persons-table th \{ color: #8fa8bd; }/, 'нет серого цвета заголовка');
+  const rule = stylesCss.match(/\.persons-table th \{[^}]*}/g) ?? [];
   for (const r of rule) assert.ok(!r.includes('background'), `у заголовка свой фон: ${r}`);
 });

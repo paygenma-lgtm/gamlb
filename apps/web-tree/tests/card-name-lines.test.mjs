@@ -33,11 +33,11 @@ test('скрытый живой остаётся одной строкой «<С
 
 test('на прямоугольной карточке фамилия начинается с новой строки под именем; всего не больше трёх строк, знак пола — в конце', () => {
   assert.match(node, /cardNameParts\(person,/);
-  assert.match(node, /<div className="line-clamp-3 break-words text-\[13px\] font-normal leading-tight">\s*\{cardName\.first\}\s*\{cardName\.last \? \(\s*<>\s*<br \/>\{cardName\.last\}\s*<\/>\s*\) : null\}\s*<SexSign person=\{person\} \/>/);
+  assert.match(node, /<div className="line-clamp-3 break-words text-\[13px] font-normal leading-tight">\s*\{cardName\.first}\s*\{cardName\.last \? \(\s*<>\s*<br \/>\{cardName\.last}\s*<\/>\s*\) : null}\s*<SexSign person=\{person} \/>/);
 });
 
 test('круглый шаблон не тронут: имя одной подписью и знак пола после него', () => {
-  assert.match(node, /\{name\}\s*<SexSign person=\{person\} \/>/);
+  assert.match(node, /\{name}\s*<SexSign person=\{person} \/>/);
 });
 
 test('три строки имени и фамилии вместе и два ряда дат помещаются в обычную карточку', () => {

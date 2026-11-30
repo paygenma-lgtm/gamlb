@@ -93,7 +93,7 @@ test('регистрация сообщает, что письмо не ушло
 
 test('вход с неподтверждённой почтой открывает окно кода и сразу отправляет код', () => {
   const login = extractFunction('submitLogin');
-  const branch = login.match(/if \(body\.error === 'EMAIL_NOT_VERIFIED'\) \{([\s\S]*?)\n      \}/);
+  const branch = login.match(/if \(body\.error === 'EMAIL_NOT_VERIFIED'\) \{([\s\S]*?)\n {6}}/);
   assert.ok(branch, 'нет ветки EMAIL_NOT_VERIFIED');
   assert.match(branch[1], /openVerifyPanel\(/);
   assert.match(branch[1], /resendVerification\(\)/, 'код должен отправляться сам, тем же маршрутом «повторить код»');

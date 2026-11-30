@@ -19,7 +19,7 @@ function recorder() {
 }
 
 const base = { count: 25, offset: 0, sort: 'surname', order: 'asc' };
-const GUARDED = /to_date\(nullif\(substring\(b\.date_original from '\\d\{4\}'\), '0000'\), 'YYYY'\)/;
+const GUARDED = /to_date\(nullif\(substring\(b\.date_original from '\\d\{4}'\), '0000'\), 'YYYY'\)/;
 
 test('birthFrom: запасной год из текста защищён от «0000»', async () => {
   const db = recorder();

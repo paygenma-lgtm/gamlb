@@ -55,7 +55,7 @@ test('все строки непустые и без разметки Markdown',
   assert.ok(strings.length > 300);
   for (const text of strings) {
     assert.ok(text.trim().length > 0, 'пустая строка');
-    assert.doesNotMatch(text, /\*\*|\]\(|^#{1,6} /, text);
+    assert.doesNotMatch(text, /\*\*|]\(|^#{1,6} /, text);
   }
 });
 
@@ -107,7 +107,7 @@ test('меню: пункт faith-history последний в группе «Г
 test('main.jsx выводит раздел по идентификатору faith-history', () => {
   const main = read('../src/main.jsx');
   assert.match(main, /import FaithHistoryView from "\.\/features\/faith-history\/FaithHistoryView\.jsx";/);
-  assert.match(main, /\{active === 'faith-history' && <FaithHistoryView\/>\}/);
+  assert.match(main, /\{active === 'faith-history' && <FaithHistoryView\/>}/);
 });
 
 test('компонент: вкладки по WAI-ARIA, без адреса, без запросов, без innerHTML', () => {
@@ -116,7 +116,7 @@ test('компонент: вкладки по WAI-ARIA, без адреса, б�
     "'ArrowRight'", "'ArrowLeft'", "'Home'", "'End'"]) {
     assert.ok(source.includes(part), part);
   }
-  assert.match(source, /tabIndex=\{index === selected \? 0 : -1\}/);
+  assert.match(source, /tabIndex=\{index === selected \? 0 : -1}/);
   assert.doesNotMatch(source, /URLSearchParams|pushState|replaceState|location\.|tab=/);
   assert.doesNotMatch(source, /apiFetch|fetch\(|dangerouslySetInnerHTML|localStorage/);
 });

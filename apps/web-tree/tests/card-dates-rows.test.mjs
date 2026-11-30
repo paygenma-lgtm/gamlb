@@ -61,19 +61,19 @@ test('шрифт карточки мельче и тоньше: имя 13 px в�
   // жирным или не сильно жирным»; 11.10: «меняй шрифт по толщине» — имя было
   // весом 500, стало обычным 400.
   const node = readFileSync(new URL('../src/entities/person/ui/PersonNode.tsx', import.meta.url), 'utf8');
-  assert.match(node, /break-words text-\[13px\] font-normal leading-tight/);
-  assert.doesNotMatch(node, /line-clamp-3 break-words text-\[13px\] font-medium/);
+  assert.match(node, /break-words text-\[13px] font-normal leading-tight/);
+  assert.doesNotMatch(node, /line-clamp-3 break-words text-\[13px] font-medium/);
   assert.doesNotMatch(node, /text-sm font-semibold/);
   // Даты тоньше и мельче имени (владелец 10.10): 11 px, вес 300.
-  assert.match(node, /card-dates-full text-\[11px\] font-light/);
-  assert.match(node, /card-dates-years truncate text-\[11px\] font-light/);
+  assert.match(node, /card-dates-full text-\[11px] font-light/);
+  assert.match(node, /card-dates-years truncate text-\[11px] font-light/);
 });
 
 test('места рождения на карточке нет, переключателя «Место рождения» в меню вида нет', () => {
   // Решение владельца 10.10: «не стоит показывать место рождения в карточках».
   const node = readFileSync(new URL('../src/entities/person/ui/PersonNode.tsx', import.meta.url), 'utf8');
   // В разметке места нет; в подсчёте заполненности профиля оно остаётся.
-  assert.doesNotMatch(node, /\{person\.birthPlace\}/);
+  assert.doesNotMatch(node, /\{person\.birthPlace}/);
   assert.doesNotMatch(node, /showBirthPlace/);
   const toolbar = readFileSync(new URL('../src/widgets/tree-toolbar/ui/TreeToolbar.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(toolbar, /showBirthPlace/);

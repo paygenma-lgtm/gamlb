@@ -40,7 +40,7 @@ test('loadGedcomData отдаёт семьи, и tree.ged содержит бл�
 });
 
 test('genealogy.js импортирует parseGedcom и exportGedcom из gedcom.js', () => {
-  const imports = genealogySource.match(/^import\s*\{([^}]*)\}\s*from\s*'\.\/gedcom\.js';/m);
+  const imports = genealogySource.match(/^import\s*\{([^}]*)}\s*from\s*'\.\/gedcom\.js';/m);
   assert.ok(imports, "нет строки import { … } from './gedcom.js'");
   const names = imports[1].split(',').map(s => s.trim());
   assert.ok(names.includes('parseGedcom'), 'parseGedcom не импортирован');

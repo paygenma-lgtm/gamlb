@@ -150,7 +150,7 @@ test('экран древа читает вид только после обно
   assert.match(memory, /window\.sessionStorage/);
   assert.doesNotMatch(memory, /localStorage/);
   const canvas = read('../src/widgets/tree-canvas/ui/TreeCanvas.tsx');
-  assert.match(canvas, /onMoveEnd=\{handleMoveEnd\}/);
+  assert.match(canvas, /onMoveEnd=\{handleMoveEnd}/);
   assert.match(canvas, /pendingViewport/);
   // Окна правки, меню «+», панель и поиск после обновления закрыты.
   const store = read('../src/shared/model/treeStore.ts');

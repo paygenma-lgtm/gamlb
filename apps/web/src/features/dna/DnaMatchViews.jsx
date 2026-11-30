@@ -9,7 +9,7 @@ import CompareResult from './DnaCompareResult.jsx';
 import { RELATION_GROUPS, matchGroup, compareVerdict } from './dnaModel.js';
 import { PAGE_SIZES, pageCount, pageRange, pageWindow, overviewGroups, matchesPath } from './dnaMatchModel.js';
 
-const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (all, key) => (values[key] === undefined ? all : values[key]));
+const fill = (text, values) => String(text).replace(/\{(\w+)}/g, (all, key) => (values[key] === undefined ? all : values[key]));
 export const ownerName = p => [p && p.given_name, p && p.surname].filter(Boolean).join(' ');
 const initials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 

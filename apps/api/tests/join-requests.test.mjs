@@ -130,7 +130,7 @@ test('настройки и список — только владелец де�
     assert.match(body, /notFound\(res\)/, header);
   }
   assert.match(routeBody(src, "router.patch('/trees/:treeId/access-settings'"), /settingsSchema\.safeParse/);
-  assert.match(src, /z\.object\(\{ allowJoinRequests: z\.boolean\(\), notifyJoinRequests: z\.boolean\(\) \}\)\.partial\(\)\.strict\(\)/);
+  assert.match(src, /z\.object\(\{ allowJoinRequests: z\.boolean\(\), notifyJoinRequests: z\.boolean\(\) }\)\.partial\(\)\.strict\(\)/);
 });
 
 test('список для владельца: имя по visibleName, без e-mail и даты рождения, только pending и активные', () => {
@@ -148,7 +148,7 @@ test('подача: транзакция с замком, взрослый с д
   assert.match(body, /createLimiter/);
   assert.match(body, /withTransaction\(/);
   assert.match(body, /pg_advisory_xact_lock\(hashtext\(\$1\)\)/);
-  assert.match(body, /canAuthorComment\(\{ birthDate: requester && requester\.birth_date \}, today\)/);
+  assert.match(body, /canAuthorComment\(\{ birthDate: requester && requester\.birth_date }, today\)/);
   assert.match(body, /decideJoin\(\{/);
   assert.ok(body.indexOf('decideJoin(') < body.indexOf('insert into tree_join_requests'), 'проверки до вставки');
   assert.match(body, /error\.code === '23505'/);
@@ -203,7 +203,7 @@ test('решение: сообщение запросившему пишется
   const src = read('joinRequests.js');
   const start = src.indexOf('async function decide');
   const body = src.slice(start, src.indexOf("router.post('/trees/:treeId/join-requests/:requestId/accept'"));
-  assert.match(body, /return \{ status: 204, requesterId: row\.user_id \}/);
+  assert.match(body, /return \{ status: 204, requesterId: row\.user_id }/);
   assert.ok(body.indexOf('insert into messages') > body.indexOf('withTransaction('), 'вставка после транзакции');
   assert.match(body, /insert into messages \(recipient_id, sender_id, title, body\)\s+select \$1, null, \$2, \$3/);
   assert.match(body, /coalesce\(status, 'active'\) = 'active'/);
@@ -224,7 +224,7 @@ test('письмо владельцу без имени запросившего
 test('GET /trees не отдаёт настройки приёма запросов участникам дерева', () => {
   const src = read('genealogy.js');
   assert.match(src, /if \(row\.role === 'owner'\) return row;/);
-  assert.match(src, /const \{ allow_join_requests, notify_join_requests, \.\.\.rest \} = row;/);
+  assert.match(src, /const \{ allow_join_requests, notify_join_requests, \.\.\.rest } = row;/);
 });
 
 test('профиль участника: список деревьев только читает, без миграции 034 пуст', () => {
@@ -236,6 +236,6 @@ test('профиль участника: список деревьев толь�
   assert.match(body, /error\.code === '42P01' \|\| error\.code === '42703'/);
   assert.doesNotMatch(body, /insert into|update |delete from/i);
   const get = routeBody(profiles, "router.get('/members/:userId'");
-  assert.match(get, /joinableTrees: isSelf \? \[\] : await joinableTrees\(user\.id, req\.user\.id\)/);
+  assert.match(get, /joinableTrees: isSelf \? \[] : await joinableTrees\(user\.id, req\.user\.id\)/);
   assert.match(get, /viewerAdult: viewerMayWrite/);
 });

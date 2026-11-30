@@ -32,7 +32,7 @@ function ruleBody(selector) {
   // Селектор должен начинать строку: иначе `.ht-person` поймал бы правило
   // печати `body.printing-tree .ht-person`, где нужных свойств нет.
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const rule = new RegExp(`^\\s*${escaped}\\s*\\{([^}]*)\\}`, 'm');
+  const rule = new RegExp(`^\\s*${escaped}\\s*\\{([^}]*)}`, 'm');
   const match = widget.match(rule);
   assert.ok(match, `в виджете нет правила ${selector}`);
   return match[1];
@@ -75,7 +75,7 @@ test('заливка и рамка карточки — полупрозрачн
     /rounded-xl border-0 bg-white\/5 shadow-\[inset_0_0_0_0\.5px_rgba\(255,255,255,0\.12\)/,
     'заливка карточки снова сплошная'
   );
-  assert.match(personNode, /border-white\/\[0\.12\]/);
+  assert.match(personNode, /border-white\/\[0\.12]/);
 });
 
 test('фон холста — градиент секции древа с главной', () => {
@@ -106,9 +106,9 @@ test('у скрепки сворачивания есть перемычка и 
 
   // Решение владельца 04.10: перемычка остаётся, ножки к карточке больше
   // нет — пилюля стоит в ряду значков над карточкой (см. тест ниже).
-  assert.match(personNode, /h-\[2px\] w-\[5px\]/, 'нет перемычки между пилюлями');
-  assert.doesNotMatch(personNode, /h-\[16px\] w-\[2px\]/, 'ножки под пилюлями быть не должно');
-  assert.doesNotMatch(personNode, /-top-\[22px\] right-\[10px\]/, 'пилюля больше не в правом углу');
+  assert.match(personNode, /h-\[2px] w-\[5px]/, 'нет перемычки между пилюлями');
+  assert.doesNotMatch(personNode, /h-\[16px] w-\[2px]/, 'ножки под пилюлями быть не должно');
+  assert.doesNotMatch(personNode, /-top-\[22px] right-\[10px]/, 'пилюля больше не в правом углу');
 });
 
 test('цвет пилюль взят из виджета и не выдуман', () => {
@@ -137,8 +137,8 @@ test('перемычка и ножка скрепки золотые у всех
   // С 04.10 пилюли — только обводка (решение владельца): у прямоугольной
   // карточки две рамки, у круглой — контур дуг. Перемычка — общий золотой.
   const bySex = personNode.match(/borderColor: pillColor\(person, isLineRoot\)/g) ?? [];
-  const arcBySex = personNode.match(/stroke=\{pillColor\(person, isLineRoot\)\}/g) ?? [];
-  const byLine = personNode.match(/(background: PILL_LINE_COLOR|stroke=\{PILL_LINE_COLOR\})/g) ?? [];
+  const arcBySex = personNode.match(/stroke=\{pillColor\(person, isLineRoot\)}/g) ?? [];
+  const byLine = personNode.match(/(background: PILL_LINE_COLOR|stroke=\{PILL_LINE_COLOR})/g) ?? [];
   assert.equal(bySex.length, 2, 'по полу должны краситься только две пилюли');
   assert.equal(arcBySex.length, 1, 'у круглого шаблона пилюли — обводка по полу');
   assert.equal(byLine.length, 2, 'перемычка (у обоих видов) берёт общий цвет линий');
@@ -157,12 +157,12 @@ test('фокус на выбранной карточке: остальное д
   // Раздел 5 ТЗ. Класс ставит карточка с открытым меню, правило висит на холсте.
   assert.match(personNode, /menuOpen \? 'is-card-focused'/);
   const others = indexCss.match(
-    /\.react-flow:has\(\.is-card-focused\) \.react-flow__node:not\(:has\(\.is-card-focused\)\)\s*\{([^}]*)\}/
+    /\.react-flow:has\(\.is-card-focused\) \.react-flow__node:not\(:has\(\.is-card-focused\)\)\s*\{([^}]*)}/
   );
   assert.ok(others, 'нет правила для карточек не в фокусе');
   assert.match(others[1], /opacity:\s*0\.\d+/);
   assert.match(others[1], /filter:\s*blur\(/);
-  const edges = indexCss.match(/\.react-flow:has\(\.is-card-focused\) \.react-flow__edges\s*\{([^}]*)\}/);
+  const edges = indexCss.match(/\.react-flow:has\(\.is-card-focused\) \.react-flow__edges\s*\{([^}]*)}/);
   assert.ok(edges, 'нет правила для линий не в фокусе');
   assert.match(edges[1], /opacity:\s*0\.\d+/);
 });
@@ -180,7 +180,7 @@ const treeStore = readFileSync(new URL('../src/shared/model/treeStore.ts', impor
 const app = readFileSync(new URL('../src/app/App.tsx', import.meta.url), 'utf8');
 
 test('пилюля выделяет человека, но меню добавления родни не открывает', () => {
-  const applyPill = treeStore.match(/applyPill:[\s\S]*?\}\)\),/);
+  const applyPill = treeStore.match(/applyPill:[\s\S]*?}\)\),/);
   assert.ok(applyPill, 'нет applyPill в хранилище');
   assert.match(applyPill[0], /selectedPersonId:\s*personId/);
   assert.match(applyPill[0], /ghostsOpen:\s*false/);
@@ -200,7 +200,7 @@ test('меню добавления закрывается пятью спосо
   const closeAt = personNode.indexOf("aria-label={t('card.closeRelatives')}");
   assert.notEqual(closeAt, -1, 'нет кнопки закрытия меню');
   const before = personNode.slice(0, closeAt);
-  assert.match(before.slice(-700), /bg-white\/\[\.06\]/);
+  assert.match(before.slice(-700), /bg-white\/\[\.06]/);
 });
 
 test('панель персоны стоит под строкой инструментов, а не под шапкой сайта', () => {
@@ -229,19 +229,19 @@ test('панель человека открывает шестерёнка, а 
   // как два одиночных. Поэтому у панели своя кнопка в углу карточки.
   assert.match(personNode, /onOpenCard\(person\.id\)/, 'нет кнопки открытия карточки');
   // С 04.10 шестерёнка — текстовый знак U+2699 U+FE0E (без цветного эмодзи).
-  assert.match(personNode, /\{GEAR_GLYPH\}/, 'нет значка шестерёнки');
+  assert.match(personNode, /\{GEAR_GLYPH}/, 'нет значка шестерёнки');
   assert.match(treeCanvas, /onOpenCard: openDrawer/);
   assert.doesNotMatch(treeCanvas, /onNodeDoubleClick/, 'двойного клика на карточке быть не должно');
   assert.match(app, /\{drawerOpen && selected \?/, 'панель рисуется только когда открыта');
 });
 
 test('панель и меню добавления родни не показываются вместе', () => {
-  const openDrawer = treeStore.match(/openDrawer: \(id\) => set\(\{([^}]*)\}\)/);
+  const openDrawer = treeStore.match(/openDrawer: \(id\) => set\(\{([^}]*)}\)/);
   assert.ok(openDrawer, 'нет действия openDrawer');
   assert.match(openDrawer[1], /ghostsOpen: false/, 'двойной клик обязан гасить меню родни');
   assert.match(openDrawer[1], /drawerOpen: true/);
 
-  const select = treeStore.match(/selectPerson: \(id, withMenu = false\) => set\(\{([^}]*)\}\)/);
+  const select = treeStore.match(/selectPerson: \(id, withMenu = false\) => set\(\{([^}]*)}\)/);
   assert.ok(select, 'нет действия selectPerson');
   // Меню открывает только щелчок по самой карточке (замечание владельца
   // 03.10, №5): выбор из списка, схемы предков и панели его не открывает.
@@ -256,16 +256,16 @@ test('панель и меню добавления родни не показы
 
 test('меню родни закрывается формой, щелчком по линии и сдвигом холста (№5)', () => {
   // Замечание владельца 03.10: меню выбора родни не всегда закрывалось.
-  const openAdd = treeStore.match(/openAddPerson: \([^)]*\) =>\s*set\(\{([^}]*)\}\)/);
+  const openAdd = treeStore.match(/openAddPerson: \([^)]*\) =>\s*set\(\{([^}]*)}\)/);
   assert.ok(openAdd, 'нет действия openAddPerson');
   assert.match(openAdd[1], /ghostsOpen: false/, 'форма добавления закрывает меню');
-  const openEdit = treeStore.match(/openEditPerson: \(id\) => set\(\{([^}]*)\}\)/);
+  const openEdit = treeStore.match(/openEditPerson: \(id\) => set\(\{([^}]*)}\)/);
   assert.ok(openEdit, 'нет действия openEditPerson');
   assert.match(openEdit[1], /ghostsOpen: false/, 'форма правки закрывает меню');
-  assert.match(treeCanvas, /onEdgeClick=\{closeGhosts\}/, 'щелчок по линии закрывает меню');
+  assert.match(treeCanvas, /onEdgeClick=\{closeGhosts}/, 'щелчок по линии закрывает меню');
   // Сдвиг рукой — есть событие; программный (камера к карточке) — без него
   // и меню не трогает, иначе оно гасло бы сразу после открытия.
-  assert.match(treeCanvas, /onMoveStart=\{handleMoveStart\}/);
+  assert.match(treeCanvas, /onMoveStart=\{handleMoveStart}/);
   assert.match(treeCanvas, /if \(event\) closeGhosts\(\)/);
 });
 
@@ -291,7 +291,7 @@ test('в карточку помещаются имя и дата', () => {
 test('двойной клик открывает панель, но не приближает дерево', () => {
   // React Flow по умолчанию масштабирует холст двойным кликом, и дерево
   // прыгало ближе при каждом открытии карточки (замечание владельца 25.09).
-  assert.match(treeCanvas, /zoomOnDoubleClick=\{false\}/);
+  assert.match(treeCanvas, /zoomOnDoubleClick=\{false}/);
 });
 
 
@@ -302,11 +302,11 @@ test('значки над карточкой: шестерёнка, каранд
   assert.ok(personNode.includes("title={t('card.edit')}"), 'нет карандаша');
   assert.ok(personNode.includes("title={t('card.openCard')}"), 'нет шестерёнки');
   // Прямоугольная карточка: ряд над верхним краем, «+» — в центре.
-  assert.match(personNode, /plus: \{ x: cx, y \}, pencil: \{ x: cx - 22, y \}, gear: \{ x: cx - 42, y \}, pill: \{ x: cx \+ 33, y \}/);
+  assert.match(personNode, /plus: \{ x: cx, y }, pencil: \{ x: cx - 22, y }, gear: \{ x: cx - 42, y }, pill: \{ x: cx \+ 33, y }/);
   // Круглая: дуга вокруг фото, «+» на вершине, карандаш и пилюля зеркально.
   assert.match(personNode, /plus: onArc\(arc, arc\.r, 0\)/);
   assert.match(personNode, /const ARC_PENCIL = -28;/);
-  assert.match(personNode, /const ARC_PILL_PARTS[^=]*= \[\s*\[27, 40\],\s*\[44, 57\]\s*\];/);
+  assert.match(personNode, /const ARC_PILL_PARTS[^=]*= \[\s*\[27, 40],\s*\[44, 57]\s*];/);
   // Без подложек: золотых кружков у значков больше нет; цель нажатия 24×24.
   assert.doesNotMatch(personNode, /CARD_ICON_CLASS/);
   assert.match(personNode, /const ICON_BUTTON_CLASS =\s*'nopan nodrag absolute z-20 flex h-6 w-6/);
@@ -321,12 +321,12 @@ test('боковая панель: кнопки одного размера, «�
   const remove = readFileSync(new URL('../src/features/delete-person/ui/DeletePersonButton.tsx', import.meta.url), 'utf8');
   assert.match(drawer, /t\('drawer\.showFamily'\)/, 'нет кнопки «Показать семью»');
   assert.match(drawer, /onShowFamily\(person\.id\)/);
-  const armed = remove.match(/onClick=\{\(\) => setArmed\(true\)\}[\s\S]*?className="([^"]*)"/);
+  const armed = remove.match(/onClick=\{\(\) => setArmed\(true\)}[\s\S]*?className="([^"]*)"/);
   assert.ok(armed, 'нет кнопки удаления');
   assert.match(armed[1], /w-full/, 'кнопка удаления во всю ширину');
   assert.match(armed[1], /rounded-lg/, 'скругление как у остальных');
   assert.match(armed[1], /text-red/, 'надпись красная');
-  const show = treeStore.match(/showFamily: \(id\) =>\s*set\(\{([^}]*)\}\)/);
+  const show = treeStore.match(/showFamily: \(id\) =>\s*set\(\{([^}]*)}\)/);
   assert.ok(show, 'нет действия showFamily');
   assert.match(show[1], /lineMode: 'descendants'/);
   assert.match(show[1], /lineFor: id/);
@@ -403,7 +403,7 @@ test('главная персона выделена золотом со све�
   assert.match(personNode, /isLineRoot[\s\S]{0,300}?\?\s*'border-accent ring-1 ring-accent\/70/, 'карточка: золото — у корня линии');
   assert.match(personNode, /selected\s*\?\s*'border-white\/70/, 'выбранная щелчком — светлая рамка');
   // С 04.10 в «Альбоме» золотом выделено и выбранное фото (решение владельца).
-  assert.match(personNode, /<Avatar[^>]*focus=\{isLineRoot \|\| \(album && selected\)\}/, 'круглый шаблон: выделение вокруг фото');
+  assert.match(personNode, /<Avatar[^>]*focus=\{isLineRoot \|\| \(album && selected\)}/, 'круглый шаблон: выделение вокруг фото');
 });
 
 // Замечание владельца 04.10: «+» → «Сын» — меню «сразу закрывается и всё».
@@ -411,7 +411,7 @@ test('главная персона выделена золотом со све�
 // сдвиг закрывает меню (a6753d3): меню исчезало до отпускания кнопки, и
 // щелчок пропадал. Пункты меню и «Закрыть» помечены `nopan nodrag`.
 test('пункты меню родни не начинают сдвиг холста', () => {
-  assert.match(personNode, /className=\{`nopan nodrag absolute z-20 flex \$\{GHOST_SIDE_CLASS\[side\]\}`\}/);
+  assert.match(personNode, /className=\{`nopan nodrag absolute z-20 flex \$\{GHOST_SIDE_CLASS\[side]}`}/);
   assert.match(personNode, /className="nopan nodrag absolute bottom-full left-full z-20/);
 });
 
@@ -427,8 +427,8 @@ test('выпадающие списки древа — тёмные, в цвет
 // треуголкой, а золотые кружки закрывали фото. Решение: значки по дуге
 // вокруг фото без подложек, пилюля — изогнутая обводка по краю.
 test('круглый шаблон: значки по дуге, пилюля — изогнутая обводка', () => {
-  assert.match(personNode, /const arc = \{ cx, cy: ROUND_AVATAR_SIZE \/ 2, r: ROUND_AVATAR_SIZE \/ 2 \+ 11 \};/);
-  assert.match(personNode, /d=\{arcCapsulePath\(spots\.arc as IconArc, a1, a2\)\}\s*fill="none"/);
+  assert.match(personNode, /const arc = \{ cx, cy: ROUND_AVATAR_SIZE \/ 2, r: ROUND_AVATAR_SIZE \/ 2 \+ 11 };/);
+  assert.match(personNode, /d=\{arcCapsulePath\(spots\.arc as IconArc, a1, a2\)}\s*fill="none"/);
   assert.match(personNode, /pointer-events-none absolute left-0 top-0 z-10 overflow-visible/);
 });
 
@@ -442,11 +442,11 @@ test('линия от родителей кончается над «+», а н�
   // перекладина шла по подписям).
   // С 09.10 у позднего брака линия начинается под карточкой матери (`from`),
   // у остальных — как прежде, от кольца с `busDrop`.
-  assert.match(treeCanvas, /: \{ outer, drop: busDrop\(display\.template, album\) \}/);
+  assert.match(treeCanvas, /: \{ outer, drop: busDrop\(display\.template, album\) }/);
   assert.match(treeCanvas, /if \(template === 'round'\) return height - ROUND_AVATAR_SIZE \/ 2 - OUT \+ \(album \? 14 : 0\);/);
   assert.match(
     personNode,
-    /id="parent-in"[\s\S]{0,160}\{\.\.\.\(lifted \? \{ style: \{ top: -parentInLift\(round, metrics\.width\) \} \} : \{\}\)\}/
+    /id="parent-in"[\s\S]{0,160}\{\.\.\.\(lifted \? \{ style: \{ top: -parentInLift\(round, metrics\.width\) } } : \{}\)}/
   );
   // Замечание владельца 10.10: «линия проходит сквозь плюс». Класс точек
   // от 10.10 ставил `!top-0` с пометкой «важно», и она перебивала поднятую
@@ -454,13 +454,13 @@ test('линия от родителей кончается над «+», а н�
   // только там, где подъёма нет («Альбом»).
   assert.match(
     personNode,
-    /id="parent-in"\s+className=\{`\$\{HANDLE_CLASS\} \$\{lifted \? '' : '!top-0'\}`\}/,
+    /id="parent-in"\s+className=\{`\$\{HANDLE_CLASS} \$\{lifted \? '' : '!top-0'}`}/,
     '«!top-0» перебивает подъём точки входа — линия идёт сквозь «+»'
   );
   // Без нового замера точка входа оставалась поднятой и после перехода в
   // «Альбом»: линия обрывалась над фото (проверка 04.10).
   assert.match(personNode, /const lifted = Boolean\(onOpenMenu && onAddRelative\);/);
-  assert.match(personNode, /updateNodeInternals\(id\);\s*\}, \[id, lifted, template, updateNodeInternals\]\);/);
+  assert.match(personNode, /updateNodeInternals\(id\);\s*}, \[id, lifted, template, updateNodeInternals]\);/);
 });
 
 // Замечание владельца 10.10: «скорость прокрутки медленная, увеличь».
@@ -471,6 +471,6 @@ test('линия от родителей кончается над «+», а н�
 test('масштаб колесом: шаг 40 %, быстрые щелчки не пропадают (10.10)', () => {
   assert.match(treeCanvas, /const WHEEL_STEP = 1\.4;/, 'шаг масштаба не 40 %');
   assert.match(treeCanvas, /event\.deltaY < 0 \? WHEEL_STEP : 1 \/ WHEEL_STEP/, 'шаг не применяется к колесу');
-  assert.match(treeCanvas, /wheelTarget\.current = \{ zoom, at: performance\.now\(\) \}/, 'цель щелчка не запоминается');
-  assert.match(treeCanvas, /zoomTo\(zoom, \{ duration: 80 \}\)/, 'масштаб не идёт к цели цепочки');
+  assert.match(treeCanvas, /wheelTarget\.current = \{ zoom, at: performance\.now\(\) }/, 'цель щелчка не запоминается');
+  assert.match(treeCanvas, /zoomTo\(zoom, \{ duration: 80 }\)/, 'масштаб не идёт к цели цепочки');
 });

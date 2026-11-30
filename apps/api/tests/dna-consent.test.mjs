@@ -89,7 +89,7 @@ test('интерфейс: включение сравнения идёт чер�
   assert.match(view, /\/consent'/);
   assert.doesNotMatch(view, /shareForMatching/);
   assert.match(view, /p\.consent_active && p\.share_for_matching/);
-  assert.match(view, /disabled=\{!agreed \|\| busy\}/);
+  assert.match(view, /disabled=\{!agreed \|\| busy}/);
 });
 
 test('текст согласия есть на немецком, английском и русском', () => {

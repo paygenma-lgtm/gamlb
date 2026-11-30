@@ -241,5 +241,5 @@ test('поиск — в своей части панели у правого к�
     'utf8'
   );
   assert.match(toolbar, /<div className="ml-auto w-56" data-toolbar-search>\s*<PersonSearch/);
-  assert.match(toolbar, /className="flex min-w-0 grow basis-\[22rem\] flex-wrap items-center justify-center gap-2"/);
+  assert.match(toolbar, /className="flex min-w-0 grow basis-\[22rem] flex-wrap items-center justify-center gap-2"/);
 });

@@ -14,7 +14,7 @@ const read = (file) => fs.readFile(path.join(SRC, file), 'utf8');
 
 test('кнопка «Добавить ДНК-тест» в шапке «Управления наборами» удалена по указанию владельца', async () => {
   const view = await read('features/dna/DnaView.jsx');
-  assert.doesNotMatch(view, /<PageTitle eyebrow=\{t\('ph-dna'\)\}/);
+  assert.doesNotMatch(view, /<PageTitle eyebrow=\{t\('ph-dna'\)}/);
 });
 
 test('кнопки и форма ручного добавления совпадения убраны, подпись пустого списка не зовёт добавлять', async () => {
@@ -36,7 +36,7 @@ test('сравнение открывается отдельной страни�
   // сегменты и хромосомы показываются только для своего набора, у чужого — одна строка о том, что они закрыты
   assert.match(pages, /const own = match\.in_my_tree && match\.matched_profile_id;/);
   assert.match(pages, /\{own && state\.result && <CompareResult /);
-  assert.match(pages, /\{!own && <p className="dna-explanation">\{t\('dna-compare-foreign-note'\)\}<\/p>\}/);
+  assert.match(pages, /\{!own && <p className="dna-explanation">\{t\('dna-compare-foreign-note'\)}<\/p>}/);
 });
 
 test('«Обзор»: блок загруженных наборов с владельцем, компанией, совпадениями и гаплогруппами Y и mt', async () => {
@@ -51,11 +51,11 @@ test('«Обзор»: блок загруженных наборов с влад
 
 test('совпадения: фильтр по группам родства с числом, страницы с сервера, пометка «новое» при открытии сохранена', async () => {
   const pages = await read('features/dna/DnaMatchViews.jsx');
-  assert.match(pages, /RELATION_GROUPS\.filter\(g => data\.groups\[g\] > 0\)/);
+  assert.match(pages, /RELATION_GROUPS\.filter\(g => data\.groups\[g] > 0\)/);
   assert.match(pages, /'dna-group-' \+ g/);
   assert.match(pages, /viewed: true/);
   assert.match(pages, /matchesPath\(treeId, profileId, params\)/);
-  assert.match(pages, /<Pager total=\{data\.total\}/);
+  assert.match(pages, /<Pager total=\{data\.total}/);
 });
 
 test('«Переход к дереву» открывает дерево на человеке, для чужого — запрос доступа; без раскрытия кнопки нет', async () => {
@@ -74,7 +74,7 @@ test('сравнение: строки «По дереву» и «По ДНК»,
   assert.match(result, /compareVerdict\(result\)/);
   assert.match(result, /result\.samePerson \? t\('dna-same-person'\)/);
   const tools = await read('features/dna/DnaWorkspace.jsx');
-  assert.match(tools, /<CompareResult result=\{result\}/);
+  assert.match(tools, /<CompareResult result=\{result}/);
 });
 
 test('новые ключи есть во всех языках (словарь dnaTexts) и стили заданы', async () => {
@@ -91,11 +91,11 @@ test('новые ключи есть во всех языках (словарь 
 
 test('список совпадений: поиск не длиннее серверного предела, пустая страница после удаления возвращается назад, подписи для скринридера', async () => {
   const pages = await read('features/dna/DnaMatchViews.jsx');
-  assert.match(pages, /type="search" className="dna-match-search" maxLength=\{100\}/);
+  assert.match(pages, /type="search" className="dna-match-search" maxLength=\{100}/);
   assert.match(pages, /data\.total > 0 && offset >= data\.total\) setOffset\(Math\.max\(0, \(pageCount\(data\.total, limit\) - 1\) \* limit\)\)/);
-  assert.match(pages, /group !== 'all' && !\(data\.groups\[group\] > 0\)\) \{ setGroup\('all'\)/);
-  assert.match(pages, /aria-pressed=\{!!m\.is_favorite\}/);
-  assert.match(pages, /aria-label=\{t\('b-delete'\)\}/);
+  assert.match(pages, /group !== 'all' && !\(data\.groups\[group] > 0\)\) \{ setGroup\('all'\)/);
+  assert.match(pages, /aria-pressed=\{!!m\.is_favorite}/);
+  assert.match(pages, /aria-label=\{t\('b-delete'\)}/);
   assert.match(pages, /filtering \? t\('dna-nothing-found'\) : t\('dna-no-matches-text'\)/);
   assert.doesNotMatch(pages, /role="listbox"|role="option"/);
   assert.match(pages, /if \(appliedQ\.current === next\) return;/);

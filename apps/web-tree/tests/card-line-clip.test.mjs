@@ -46,6 +46,6 @@ test('слой линий в стилях и на холсте подключё�
   const css = readFileSync(new URL('../src/app/styles/index.css', import.meta.url), 'utf8');
   assert.match(css, new RegExp(`\\.react-flow__edges\\s*\\{[^}]*clip-path:\\s*url\\(#${CARD_CLIP_ID}\\)`));
   const canvas = readFileSync(new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url), 'utf8');
-  assert.match(canvas, /<clipPath id=\{CARD_CLIP_ID\} clipPathUnits="userSpaceOnUse">/);
+  assert.match(canvas, /<clipPath id=\{CARD_CLIP_ID} clipPathUnits="userSpaceOnUse">/);
   assert.match(canvas, /clipRule="evenodd"/);
 });

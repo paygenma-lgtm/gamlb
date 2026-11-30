@@ -22,7 +22,7 @@ const drawer = read('../src/widgets/person-drawer/ui/PersonDrawer.tsx');
 const app = read('../src/app/App.tsx');
 
 test('переключатель «Вид: Древо | Альбом» на панели инструментов', () => {
-  assert.match(toolbar, /aria-label=\{t\('toolbar\.view'\)\}/);
+  assert.match(toolbar, /aria-label=\{t\('toolbar\.view'\)}/);
   assert.match(toolbar, /t\(isAlbum \? 'toolbar\.viewAlbum' : 'toolbar\.viewTree'\)/);
   assert.match(toolbar, /setView\('canvas'\);\s*setAlbum\(isAlbum\);/);
 });
@@ -33,7 +33,7 @@ test('«Альбом»: круглые фото с годами, без знач
     /template: 'round' as const, showGhostButtons: false, showEditIcon: false, showLifeYears: true/
   );
   // Обработчики значков в «Альбоме» карточке не передаются.
-  assert.match(canvas, /\.\.\.\(album\s*\?\s*\{ album: true, pressedArrow: albumArrow, onAlbumArrow: pressAlbumArrow \}/);
+  assert.match(canvas, /\.\.\.\(album\s*\?\s*\{ album: true, pressedArrow: albumArrow, onAlbumArrow: pressAlbumArrow }/);
   assert.match(node, /\{album && yearsShort \? \(/);
 });
 
@@ -52,8 +52,8 @@ test('стрелки — только у крайних рядов и тольк
 
 test('⌃ — человек в центр, как пилюля (09.10); ⌄ — дети и внуки; повтор возвращает вид', () => {
   const body = store.slice(store.indexOf('pressAlbumArrow: (personId, direction) =>'));
-  assert.match(body, /if \(pressed && pressed\.personId === personId && pressed\.direction === direction\) \{\s*return \{ \.\.\.pressed\.before, albumArrow: null \};/);
-  assert.match(body, /direction === 'up'\s*\? nextPillState\(before, personId\)\s*: \{ lineFor: personId, lineMode: 'descendants' as const, genUp: 0, genDown: FAMILY_DEPTH \}/);
+  assert.match(body, /if \(pressed && pressed\.personId === personId && pressed\.direction === direction\) \{\s*return \{ \.\.\.pressed\.before, albumArrow: null };/);
+  assert.match(body, /direction === 'up'\s*\? nextPillState\(before, personId\)\s*: \{ lineFor: personId, lineMode: 'descendants' as const, genUp: 0, genDown: FAMILY_DEPTH }/);
 });
 
 test('панель в «Альбоме»: «Открыть в древе» вместо правки и удаления', () => {
@@ -63,5 +63,5 @@ test('панель в «Альбоме»: «Открыть в древе» вм�
 });
 
 test('выбранное в «Альбоме» фото — золотом', () => {
-  assert.match(node, /focus=\{isLineRoot \|\| \(album && selected\)\}/);
+  assert.match(node, /focus=\{isLineRoot \|\| \(album && selected\)}/);
 });

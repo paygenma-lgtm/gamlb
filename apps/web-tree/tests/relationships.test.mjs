@@ -454,7 +454,7 @@ test('подключение: вид в хранилище, ветка в App, �
   assert.match(app, /startView === 'relationships'\) openRelationships\(null\)/);
   assert.match(read('../src/main.tsx'), /readViewFromLocation\(window\.location\.search\)/);
   const menu = read('../../web/menu.js');
-  assert.match(menu, /\{ id: 'relationships', href: '\/tree\/\?view=relationships', labels: \{ ru: 'Отношения', de: 'Beziehungen', en: 'Relationships' \} \}/);
+  assert.match(menu, /\{ id: 'relationships', href: '\/tree\/\?view=relationships', labels: \{ ru: 'Отношения', de: 'Beziehungen', en: 'Relationships' } }/);
   assert.ok(menu.indexOf("id: 'my-tree'") < menu.indexOf("id: 'relationships'") && menu.indexOf("id: 'relationships'") < menu.indexOf("id: 'persons'"), 'между «Моё древо» и «Список персон»');
   const main = read('../../web/src/main.jsx');
   assert.doesNotMatch(main, /KinshipView/, 'старое «Родство» удалено');
@@ -547,7 +547,7 @@ test('«Человек 1» подставляется, когда люди пр�
   const page = readFileSync(new URL('../src/features/relationships/ui/RelationshipsPage.tsx', import.meta.url), 'utf8');
   assert.match(page, /const autoFilled = useRef\(fromId !== null\)/);
   assert.match(page, /if \(autoFilled\.current\) return;[\s\S]{0,260}autoFilled\.current = true;\s*setFromId\(initial\);/);
-  assert.match(page, /\}, \[selectedPersonId, rootId, peopleById\]\);/);
+  assert.match(page, /}, \[selectedPersonId, rootId, peopleById]\);/);
   assert.match(page, /onPick=\{\(id\) => \{\s*autoFilled\.current = true;\s*setFromId\(id\);/, 'ручной выбор отключает автозаполнение');
 });
 
@@ -789,7 +789,7 @@ test('кружок «…» и меню — отдельный слой стра�
   assert.match(view, /if \(entry\.masked\) return null;/, 'у скрытого сервером кружка нет');
   assert.match(view, /document\.addEventListener\('keydown', onKey, true\)/, 'Escape закрывает только меню');
   assert.match(view, /event\.stopPropagation\(\)/);
-  assert.match(view, /\[@media\(hover:none\)\]:opacity-100/, 'на сенсорном экране кружок виден всегда');
+  assert.match(view, /\[@media\(hover:none\)]:opacity-100/, 'на сенсорном экране кружок виден всегда');
   assert.match(view, /aria-haspopup="menu"/);
   assert.match(view, /target="_blank"/);
   assert.match(view, /rel="noopener noreferrer"/);
@@ -801,9 +801,9 @@ test('кружок «…» и меню — отдельный слой стра�
 test('меню карточки: три пункта, дерево и профиль — действия App, «Исследовать персону» — ссылка на поиск', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   const app = read('../src/app/App.tsx');
-  assert.match(app, /onOpenTree=\{\(id\) => \{\s*setView\('canvas'\);\s*focusPerson\(id\);\s*\}\}/);
-  assert.match(app, /onOpenProfile=\{openDrawer\}/);
-  assert.match(app, /onOpenPerson=\{handleSelectFromList\}/, 'щелчок по карточке остаётся прежним');
+  assert.match(app, /onOpenTree=\{\(id\) => \{\s*setView\('canvas'\);\s*focusPerson\(id\);\s*}}/);
+  assert.match(app, /onOpenProfile=\{openDrawer}/);
+  assert.match(app, /onOpenPerson=\{handleSelectFromList}/, 'щелчок по карточке остаётся прежним');
   const view = read('../src/features/relationships/ui/DiagramView.tsx');
   assert.match(view, /rel\.menu\.tree/);
   assert.match(view, /rel\.menu\.profile/);

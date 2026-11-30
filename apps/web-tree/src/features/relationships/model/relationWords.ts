@@ -199,7 +199,7 @@ export function marriageWord(lang: string, steps: number): string {
  * последовательные замены подставляли бы `{b}` из имени первого человека.
  */
 export function fillTemplate(template: string, values: Readonly<Record<string, string>>): string {
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? (values[name] as string) : whole));
+  return template.replace(/\{(\w+)}/g, (whole, name: string) => (name in values ? (values[name] as string) : whole));
 }
 
 const TABLES = new Map<string, WordTable>();

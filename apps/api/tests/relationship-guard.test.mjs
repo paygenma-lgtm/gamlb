@@ -45,7 +45,7 @@ test('маршрут: самоссылка проверяется до обра�
   const selfCheck = route.indexOf('relationshipInputError(');
   const personsCheck = route.indexOf('assertPersonsInTree(');
   assert.ok(parse > 0 && selfCheck > parse && personsCheck > selfCheck, 'самоссылка должна проверяться после разбора и до assertPersonsInTree');
-  assert.match(route, /status\(400\)\.json\(\{ error: inputError \}\)/);
-  assert.match(route, /isDuplicateRelationshipError\(e\)[\s\S]{0,80}status\(409\)\.json\(\{ error: 'RELATIONSHIP_EXISTS' \}\)/);
+  assert.match(route, /status\(400\)\.json\(\{ error: inputError }\)/);
+  assert.match(route, /isDuplicateRelationshipError\(e\)[\s\S]{0,80}status\(409\)\.json\(\{ error: 'RELATIONSHIP_EXISTS' }\)/);
   assert.ok(route.lastIndexOf('next(e)') > route.indexOf('isDuplicateRelationshipError(e)'), 'прочие ошибки должны уходить в next(e)');
 });

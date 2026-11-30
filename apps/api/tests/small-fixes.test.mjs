@@ -38,7 +38,7 @@ test('genealogy.js и gedcom.js не держат своих копий parseDat
     assert.ok(!/function parseDate\(/.test(await read(name)), `${name}: локальная parseDate`);
   }
   for (const name of ['genealogy.js']) {
-    assert.match(await read(name), /import \{ parseDate \} from '\.\/dateParse\.js';/, name);
+    assert.match(await read(name), /import \{ parseDate } from '\.\/dateParse\.js';/, name);
   }
 });
 
@@ -57,7 +57,7 @@ test('dateFrom совпадает с parseDate на остальных знач�
 
 test('grandmaGedcom.js не держит своей копии разбора года', async () => {
   const source = await read('grandmaGedcom.js');
-  assert.ok(!/\$\{m\[1\]\}-01-01/.test(source), 'остался собственный разбор года');
+  assert.ok(!/\$\{m\[1]}-01-01/.test(source), 'остался собственный разбор года');
   assert.match(source, /from '\.\/dateParse\.js'/);
 });
 
@@ -81,7 +81,7 @@ test('обработчик OCR использует markOcrFailed и не пиш
   const source = await read('genealogy.js');
   const route = source.slice(source.indexOf("router.post('/trees/:treeId/documents/:documentId/ocr'"));
   const handler = route.slice(0, route.indexOf('export default router'));
-  assert.match(handler, /markOcrFailed\(getDb\(\), \{ treeId: treeId\(req\), documentId: req\.params\.documentId \}\)/);
+  assert.match(handler, /markOcrFailed\(getDb\(\), \{ treeId: treeId\(req\), documentId: req\.params\.documentId }\)/);
   assert.ok(!/ocr_status='failed' where id=\$1"/.test(handler), 'остался прямой update по одному id');
 });
 
@@ -108,6 +108,6 @@ test('общий обработчик отвечает 400 INVALID_INPUT кон�
   const pg = body.indexOf('isPgInputError(error)');
   const generic = body.indexOf('console.error(error)');
   assert.ok(pg > 0 && pg < generic, 'проверка pg-ошибок должна стоять до общего console.error');
-  assert.match(body, /isPgInputError\(error\)[\s\S]{0,300}status\(400\)\.json\(\{ error: 'INVALID_INPUT' \}\)/);
+  assert.match(body, /isPgInputError\(error\)[\s\S]{0,300}status\(400\)\.json\(\{ error: 'INVALID_INPUT' }\)/);
   assert.ok(!/isPgInputError\(error\)[\s\S]{0,300}error\.message/.test(body), 'ответ не должен содержать error.message');
 });

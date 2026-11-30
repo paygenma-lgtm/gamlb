@@ -69,7 +69,7 @@ test('store: занятие кода атомарно, гашение остал
 test('verify-email: неизвестный адрес и неверный код отвечают одним и тем же кодом', () => {
   const body = handlerBody(server, "app.post('/api/auth/verify-email'");
   assert.doesNotMatch(body, /INVALID_CODE/, 'разные тексты ошибки выдают, есть ли такой аккаунт');
-  assert.match(body, /if \(!user\) return res\.status\(400\)\.json\(\{ error: 'INVALID_OR_EXPIRED_CODE' \}\)/);
+  assert.match(body, /if \(!user\) return res\.status\(400\)\.json\(\{ error: 'INVALID_OR_EXPIRED_CODE' }\)/);
 });
 
 test('приглашения: лимит 20 в сутки на пользователя навешен на маршрут', () => {

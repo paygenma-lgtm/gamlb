@@ -40,7 +40,7 @@ test('места вывода пользовательских ссылок ид
     assert.match(text, /safeHref/, `${file}: не подключён safeHref`);
     assert.doesNotMatch(
       text,
-      /href=\{(?:ev|ex|r|result|s|source|data\.source)\.(?:url|contact_url)\}/,
+      /href=\{(?:ev|ex|r|result|s|source|data\.source)\.(?:url|contact_url)}/,
       `${file}: href берёт пользовательскую ссылку без проверки`
     );
   }

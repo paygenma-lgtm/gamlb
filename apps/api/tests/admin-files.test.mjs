@@ -125,7 +125,7 @@ test('папка архива постоянная: модуль её не оч�
 
 test('nginx пропускает загрузку в архив до 1 ГиБ без буфера', () => {
   const conf = readFileSync(new URL('../../web/nginx.conf', import.meta.url), 'utf8');
-  const block = conf.match(/location = \/api\/admin\/db\/files \{[\s\S]*?\n  \}/);
+  const block = conf.match(/location = \/api\/admin\/db\/files \{[\s\S]*?\n {2}}/);
   assert.ok(block, 'нет location для /api/admin/db/files');
   assert.match(block[0], /client_max_body_size 1100m;/);
   assert.match(block[0], /proxy_request_buffering off;/);

@@ -18,7 +18,7 @@ test('подстраницы: пять, в порядке образца, а в�
   const { PRIVACY_PAGES } = await model();
   assert.deepEqual(PRIVACY_PAGES, ['personal', 'dna', 'cookie', 'tree-access', 'tree-content']);
   const cabinet = read('src/features/cabinet/CabinetView.jsx');
-  assert.match(cabinet, /const CABINET_TABS = \['account', 'privacy', 'trees', 'prefs', 'plan'\];/);
+  assert.match(cabinet, /const CABINET_TABS = \['account', 'privacy', 'trees', 'prefs', 'plan'];/);
 });
 
 test('переключатель «дерево в поиске» меняет только public и не трогает tree_members', async () => {
@@ -47,7 +47,7 @@ test('окна согласия ДНК переиспользуются из Dna
   assert.match(view, /export function DnaConsentModal\(/);
   assert.match(view, /export function DnaDisclosureModal\(/);
   const page = read('src/features/cabinet/PrivacyPage.jsx');
-  assert.match(page, /import \{[^}]*DnaConsentModal[^}]*\} from '\.\.\/dna\/DnaView\.jsx'/);
+  assert.match(page, /import \{[^}]*DnaConsentModal[^}]*} from '\.\.\/dna\/DnaView\.jsx'/);
   assert.match(page, /DnaDisclosureModal/);
 });
 

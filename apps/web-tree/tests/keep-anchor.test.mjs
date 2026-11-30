@@ -50,7 +50,7 @@ test('контейнер холста не прокручивается: фок�
   // прокрутку контейнера. Без `!important` правило не действует: React Flow
   // ставит `overflow: hidden` во встроенный стиль обёртки.
   const css = readFileSync(new URL('../src/app/styles/index.css', import.meta.url), 'utf8');
-  const rule = css.match(/^\.react-flow\s*\{([^}]*)\}/m);
+  const rule = css.match(/^\.react-flow\s*\{([^}]*)}/m);
   assert.ok(rule, 'в index.css нет правила для .react-flow');
   assert.match(rule[1], /overflow:\s*clip\s*!important/);
 });
@@ -78,8 +78,8 @@ test('холст следит за своим размером и пересчи
   const canvas = readFileSync(new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url), 'utf8');
   assert.match(canvas, /new ResizeObserver/, 'холст не следит за размером');
   assert.match(canvas, /viewportOnResize\(/, 'размер меняется, а окно не пересчитывается');
-  assert.match(canvas, /minZoom=\{MIN_ZOOM\}/);
-  assert.match(canvas, /maxZoom=\{MAX_ZOOM\}/);
+  assert.match(canvas, /minZoom=\{MIN_ZOOM}/);
+  assert.match(canvas, /maxZoom=\{MAX_ZOOM}/);
 });
 
 test('самое крупное увеличение — как у MyHeritage: карточка не больше их максимума', () => {

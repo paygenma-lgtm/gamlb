@@ -47,7 +47,7 @@ test('в обычной карточке помещаются три строк�
 
 test('карточка выводит содержимое уменьшенным вместе со шрифтом и фото', () => {
   const node = readFileSync(new URL('../src/entities/person/ui/PersonNode.tsx', import.meta.url), 'utf8');
-  assert.match(node, /transform: `scale\(\$\{RECT_CARD_SCALE\}\)`/);
+  assert.match(node, /transform: `scale\(\$\{RECT_CARD_SCALE}\)`/);
   assert.match(node, /transformOrigin: 'top left'/);
 });
 

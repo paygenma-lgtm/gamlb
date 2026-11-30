@@ -75,7 +75,7 @@ test('в коде нет any и подавления проверок типов
     ['main.tsx', entry]
   ]) {
     assert.ok(!/@ts-ignore|@ts-expect-error/.test(source), `${name}: подавление проверок типов`);
-    assert.ok(!/[^\w]any[^\w]/.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')), `${name}: тип any`);
+    assert.ok(!/\Wany\W/.test(source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')), `${name}: тип any`);
   }
 });
 
@@ -169,7 +169,7 @@ test('линии строятся своим путём, а не кривой Б
   assert.ok(!/bezier/i.test(pathsSource), 'кривых Безье в геометрии быть не должно');
   assert.match(pathsSource, /export function roundedPolyline\(/, 'путь должен собираться своей функцией');
   assert.match(edgesSource, /childEdgePath\(/, 'ребро к ребёнку должно брать путь из геометрии');
-  assert.match(canvasSource, /edgeTypes=\{EDGE_TYPES\}/, 'холст должен использовать свои типы рёбер');
+  assert.match(canvasSource, /edgeTypes=\{EDGE_TYPES}/, 'холст должен использовать свои типы рёбер');
 });
 
 // ── Рама страницы (шаг 4) ─────────────────────────────────────────────────

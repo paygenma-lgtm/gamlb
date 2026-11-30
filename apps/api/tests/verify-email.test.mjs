@@ -38,7 +38,7 @@ test('verify-email: сессия выдаётся только после про
 
 test('verify-email: ветка уже подтверждённой почты не выдаёт сессию', () => {
   // Однострочная ветка или блок { ... } до закрывающей скобки с тем же отступом.
-  const branch = body.match(/if \(user\.emailVerified\) (\{[\s\S]*?\n {4}\}|[^\n]*)/);
+  const branch = body.match(/if \(user\.emailVerified\) (\{[\s\S]*?\n {4}}|[^\n]*)/);
   assert.ok(branch, 'нет отдельной обработки уже подтверждённой почты');
   assert.doesNotMatch(branch[0], /setSession\(/);
   assert.match(branch[0], /status\(400\)/);

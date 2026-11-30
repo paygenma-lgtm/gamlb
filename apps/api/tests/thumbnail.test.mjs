@@ -125,7 +125,7 @@ test('оригинал не изменяется и хранится отдел�
 test('удаление документа убирает и миниатюру', () => {
   const deleteRoute = routeBody("router.delete('/trees/:treeId/documents/:documentId'");
   assert.match(deleteRoute, /returning storage_path, thumbnail_path/);
-  assert.match(deleteRoute, /rows\[0\]\.thumbnail_path/);
+  assert.match(deleteRoute, /rows\[0]\.thumbnail_path/);
 });
 
 test('старые документы без миниатюры отдают оригинал', () => {
@@ -170,7 +170,7 @@ test('ремонтный скрипт использует те же парам�
   assert.ok(!/position: 'attention'/.test(rebuild), 'ремонтный скрипт обрезает снимок');
   assert.ok(!/position: 'attention'/.test(thumbnailUtil), 'загрузка обрезает снимок');
   assert.match(thumbnailUtil, /fit: 'inside', withoutEnlargement: true/);
-  assert.match(rebuild, /\.webp\(\{ quality: THUMBNAIL_QUALITY \}\)/);
+  assert.match(rebuild, /\.webp\(\{ quality: THUMBNAIL_QUALITY }\)/);
   // Параметры должны совпадать с обычной загрузкой.
   assert.match(thumbnailUtil, /export const THUMBNAIL_SIZE = 400;/);
   assert.match(thumbnailUtil, /export const THUMBNAIL_QUALITY = 80;/);

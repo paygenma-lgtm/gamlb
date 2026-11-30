@@ -100,13 +100,13 @@ test('форма: в режиме «сын/дочь» — супруги, «+ Д
   );
   assert.equal(NEW_PARENT, '__new__');
   assert.match(modal, /spousesByMarriage\(people, relationships, anchorId\)/);
-  assert.match(modal, /<option value=\{NEW_PARENT\}>\+ Добавить нового<\/option>/);
+  assert.match(modal, /<option value=\{NEW_PARENT}>\+ Добавить нового<\/option>/);
   assert.match(modal, /secondParentId: initialSecond/);
   // Ручной ввод отмечается отдельно: dirtyFields считает поле изменённым и
   // после подстановки — тогда фамилия переставала следовать за отцом.
   assert.match(modal, /if \(!typedByHand\.current\.surname\) setValue\('surname', surname\)/);
   assert.match(modal, /isDaughter && !typedByHand\.current\.maidenName/);
-  assert.match(modal, /register\('surname', \{ onChange: \(\) => \(typedByHand\.current\.surname = true\) \}\)/);
+  assert.match(modal, /register\('surname', \{ onChange: \(\) => \(typedByHand\.current\.surname = true\) }\)/);
   assert.doesNotMatch(modal, /formState: \{[^}]*dirtyFields/);
   // Решения владельца 04.10 — «слишком много „не указан“»: поля связей по
   // виду родни. Сын и дочь — одно поле второго родителя; брат и сестра — без
@@ -120,10 +120,10 @@ test('форма: в режиме «сын/дочь» — супруги, «+ Д
   assert.match(modal, /\{showSpouseField \? \(\s*<Field label="Супруг\(а\)"/);
   assert.match(modal, /\{showChildrenField \? \(\s*<Field label="Дети"/);
   assert.match(modal, /\) : showParentFields \? \(\s*<>\s*<Field label="Мать"/);
-  assert.match(modal, /updatePerson\(treeId, personId, \{ maidenName \}\)/);
+  assert.match(modal, /updatePerson\(treeId, personId, \{ maidenName }\)/);
   // Пол первого родителя не указан — новым вторым предлагается мать.
   assert.match(modal, /onAddSecondParent\?\.\(personId, anchorId, secondRole === 'father' \? 'father' : 'mother'\)/);
   const app = readFileSync(new URL('../src/app/App.tsx', import.meta.url), 'utf8');
-  assert.match(app, /onAddSecondParent=\{\(childId, parentOf, parentKind\) => openAddPerson\(childId, parentKind, parentOf\)\}/);
-  assert.match(app, /spouseOfId=\{relativeSpouseId\}/);
+  assert.match(app, /onAddSecondParent=\{\(childId, parentOf, parentKind\) => openAddPerson\(childId, parentKind, parentOf\)}/);
+  assert.match(app, /spouseOfId=\{relativeSpouseId}/);
 });

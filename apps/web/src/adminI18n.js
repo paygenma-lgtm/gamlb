@@ -1573,7 +1573,7 @@ export const ADMIN_TEXTS = {
   }
 };
 
-const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match)) : text);
+const fill = (text, vars) => (vars ? text.replace(/\{(\w+)}/g, (match, name) => (name in vars ? String(vars[name]) : match)) : text);
 
 const validDate = (value) => {
   const date = value instanceof Date ? value : new Date(value);

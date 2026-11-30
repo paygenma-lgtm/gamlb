@@ -139,7 +139,7 @@ test('server.js: маршруты кода смонтированы за вхо�
   // и по IP десять неудач любого вошедшего пользователя блокировали ввод кода всем администраторам.
   assert.match(server, /app\.use\('\/api\/auth\/totp', requireUser, totpFailLimiter, adminMfaRouter\)/);
   assert.doesNotMatch(server, /app\.use\('\/api\/auth\/totp', rateLimit\(/, 'ограничитель кода снова стоит до requireUser');
-  const limiter = server.match(/const totpFailLimiter = rateLimit\(\{[\s\S]*?\n\}\);/);
+  const limiter = server.match(/const totpFailLimiter = rateLimit\(\{[\s\S]*?\n}\);/);
   assert.ok(limiter, 'totpFailLimiter не объявлен на уровне модуля');
   assert.match(limiter[0], /windowMs: 15 \* 60 \* 1000/);
   assert.match(limiter[0], /limit: 10\b/);

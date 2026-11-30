@@ -35,7 +35,7 @@ function collectHandledSections(text) {
   // {active === 'import' && …} (main.jsx:375-401)
   for (const m of text.matchAll(/active === '([a-z-]+)'/g)) handled.add(m[1]);
   // ['dna', 'dna-matches', …].includes(active) (main.jsx:381)
-  for (const m of text.matchAll(/\[([^\]\n]+)\]\.includes\(active\)/g)) {
+  for (const m of text.matchAll(/\[([^\]\n]+)]\.includes\(active\)/g)) {
     for (const id of m[1].matchAll(/'([a-z-]+)'/g)) handled.add(id[1]);
   }
   return handled;
@@ -91,7 +91,7 @@ test('инструменты древа открываются из «Обзор
   // main.jsx:165 — TREE_TOOL_SECTIONS; в меню их быть не должно (menu.js:49-52).
   assert.match(
     mainSource,
-    /TREE_TOOL_SECTIONS = \['consistency', 'tree-stats', 'tree-matches'\]/,
+    /TREE_TOOL_SECTIONS = \['consistency', 'tree-stats', 'tree-matches']/,
     'состав инструментов древа зафиксирован (main.jsx:165)'
   );
   const menuIds = new Set(loadMenu().flatMap(group => group.items.map(item => item.id)));

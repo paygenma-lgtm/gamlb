@@ -41,5 +41,5 @@ test('маршрут select проверяет тариф после 404 и от
   const assign = route.indexOf('assignPlanToUser(');
   assert.ok(notFound > 0 && check > notFound, 'проверка тарифа должна идти после 404');
   assert.ok(assign > check, 'назначение тарифа должно идти после проверки');
-  assert.match(route, /status\(403\)\.json\(\{ error: 'PLAN_NOT_AVAILABLE' \}\)/);
+  assert.match(route, /status\(403\)\.json\(\{ error: 'PLAN_NOT_AVAILABLE' }\)/);
 });

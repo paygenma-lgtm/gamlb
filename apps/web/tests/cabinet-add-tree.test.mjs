@@ -34,7 +34,7 @@ test('«Мои деревья»: кнопки «Добавить семейно�
 
 test('«Мои деревья»: у каждого дерева — «Открыть древо» по его адресу /tree/<номер>', async () => {
   const view = myTreesView(await read('features/cabinet/CabinetView.jsx'));
-  assert.match(view, /href=\{'\/tree\/' \+ tr\.id\}/);
+  assert.match(view, /href=\{'\/tree\/' \+ tr\.id}/);
   assert.match(view, /t\('cab-open-tree'\)/);
 });
 

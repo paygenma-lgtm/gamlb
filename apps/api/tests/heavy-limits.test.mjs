@@ -191,7 +191,7 @@ test('каждый тяжёлый маршрут подключён к свое�
     const source = await read(file);
     const pattern = new RegExp(`router\\.${method || '(?:get|post)'}\\('${escape(route)}',[^\\n]*\\.\\.\\.heavy\\.${name}\\b`);
     assert.match(source, pattern, `${file}: ${route} → heavy.${name}`);
-    assert.match(source, /import \{ heavy \} from '\.\/heavyLimits\.js';/, `${file}: нет импорта heavy`);
+    assert.match(source, /import \{ heavy } from '\.\/heavyLimits\.js';/, `${file}: нет импорта heavy`);
   }
 });
 

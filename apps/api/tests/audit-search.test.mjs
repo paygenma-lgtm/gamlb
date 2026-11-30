@@ -39,7 +39,7 @@ test('uuid приводится только после проверки шаб�
   await searchAuditEntries({}, db);
   const sql = pageSql(db);
   assert.doesNotMatch(sql.replace(/case when [^]*?end/g, ''), /target_id::uuid/);
-  assert.match(sql, /case when a\.target_id ~\* '\^\[0-9a-f\]\{8\}-/);
+  assert.match(sql, /case when a\.target_id ~\* '\^\[0-9a-f]\{8}-/);
 });
 
 test('без таблицы admin_files (до миграции 027) журнал работает, имя файла не ищется', async () => {

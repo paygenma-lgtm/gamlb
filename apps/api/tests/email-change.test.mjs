@@ -75,7 +75,7 @@ test('запрос смены: пароль проверяется до заня
     last = at;
   }
   assert.match(body, /EMAIL_ALREADY_EXISTS/);
-  assert.match(body, /status\(403\)\.json\(\{ error: 'INVALID_PASSWORD' \}\)/, 'неверный пароль — 403: на 401 клиентская обёртка уводит со страницы как при истёкшей сессии');
+  assert.match(body, /status\(403\)\.json\(\{ error: 'INVALID_PASSWORD' }\)/, 'неверный пароль — 403: на 401 клиентская обёртка уводит со страницы как при истёкшей сессии');
   assert.doesNotMatch(body, /updateUser\(/, 'адрес не меняется до кода');
 });
 

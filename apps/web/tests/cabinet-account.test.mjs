@@ -50,7 +50,7 @@ test('смена пароля доступна только тем, у кого 
   assert.equal(canChangePassword(null), true);
   const parts = read('src/features/cabinet/AccountParts.jsx');
   assert.match(parts, /cab-acc-pw-google/);
-  assert.match(read('src/features/cabinet/CabinetView.jsx'), /<PasswordChange email=\{user && user\.email\} canChange=\{canChangePassword\(user\)\}\/>/);
+  assert.match(read('src/features/cabinet/CabinetView.jsx'), /<PasswordChange email=\{user && user\.email} canChange=\{canChangePassword\(user\)}\/>/);
 });
 
 test('смена e-mail: проверка ввода и сведение кодов ошибок сервера к понятным ключам', async () => {
@@ -81,7 +81,7 @@ test('смена e-mail: форма на готовых маршрутах, до
   assert.match(parts, /password/);
   const cabinet = read('src/features/cabinet/CabinetView.jsx');
   const profile = cabinet.slice(cabinet.indexOf('export function ProfileView('), cabinet.indexOf('function DeleteAccountDialog'));
-  assert.match(profile, /<EmailChange canChange=\{canChangePassword\(user\)\}\/>/);
+  assert.match(profile, /<EmailChange canChange=\{canChangePassword\(user\)}\/>/);
 });
 
 test('вкладка использует готовые маршруты и не показывает функции без работающего кода', () => {
@@ -106,13 +106,13 @@ test('вкладка использует готовые маршруты и н�
   // пустая форма: запрос не уходит и «Сохранено» не показывается
   assert.match(profile, /Object\.keys\(payload\)\.length === 0/);
   // пределы длины как на сервере (имя и фамилия до 100, адрес до 300)
-  assert.match(profile, /maxLength=\{300\}/);
+  assert.match(profile, /maxLength=\{300}/);
   assert.match(read('src/features/cabinet/AccountParts.jsx'), /\/auth\/logout'/, 'после смены пароля куку стирают явным выходом');
 });
 
 test('боковое меню кабинета: «GAMLB Portal» и «Выйти» стоят сразу под последним пунктом, а не прижаты к низу', () => {
   const css = read('src/features/cabinet/cabinet-user.css');
-  const rule = css.match(/\.cabinet-user \.admin-side-footer\s*\{([^}]*)\}/);
+  const rule = css.match(/\.cabinet-user \.admin-side-footer\s*\{([^}]*)}/);
   assert.ok(rule, 'нужно правило для подвала меню в режиме «Пользователь»');
   assert.doesNotMatch(rule[1], /margin-top:\s*auto/);
   assert.match(rule[1], /margin-top:\s*\d+px/);

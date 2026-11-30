@@ -27,7 +27,7 @@ test('мусор, короткий или длинный идентификат�
 test('точка входа передаёт человека из адреса в App, а не задаёт фокус сама (установка дерева его бы затёрла)', () => {
   const main = read('../src/main.tsx');
   assert.match(main, /renderApp\(result\.session, readPersonIdFromLocation\(window\.location\.search\), readViewFromLocation\(window\.location\.search\)\)/);
-  assert.match(main, /focusPersonId=\{focusPersonId\}/);
+  assert.match(main, /focusPersonId=\{focusPersonId}/);
   assert.doesNotMatch(main, /getState\(\)\.focusPerson/);
 });
 

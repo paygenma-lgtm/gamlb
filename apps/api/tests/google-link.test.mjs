@@ -53,7 +53,7 @@ test('/api/auth/google: mode=login без аккаунта отвечает 404 
 });
 
 test('googleSchema: mode допускает только login', () => {
-  const schema = server.match(/const googleSchema = [\s\S]*?\}\);/);
+  const schema = server.match(/const googleSchema = [\s\S]*?}\);/);
   assert.ok(schema, 'googleSchema не найдена в server.js');
   assert.match(schema[0], /mode:\s*z\.literal\('login'\)\.optional\(\)/);
 });
@@ -63,7 +63,7 @@ test('/api/auth/google/code: режим входа не добавлялся', (
 });
 
 test('store: Google-id сохраняется при обновлении аккаунта', () => {
-  const columns = store.match(/const PATCHABLE_COLUMNS = \{[\s\S]*?\};/);
+  const columns = store.match(/const PATCHABLE_COLUMNS = \{[\s\S]*?};/);
   assert.ok(columns, 'PATCHABLE_COLUMNS не найден в store.js');
   assert.match(columns[0], /providerId: 'provider_id'/);
 });

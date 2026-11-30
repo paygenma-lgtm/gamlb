@@ -20,7 +20,7 @@ for (const file of ['main.jsx', 'admin.jsx']) {
   test(`${file}: createRoot импортирован из react-dom/client`, async () => {
     const text = await fs.readFile(path.join(SRC, file), 'utf8');
     if (!/\bcreateRoot\(/.test(text)) return;
-    assert.match(text, /import\s*\{[^}]*\bcreateRoot\b[^}]*\}\s*from\s*['"]react-dom\/client['"]/,
+    assert.match(text, /import\s*\{[^}]*\bcreateRoot\b[^}]*}\s*from\s*['"]react-dom\/client['"]/,
       `${file} вызывает createRoot, но не импортирует его — в браузере это белый экран`);
   });
 }

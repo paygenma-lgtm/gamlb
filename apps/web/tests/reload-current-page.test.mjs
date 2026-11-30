@@ -18,7 +18,7 @@ test('cabinet tab is stored and reflected in the URL', () => {
   assert.match(cabinet, /gamlb_last_cabinet_tab/);
   assert.match(cabinet, /url\.searchParams\.set\('section', 'cabinet'\)/);
   assert.match(cabinet, /url\.searchParams\.set\('tab', page\)/);
-  assert.match(cabinet, /window\.history\.replaceState\(\{ section: 'cabinet', tab: page \}/);
+  assert.match(cabinet, /window\.history\.replaceState\(\{ section: 'cabinet', tab: page }/);
 });
 
 test('popstate restores a cabinet tab from history state', () => {

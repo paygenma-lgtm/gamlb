@@ -109,7 +109,7 @@ test('вкладка тарифа показывает страницу тари
   const view = await read('features/cabinet/CabinetView.jsx');
   assert.match(view, /import PlansGrid from '\.\/PlansGrid\.jsx'/);
   const planView = view.slice(view.indexOf('function PlanView'));
-  assert.match(planView, /<PlansGrid plan=\{plan\}\/>/);
+  assert.match(planView, /<PlansGrid plan=\{plan}\/>/);
   assert.doesNotMatch(view, /UsageBlock/);
 });
 
@@ -129,11 +129,11 @@ test('цены, лимиты и названия тарифов в код не �
 
 test('карточка тарифа профиля не менялась: PlanCard по-прежнему получает только plan', async () => {
   const view = await read('features/cabinet/CabinetView.jsx');
-  assert.match(view, /function PlanCard\(\{ plan \}\)/);
+  assert.match(view, /function PlanCard\(\{ plan }\)/);
 });
 
 test('сетка: три колонки, ниже 1010 px одна колонка', async () => {
   const css = await read('features/cabinet/cabinet-user.css');
   assert.match(css, /\.plans-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
-  assert.match(css, /@media \(max-width:1010px\)\{[^}]*\.plans-grid\{grid-template-columns:1fr\}/);
+  assert.match(css, /@media \(max-width:1010px\)\{[^}]*\.plans-grid\{grid-template-columns:1fr}/);
 });

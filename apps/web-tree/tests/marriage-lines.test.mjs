@@ -76,15 +76,15 @@ test('линия кончается ровно на краю карточки и
     assert.match(source, /const HANDLE_CLASS = '!h-0\.5 !w-0\.5 !min-h-0 !min-w-0 /);
     assert.doesNotMatch(source, /!h-2 !w-2/);
   }
-  assert.match(personNode, /id="marriage-left"\s+className=\{`\$\{HANDLE_CLASS\} !left-0`\}/);
-  assert.match(personNode, /id="marriage-right"\s+className=\{`\$\{HANDLE_CLASS\} !right-0`\}/);
+  assert.match(personNode, /id="marriage-left"\s+className=\{`\$\{HANDLE_CLASS} !left-0`}/);
+  assert.match(personNode, /id="marriage-right"\s+className=\{`\$\{HANDLE_CLASS} !right-0`}/);
   // У `parent-in` пометка «!top-0» только без подъёма к «+» («Альбом»):
   // с пометкой «важно» она перебивала поднятую точку входа, и линия шла
   // сквозь «+» (замечание владельца 10.10 «линия проходит сквозь плюс»).
-  assert.match(personNode, /id="parent-in"\s+className=\{`\$\{HANDLE_CLASS\} \$\{lifted \? '' : '!top-0'\}`\}/);
-  assert.match(unionNode, /id="partner-left" className=\{`\$\{HANDLE_CLASS\} !left-0`\}/);
-  assert.match(unionNode, /id="partner-right" className=\{`\$\{HANDLE_CLASS\} !right-0`\}/);
-  assert.match(unionNode, /id="children-out" className=\{`\$\{HANDLE_CLASS\} !bottom-0`\}/);
+  assert.match(personNode, /id="parent-in"\s+className=\{`\$\{HANDLE_CLASS} \$\{lifted \? '' : '!top-0'}`}/);
+  assert.match(unionNode, /id="partner-left" className=\{`\$\{HANDLE_CLASS} !left-0`}/);
+  assert.match(unionNode, /id="partner-right" className=\{`\$\{HANDLE_CLASS} !right-0`}/);
+  assert.match(unionNode, /id="children-out" className=\{`\$\{HANDLE_CLASS} !bottom-0`}/);
   // Линия к детям теперь начинается на самом низу кольца — 12 px от центра.
   const canvas = readFileSync(new URL('../src/widgets/tree-canvas/ui/TreeCanvas.tsx', import.meta.url), 'utf8');
   assert.match(canvas, /const OUT = 12;/);

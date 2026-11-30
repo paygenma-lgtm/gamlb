@@ -26,7 +26,7 @@ async function read(file) {
 
 test('вкладки кабинета — в порядке, одобренном владельцем, тариф последний', async () => {
   const text = await read('features/cabinet/CabinetView.jsx');
-  const match = text.match(/const CABINET_TABS\s*=\s*\[([^\]]*)\]/);
+  const match = text.match(/const CABINET_TABS\s*=\s*\[([^\]]*)]/);
   assert.ok(match, 'в CabinetView.jsx нет списка CABINET_TABS');
   const tabs = [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(tabs, EXPECTED_TABS);
@@ -34,7 +34,7 @@ test('вкладки кабинета — в порядке, одобренно�
 
 test('сообщений среди вкладок кабинета нет', async () => {
   const text = await read('features/cabinet/CabinetView.jsx');
-  const match = text.match(/const CABINET_TABS\s*=\s*\[([^\]]*)\]/);
+  const match = text.match(/const CABINET_TABS\s*=\s*\[([^\]]*)]/);
   assert.ok(match && !match[1].includes('messages'), 'сообщения открываются конвертом в шапке, не вкладкой');
 });
 

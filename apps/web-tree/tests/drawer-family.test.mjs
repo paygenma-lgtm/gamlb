@@ -20,8 +20,8 @@ test('«Обзор»: супруги и дети — после кнопки «�
   const overview = afterDelete.slice(afterDelete.indexOf("active === 'overview'"));
   assert.ok(afterDelete.includes("active === 'overview'"), 'списки на «Обзоре» стоят после «Удалить из дерева»');
   assert.match(overview, /className="mt-6[^"]*"/, 'отступ после «Удалить из дерева»');
-  assert.match(overview, /RelativeList title=\{t\('drawer\.spouses'\)\} ids=\{relatives\.spouses\}/, 'на «Обзоре» нет супругов');
-  assert.match(overview, /RelativeList title=\{t\('drawer\.children'\)\} ids=\{relatives\.children\}/, 'на «Обзоре» нет детей');
+  assert.match(overview, /RelativeList title=\{t\('drawer\.spouses'\)} ids=\{relatives\.spouses}/, 'на «Обзоре» нет супругов');
+  assert.match(overview, /RelativeList title=\{t\('drawer\.children'\)} ids=\{relatives\.children}/, 'на «Обзоре» нет детей');
 });
 
 test('у супругов и детей — фото и дата рождения; у скрытого живого даты нет', () => {
@@ -32,7 +32,7 @@ test('у супругов и детей — фото и дата рождени�
   assert.match(row, /relative\.privacyMasked \? '' : relative\.birthDate/, 'дата рождения, у скрытого — нет');
   assert.doesNotMatch(row, /hover:/, 'при наведении вид не меняется');
   const list = drawer.slice(drawer.indexOf('function RelativeList'));
-  assert.match(list, /<RelativeRow relative=\{relative\}/);
+  assert.match(list, /<RelativeRow relative=\{relative}/);
 });
 
 test('«Связи»: только супруги и дети, родителей нет', () => {

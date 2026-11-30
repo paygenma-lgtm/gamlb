@@ -61,10 +61,10 @@ test('компонент: ключ карточки тип+id, ленивые к
   const view = read('../src/features/anniversaries/AnniversariesView.jsx');
   assert.match(view, /loading="lazy"/);
   assert.match(view, /decoding="async"/);
-  assert.match(view, /width=\{45\} height=\{45\}/);
+  assert.match(view, /width=\{45} height=\{45}/);
   assert.match(view, /thumbnailUrl\(/);
   assert.doesNotMatch(view, /member-row|members-list|ann-when/);
-  assert.doesNotMatch(view, /key=\{i\}/);
+  assert.doesNotMatch(view, /key=\{i}/);
   // Два месяца (слово владельца 08.11.2026): текущий целиком и следующий; без обрезки списка.
   assert.match(view, /anniversaries\?months=2/);
   assert.doesNotMatch(view, /days=90/);
@@ -72,7 +72,7 @@ test('компонент: ключ карточки тип+id, ленивые к
 
 // CSS без комментариев; блоки @media вырезаны отдельно (на телефоне единица равна 1 px).
 const cssFull = () => read('../src/features/anniversaries/anniversaries.css').replace(/\/\*[\s\S]*?\*\//g, '');
-const MEDIA = /@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^{}]*\}/g;
+const MEDIA = /@media[^{]*\{(?:[^{}]*\{[^}]*})*[^{}]*}/g;
 
 test('стили: размеры карточки заданы единицей --ann-u, окно фото 45, значок 18, ряд 51, высота 72, колонка 838', () => {
   const css = cssFull();

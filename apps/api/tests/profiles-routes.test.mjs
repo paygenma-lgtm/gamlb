@@ -35,7 +35,7 @@ test('поиск: 2–60 знаков, не больше 20, отдельный 
   assert.match(body, /searchLimiter/);
   assert.match(body, /normalizeSearch\(req\.query\.q\)/);
   assert.match(body, /INVALID_QUERY/);
-  assert.match(body, /limit \$\{SEARCH_LIMIT\}/);
+  assert.match(body, /limit \$\{SEARCH_LIMIT}/);
   const selectList = body.slice(body.indexOf('select u.id'), body.indexOf('from users u'));
   assert.doesNotMatch(selectList, /email/);
   // дата рождения выбирается строкой только для правила фото (18+), в ответ клиенту не попадает
@@ -110,21 +110,21 @@ test('фото не-семье: правило и на странице, и на
   const search = routeBody(profiles, "router.get('/members/search'");
   assert.match(search, /u\.avatar_file, u\.avatar_visibility, u\.profile_public,/);
   assert.match(search, /to_char\(u\.birth_date, 'YYYY-MM-DD'\) as birth_date/);
-  assert.match(profiles, /avatarUrlFor\(user, req\.user\.id, \{ isFamily: row\.is_family \}\)/, 'поиск');
-  assert.match(routeBody(profiles, "router.get('/members/:userId'"), /avatarUrlFor\(user, req\.user\.id, \{ isFamily, isSelf \}\)/, 'профиль');
+  assert.match(profiles, /avatarUrlFor\(user, req\.user\.id, \{ isFamily: row\.is_family }\)/, 'поиск');
+  assert.match(routeBody(profiles, "router.get('/members/:userId'"), /avatarUrlFor\(user, req\.user\.id, \{ isFamily, isSelf }\)/, 'профиль');
   const avatar = read('user-avatar.js');
-  assert.match(avatar, /import \{ memberPhotoAllowed \} from '\.\/avatarAccess\.js';/);
+  assert.match(avatar, /import \{ memberPhotoAllowed } from '\.\/avatarAccess\.js';/);
   assert.match(avatar, /owner\.id !== req\.user\.id && !\(await memberPhotoAllowed\(req\.user\.id, owner\.id\)\)/);
   const access = read('avatarAccess.js');
   assert.match(access, /viewerId === ownerId\) return true/);
-  assert.match(access, /canShowPhoto\(owner, \{ isFamily \}, todayUtc\(\)\)/);
+  assert.match(access, /canShowPhoto\(owner, \{ isFamily }, todayUtc\(\)\)/);
   // выдача картинки читает профиль, активность и дату рождения строкой (иначе возраст не посчитать)
   assert.match(access, /select show_real_name, display_name, profile_public, coalesce\(status, 'active'\) as status/);
   assert.match(access, /to_char\(birth_date, 'YYYY-MM-DD'\) as birth_date/);
-  assert.match(access, /profilePublic: rows\[0\]\.profile_public/);
+  assert.match(access, /profilePublic: rows\[0]\.profile_public/);
   // без миграции 033 (нет колонок, код 42703) чужое фото не отдаётся, а не 500
   assert.match(access, /error\.code === '42703'\) return false/);
-  assert.match(access, /familyOf\(viewerId, \[ownerId\]\)/);
+  assert.match(access, /familyOf\(viewerId, \[ownerId]\)/);
 });
 
 test('картинка кэшируется у зрителя на 60 секунд (не 300): после закрытия профиля фото пропадает быстрее', () => {
@@ -138,7 +138,7 @@ test('«семья» живёт в одном модуле family.js, без з�
   assert.match(family, /t\.owner_id = \$1 or exists \(select 1 from tree_access a/);
   assert.match(family, /t\.owner_id = x\.id or exists \(select 1 from tree_access b/);
   assert.doesNotMatch(family, /insert into|update |delete from/i);
-  assert.match(read('profiles.js'), /import \{ familyOf \} from '\.\/family\.js';/);
+  assert.match(read('profiles.js'), /import \{ familyOf } from '\.\/family\.js';/);
 });
 
 test('письмо о комментарии без текста комментария и без имени автора', () => {
@@ -163,7 +163,7 @@ test('предупреждение об удалении аккаунта счи
   assert.match(account, /profileComments,/);
   // запросы на присоединение: один count с OR (строка считается один раз), без миграции 034 — нули, окно не ломается
   assert.match(account, /select count\(\*\)::int as n from tree_join_requests r\s+where r\.user_id = \$1 or exists \(select 1 from trees t where t\.id = r\.tree_id and t\.owner_id = \$1\)/);
-  assert.match(account, /joinRequests = Number\(j\.rows\[0\]\.n \|\| 0\)/);
+  assert.match(account, /joinRequests = Number\(j\.rows\[0]\.n \|\| 0\)/);
   assert.match(account, /joinRequests,/);
   assert.equal((account.match(/error\.code !== '42P01'/g) || []).length, 2, 'оба необязательных счётчика ловят отсутствие таблицы');
 });

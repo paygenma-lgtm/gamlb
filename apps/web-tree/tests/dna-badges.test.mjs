@@ -154,9 +154,9 @@ test('PersonNode: серый значок с белой спиралью, оди
   const node = read('../src/entities/person/ui/PersonNode.tsx');
   assert.match(node, /dnaRoundSpot\(metrics\.width\)/);
   assert.match(node, /dnaCardSpot\(metrics\.width, showDnaTest\)/);
-  assert.match(node, /bg-\[#5d6b7b\]/, 'значок серый');
+  assert.match(node, /bg-\[#5d6b7b]/, 'значок серый');
   assert.match(node, /text-white/, 'спираль белая');
-  assert.doesNotMatch(node, /bg-\[#d63b3b\]/, 'красного круга нет');
+  assert.doesNotMatch(node, /bg-\[#d63b3b]/, 'красного круга нет');
   assert.doesNotMatch(node, /badgeCount|matchCountLabel|showDnaMatches|card\.dnaMatches/, 'значка совпадений со счётчиком нет');
   assert.match(node, /onOpenDna/);
   assert.match(node, /t\('card\.dnaTest'\)/);

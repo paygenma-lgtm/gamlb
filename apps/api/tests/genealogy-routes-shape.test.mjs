@@ -48,7 +48,7 @@ test('GET /trees/:treeId/people: доступ, поля, фильтры и по�
   assert.match(body, /p\.deleted_at is null/, 'мягко удалённые не выдаются');
   assert.match(body, /visibilityCondition\('p', 2\)/, 'фильтр видимости обязателен');
   assert.match(body, /order by n\.surname,n\.given_name/, 'порядок списка зафиксирован');
-  assert.match(body, /res\.json\(\{ people \}\)/, 'форма ответа — { people }');
+  assert.match(body, /res\.json\(\{ people }\)/, 'форма ответа — { people }');
 });
 
 test('GET /trees/:treeId/people: живой человек для чужого маскируется до фиксированного набора полей', () => {
@@ -56,7 +56,7 @@ test('GET /trees/:treeId/people: живой человек для чужого �
 
   assert.match(body, /if \(isOwner \|\| !isLiving\(row\)\) return row;/, 'владелец и умершие — без маскирования');
   // Маскированный объект (genealogy.js:411-421): ровно эти поля и ничего больше.
-  const masked = body.match(/return \{([^}]+)privacyMasked: true\s*\}/);
+  const masked = body.match(/return \{([^}]+)privacyMasked: true\s*}/);
   assert.ok(masked, 'ветка маскирования privacyMasked должна существовать');
   const keys = Array.from(masked[1].matchAll(/(\w+): row\.\w+/g), m => m[1]).sort();
   assert.deepEqual(keys, [
@@ -81,5 +81,5 @@ test('GET /trees/:treeId/relationships: доступ, скрытые участ�
   // Свадьба пары с живым — не для чужих (genealogy.js:1025-1029).
   assert.match(body, /if \(tree\.is_owner \|\| bothNotLiving\) return relationship;/);
   assert.match(body, /marriage_date: null, marriage_place: null/, 'дата и место свадьбы живой пары скрываются от чужих');
-  assert.match(body, /res\.json\(\{ relationships \}\)/, 'форма ответа — { relationships }');
+  assert.match(body, /res\.json\(\{ relationships }\)/, 'форма ответа — { relationships }');
 });

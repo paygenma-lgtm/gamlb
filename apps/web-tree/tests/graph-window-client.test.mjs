@@ -17,6 +17,6 @@ test('canvas uses graph window while app keeps full-data mode for non-canvas scr
   assert.match(app, /windowed:\s*view\s*===\s*'canvas'/);
   assert.match(canvas, /windowed:\s*true/);
   assert.match(hook, /fetchTreeGraphWindow/);
-  assert.match(peopleApi, /\/trees\/\$\{treeId\}\/people/);
-  assert.match(relationshipApi, /\/trees\/\$\{treeId\}\/relationships/);
+  assert.match(peopleApi, /\/trees\/\$\{treeId}\/people/);
+  assert.match(relationshipApi, /\/trees\/\$\{treeId}\/relationships/);
 });
