@@ -1,7 +1,7 @@
 # Контекст сборки — корень репозитория (docker-compose: context: ., dockerfile: apps/web/Dockerfile).
 # Зависимости ставятся по корневому package-lock.json командой npm ci; сборка
 # идёт в /app/apps/web — так же, как локальный npm run build:web.
-FROM node:24-alpine AS build
+FROM node:24.23.0-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/web/package.json ./apps/web/package.json
@@ -14,7 +14,7 @@ RUN npm run build:web
 # (reactflow, react-query, zustand, zod). Оно собирается своим этапом и своим
 # vite, а не подмешивается в сборку apps/web: сводить два набора зависимостей
 # в один пакет ради общей сборки незачем, а контейнер и nginx остаются одни.
-FROM node:24-alpine AS build-tree
+FROM node:24.23.0-alpine AS build-tree
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/web-tree/package.json ./apps/web-tree/package.json
