@@ -9,11 +9,9 @@ on:
 permissions:
   contents: read
 
-# Боевые образы собираются на Node 20 (node:20-alpine). Задания docker, db и
-# audit ниже идут на Node 20, как на сервере. Задание test идёт на Node 22:
-# `node --test` раскрывает маски вида "apps/web/tests/*.test.mjs" только начиная
-# с Node 21, а скрипт test:host написан с масками. На Node 20 он отвечает
-# «Could not find ...» и не запускает ни одного теста (проверено 13.11.2026).
+# Боевые образы собираются на Node 24 (node:24-alpine), и все задания ниже идут
+# на той же версии. Скрипт test:host написан с масками вида
+# "apps/web/tests/*.test.mjs": `node --test` раскрывает их только начиная с Node 21.
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -21,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run test:host
@@ -54,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Применить все миграции к чистой базе
@@ -86,7 +84,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
