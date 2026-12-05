@@ -2,8 +2,8 @@
 //
 // Тесты создают собственное временное древо и удаляют его в конце, поэтому
 // не зависят от того, что вы меняете в своём древе через интерфейс, и не
-// оставляют следов. Владелец временного древа — первый пользователь базы:
-// новых пользователей тесты не заводят.
+// оставляют следов. Владелец временного древа — первый пользователь базы; на
+// базе без пользователей — временный (helpers/treeOwner.mjs).
 //
 // Запуск внутри контейнера, где задан DATABASE_URL:
 //   docker compose exec api node --test tests/db/db.test.mjs
@@ -12,6 +12,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { getDb } from '../../src/db.js';
+import { acquireTreeOwner } from '../helpers/treeOwner.mjs';
 import { readAncestry, readDescendancy, readGraph } from '../../src/pedigree.js';
 import { readPeopleList, readRelatives } from '../../src/peopleList.js';
 
@@ -19,6 +20,7 @@ const db = getDb();
 
 // Идентификаторы временного древа и его персон.
 let treeId = null;
+let owner = null;
 const ids = {};
 
 // Кто есть кто: дед, его сын с женой, трое их детей, у среднего своя семья.
@@ -53,12 +55,11 @@ function toDate(text) {
 }
 
 before(async () => {
-  const owner = await db.query('select id from users order by created_at limit 1');
-  assert.ok(owner.rows[0], 'в базе должен быть хотя бы один пользователь');
+  owner = await acquireTreeOwner(db);
 
   const tree = await db.query(
     "insert into trees(owner_id, name, description) values($1, $2, $3) returning id",
-    [owner.rows[0].id, 'ВРЕМЕННОЕ ДРЕВО ТЕСТОВ', 'создаётся и удаляется автотестами']
+    [owner.id, 'ВРЕМЕННОЕ ДРЕВО ТЕСТОВ', 'создаётся и удаляется автотестами']
   );
   treeId = tree.rows[0].id;
 
@@ -124,6 +125,7 @@ after(async () => {
     // Каскады снимут персон, имена, события, семьи и closure.
     await db.query('delete from trees where id = $1', [treeId]);
   }
+  await owner?.release();
   await db.end();
 });
 

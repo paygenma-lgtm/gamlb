@@ -18,12 +18,13 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { getDb } from '../../src/db.js';
+import { acquireTreeOwner } from '../helpers/treeOwner.mjs';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const db = getDb();
 
 let treeId;
-let ownerId;
+let owner;
 let fatherId;
 let motherId;
 let familyId;
@@ -37,11 +38,10 @@ function newClient() {
 
 test('конкуренция в замыкании связей (шаг 2в)', { skip: hasDatabase ? false : 'DATABASE_URL не задан' }, async (t) => {
   await t.before(async () => {
-    const owner = await db.query('select id from users order by created_at limit 1');
-    ownerId = owner.rows[0].id;
+    owner = await acquireTreeOwner(db);
     const tree = await db.query(
       "insert into trees(owner_id, name) values($1,'ТЕСТ 2в: конкуренция closure') returning id",
-      [ownerId]);
+      [owner.id]);
     treeId = tree.rows[0].id;
 
     async function addParent(sex) {
@@ -66,6 +66,7 @@ test('конкуренция в замыкании связей (шаг 2в)', {
 
   await t.after(async () => {
     if (treeId) await db.query('delete from trees where id=$1', [treeId]);
+    await owner?.release();
   });
 
   await t.test('N детей добавляются в одну семью параллельно из разных соединений', async () => {
