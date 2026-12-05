@@ -15,9 +15,9 @@ if (!dbName.includes('test')) {
   process.exit(1);
 }
 
-const ID = (n) => `98888888-0000-0000-0000-00000000000${n}`;
+const ID = (n) => `98888888-0000-4000-8000-00000000000${n}`;
 const U = { owner: ID(1), adult: ID(2), nodate: ID(3), minor: ID(4) };
-const T1 = '98888888-0000-0000-0000-0000000000a1';
+const T1 = '98888888-0000-4000-8000-0000000000a1';
 let current = { id: U.adult, role: 'user' };
 
 const app = express();
@@ -175,14 +175,14 @@ try {
   console.log('— лимит: 5 запросов в час на пользователя');
   for (const n of [2, 3, 4, 5]) {
     await q(`insert into trees(id, owner_id, name, allow_join_requests) values ($1, $2, $3, true) on conflict (id) do nothing`,
-      [`98888888-0000-0000-0000-0000000000a${n}`, U.owner, `jr-test-${n}`]);
+      [`98888888-0000-4000-8000-0000000000a${n}`, U.owner, `jr-test-${n}`]);
   }
   as(U.adult);
   for (const n of [2, 3, 4]) {
-    r = await call('POST', `/trees/98888888-0000-0000-0000-0000000000a${n}/join-requests`, {});
+    r = await call('POST', `/trees/98888888-0000-4000-8000-0000000000a${n}/join-requests`, {});
     check(`запрос к дереву ${n} — 201`, r.status === 201, r.body);
   }
-  r = await call('POST', '/trees/98888888-0000-0000-0000-0000000000a5/join-requests', {});
+  r = await call('POST', '/trees/98888888-0000-4000-8000-0000000000a5/join-requests', {});
   check('шестой запрос за час — 429', r.status === 429 && r.body.error === 'TOO_MANY_REQUESTS', r.body);
 
   console.log('— каскад при удалении запросившего');

@@ -25,9 +25,9 @@ if (!dbName.includes('test')) {
   process.exit(1);
 }
 
-const ADMIN = { id: 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', role: 'admin', email: 'journal-admin@example.com', name: 'Админ (журнал)' };
-const OWNER = { id: 'a2a2a2a2-a2a2-a2a2-a2a2-a2a2a2a2a2a2', role: 'user', email: 'journal-owner@example.com', name: 'Владелец (журнал)' };
-const TARGET = { id: 'a3a3a3a3-a3a3-a3a3-a3a3-a3a3a3a3a3a3', role: 'user', email: 'journal-target@example.com', name: 'Цель (журнал)' };
+const ADMIN = { id: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', role: 'admin', email: 'journal-admin@example.com', name: 'Админ (журнал)' };
+const OWNER = { id: 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2', role: 'user', email: 'journal-owner@example.com', name: 'Владелец (журнал)' };
+const TARGET = { id: 'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3', role: 'user', email: 'journal-target@example.com', name: 'Цель (журнал)' };
 let current = ADMIN;
 
 const app = express();

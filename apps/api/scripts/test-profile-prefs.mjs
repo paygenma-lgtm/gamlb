@@ -14,7 +14,7 @@ if (!dbName.includes('test')) {
   process.exit(1);
 }
 
-const ID = (n) => `99999999-0000-0000-0000-00000000000${n}`;
+const ID = (n) => `99999999-0000-4000-8000-00000000000${n}`;
 const U = { adult: ID(1), family: ID(2), stranger: ID(3), minor: ID(4), hidden: ID(5) };
 let current = { id: U.stranger, role: 'user' };
 
@@ -88,8 +88,8 @@ try {
   await call('PATCH', '/profile-prefs', { birthDate: '1985-03-03', profilePublic: true });
 
   console.log('— семья: общее дерево');
-  await q(`insert into trees(id, owner_id, name) values ('99999999-0000-0000-0000-0000000000a1', $1, 'pp-test-tree') on conflict (id) do nothing`, [U.adult]);
-  await q(`insert into tree_access(tree_id, user_id, granted_by) values ('99999999-0000-0000-0000-0000000000a1', $1, $2) on conflict do nothing`, [U.family, U.adult]);
+  await q(`insert into trees(id, owner_id, name) values ('99999999-0000-4000-8000-0000000000a1', $1, 'pp-test-tree') on conflict (id) do nothing`, [U.adult]);
+  await q(`insert into tree_access(tree_id, user_id, granted_by) values ('99999999-0000-4000-8000-0000000000a1', $1, $2) on conflict do nothing`, [U.family, U.adult]);
 
   console.log('— поиск');
   as(U.stranger);
