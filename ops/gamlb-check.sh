@@ -7,7 +7,8 @@
 #   3. db         — Postgres принимает подключения;
 #   4. egress     — контейнер api может достучаться до Google
 #                   (ловит стёртые правила Docker, как 11.09.2026);
-#   5. disk       — свободно больше 20% (тревога при 10%).
+#   5. disk       — свободно больше 20% (тревога при 10%);
+#   6. dna_worker — воркер ДНК запущен и не числится нездоровым.
 #
 # При сбое — одно письмо на ADMIN_EMAIL со списком всех текущих проблем,
 # повтор по той же проблеме не чаще раза в час. При восстановлении — одно
@@ -111,6 +112,30 @@ elif [ "$disk_free" -le "$DISK_WARN_FREE" ]; then
   record disk fail "предупреждение: свободно ${disk_free}% (порог ${DISK_WARN_FREE}%)"
 else
   record disk ok "свободно ${disk_free}%"
+fi
+
+# 6. Воркер ДНК: нездоров, если давно не опрашивал очередь или обработка не продвигается.
+#    Цикл падений своей проверкой не виден (каждый запуск начинается свежим), поэтому
+#    сверяется и счётчик самостоятельных перезапусков с прошлым прогоном.
+worker_info="$(docker inspect -f '{{.RestartCount}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' gamlb-dna-worker 2>/dev/null || echo '- missing')"
+worker_info="$(echo $worker_info)"
+worker_restarts="${worker_info%% *}"
+worker_state="${worker_info#* }"
+restarts_file="${STATE_DIR}/dna_worker_restarts"
+previous_restarts="$(cat "$restarts_file" 2>/dev/null || true)"
+case "$worker_restarts" in
+  ''|*[!0-9]*) worker_restarts="" ;;
+  *)           echo "$worker_restarts" > "$restarts_file" ;;
+esac
+if [ -n "$worker_restarts" ] && [ -n "$previous_restarts" ] && [ "$worker_restarts" -gt "$previous_restarts" ]; then
+  record dna_worker fail "воркер ДНК перезапускался сам: ${previous_restarts} → ${worker_restarts} (сейчас ${worker_state})"
+else
+  case "$worker_state" in
+    "running unhealthy") record dna_worker fail "воркер ДНК нездоров (подробности: docker inspect gamlb-dna-worker)" ;;
+    "running starting")  ;; # итог ещё неизвестен: прежний сбой не снимается и новый не заводится
+    "running "*)         record dna_worker ok "${worker_state}" ;;
+    *)                   record dna_worker fail "воркер ДНК не запущен: ${worker_state}" ;;
+  esac
 fi
 
 # ---------- отправка письма
