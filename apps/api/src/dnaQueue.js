@@ -35,6 +35,9 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
   const attempts = new Map();   // id -> число неудачных попыток подряд
   const delayed = new Map();    // id -> момент, когда набор вернётся в очередь
   let running = false, retryTimer = null, delayTimer = null;
+  // Время последнего продвижения обработки — для проверки живости воркера (dnaWorkerHealth.js).
+  let progressAt = 0;
+  const touch = () => { progressAt = Date.now(); };
   async function permitted(client, ids) {
     return (await client.query(`select d.id, d.raw_file_document_id from dna_profiles d where d.id=any($1::uuid[])
       and ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')}`, [ids])).rows;
@@ -43,6 +46,7 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     if (!profile.raw_file_document_id) return null;
     const doc = (await database().query('select storage_path,stored_name from documents where id=$1 and tree_id=$2 and (dna_owner_id is null or dna_owner_id=$3) and dna_removed_at is null', [profile.raw_file_document_id, profile.tree_id, profile.created_by])).rows[0];
     if (!doc) return null;
+    touch();
     if (doc.stored_name && !/^dna-[0-9a-f-]+\.enc$/i.test(doc.stored_name)) {
       throw Object.assign(new Error('DNA_LEGACY_REUPLOAD_REQUIRED'), { status: 409 });
     }
@@ -60,6 +64,7 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
         await fsp.rename(output, output + '.invalid-' + randomUUID() + '.enc').catch(e => { if (e.code !== 'ENOENT') throw e; });
       } else if (error.code !== 'ENOENT') throw error;
     }
+    touch();
     if (!meta || meta.version !== GENOTYPE_VERSION || meta.rawFileDocumentId !== profile.raw_file_document_id) {
       try { meta = await task({ task: 'build', rawPath: doc.storage_path, outPath: output, rawFileDocumentId: profile.raw_file_document_id, context }); }
       catch (error) {
@@ -69,6 +74,7 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
         failures.set(output, { errorCode, retryAfter: Date.now() + 600000 });
         throw Object.assign(new Error(errorCode), { status: 422 });
       }
+      touch();
     }
     if (meta.errorCode) throw Object.assign(new Error(meta.errorCode), { status: 422 });
     await database().query('update dna_profiles set genotype_path=$1, genotype_snp_count=$2, genotype_built_at=now() where id=$3 and raw_file_document_id=$4', [output, meta.snpCount, profile.id, profile.raw_file_document_id]);
@@ -98,6 +104,7 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
       await database().query('update dna_profiles set match_status=$1 where id=$2', ['NOT_SHARED', profileId]); return;
     }
     await database().query('update dna_profiles set match_status=$1 where id=$2', ['RUNNING', profileId]);
+    touch();
     const mine = await ensureGenotypeStore(profile);
     if (!mine) { await database().query('update dna_profiles set match_status=$1 where id=$2', ['NO_DATA', profileId]); return; }
     const others = (await database().query(`select d.* from dna_profiles d
@@ -106,12 +113,15 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     for (const other of others) Object.assign(other, otherNames.get(other.person_id));
     let found = 0, skipped = 0;
     for (const other of others) {
+      touch();
       let result, comparing = false;
       try {
         const theirs = await ensureGenotypeStore(other);
         if (!theirs) { skipped++; continue; }
+        touch();
         comparing = true;
         result = await task({ task: 'compareStores', paths: [mine.path, theirs.path], contexts: [mine.context, theirs.context] });
+        touch();
       } catch (e) {
         // Временный сбой не должен портить чужой профиль: набор повторится целиком.
         // Исключение — превышение времени сравнения именно этой пары (DNA_TIMEOUT при compareStores): как и раньше,
@@ -160,6 +170,7 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     try {
       while (pending.size) {
         const id = pending.values().next().value; pending.delete(id);
+        touch();
         try { await processProfile(id); attempts.delete(id); }
         catch (e) {
           if (e.message === 'DNA_BUSY') {
@@ -228,5 +239,6 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     rows.forEach(row => enqueueProfileMatching(row.id));
     return rows.length;
   }
-  return { enqueueProfileMatching, enqueueAllShared, claimPendingBatch, processProfile, ensureGenotypeStore };
+  const activity = () => ({ busy: running, progressAt });
+  return { enqueueProfileMatching, enqueueAllShared, claimPendingBatch, processProfile, ensureGenotypeStore, activity };
 }

@@ -17,11 +17,13 @@
 // тот же образ api, другая команда).
 import { createDnaQueue } from '../src/dnaQueue.js';
 import { getDb } from '../src/db.js';
+import { createHeartbeat } from '../src/dnaWorkerHealth.js';
 
 const POLL_MS = Number(process.env.DNA_WORKER_POLL_MS) || 3000;
 const BATCH_SIZE = Number(process.env.DNA_WORKER_BATCH_SIZE) || 5;
 
 const queue = createDnaQueue();
+const heartbeat = createHeartbeat({ activity: queue.activity });
 let stopping = false;
 
 async function sweepOnStart() {
@@ -39,10 +41,11 @@ async function pollOnce() {
 }
 
 async function loop() {
+  heartbeat.start();
   await sweepOnStart();
   console.log(`[dna-worker] запущен: опрос каждые ${POLL_MS} мс, пачка до ${BATCH_SIZE}`);
   while (!stopping) {
-    try { await pollOnce(); }
+    try { await pollOnce(); heartbeat.markPolled(); }
     catch (error) { console.error('[dna-worker] опрос не удался:', error.code || error.message); }
     await new Promise(resolve => setTimeout(resolve, POLL_MS));
   }
@@ -59,4 +62,4 @@ process.on('SIGINT', () => requestStop('SIGINT'));
 
 loop()
   .catch(error => { console.error('[dna-worker] остановлен ошибкой:', error.message); process.exitCode = 1; })
-  .finally(async () => { try { await getDb().end(); } catch { /* пул мог не открыться */ } });
+  .finally(async () => { heartbeat.stop(); try { await getDb().end(); } catch { /* пул мог не открыться */ } });

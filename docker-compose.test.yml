@@ -93,6 +93,13 @@ services:
     container_name: gamlb-test-dna-worker
     command: ["node", "scripts/dna-worker.js"]
     restart: unless-stopped
+    # Порта у воркера нет: проверка /api/health из образа api заменена на отметку живости.
+    healthcheck:
+      test: ["CMD", "node", "scripts/dna-worker-health.js"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
