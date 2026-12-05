@@ -1,7 +1,8 @@
-// Запуск scripts/test-dna-privacy.mjs на отдельной пустой базе (часть test:copy).
+// Запуск ДНК-скриптов, которым нужна отдельная пустая база (часть test:copy):
+// scripts/test-dna-privacy.mjs и scripts/test-dna-owner-postgres.mjs.
 //
-// Скрипт принимает только localhost:55439/gamlb_dna_audit_test с пользователем
-// dna_audit. Такая база поднимается на время прогона отдельным контейнером в
+// Они принимают только localhost:55439/gamlb_dna_audit_test с пользователем
+// dna_audit. Такая база поднимается для каждого скрипта отдельным контейнером в
 // сетевом пространстве контейнера api: для api это localhost, на хосте и в сети
 // копии порт не открывается (listen_addresses=localhost), поэтому вход без
 // пароля. Данные лежат в памяти (tmpfs) и исчезают вместе с контейнером.
@@ -22,6 +23,7 @@ const DB = 'gamlb_dna_audit_test';
 const USER = 'dna_audit';
 const DATABASE_URL = `postgresql://${USER}@localhost:${PORT}/${DB}`;
 const READY_ATTEMPTS = 60;
+const SCRIPTS = ['test-dna-privacy.mjs', 'test-dna-owner-postgres.mjs'];
 
 // Ctrl+C прерывает дочерний docker, а этот процесс должен дожить до уборки.
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {});
@@ -69,6 +71,10 @@ async function main() {
   // Имя одно на проект: занятое имя означает параллельный прогон или остаток
   // прерванного. Чужой контейнер скрипт не удаляет, а останавливается.
   const name = `${project}-dna-audit-db`;
+  for (const script of SCRIPTS) await runOnFreshDatabase(api, name, script);
+}
+
+async function runOnFreshDatabase(api, name, script) {
   const started = docker([
     'run', '-d', '--name', name,
     '--network', `container:${api}`,
@@ -88,7 +94,7 @@ async function main() {
   try {
     await waitForDatabase(id);
     must(inApi(['scripts/migrate.js', 'up']), 'миграции временной базы не применились', { capture: true });
-    must(inApi(['scripts/test-dna-privacy.mjs']), 'test-dna-privacy.mjs не прошёл');
+    must(inApi([`scripts/${script}`]), `${script} не прошёл`);
   } finally {
     const removed = docker(['rm', '-f', '-v', id], { capture: true });
     if (removed.code !== 0) {

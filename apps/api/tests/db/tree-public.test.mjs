@@ -4,18 +4,20 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { getDb } from '../../src/db.js';
+import { acquireTreeOwner } from '../helpers/treeOwner.mjs';
 import { getPersonNames } from '../../src/treePublic.js';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const db = getDb();
 let treeId;
+let owner;
 let aliveId, deletedId;
 
 test('getPersonNames', { skip: hasDatabase ? false : 'DATABASE_URL не задан' }, async (t) => {
   await t.before(async () => {
-    const owner = await db.query('select id from users order by created_at limit 1');
+    owner = await acquireTreeOwner(db);
     const tree = await db.query(
-      "insert into trees(owner_id, name) values($1,'ТЕСТ treePublic') returning id", [owner.rows[0].id]);
+      "insert into trees(owner_id, name) values($1,'ТЕСТ treePublic') returning id", [owner.id]);
     treeId = tree.rows[0].id;
     const alive = await db.query(
       "insert into persons(tree_id, sex, living_status, privacy_status) values($1,'male','living','tree_members') returning id",
@@ -29,7 +31,10 @@ test('getPersonNames', { skip: hasDatabase ? false : 'DATABASE_URL не зада
     await db.query("insert into person_names(person_id, given_name, surname, is_primary) values($1,'Удалена','Персона',true)", [deletedId]);
   });
 
-  await t.after(async () => { if (treeId) await db.query('delete from trees where id=$1', [treeId]); });
+  await t.after(async () => {
+    if (treeId) await db.query('delete from trees where id=$1', [treeId]);
+    await owner?.release();
+  });
 
   await t.test('пустой список id — пустая Map без обращения к базе', async () => {
     const result = await getPersonNames([]);
