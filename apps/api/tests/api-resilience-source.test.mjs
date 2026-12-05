@@ -22,14 +22,15 @@ test('PATCH человека: геокодер места захоронения
   assert.ok(tx > 0, 'в маршруте нет withTransaction');
   const calls = handler.match(/geocodeAndUpsertPlace\(/g) || [];
   assert.equal(calls.length, 3, 'ожидаются birth, death, burial');
-  const burial = handler.indexOf('geocodeAndUpsertPlace(d.burialPlace)');
+  // После названия допускается второй аргумент (срок запроса).
+  const burial = handler.search(/geocodeAndUpsertPlace\(d\.burialPlace[,)]/);
   assert.ok(burial > 0 && burial < tx, 'геокодирование места захоронения должно стоять до withTransaction');
   assert.ok(!handler.slice(tx).includes('geocodeAndUpsertPlace('), 'внутри транзакции геокодер вызываться не должен');
 });
 
 test('PATCH человека: пустое место захоронения очищает место, а геокодер без значения не вызывается', async () => {
   const source = (await read('genealogy.js')).replace(/\r\n/g, '\n');
-  assert.match(source, /const burialPlace = d\.burialPlace \? await geocodeAndUpsertPlace\(d\.burialPlace\) : null;/);
+  assert.match(source, /const burialPlace = d\.burialPlace \? await geocodeAndUpsertPlace\(d\.burialPlace(?:, \{ deadlineAt \})?\) : null;/);
   assert.match(source, /if \(d\.burialPlace !== undefined\) \{/);
 });
 

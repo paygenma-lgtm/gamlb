@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
 import { checkDnaDocument, generalDocumentSql } from './dnaOwner.js';
 import { readEncryptedFile } from './dnaVault.js';
-import { geocodeAndUpsertPlace } from './geocode.js';
+import { geocodeAndUpsertPlace, GEOCODE_REQUEST_BUDGET_MS } from './geocode.js';
 import { sendMail } from './mailer.js';
 import { recordChange, safeSnapshot } from './changeLog.js';
 import { recordGedcomImport } from './adminSettings.js';
@@ -30,8 +30,10 @@ import { deleteTreeWithFiles } from './treeDelete.js';
 import { relationshipInputError, isDuplicateRelationshipError } from './relationshipGuard.js';
 import { heavy } from './heavyLimits.js';
 import { assertPlanLimit } from './planLimits.js';
+import { createKeyedQueue } from './keyedQueue.js';
 
 const router = Router();
+const personGeocodeQueue = createKeyedQueue();
 router.param('documentId', async (req, res, next, id) => {
   try {
     const action = (req.method === 'GET' || req.method === 'HEAD') && req.path.endsWith('/file') ? 'file' : 'generic';
@@ -473,10 +475,12 @@ router.patch('/trees/:treeId/people/:personId', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const d = personSchema.partial().parse(req.body);
-    const birthPlace = d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace) : null;
-    const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace) : null;
-    // Геокодер (ожидание 1,1 с и сеть) вызывается до транзакции: соединение пула не держится на внешнем сервисе.
-    const burialPlace = d.burialPlace ? await geocodeAndUpsertPlace(d.burialPlace) : null;
+    // Общий срок на все три места: после него новое место сохраняется только текстом (geocode.js).
+    const deadlineAt = Date.now() + GEOCODE_REQUEST_BUDGET_MS;
+    const birthPlace = d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace, { deadlineAt }) : null;
+    const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace, { deadlineAt }) : null;
+    // Геокодер (очередь ограничителя и сеть) вызывается до транзакции: соединение пула не держится на внешнем сервисе.
+    const burialPlace = d.burialPlace ? await geocodeAndUpsertPlace(d.burialPlace, { deadlineAt }) : null;
     // Снимки для журнала — вне транзакции и через safeSnapshot: сбой снимка не
     // должен прерывать транзакцию и отменять правку.
     const before = await safeSnapshot(getDb(), req.params.personId);
@@ -786,10 +790,22 @@ router.post('/trees/:treeId/people', async (req, res, next) => {
   try {
     await assertTree(req.user.id, treeId(req));
     const d = personSchema.parse(req.body);
+    // До транзакции, как в PATCH: соединение пула не держится на внешнем сервисе.
+    // Поэтому место сохраняется в places и тогда, когда лимит тарифа отклонит добавление.
+    // Очередь заменяет прежний порядок под блокировкой assertPlanLimit: добавления одного
+    // пользователя ищут место по одному, и следующее находит уже сохранённое.
+    // Срок считается до очереди, поэтому ожидание в ней входит в него. После срока уже сохранённое
+    // место по-прежнему находится, а новое остаётся только текстом события, без строки в places.
+    const deadlineAt = Date.now() + GEOCODE_REQUEST_BUDGET_MS;
+    const [birthPlace, deathPlace] =
+      d.birthPlace || d.deathPlace
+        ? await personGeocodeQueue.run(req.user.id, async () => [
+            d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace, { deadlineAt }) : null,
+            d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace, { deadlineAt }) : null
+          ])
+        : [null, null];
     const person = await withTransaction(async (c) => {
       await assertPlanLimit(c, req.user.id, 'persons');
-      const birthPlace = d.birthPlace ? await geocodeAndUpsertPlace(d.birthPlace) : null;
-      const deathPlace = d.deathPlace ? await geocodeAndUpsertPlace(d.deathPlace) : null;
       const p = (
         await c.query(
           'insert into persons(tree_id,privacy_status,sex,living_status,grandma_number) values($1,$2,$3,$4,$5) returning *',
