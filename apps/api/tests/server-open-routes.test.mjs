@@ -30,7 +30,7 @@ function collectDirectRoutes(text) {
   return routes;
 }
 
-test('без входа открыты ровно одиннадцать маршрутов', () => {
+test('без входа открыты ровно двенадцать маршрутов', () => {
   const open = collectDirectRoutes(source)
     .filter(route => !route.args.includes('requireUser'))
     .map(route => route.method + ' ' + route.path)
@@ -38,6 +38,7 @@ test('без входа открыты ровно одиннадцать мар�
   assert.deepEqual(open, [
     'get /api/csrf-token',
     'get /api/health',
+    'get /api/ready',
     'post /api/auth/forgot-password',
     'post /api/auth/google',
     'post /api/auth/google/code',

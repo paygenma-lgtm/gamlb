@@ -28,6 +28,11 @@ export function isTransientError(error) {
   return TRANSIENT_CODES.has(code) || code.startsWith('08');
 }
 
+// Воркер берёт новую порцию, только когда прежняя досчитана: иначе при остановке в памяти
+// копятся наборы, уже отмеченные RUNNING.
+export const claimWhenIdle = async (queue, limit) =>
+  queue.pendingCount() > 0 || queue.activity().busy ? 0 : queue.claimPendingBatch(limit);
+
 export function createDnaQueue({ database = getDb, transaction = withTransaction, task = runDnaTask, activeConsent = defaultHasActiveConsent, readCache = readCacheMetadata } = {}) {
   const hasActiveConsent = activeConsent;
   const pending = new Set();
@@ -35,9 +40,15 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
   const attempts = new Map();   // id -> число неудачных попыток подряд
   const delayed = new Map();    // id -> момент, когда набор вернётся в очередь
   let running = false, retryTimer = null, delayTimer = null;
+  const idleWaiters = [];
+  const isIdle = () => !running && !retryTimer && pending.size === 0;
   // Время последнего продвижения обработки — для проверки живости воркера (dnaWorkerHealth.js).
   let progressAt = 0;
   const touch = () => { progressAt = Date.now(); };
+  // PENDING ставит API, в том числе пока набор ждёт или считается. Новые наборы забираются только
+  // освободившимся воркером, поэтому этот запрос не затирается: он должен дожить до следующего забора.
+  const setStatus = (id, state) => database().query(
+    "update dna_profiles set match_status=$1 where id=$2 and match_status is distinct from 'PENDING'", [state, id]);
   async function permitted(client, ids) {
     return (await client.query(`select d.id, d.raw_file_document_id from dna_profiles d where d.id=any($1::uuid[])
       and ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')}`, [ids])).rows;
@@ -101,12 +112,12 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
       Object.assign(profile, names.get(profile.person_id));
     }
     if (profile.share_for_matching !== true || !(await hasActiveConsent(profile.id)) || !(await permitted(database(), [profile.id])).length) {
-      await database().query('update dna_profiles set match_status=$1 where id=$2', ['NOT_SHARED', profileId]); return;
+      await setStatus(profileId, 'NOT_SHARED'); return;
     }
-    await database().query('update dna_profiles set match_status=$1 where id=$2', ['RUNNING', profileId]);
+    await setStatus(profileId, 'RUNNING');
     touch();
     const mine = await ensureGenotypeStore(profile);
-    if (!mine) { await database().query('update dna_profiles set match_status=$1 where id=$2', ['NO_DATA', profileId]); return; }
+    if (!mine) { await setStatus(profileId, 'NO_DATA'); return; }
     const others = (await database().query(`select d.* from dna_profiles d
       where d.id<>$1 and ${sharingSql('d')} and ${grantSql('d', 'rights')} and ${grantSql('d', 'storage')} and d.raw_file_document_id is not null`, [profileId])).rows;
     const otherNames = await getPersonNames(others.map(o => o.person_id), database);
@@ -130,7 +141,7 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
         if (e.message === 'DNA_BUSY' || (isTransientError(e) && !pairTimeout)) throw e;
         skipped++;
         // An invalid peer must not interrupt or hide unrelated comparisons.
-        await database().query('update dna_profiles set match_status=$1 where id=$2', ['INPUT_UNAVAILABLE', other.id]);
+        await setStatus(other.id, 'INPUT_UNAVAILABLE');
         continue;
       }
       const published = await transaction(async client => {
@@ -143,11 +154,11 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
       });
       if (published) found++;
     }
-    await database().query('update dna_profiles set match_status=$1 where id=$2', ['DONE:' + found + (skipped ? ';SKIPPED:' + skipped : ''), profileId]);
+    await setStatus(profileId, 'DONE:' + found + (skipped ? ';SKIPPED:' + skipped : ''));
   }
   // Запись статуса не должна ронять цикл очереди (БД может быть недоступна как раз из-за сбоя).
   async function markStatus(id, state) {
-    try { await database().query('update dna_profiles set match_status=$1 where id=$2', [state, id]); }
+    try { await setStatus(id, state); }
     catch (e) { console.error('[dna] не удалось записать статус набора:', e.code || 'DB_ERROR'); }
   }
   // Один таймер на ближайший срок возврата; готовые наборы возвращаются в очередь, неготовые ждут.
@@ -197,7 +208,10 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
           await markStatus(id, state);
         }
       }
-    } finally { running = false; }
+    } finally {
+      running = false;
+      if (isIdle()) idleWaiters.splice(0).forEach(done => done());
+    }
   }
   // Явная постановка (действие пользователя, перезапуск) отменяет отложенный возврат: набор обрабатывается сразу.
   function enqueueProfileMatching(id) {
@@ -239,6 +253,16 @@ export function createDnaQueue({ database = getDb, transaction = withTransaction
     rows.forEach(row => enqueueProfileMatching(row.id));
     return rows.length;
   }
+  // Разрешается, когда нет выполняемых и ожидающих наборов, включая повтор по DNA_BUSY.
+  // Отложенные повторы после временных ошибок не ждёт: эти наборы остаются RUNNING
+  // и ставятся в очередь следующим запуском.
+  function whenIdle() {
+    if (isIdle()) return Promise.resolve();
+    // Таймер повтора по DNA_BUSY снят с учёта (unref): пока идёт ожидание, процесс держит этот.
+    const keepAlive = setInterval(() => {}, 1000);
+    return new Promise(resolve => idleWaiters.push(() => { clearInterval(keepAlive); resolve(); }));
+  }
+  const pendingCount = () => pending.size;
   const activity = () => ({ busy: running, progressAt });
-  return { enqueueProfileMatching, enqueueAllShared, claimPendingBatch, processProfile, ensureGenotypeStore, activity };
+  return { enqueueProfileMatching, enqueueAllShared, claimPendingBatch, processProfile, ensureGenotypeStore, activity, whenIdle, pendingCount };
 }

@@ -93,6 +93,8 @@ services:
     container_name: gamlb-test-dna-worker
     command: ["node", "scripts/dna-worker.js"]
     restart: unless-stopped
+    # Начатый расчёт досчитывается; не уложился — набор остаётся RUNNING и ставится заново.
+    stop_grace_period: 135s
     # Порта у воркера нет: проверка /api/health из образа api заменена на отметку живости.
     healthcheck:
       test: ["CMD", "node", "scripts/dna-worker-health.js"]
@@ -104,8 +106,6 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
       DATABASE_SSL: "false"
-      SEARCH_WORKER_POLL_MS: "1000"
-      SEARCH_WORKER_DELAY_MS: "5000"
       UPLOAD_DIR: /app/data/uploads
       DNA_WORKER_POLL_MS: "2000"
     depends_on:
@@ -130,6 +130,8 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
       DATABASE_SSL: "false"
+      SEARCH_WORKER_POLL_MS: "1000"
+      SEARCH_WORKER_DELAY_MS: "5000"
     depends_on:
       postgres:
         condition: service_healthy

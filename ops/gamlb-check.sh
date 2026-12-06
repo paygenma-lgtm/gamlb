@@ -4,10 +4,12 @@
 # Запускается cron'ом раз в 5 минут. Ничего не меняет, только проверяет:
 #   1. containers — три контейнера запущены (web, api, postgres);
 #   2. web        — фронтенд отвечает на 127.0.0.1:8080 (то, что видит прокси);
+#   2а. api_ready — API отвечает и достаёт до базы (/api/ready);
 #   3. db         — Postgres принимает подключения;
 #   4. egress     — контейнер api может достучаться до Google
 #                   (ловит стёртые правила Docker, как 11.09.2026);
 #   5. disk       — свободно больше 20% (тревога при 10%);
+#   5а. search_worker — воркер поиска запущен и не перезапускается сам;
 #   6. dna_worker — воркер ДНК запущен и не числится нездоровым.
 #
 # При сбое — одно письмо на ADMIN_EMAIL со списком всех текущих проблем,
@@ -87,6 +89,16 @@ else
   record web fail "127.0.0.1:8080 ответил ${web_code}"
 fi
 
+# 2а. Готовность API. 401 или 404 — api собран до появления /api/ready (скрипт
+#     обновляется раньше пересборки; старый api на неизвестный путь /api отвечает 401):
+#     вывода нет.
+ready_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:8080/api/ready 2>/dev/null || echo 000)"
+case "$ready_code" in
+  200) record api_ready ok "HTTP 200" ;;
+  401|404) ;;
+  *)   record api_ready fail "127.0.0.1:8080/api/ready ответил ${ready_code}" ;;
+esac
+
 # 3. База
 if timeout 15 docker exec gamlb-postgres pg_isready -U gamlb -d gamlb >/dev/null 2>&1; then
   record db ok "pg_isready: принимает подключения"
@@ -112,6 +124,25 @@ elif [ "$disk_free" -le "$DISK_WARN_FREE" ]; then
   record disk fail "предупреждение: свободно ${disk_free}% (порог ${DISK_WARN_FREE}%)"
 else
   record disk ok "свободно ${disk_free}%"
+fi
+
+# 5а. Воркер поиска: проверки живости у него нет, поэтому состояние и счётчик перезапусков.
+search_info="$(docker inspect -f '{{.RestartCount}} {{.State.Status}}' gamlb-search-worker 2>/dev/null || echo '- missing')"
+search_info="$(echo $search_info)"
+search_restarts="${search_info%% *}"
+search_state="${search_info#* }"
+search_file="${STATE_DIR}/search_worker_restarts"
+search_previous="$(cat "$search_file" 2>/dev/null || true)"
+case "$search_restarts" in
+  ''|*[!0-9]*) search_restarts="" ;;
+  *)           echo "$search_restarts" > "$search_file" ;;
+esac
+if [ -n "$search_restarts" ] && [ -n "$search_previous" ] && [ "$search_restarts" -gt "$search_previous" ]; then
+  record search_worker fail "воркер поиска перезапускался сам: ${search_previous} → ${search_restarts} (сейчас ${search_state})"
+elif [ "$search_state" = "running" ]; then
+  record search_worker ok "${search_state}"
+else
+  record search_worker fail "воркер поиска не запущен: ${search_state}"
 fi
 
 # 6. Воркер ДНК: нездоров, если давно не опрашивал очередь или обработка не продвигается.

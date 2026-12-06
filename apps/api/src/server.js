@@ -70,6 +70,8 @@ import { MODULE_REGISTRY } from './moduleRegistry.js';
 import { mountAuthLimiters } from './authLimits.js';
 import { registerAccount, issueVerificationCode } from './registration.js';
 import { TRUST_PROXY_HOPS } from './trustProxy.js';
+import { createReadyHandler } from './readiness.js';
+import { shutdownServer } from './gracefulShutdown.js';
 
 const app = express();
 app.set('trust proxy', TRUST_PROXY_HOPS);
@@ -253,6 +255,7 @@ async function requireUser(req, res, next) {
 }
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.get('/api/ready', createReadyHandler({ ping: () => getDb().query('select 1') }));
 
 app.post('/api/auth/register', async (req, res, next) => {
   try {
@@ -734,6 +737,16 @@ const start = async () => {
   // умолчанию хватает только при 14 Мбит/с. Заголовки по-прежнему ограничены 60 с,
   // тело остальных запросов — 30 МБ на nginx.
   httpServer.requestTimeout = 30 * 60 * 1000;
+  // Node в контейнере — PID 1: без своего обработчика SIGTERM он игнорирует.
+  let stopping = false;
+  for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`GAMLB API: получен ${signal}, дорабатываю начатые запросы`);
+    shutdownServer({ server: httpServer, closePool: () => getDb().end() })
+      .then(({ forced }) => { if (forced) console.warn('GAMLB API: часть запросов оборвана по сроку'); process.exit(0); })
+      .catch(error => { console.error('GAMLB API: ошибка остановки:', error.code || error.message); process.exit(1); });
+  });
   refreshSearchIndexOnStart();
   // Страна по IP (файл DB-IP из GEOIP_CSV, в фоне) и удаление записей входов старше
   // 30 дней — при старте и раз в сутки (D50).
