@@ -28,6 +28,7 @@
     "reference",
     "admin",
     "messages",
+    "search",
     "infrastructure"
   ],
   "resolved_decisions": {
@@ -88,6 +89,7 @@
     "profile_comments": { "owner": "identity", "writers": ["profiles"], "status": "single-writer", "note": "" },
     "relationships": { "owner": "tree", "writers": ["genealogy"], "status": "single-writer", "note": "single writer" },
     "schema_migrations": { "owner": "infrastructure", "writers": ["migrator"], "status": "single-writer", "note": "" },
+    "search_refresh_jobs": { "owner": "search", "writers": ["searchRefresh", "scripts/search-worker.js", "triggers 044"], "status": "multi-writer", "note": "queue of search index refresh; both triggers of 044 and searchRefreshAfterChanges enqueue; the middleware stays until a test shows triggers cover every changing path" },
     "source_records": { "owner": "admin", "writers": ["adminFiles"], "status": "single-writer", "note": "" },
     "sources": { "owner": "tree", "writers": ["scripts/import-grandma.mjs"], "status": "single-writer", "note": "no writer in src; only read" },
     "tree_access": { "owner": "tree-access", "writers": ["genealogy", "home", "joinRequests", "store"], "status": "multi-writer", "note": "identical insert in 4 places (genealogy.js, home.js members/invitations routes, joinRequests.js, store.js); delete in genealogy" },
@@ -108,9 +110,9 @@
   "cross_module_interfaces": {
     "tree": {
       "file": "apps/api/src/treePublic.js",
-      "exports": ["getPersonNames(personIds)"],
-      "consumers": ["dnaQueue.js"],
-      "note": "ADR-DEP-001 D1; dna.js (роуты) ещё не переведён — см. architecture-boundaries.test.mjs"
+      "exports": ["getPersonNames(personIds)", "getOwnedTree(ownerId, treeId)", "describePersonsForMatch(personIds)", "listSurnamesInTrees(treeIds)"],
+      "consumers": ["dna.js", "dnaQueue.js"],
+      "note": "ADR-DEP-001 D1; dna.js ещё читает trees/users напрямую — см. architecture-boundaries.test.mjs"
     }
   }
 }
