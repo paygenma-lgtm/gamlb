@@ -27,7 +27,8 @@ import { loadGedcomData } from './gedcomData.js';
 import { parseDate } from './dateParse.js';
 import { markOcrFailed } from './ocrStatus.js';
 import { deleteTreeWithFiles } from './treeDelete.js';
-import { relationshipInputError, isDuplicateRelationshipError } from './relationshipGuard.js';
+import { relationshipInputError, isDuplicateRelationshipError, isRelationshipCycleError } from './relationshipGuard.js';
+import { lockTreeGraph } from './treeLock.js';
 import { heavy } from './heavyLimits.js';
 import { assertPlanLimit } from './planLimits.js';
 import { createKeyedQueue } from './keyedQueue.js';
@@ -752,6 +753,7 @@ router.delete('/trees/:treeId/people/:personId', async (req, res, next) => {
     // внешнего ключа; здесь она снимается явно, как при удалении связи.
     const before = await safeSnapshot(getDb(), req.params.personId);
     const removed = await withTransaction(async (c) => {
+      await lockTreeGraph(c, treeId(req));
       const { rows } = await c.query(
         'update persons set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null returning id',
         [req.params.personId, treeId(req)]
@@ -1098,6 +1100,7 @@ router.post('/trees/:treeId/relationships', async (req, res, next) => {
     if (inputError) return res.status(400).json({ error: inputError });
     await assertPersonsInTree(treeId(req), [d.fromPersonId, d.toPersonId]);
     const relationship = await withTransaction(async (c) => {
+      await lockTreeGraph(c, treeId(req));
       const { rows } = await c.query(
         'insert into relationships(tree_id,from_person_id,to_person_id,relation_type) values($1,$2,$3,$4) returning *',
         [treeId(req), d.fromPersonId, d.toPersonId, d.relationType]
@@ -1127,6 +1130,7 @@ router.post('/trees/:treeId/relationships', async (req, res, next) => {
     if (e instanceof z.ZodError)
       return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() });
     if (isDuplicateRelationshipError(e)) return res.status(409).json({ error: 'RELATIONSHIP_EXISTS' });
+    if (isRelationshipCycleError(e)) return res.status(409).json({ error: 'RELATIONSHIP_CYCLE' });
     next(e);
   }
 });
@@ -1134,6 +1138,7 @@ router.delete('/trees/:treeId/relationships/:relationshipId', async (req, res, n
   try {
     await assertTree(req.user.id, treeId(req));
     const removed = await withTransaction(async (c) => {
+      await lockTreeGraph(c, treeId(req));
       const { rows } = await c.query('update relationships set deleted_at=now() where id=$1 and tree_id=$2 and deleted_at is null returning *', [
         req.params.relationshipId,
         treeId(req)
@@ -1167,6 +1172,7 @@ router.post('/trees/:treeId/import/gedcom', ...heavy.importGedcom, gedcomUpload.
     const parsed = parseGedcom(await fs.readFile(req.file.path));
     const result = await withTransaction(async (c) => {
       await assertPlanLimit(c, req.user.id, 'persons', parsed.people.length);
+      await lockTreeGraph(c, treeId(req));
       const ids = new Map();
       for (const p of parsed.people) {
         const [given, ...rest] = (p.name || 'Unknown').split('/');
@@ -1253,6 +1259,7 @@ router.post('/trees/:treeId/import/gedcom', ...heavy.importGedcom, gedcomUpload.
     res.status(201).json({ imported: result });
   } catch (e) {
     if (req.file) await fs.rm(req.file.path, { force: true }).catch(() => {});
+    if (isRelationshipCycleError(e)) return res.status(409).json({ error: 'RELATIONSHIP_CYCLE' });
     next(e);
   }
 });

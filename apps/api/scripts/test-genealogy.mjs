@@ -150,6 +150,19 @@ async function run() {
   r = await request('GET', `/trees/${importTree}/relationships`);
   check('после импорта есть связи', r.status === 200 && r.body.relationships.length >= 3, r.body);
 
+  r = await request('POST', '/trees', { name: 'Тестовое древо (цикл)' });
+  const cycleTree = r.body.tree.id;
+  created.push(cycleTree);
+  const cycleFile = ['0 HEAD', '1 CHAR UTF-8', '0 @I1@ INDI', '1 NAME Anna /Zyklus/', '0 @I2@ INDI', '1 NAME Bernd /Zyklus/',
+    '0 @F1@ FAM', '1 HUSB @I1@', '1 CHIL @I2@', '0 @F2@ FAM', '1 HUSB @I2@', '1 CHIL @I1@', '0 TRLR'].join('\n');
+  const cycleForm = new FormData();
+  cycleForm.append('file', new Blob([cycleFile], { type: 'text/plain' }), 'cycle.ged');
+  const cycleRes = await fetch(`${base}/trees/${cycleTree}/import/gedcom`, { method: 'POST', body: cycleForm });
+  const cycleBody = await cycleRes.json().catch(() => null);
+  check('файл с циклом предков — 409 RELATIONSHIP_CYCLE', cycleRes.status === 409 && cycleBody?.error === 'RELATIONSHIP_CYCLE', cycleBody);
+  r = await request('GET', `/trees/${cycleTree}/people`);
+  check('после отказа в дереве нет персон', r.status === 200 && r.body.people.length === 0, r.body);
+
   console.log('Мягкое удаление');
   r = await request('DELETE', `/trees/${treeId}/people/${son}`);
   check('персона удалена — 204', r.status === 204, r.body);

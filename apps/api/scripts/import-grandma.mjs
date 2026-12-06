@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import { getDb } from '../src/db.js';
 import { addChild, findPartnerFamily, importGedcomFamily } from '../src/familyProjection.js';
+import { lockTreeGraph } from '../src/treeLock.js';
 import {
   dateFrom,
   dateKey,
@@ -231,6 +232,7 @@ async function insertEvent(personId, familyId, event) {
 
 try {
   await client.query('begin');
+  await lockTreeGraph(client, treeId);
 
   // Источники: по одной записи на источник GRanDMA (повторный запуск не плодит копии).
   const sourceIds = new Map();
