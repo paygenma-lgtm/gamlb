@@ -59,10 +59,12 @@ jobs:
         run: node apps/api/scripts/migrate.js up
       - name: Сверить контрольные суммы применённых миграций
         run: node apps/api/scripts/migrate.js check
-      # db.test.mjs сюда не входит: ему нужны готовые данные (хотя бы один
-      # пользователь с деревом), на чистой базе он падает по существу.
       - name: Тесты мигратора и журнала действий
         run: node --test apps/api/tests/db/migrator.test.mjs apps/api/tests/db/audit-log.test.mjs
+      # На чистой базе без пользователей этим тестам владельца дерева заводит
+      # tests/helpers/treeOwner.mjs, отдельного наполнения не нужно.
+      - name: Запросы к базе, публичный интерфейс дерева, конкуренция в замыкании
+        run: node --test --test-concurrency=1 apps/api/tests/db/db.test.mjs apps/api/tests/db/tree-public.test.mjs apps/api/tests/db/family-closure-concurrency.test.mjs
       - name: Правильность замыкания связей при одновременной записи
         run: node --test --test-concurrency=1 apps/api/tests/db/family-closure-consistency.test.mjs
 
