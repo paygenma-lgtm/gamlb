@@ -22,11 +22,14 @@
 import express from 'express';
 import { readFileSync } from 'node:fs';
 import { getDb } from '../src/db.js';
+import { createOwnerDb } from '../tests/helpers/ownerDb.mjs';
 import genealogyRouter from '../src/genealogy.js';
 import searchRouter from '../src/search.js';
 
 // Тест удаляет свои деревья через API. Чтобы его нельзя было направить на
 // живую базу, имя базы обязано содержать "test" (как в test-genealogy.mjs).
+// refresh materialized view — право владельца схемы (OWNER_DATABASE_URL), не роли приложения.
+const ownerDb = createOwnerDb();
 const dbName = (process.env.DATABASE_URL || '').split('?')[0].split('/').pop();
 if (!dbName.includes('test')) {
   console.error(`Отказ: DATABASE_URL указывает на базу "${dbName}". Тест создаёт и удаляет деревья и запускается только на базе с "test" в имени.`);
@@ -210,10 +213,11 @@ run()
         .catch((error) => console.log(`  не удалось удалить дерево ${id}: ${error.message}`));
     }
     // Индекс тестовой базы приводится в соответствие после удаления деревьев.
-    await getDb().query('refresh materialized view search_index')
+    await ownerDb.query('refresh materialized view search_index')
       .catch((error) => console.log(`  не удалось обновить search_index: ${error.message}`));
     server.close();
     await getDb().end();
+    await ownerDb.end();
     console.log(failures ? `\n${failures} проверок не прошли` : '\nВсе проверки пройдены');
     process.exit(failures ? 1 : 0);
   });

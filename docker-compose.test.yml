@@ -15,6 +15,10 @@
 #     запускались там, где есть DATABASE_URL (в боевой образ они не копируются).
 #
 # Запуск:    docker compose -f docker-compose.test.yml up -d --build
+# Подготовка: npm run test:copy:setup   (миграции владельцем + роль gamlb_app; повторяема)
+#   Приложение и воркеры копии подключаются ролью gamlb_app, как на сервере (ops/db/app-role.sql);
+#   владелец схемы gamlb нужен только миграциям и тестам с DDL (OWNER_DATABASE_URL).
+#   Миграции вручную: docker compose -f docker-compose.test.yml exec -T api sh -c 'DATABASE_URL=$OWNER_DATABASE_URL node scripts/migrate.js up'
 # Данные:    ops\test-refresh.ps1   (PowerShell; тянет свежий дамп с сервера)
 # Тесты:     npm test
 # Остановка: docker compose -f docker-compose.test.yml down
@@ -54,8 +58,11 @@ services:
       GOOGLE_REDIRECT_URI: http://localhost:8081/auth/callback
       COOKIE_NAME: gamlb_test_session
       FRONTEND_ORIGIN: http://localhost:8081
-      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
+      DATABASE_URL: postgresql://gamlb_app:${GAMLB_APP_DB_PASSWORD:-gamlb-test-app-password-0123456789}@postgres:5432/gamlb_test
       DATABASE_SSL: "false"
+      # Владелец схемы: миграции, фикстуры тестов с DDL (tests/helpers/ownerDb.mjs, runAsOwner.mjs).
+      # Приложение и остальные тесты подключены ролью gamlb_app, как на сервере.
+      OWNER_DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
       UPLOAD_DIR: /app/data/uploads
       ADMIN_EMAIL: ""
       SMTP_HOST: ""
@@ -104,7 +111,7 @@ services:
       start_period: 40s
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
+      DATABASE_URL: postgresql://gamlb_app:${GAMLB_APP_DB_PASSWORD:-gamlb-test-app-password-0123456789}@postgres:5432/gamlb_test
       DATABASE_SSL: "false"
       UPLOAD_DIR: /app/data/uploads
       DNA_WORKER_POLL_MS: "2000"
@@ -128,7 +135,7 @@ services:
       disable: true
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb_test
+      DATABASE_URL: postgresql://gamlb_app:${GAMLB_APP_DB_PASSWORD:-gamlb-test-app-password-0123456789}@postgres:5432/gamlb_test
       DATABASE_SSL: "false"
       SEARCH_WORKER_POLL_MS: "1000"
       SEARCH_WORKER_DELAY_MS: "5000"
