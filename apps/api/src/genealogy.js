@@ -34,6 +34,7 @@ import { relationshipInputError, isDuplicateRelationshipError, isRelationshipCyc
 import { lockTreeGraph } from './treeLock.js';
 import { heavy } from './heavyLimits.js';
 import { assertPlanLimit } from './planLimits.js';
+import { detectFileType, sha256File } from './documentsPublic.js';
 import { createKeyedQueue } from './keyedQueue.js';
 
 const router = Router();
@@ -48,21 +49,11 @@ router.param('documentId', async (req, res, next, id) => {
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || './data/uploads');
 const OCR_CACHE_DIR = path.join(os.tmpdir(), 'gamlb-tesseract');
 await fs.mkdir(uploadDir, { recursive: true });
-const ALLOWED_DOCUMENT_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-  'image/heic',
-  'application/pdf'
-]);
+// Тип документа определяется по содержимому после загрузки (documentType.js), а не по
+// mimetype от браузера: он бывает пустым, `application/octet-stream` или по чужому расширению.
 const upload = multer({
   dest: uploadDir,
-  limits: { fileSize: 25 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (ALLOWED_DOCUMENT_TYPES.has(file.mimetype)) return cb(null, true);
-    cb(new Error('UNSUPPORTED_FILE_TYPE'));
-  }
+  limits: { fileSize: 25 * 1024 * 1024 }
 });
 const gedcomUpload = multer({ dest: uploadDir, limits: { fileSize: 25 * 1024 * 1024 } });
 const personSchema = z.object({
@@ -1280,27 +1271,32 @@ router.post('/trees/:treeId/documents', ...heavy.documentUpload, upload.single('
     if (!req.file) return res.status(400).json({ error: 'FILE_REQUIRED' });
     const { personId, description, takenDate } = req.body;
     await assertPersonsInTree(treeId(req), [personId]);
+    // Тип и отпечаток берутся из самого файла: оригинал хранится как загружен.
+    const mimeType = await detectFileType(req.file.path);
+    if (!mimeType) throw new Error('UNSUPPORTED_FILE_TYPE');
+    const sha256 = await sha256File(req.file.path);
     // Миниатюра делается тем же запросом: отдельный фоновый обработчик здесь
     // избыточен, а карточка персоны должна получить чёткое фото сразу.
-    thumbnailPath = await makeThumbnail(req.file.path, req.file.mimetype, 'documents');
+    thumbnailPath = await makeThumbnail(req.file.path, mimeType, 'documents');
     const { rows } = await getDb().query(
       `insert into documents
          (tree_id, person_id, original_name, stored_name, mime_type, size_bytes,
-          storage_path, thumbnail_path, description, taken_date)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+          storage_path, thumbnail_path, description, taken_date, sha256)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        returning id, tree_id, person_id, original_name, mime_type, size_bytes,
-                 description, taken_date, created_at`,
+                 description, taken_date, created_at, sha256`,
       [
         treeId(req),
         personId || null,
         req.file.originalname,
         req.file.filename,
-        req.file.mimetype,
+        mimeType,
         req.file.size,
         req.file.path,
         thumbnailPath,
         description || null,
-        takenDate || null
+        takenDate || null,
+        sha256
       ]
     );
     res.status(201).json({ document: rows[0] });
