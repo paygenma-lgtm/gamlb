@@ -22,7 +22,7 @@ RUN npm ci --workspace apps/web-tree --no-audit --no-fund
 COPY apps/web-tree ./apps/web-tree
 RUN npm --workspace apps/web-tree run build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 COPY apps/web/index.html /usr/share/nginx/html/index.html
