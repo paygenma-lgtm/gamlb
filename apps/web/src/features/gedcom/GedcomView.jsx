@@ -10,6 +10,7 @@ import { apiFetch, apiUpload } from '../../shared/api.js';
 import { PageTitle } from '../../shared/ui.jsx';
 import { useLang } from '../../i18n.jsx';
 import { treeNameFromFile } from './gedcomTreeName.js';
+import { gedcomImportError } from './gedcomImportError.js';
 
 function ImportGedcomView({ treeId, onTreeCreated }) {
   const { t } = useLang();
@@ -37,7 +38,7 @@ function ImportGedcomView({ treeId, onTreeCreated }) {
     } catch (e) {
       // Загрузка не удалась — пустое дерево не оставляем; если сбой после успешной загрузки, дерево остаётся.
       if (created && !imported) await apiFetch('/trees/' + created.id, { method: 'DELETE' }).catch(() => {});
-      setError(emptyFile ? t('imp-empty-file') : t('x-import') + ((e.body && e.body.error) || e.message));
+      setError(gedcomImportError(t, e, emptyFile));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';

@@ -26,6 +26,7 @@
 import { writeFile } from 'node:fs/promises';
 import { getDb, withTransaction } from '../src/db.js';
 import { projectRelationship, unprojectRelationship } from '../src/familyProjection.js';
+import { lockTreeGraph } from '../src/treeLock.js';
 import { keepSet, matchPairs } from '../src/importCleanup.js';
 
 const args = process.argv.slice(2);
@@ -159,6 +160,7 @@ async function main() {
   // Журнал для точного отката: что куда перенесено и какие поля заполнены.
   const journal = { movedRelationships: [], filledEvents: [], movedEvents: [], movedDocuments: [], movedDnaProfiles: [], rootChanges: [], newPersons: [], newRelationships: [] };
   const stampOfCleanup = await withTransaction(async (c) => {
+    await lockTreeGraph(c, treeId);
     const { rows: [{ now }] } = await c.query('select now() as now');
 
     for (const [keepId, copyId] of pairs) {

@@ -13,3 +13,11 @@ export function relationshipInputError(d) {
 export function isDuplicateRelationshipError(error) {
   return Boolean(error) && error.code === '23505' && error.constraint === ACTIVE_RELATIONSHIP_INDEX;
 }
+
+// Отказ триггера замыкания (миграции 013 и 045): связь замкнула бы цикл предков
+// или сделала бы человека партнёром и ребёнком одной семьи. Это ошибка ввода.
+export function isRelationshipCycleError(error) {
+  if (!error || error.code !== 'P0001') return false;
+  const message = String(error.message);
+  return message.startsWith('cycle:') || message.includes('cannot be both partner and child');
+}
