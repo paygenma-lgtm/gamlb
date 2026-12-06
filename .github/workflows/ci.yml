@@ -70,7 +70,7 @@ jobs:
       # На чистой базе без пользователей этим тестам владельца дерева заводит
       # tests/helpers/treeOwner.mjs, отдельного наполнения не нужно.
       - name: Запросы к базе, публичный интерфейс дерева, конкуренция в замыкании
-        run: node --test --test-concurrency=1 apps/api/tests/db/db.test.mjs apps/api/tests/db/tree-public.test.mjs apps/api/tests/db/family-closure-concurrency.test.mjs
+        run: node --test --test-concurrency=1 apps/api/tests/db/db.test.mjs apps/api/tests/db/tree-public.test.mjs apps/api/tests/db/family-closure-concurrency.test.mjs apps/api/tests/db/documents-integrity.test.mjs apps/api/tests/db/documents-backfill.test.mjs
       # Роль приложения gamlb_app (ops/db/app-role.sql): тест сам создаёт роль,
       # проверяет её права от её имени и удаляет в конце.
       - name: Роль приложения без суперпользователя

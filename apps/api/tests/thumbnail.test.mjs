@@ -108,7 +108,7 @@ test('миниатюра создаётся тем же запросом заг�
   const uploadStart = genealogy.indexOf("router.post('/trees/:treeId/documents'");
   assert.ok(uploadStart > -1, 'маршрут загрузки не найден');
   const uploadBody = genealogy.slice(uploadStart, genealogy.indexOf('router.get', uploadStart));
-  assert.match(uploadBody, /makeThumbnail\(req\.file\.path, req\.file\.mimetype(, '[a-z]+')?\)/,
+  assert.match(uploadBody, /makeThumbnail\(req\.file\.path, (req\.file\.mimetype|mimeType)(, '[a-z]+')?\)/,
     'миниатюра не создаётся при загрузке');
   assert.match(uploadBody, /thumbnail_path/, 'путь миниатюры не сохраняется');
 });
