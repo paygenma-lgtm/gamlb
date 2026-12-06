@@ -5,6 +5,8 @@ import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
+import { grantTreeAccess } from './treeAccessPublic.js';
+import { sendMessage } from './messagesPublic.js';
 import { checkDnaDocument, generalDocumentSql } from './dnaOwner.js';
 import { readEncryptedFile } from './dnaVault.js';
 import { geocodeAndUpsertPlace, GEOCODE_REQUEST_BUDGET_MS } from './geocode.js';
@@ -317,20 +319,17 @@ router.post('/trees/:treeId/access', async (req, res, next) => {
     const target = userRows[0];
     if (!target) return res.status(404).json({ error: 'USER_NOT_FOUND' });
     if (target.id === req.user.id) return res.status(400).json({ error: 'CANNOT_GRANT_SELF' });
-    await getDb().query(
-      'insert into tree_access(tree_id,user_id,granted_by) values($1,$2,$3) on conflict (tree_id,user_id) do nothing',
-      [treeId(req), target.id, req.user.id]
-    );
-    await getDb()
-      .query('insert into messages(recipient_id,sender_id,title,body) values($1,$2,$3,$4)', [
-        target.id,
-        req.user.id,
-        'Вам открыли доступ к дереву',
+    await grantTreeAccess(getDb(), { treeId: treeId(req), userId: target.id, grantedBy: req.user.id });
+    await sendMessage(getDb(), {
+      recipientId: target.id,
+      senderId: req.user.id,
+      title: 'Вам открыли доступ к дереву',
+      body:
         (req.user.name || 'Пользователь GAMLB') +
-          ' открыл(а) вам доступ на просмотр дерева «' +
-          tree.name +
-          '».'
-      ])
+        ' открыл(а) вам доступ на просмотр дерева «' +
+        tree.name +
+        '».'
+    })
       .catch(() => {
         /* сообщение в ящике — не критично для самой выдачи доступа */
       });

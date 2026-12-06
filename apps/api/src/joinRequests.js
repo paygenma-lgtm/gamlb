@@ -16,6 +16,8 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { getDb, withTransaction } from './db.js';
+import { grantTreeAccess } from './treeAccessPublic.js';
+import { sendMessage } from './messagesPublic.js';
 import { familyOf } from './family.js';
 import { sendJoinRequestEmail } from './mailer.js';
 import { todayUtc, canAuthorComment, visibleName } from './profilePrefs.js';
@@ -216,10 +218,7 @@ async function decide(req, res, next, accept) {
         [accept ? 'accepted' : 'declined', req.user.id, row.id]
       );
       if (accept) {
-        await db.query(
-          'insert into tree_access (tree_id, user_id, granted_by) values ($1, $2, $3) on conflict (tree_id, user_id) do nothing',
-          [tree.id, row.user_id, req.user.id]
-        );
+        await grantTreeAccess(db, { treeId: tree.id, userId: row.user_id, grantedBy: req.user.id });
       }
       return { status: 204, requesterId: row.user_id };
     });
@@ -227,11 +226,9 @@ async function decide(req, res, next, accept) {
       // Уведомление запросившему — после коммита и без отправителя (sender_id = null): через отправителя
       // сообщение отдало бы полное имя владельца, а у него может быть скрыто. Сбой записи не отменяет решение.
       const message = decisionMessage(accept);
-      getDb().query(
-        `insert into messages (recipient_id, sender_id, title, body)
-         select $1, null, $2, $3 where exists (select 1 from users where id = $1 and coalesce(status, 'active') = 'active')`,
-        [outcome.requesterId, message.title, message.body]
-      ).catch((error) => console.error('[joinRequests] сообщение о решении не записано:', error.message));
+      sendMessage(getDb(), {
+        recipientId: outcome.requesterId, senderId: null, title: message.title, body: message.body, onlyIfRecipientActive: true
+      }).catch((error) => console.error('[joinRequests] сообщение о решении не записано:', error.message));
       return res.status(204).end();
     }
     res.status(outcome.status).json({ error: outcome.error });

@@ -4,6 +4,8 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { getDb } from './db.js';
+import { grantTreeAccess } from './treeAccessPublic.js';
+import { sendMessage } from './messagesPublic.js';
 import { sendMail } from './mailer.js';
 import { notLivingSql, PRIVACY_PRIVATE } from './privacy.js';
 import { buildAnniversaries } from './anniversaryDates.js';
@@ -78,15 +80,13 @@ router.post('/trees/:treeId/invitations', inviteLimiter, async (req, res, next) 
 
     if (target) {
       if (target.id === req.user.id) return res.status(400).json({ error: 'CANNOT_INVITE_SELF' });
-      await getDb().query(
-        'insert into tree_access(tree_id,user_id,granted_by) values($1,$2,$3) on conflict (tree_id,user_id) do nothing',
-        [treeId(req), target.id, req.user.id]
-      );
-      await getDb().query(
-        'insert into messages(recipient_id,sender_id,title,body) values($1,$2,$3,$4)',
-        [target.id, req.user.id, 'Вам открыли доступ к дереву',
-         inviter + ' открыл(а) вам доступ на просмотр дерева «' + tree.name + '».']
-      ).catch(() => {});
+      await grantTreeAccess(getDb(), { treeId: treeId(req), userId: target.id, grantedBy: req.user.id });
+      await sendMessage(getDb(), {
+        recipientId: target.id,
+        senderId: req.user.id,
+        title: 'Вам открыли доступ к дереву',
+        body: inviter + ' открыл(а) вам доступ на просмотр дерева «' + tree.name + '».'
+      }).catch(() => {});
     } else {
       await getDb().query(
         `insert into tree_invitations(tree_id,email,invited_by) values($1,$2,$3)
