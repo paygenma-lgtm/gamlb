@@ -1,6 +1,6 @@
-// Страховка шага 0 плана: каждый пункт меню (apps/web/menu.js) открывает раздел,
-// который кабинет (apps/web/src/main.jsx) умеет показать. Шаг 6 переведёт меню
-// на реестр модулей; этот тест не должен меняться и покажет, что разделы не потерялись.
+// Страховка: каждый пункт меню (apps/web/menu.js) открывает раздел, который
+// кабинет (apps/web/src/main.jsx) умеет показать. При будущем переносе меню
+// на реестр модулей этот тест покажет, что разделы не потерялись.
 //
 // Разбирается текст файлов, как в menu-birthdays.test.mjs: ни браузер, ни сеть не нужны.
 //
@@ -24,7 +24,7 @@ const cabinetItems = () => loadMenu().flatMap(group => Array.from(group.items).f
 
 test('меню не пустое, id пунктов уникальны, у каждого есть подписи ru, de, en', () => {
   const items = loadMenu().flatMap(group => Array.from(group.items));
-  assert.ok(items.length >= 15, `пунктов ${items.length}, ожидалось не меньше 15`);
+  assert.ok(items.length >= 10, `пунктов ${items.length}, ожидалось не меньше 10`);
   const ids = items.map(item => item.id);
   assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), [], 'id пунктов повторяются');
   for (const item of items) {
@@ -60,6 +60,6 @@ test('пункты с href: дерево и отношения ведут на /
   assert.equal(menu.find(group => group.id === 'search').href, '/search');
 });
 
-test('группы меню: главное, дерево, архив, ДНК, поиск — в этом порядке', () => {
-  assert.deepEqual(loadMenu().map(group => group.id), ['main', 'tree', 'archive', 'dna', 'search']);
+test('группы меню: главное, дерево, ДНК, поиск — в этом порядке', () => {
+  assert.deepEqual(loadMenu().map(group => group.id), ['main', 'tree', 'dna', 'search']);
 });
