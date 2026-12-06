@@ -49,8 +49,11 @@ if ($LASTEXITCODE -ne 0) { throw 'scp загрузок не удался' }
 
 Step 'Заливаю дамп в базу копии gamlb_test'
 & docker cp "$LocalDir\gamlb-test-refresh.sql" gamlb-test-postgres:/tmp/refresh.sql
-& docker @Compose exec -T postgres psql -U gamlb -d gamlb_test -v ON_ERROR_STOP=0 -q -f /tmp/refresh.sql
+if ($LASTEXITCODE -ne 0) { throw 'docker cp дампа не удался' }
+& docker @Compose exec -T postgres psql -U gamlb -d gamlb_test -v ON_ERROR_STOP=1 -q -f /tmp/refresh.sql
+$restoreExit = $LASTEXITCODE
 & docker @Compose exec -T postgres rm -f /tmp/refresh.sql
+if ($restoreExit -ne 0) { throw "Заливка дампа остановлена на первой ошибке (код $restoreExit): копия может быть залита частично" }
 
 Step 'Распаковываю загрузки в том копии'
 & docker cp "$LocalDir\gamlb-test-uploads.tar.gz" gamlb-test-api:/tmp/uploads.tar.gz
