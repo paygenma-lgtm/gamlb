@@ -16,6 +16,7 @@
 
 import express from 'express';
 import { getDb } from '../src/db.js';
+import { createOwnerDb } from '../tests/helpers/ownerDb.mjs';
 import genealogyRouter from '../src/genealogy.js';
 import searchRouter from '../src/search.js';
 
@@ -80,8 +81,10 @@ async function seedTestUsers() {
 // refresh_search_index() обновляет его с concurrently, а уникального индекса
 // у представления нет, и она падает (отдельная задача). Тест обновляет
 // представление напрямую — только на тестовой базе.
+// Права на это есть только у владельца схемы, поэтому отдельное соединение (OWNER_DATABASE_URL).
+const ownerDb = createOwnerDb();
 async function refreshIndex() {
-  await getDb().query('refresh materialized view search_index');
+  await ownerDb.query('refresh materialized view search_index');
 }
 
 // [владелец, id дерева] — чтобы удалить каждое дерево от имени его владельца.
@@ -175,6 +178,7 @@ run()
     for (const [user, id] of created) await getDb().query('delete from trees where id=$1 and owner_id=$2', [id, user.id]).catch(() => {});
     server.close();
     await getDb().end();
+    await ownerDb.end();
     console.log(failures ? `\n${failures} проверок не прошли` : '\nВсе проверки пройдены');
     process.exit(failures ? 1 : 0);
   });

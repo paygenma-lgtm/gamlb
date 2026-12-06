@@ -55,7 +55,7 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost/auth/callback}
       COOKIE_NAME: gamlb_session
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-https://gamlb.org}
-      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb
+      DATABASE_URL: postgresql://gamlb_app:${GAMLB_APP_DB_PASSWORD:?GAMLB_APP_DB_PASSWORD не задан в .env — сначала выполните ops/db/app-role.sql (см. ops/README.md)}@postgres:5432/gamlb
       DATABASE_SSL: "false"
       # Миграции больше не применяются при старте: команда node scripts/migrate.js up
       UPLOAD_DIR: /app/data/uploads
@@ -118,7 +118,7 @@ services:
           cpus: "4"
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb
+      DATABASE_URL: postgresql://gamlb_app:${GAMLB_APP_DB_PASSWORD:?GAMLB_APP_DB_PASSWORD не задан в .env — сначала выполните ops/db/app-role.sql (см. ops/README.md)}@postgres:5432/gamlb
       DATABASE_SSL: "false"
       UPLOAD_DIR: /app/data/uploads
       DNA_KMS_URL: ${DNA_KMS_URL:-}
@@ -153,7 +153,7 @@ services:
       disable: true
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://gamlb:gamlb@postgres:5432/gamlb
+      DATABASE_URL: postgresql://gamlb_app:${GAMLB_APP_DB_PASSWORD:?GAMLB_APP_DB_PASSWORD не задан в .env — сначала выполните ops/db/app-role.sql (см. ops/README.md)}@postgres:5432/gamlb
       DATABASE_SSL: "false"
       SEARCH_WORKER_POLL_MS: ${SEARCH_WORKER_POLL_MS:-1000}
       SEARCH_WORKER_DELAY_MS: ${SEARCH_WORKER_DELAY_MS:-5000}

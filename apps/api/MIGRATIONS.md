@@ -106,6 +106,13 @@ cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose exec -T api
 ssh root@85.215.67.118 "cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose exec -T api node scripts/migrate.js status"
 ```
 
+**Права.** Приложение подключается к базе ролью `gamlb_app`, которая не может создавать и менять
+таблицы (`ops/db/app-role.sql`). Команды `status`, `check` и `up --dry-run` только читают и работают
+из контейнера как есть. Для `up` (и `up --force-baseline`) нужен владелец схемы: передайте его адрес
+в `DATABASE_URL` для этой одной команды, например
+`docker compose exec -T -e DATABASE_URL=postgresql://gamlb:gamlb@postgres:5432/gamlb api node scripts/migrate.js up`.
+Права на созданные миграциями таблицы роль приложения получает сама.
+
 `check` возвращает код 1 при расхождении контрольных сумм — годится для
 проверки перед развёртыванием.
 

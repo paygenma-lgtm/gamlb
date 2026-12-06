@@ -59,6 +59,12 @@ export function checksumOf(text) {
 }
 
 async function ensureVersionTable(client) {
+  // create table if not exists проверяет право на создание таблиц ещё до того, как
+  // узнает, что таблица есть. Роль приложения (ops/db/app-role.sql) создавать таблицы
+  // не может, но status, check и проверка при старте сервера только читают журнал, поэтому
+  // для уже существующей таблицы команду не выполняем.
+  const exists = await client.query("select to_regclass('schema_migrations') is not null as present");
+  if (exists.rows[0].present) return;
   await client.query(`
     create table if not exists schema_migrations (
       version    text primary key,

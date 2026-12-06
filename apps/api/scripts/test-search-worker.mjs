@@ -5,9 +5,12 @@ import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import express from 'express';
 import { getDb } from '../src/db.js';
+import { createOwnerDb } from '../tests/helpers/ownerDb.mjs';
 import searchRouter from '../src/search.js';
 
 const db = getDb();
+// Индекс удаляется и создаётся заново: это права владельца схемы (OWNER_DATABASE_URL).
+const ownerDb = createOwnerDb();
 const { rows: [database] } = await db.query('select current_database() as name');
 assert.match(database.name, /test/i, 'This test refuses to run outside a database with "test" in its name');
 
@@ -113,7 +116,7 @@ try {
     }
     await waitForName(person.id, 'CommittedLate', worker);
 
-    await db.query('drop index idx_search_index_person_id');
+    await ownerDb.query('drop index idx_search_index_person_id');
     try {
       await db.query("update person_names set surname = 'Retry' where person_id = $1", [person.id]);
       const deadline = Date.now() + 10000;
@@ -122,7 +125,7 @@ try {
       }
       assert.match(worker.output + secondWorker.output, /search-worker.*(ошибк|error)/i, 'Refresh failure must be reported');
     } finally {
-      await db.query('create unique index idx_search_index_person_id on search_index (person_id)');
+      await ownerDb.query('create unique index idx_search_index_person_id on search_index (person_id)');
     }
     await waitForName(person.id, 'Retry', worker);
   } finally {
@@ -161,4 +164,5 @@ try {
   await stopWorker(worker);
   if (server) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   await db.end();
+  await ownerDb.end();
 }

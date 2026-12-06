@@ -124,6 +124,80 @@ cp /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master/ops/gamlb-backup.sh /usr/loca
 
 ---
 
+## Один раз перед выкладкой: приложение подключается к базе отдельной ролью
+
+Раньше `api`, `dna-worker` и `search-worker` подключались к PostgreSQL ролью
+`gamlb`: суперпользователь, владелец всех таблиц, обходит защиту строк. Теперь
+они подключаются ролью `gamlb_app`: читает и пишет строки, но не может создавать
+и менять таблицы, не суперпользователь, не `BYPASSRLS`, не может менять журнал
+миграций. Схему по-прежнему меняет `gamlb` (миграции, восстановление).
+
+Подготовку делать **до** выкладки: создание роли ничего не ломает, пока работает
+старый образ, а compose нового коммита без пароля роли отказывается стартовать
+(так и задумано, он не поднимет сайт на неправильной роли). Все команды — на
+сервере, под `root`, в каталоге проекта.
+
+1. Свежая копия и проверка её журнала:
+
+```
+/usr/local/bin/gamlb-backup.sh && tail -n 5 /var/log/gamlb-backup.log
+```
+
+2. Пароль роли. Только буквы и цифры (он подставляется в адрес подключения без
+   кодирования). Файл `.env` не показывать в чатах и не класть в git:
+
+```
+cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && grep -q '^GAMLB_APP_DB_PASSWORD=' .env || echo "GAMLB_APP_DB_PASSWORD=$(openssl rand -hex 24)" >> .env; chmod 600 .env; grep -c '^GAMLB_APP_DB_PASSWORD=' .env
+```
+
+3. Создать роль (команда повторяема: она заново задаёт пароль и права, в том
+   числе для таблиц, добавленных миграциями после прошлого запуска):
+
+```
+cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && P=$(grep '^GAMLB_APP_DB_PASSWORD=' .env | cut -d= -f2) && docker compose exec -T -e PGOPTIONS="-c gamlb.app_password=$P" postgres psql -U gamlb -d gamlb -v ON_ERROR_STOP=1 < ops/db/app-role.sql
+```
+
+4. Проверить роль тем же путём, которым пойдёт приложение: вход проходит,
+   читать можно, создавать таблицы нельзя:
+
+```
+cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && P=$(grep '^GAMLB_APP_DB_PASSWORD=' .env | cut -d= -f2) && docker compose exec -T postgres psql "postgresql://gamlb_app:$P@postgres:5432/gamlb" -tA -c "select current_user, (select rolsuper or rolbypassrls from pg_roles where rolname = current_user), (select count(*) from persons)" -c "create table zz_check(i int)"
+```
+
+   Ожидается строка `gamlb_app|f|<число>` и ошибка `permission denied for schema public`.
+
+5. Выложить обычной командой из раздела «После обновления кода» (`web`
+   обязателен). Если `GAMLB_APP_DB_PASSWORD` не задан, `docker compose`
+   остановится с сообщением об этой переменной.
+
+6. Проверить: адрес в контейнере указывает на `gamlb_app`, в журналах нет отказов
+   по правам, сайт и сторож в порядке:
+
+```
+cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose exec -T api sh -c 'echo $DATABASE_URL' | sed 's#//\([^:]*\):[^@]*@#//\1:***@#'; docker compose logs --since 10m api dna-worker search-worker | grep -ci 'permission denied'; docker compose exec -T api wget -qO- http://127.0.0.1:3000/api/ready
+```
+
+   Ожидается `gamlb_app`, `0` и `{"ok":true}`.
+
+**Миграции теперь запускаются владельцем.** Роль приложения не может создавать
+таблицы, поэтому `up` под ней остановится с `permission denied`. Команды `status`,
+`check` и `up --dry-run` только читают и работают как раньше. Применять миграции:
+
+```
+cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose exec -T -e DATABASE_URL=postgresql://gamlb:gamlb@postgres:5432/gamlb api node scripts/migrate.js up
+```
+
+Права на таблицы и последовательности, созданные миграциями, роль приложения
+получает сама (права по умолчанию задаются скриптом). Повторно запускать
+`app-role.sql` после миграций не нужно; запускать его стоит только при смене
+пароля.
+
+Откат: выложить прежний коммит обычной командой; он снова подключается ролью
+`gamlb`, а оставшаяся роль `gamlb_app` безвредна. Удалить её совсем:
+`drop owned by gamlb_app; drop role gamlb_app;` под `gamlb`.
+
+---
+
 ## Восстановление
 
 ### Фотографии и документы
@@ -171,6 +245,14 @@ cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && docker compose stop web ap
 ```
 cd /var/www/vhosts/gamlb.org/httpdocs/GAMLB-master && gunzip -c /var/backups/gamlb/db-ГГГГ-ММ-ДД.sql.gz | docker compose exec -T postgres psql -U gamlb -d gamlb -v ON_ERROR_STOP=1 && docker compose start api web && docker compose logs --tail=30 api
 ```
+
+Роли PostgreSQL принадлежат кластеру, а не базе, и в дамп базы не попадают. На том
+же сервере роль `gamlb_app` после `drop database` остаётся, и ничего делать не нужно. На
+чистом сервере выполнить `ops/db/app-role.sql` (раздел «приложение подключается к базе
+отдельной ролью») **до** шага 2: иначе строки `GRANT` из дампа остановят заливку
+(`ON_ERROR_STOP=1`) с ошибкой «role gamlb_app does not exist». После заливки выполнить
+скрипт ещё раз: права по умолчанию, заданные до заливки, дали бы роли лишнее право
+менять журнал миграций, повторный запуск его отнимает.
 
 После подъёма проверить сайт в браузере и журнал сторожа.
 
