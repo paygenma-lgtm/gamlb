@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
@@ -45,6 +46,7 @@ router.param('documentId', async (req, res, next, id) => {
   } catch (error) { next(error); }
 });
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || './data/uploads');
+const OCR_CACHE_DIR = path.join(os.tmpdir(), 'gamlb-tesseract');
 await fs.mkdir(uploadDir, { recursive: true });
 const ALLOWED_DOCUMENT_TYPES = new Set([
   'image/jpeg',
@@ -1423,7 +1425,11 @@ router.post('/trees/:treeId/documents/:documentId/ocr', ...heavy.ocr, async (req
     if (!doc.mime_type.startsWith('image/')) return res.status(400).json({ error: 'OCR_ONLY_FOR_IMAGES' });
     await getDb().query("update documents set ocr_status='processing' where id=$1", [doc.id]);
     const { createWorker } = await import('tesseract.js');
-    const worker = await createWorker(['rus', 'deu', 'eng']);
+    // Под пользователем node рабочий каталог /app недоступен для записи, а Tesseract
+    // по умолчанию кладёт скачанные языковые файлы именно туда: кэш уходит во
+    // временный каталог, иначе модели скачивались бы заново при каждом запуске.
+    await fs.mkdir(OCR_CACHE_DIR, { recursive: true });
+    const worker = await createWorker(['rus', 'deu', 'eng'], 1, { cachePath: OCR_CACHE_DIR });
     try {
       const { data } = await worker.recognize(doc.storage_path);
       await getDb().query("update documents set ocr_text=$1, ocr_status='done' where id=$2", [
