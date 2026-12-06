@@ -1,4 +1,5 @@
 import { getDb, withTransaction } from './db.js';
+import { grantTreeAccess } from './treeAccessPublic.js';
 import { EMAIL_CHANGE_TTL_MINUTES } from './emailChange.js';
 import { escapeLike } from './adminPaging.js';
 
@@ -105,10 +106,7 @@ export async function createUser(data) {
       [created.email]
     );
     for (const inv of invites) {
-      await db.query(
-        'insert into tree_access(tree_id,user_id,granted_by) values($1,$2,$3) on conflict (tree_id,user_id) do nothing',
-        [inv.tree_id, created.id, inv.invited_by]
-      );
+      await grantTreeAccess(db, { treeId: inv.tree_id, userId: created.id, grantedBy: inv.invited_by });
       await db.query('update tree_invitations set accepted_at=now() where id=$1', [inv.id]);
     }
   } catch (err) {

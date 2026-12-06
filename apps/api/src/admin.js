@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { getDb } from './db.js';
+import { sendMessage } from './messagesPublic.js';
 import { listUsers, listUsersPage, listUsersByIds, publicUser, updateUser, bumpSessionVersion } from './store.js';
 import { adminPageQuery, adminUsersQuery } from './adminPaging.js';
 import { readMediaStats } from './adminMedia.js';
@@ -596,7 +597,7 @@ router.post('/messages/broadcast', async (req, res, next) => {
       recipientIds = rows.map(r => r.id);
     }
     for (const id of recipientIds) {
-      await db.query('insert into messages(recipient_id,sender_id,title,body) values($1,null,$2,$3)', [id, data.title, data.body || null]);
+      await sendMessage(db, { recipientId: id, title: data.title, body: data.body || null });
     }
     await writeAuditEntry({ actorId: req.user.id, action: 'SYSTEM_MESSAGE_SENT', targetType: 'user', targetId: data.email || 'ALL', details: { email: data.email || 'ALL', title: data.title, recipients: recipientIds.length } });
     res.status(201).json({ ok: true, recipients: recipientIds.length });

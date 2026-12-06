@@ -169,7 +169,12 @@ test('решение владельца: принятие — статус и tr
   assert.match(body, /ownedTree\(treeId\.data, req\.user\.id, db\)/);
   assert.match(body, /for update/);
   assert.match(body, /ALREADY_DECIDED/);
-  assert.match(body, /insert into tree_access \(tree_id, user_id, granted_by\) values \(\$1, \$2, \$3\) on conflict \(tree_id, user_id\) do nothing/);
+  // вставка — в treeAccessPublic.js; здесь она вызывается на клиенте транзакции решения, до ответа
+  assert.match(body, /grantTreeAccess\(db, \{ treeId: tree\.id, userId: row\.user_id, grantedBy: req\.user\.id \}\)/);
+  assert.ok(body.indexOf('grantTreeAccess(') > body.indexOf('withTransaction('), 'доступ выдаётся внутри транзакции');
+  assert.ok(body.indexOf('grantTreeAccess(') < body.indexOf('return { status: 204'), 'доступ выдаётся до ответа');
+  assert.doesNotMatch(body, /insert into tree_access/i, 'в роутере нет собственной вставки доступа');
+  assert.match(read('treeAccessPublic.js'), /insert into tree_access\(tree_id,user_id,granted_by\) values\(\$1,\$2,\$3\) on conflict \(tree_id,user_id\) do nothing/);
   assert.match(body, /if \(accept\)/);
   assert.match(src, /router\.post\('\/trees\/:treeId\/join-requests\/:requestId\/accept'/);
   assert.match(src, /router\.post\('\/trees\/:treeId\/join-requests\/:requestId\/decline'/);
@@ -204,12 +209,17 @@ test('решение: сообщение запросившему пишется
   const start = src.indexOf('async function decide');
   const body = src.slice(start, src.indexOf("router.post('/trees/:treeId/join-requests/:requestId/accept'"));
   assert.match(body, /return \{ status: 204, requesterId: row\.user_id }/);
-  assert.ok(body.indexOf('insert into messages') > body.indexOf('withTransaction('), 'вставка после транзакции');
-  assert.match(body, /insert into messages \(recipient_id, sender_id, title, body\)\s+select \$1, null, \$2, \$3/);
-  assert.match(body, /coalesce\(status, 'active'\) = 'active'/);
+  // вставка — в messagesPublic.js; здесь вызывается после транзакции, без отправителя и только активному получателю
+  assert.ok(body.indexOf('sendMessage(') > body.lastIndexOf('withTransaction('), 'сообщение после транзакции');
+  assert.ok(body.indexOf('sendMessage(') > body.indexOf('return { status: 204'), 'сообщение после решения');
+  assert.match(body, /sendMessage\(getDb\(\), \{\s*recipientId: outcome\.requesterId, senderId: null, title: message\.title, body: message\.body, onlyIfRecipientActive: true\s*\}\)/);
+  assert.doesNotMatch(body, /insert into messages/i, 'в роутере нет собственной вставки сообщения');
+  const messagesPublic = read('messagesPublic.js');
+  assert.match(messagesPublic, /insert into messages \(recipient_id, sender_id, title, body\)\s+select \$1::uuid, \$2::uuid, \$3::text, \$4::text/);
+  assert.match(messagesPublic, /coalesce\(status, 'active'\) = 'active'/);
   assert.match(body, /decisionMessage\(accept\)/);
   assert.match(body, /\.catch\(\(error\) => console\.error\(/);
-  assert.doesNotMatch(body.slice(body.indexOf('insert into messages')), /req\.user\.id/, 'отправитель не владелец');
+  assert.doesNotMatch(body.slice(body.indexOf('sendMessage(')), /req\.user\.id/, 'отправитель не владелец');
 });
 
 test('письмо владельцу без имени запросившего и без текста сообщения', () => {

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDb } from './db.js';
+import { sendMessage } from './messagesPublic.js';
 
 const router = Router();
 
@@ -43,11 +44,8 @@ router.post('/messages', async (req, res, next) => {
     const target = (await getDb().query('select id from users where email=$1', [data.email])).rows[0];
     if (!target) return res.status(404).json({ error: 'USER_NOT_FOUND' });
     if (target.id === req.user.id) return res.status(400).json({ error: 'CANNOT_SEND_SELF' });
-    const { rows } = await getDb().query(
-      'insert into messages(recipient_id,sender_id,title,body) values($1,$2,$3,$4) returning id, created_at',
-      [target.id, req.user.id, data.title, data.body]
-    );
-    res.status(201).json({ message: rows[0] });
+    const message = await sendMessage(getDb(), { recipientId: target.id, senderId: req.user.id, title: data.title, body: data.body });
+    res.status(201).json({ message });
   } catch (e) { if (e instanceof z.ZodError) return res.status(400).json({ error: 'INVALID_INPUT', details: e.flatten() }); next(e); }
 });
 

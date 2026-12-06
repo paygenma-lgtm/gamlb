@@ -1,18 +1,13 @@
 {
   "foreignWrites": [
-    "admin.js:messages",
     "admin.js:trees",
     "adminDb.js:gm_families",
     "adminDb.js:gm_imports",
     "adminDb.js:gm_persons",
     "dna.js:documents",
     "genealogy.js:documents",
-    "genealogy.js:messages",
     "genealogy.js:tree_access",
-    "home.js:messages",
-    "joinRequests.js:messages",
     "joinRequests.js:trees",
-    "store.js:tree_access",
     "store.js:tree_invitations"
   ],
   "foreignReads": [
@@ -84,6 +79,7 @@
     "joinRequests.js:trees",
     "joinRequests.js:users",
     "messages.js:users",
+    "messagesPublic.js:users",
     "planLimits.js:persons",
     "planLimits.js:trees",
     "profiles.js:tree_access",
