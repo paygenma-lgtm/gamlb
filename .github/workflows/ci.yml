@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# Новый push в ту же ветку или PR останавливает ещё идущий прогон. Прогон на main
+# не отменяется: у каждого слияния должен быть свой результат.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 # Боевые образы собираются на Node 26 (node:26.x-alpine), и все задания ниже идут
 # на той же главной версии. Скрипт test:host написан с масками вида
 # "apps/web/tests/*.test.mjs": `node --test` раскрывает их только начиная с Node 21.
