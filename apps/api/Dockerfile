@@ -20,6 +20,14 @@ COPY apps/api/src ./src
 COPY apps/api/scripts ./scripts
 COPY apps/api/.env.example ./.env.example
 COPY apps/api/data ./data
+# Процесс идёт от пользователя node (uid/gid 1000 в образе node), не от root.
+# Писать ему нужно в двух местах: в каталог загрузок (на сервере это том, его
+# владельца меняют отдельной командой, см. ops/README.md) и в /app/data — туда
+# кладётся файл жалоб (ADMIN_REPORTS_FILE по умолчанию ./data/moderation-reports.json).
+# Права меняются только у самих каталогов, не рекурсивно: код и миграции в /app
+# остаются принадлежать root и доступны только на чтение.
+RUN mkdir -p /app/data/uploads && chown node:node /app/data /app/data/uploads
+USER node
 EXPOSE 3000
 # Проверка состояния для `docker ps` и сторожа: отвечает ли сам процесс на
 # /api/health (маршрут без входа и без обращения к базе). wget есть в
